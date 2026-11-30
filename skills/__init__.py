@@ -64,6 +64,7 @@ from skills import habits  # noqa: E402
 from skills import prayer  # noqa: E402
 from skills import lecture_notes  # noqa: E402
 from skills import my_files  # noqa: E402
+import updater  # noqa: E402  (update_hikari, roll_back_update)
 
 MODULES = [
     briefing,
@@ -118,6 +119,7 @@ MODULES = [
     language_tools,
     translate,
     quran,
+    updater,
 ]
 # Counts conversation turns, so a tool can tell "he said yes" (a later turn)
 # from the model confirming its own draft in the same turn.

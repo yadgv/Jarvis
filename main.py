@@ -1,4 +1,7 @@
 """HIKARI - Phase 1: wake word -> listen -> think -> speak."""
+if __name__ == "__main__":  # newest release first (may restart); see updater.py
+    import updater
+    updater.on_start()
 import queue
 import re
 import sys
@@ -416,6 +419,10 @@ def main():
     print("HIKARI online.")
     startup.mark("online")
     say("Hikari online. At your service, sir.")
+    import updater
+    note = updater.pop_note()
+    if note:
+        say(note)
 
     with open_stream() as stream:
         if config.AUTO_CALIBRATE:

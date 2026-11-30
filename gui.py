@@ -21,6 +21,10 @@ Uses tkinter, which comes with Python on Windows and is one apt package on a
 Pi (sudo apt install python3-tk). If it can't open, the reason is printed in
 the terminal.
 """
+if __name__ == "__main__":  # newest release first (may restart); see updater.py
+    import updater
+    updater.on_start()
+
 import startup  # noqa: F401  (first, so its clock starts at launch)
 import math
 import os
