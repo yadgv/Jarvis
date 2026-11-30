@@ -144,6 +144,7 @@ NAME_EN = "Hikari"
 NAME_AR = "Nour"
 LANGUAGE = "en"                          # language at first start: "en" or "ar"
 AUTO_LANGUAGE = True                     # switch to whichever language you speak
+ARABIC_CLOUD_STT = True                  # Arabic speech goes to Groq's free large Whisper (much better than local)
 ARABIC_VOICE = "nour"                    # Fish voice (from VOICES) for Arabic words
 ARABIC_OFFLINE_VOICE = "ar_JO-kareem-medium"
 QURAN_RECITER = "ar.alafasy"              # Mishary Alafasy (alquran.cloud audio edition)

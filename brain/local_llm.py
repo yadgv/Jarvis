@@ -66,6 +66,8 @@ def enabled() -> bool:
 def is_easy(text: str) -> bool:
     text = (text or "").strip()
     words = text.split()
+    if re.search(r"[\u0620-\u064a]", text):
+        return False   # small local models answer Arabic badly: the free cloud brains do it well
     return (0 < len(words) <= MAX_WORDS and not _HARD.search(text)
             and not _NEEDS_TOOL.search(text))
 

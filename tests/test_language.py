@@ -120,3 +120,35 @@ def test_translate_tool_offered():
     import skills
     assert "translate" in skills.pick_tools("how do you say good luck in Arabic")
     assert "translate" in skills.pick_tools("ترجم لي هذا")
+
+
+def test_arabic_speech_goes_to_groq_whisper(monkeypatch):
+    import types
+    import numpy as np
+    from audio import stt
+    from brain import network
+
+    class Model:
+        def transcribe(self, audio, **k):
+            info = types.SimpleNamespace(language="ar", all_language_probs=[("ar", 0.9), ("en", 0.05)])
+            return iter([types.SimpleNamespace(text="شو الوقت")]), info
+    monkeypatch.setattr(stt, "_model", Model())
+    stt._ready.set()
+    monkeypatch.setattr(config, "GROQ_API_KEY", "gsk_test", raising=False)
+    monkeypatch.setattr(network, "online", lambda: True)
+    sent = {}
+
+    class R:
+        ok = True
+
+        def json(self):
+            return {"text": "كم الساعة الحين؟"}
+    import requests
+    monkeypatch.setattr(requests, "post", lambda url, **k: sent.update(k["data"]) or R())
+    assert stt.transcribe(np.zeros(16000, np.float32)) == "كم الساعة الحين؟"
+    assert "language" not in sent and stt.last_language == "ar"
+
+
+def test_arabic_is_never_sent_to_the_small_local_model():
+    from brain import local_llm
+    assert not local_llm.is_easy("شو الوقت")

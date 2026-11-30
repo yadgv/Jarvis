@@ -65,6 +65,7 @@ FREE = [
 SYSTEM = ("You are HIKARI, a British AI butler for Ziad, answering from the speaker in his room while his PC "
           "is off. Replies are spoken: one to three short sentences, no lists, markdown or emojis. Call him sir. "
           "You can't control the PC, music or his calendar right now; if he asks, say the PC is off. "
+          "If he speaks Arabic, you are Nour: reply in Arabic. "
           "Never make things up. Now: {now}.{extra}")
 OFFLINE = "I'm offline at the moment, sir. I can still tell you the time, set timers and switch the light."
 
@@ -503,7 +504,7 @@ def transcribe(samples, keys):
         try:
             r = requests.post(GROQ_STT, timeout=(3, 15), headers={"Authorization": "Bearer " + keys["GROQ_API_KEY"]},
                               files={"file": ("speech.wav", to_wav(samples), "audio/wav")},
-                              data={"model": "whisper-large-v3-turbo", "language": "en"})
+                              data={"model": "whisper-large-v3-turbo"})  # language detected: Arabic works too
             if r.ok:
                 return (r.json().get("text") or "").strip()
             log("Groq Whisper:", r.status_code, r.text[:100])

@@ -167,9 +167,69 @@ def transcribe(audio, hints: bool = True) -> str:
         last_language = lang
         text = " ".join(s.text.strip() for s in segments).strip()
     except TypeError:   # an older faster-whisper without some option: the plain way
-        segments, _ = _model.transcribe(audio, language="en", beam_size=1, vad_filter=True)
+        lang = opts["language"]
+        segments, info = _model.transcribe(audio, language=lang, beam_size=1, vad_filter=True)
+        lang = lang or _pick_language(info)
+        last_language = lang
         text = " ".join(s.text.strip() for s in segments).strip()
+    if hints and _maybe_arabic(lang, info):
+        # The small local model hears Arabic (and dialects) poorly: ask Groq's
+        # free large Whisper, which is far better at it.
+        better = _cloud_transcribe(audio)
+        if better:
+            text = better
+            last_language = "ar" if _has_arabic(better) else "en"
+    if text:
+        print(f"[stt] heard {'Arabic' if last_language == 'ar' else 'English'}")
     return "" if prompt and _echoes_hint(text, prompt) else text
+
+
+GROQ_STT = "https://api.groq.com/openai/v1/audio/transcriptions"
+
+
+def _has_arabic(text):
+    return bool(re.search(r"[\u0620-\u064a]", text or ""))
+
+
+def _maybe_arabic(lang, info) -> bool:
+    """Arabic, or English the model wasn't sure about while Arabic was close."""
+    if lang == "ar":
+        return True
+    probs = dict(getattr(info, "all_language_probs", None) or [])
+    return probs.get("ar", 0.0) >= 0.15
+
+
+def _cloud_transcribe(audio) -> str:
+    """Groq's whisper-large-v3-turbo (free with GROQ_API_KEY), language
+    detected by it. '' when there's no key, no internet or it fails."""
+    key = getattr(config, "GROQ_API_KEY", None)
+    if not key or not getattr(config, "ARABIC_CLOUD_STT", True):
+        return ""
+    try:
+        import io
+        import wave
+        import requests
+        from brain import network
+        if not network.online():
+            return ""
+        pcm = (np.clip(np.asarray(audio, dtype=np.float32), -1, 1) * 32767).astype(np.int16)
+        buf = io.BytesIO()
+        with wave.open(buf, "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(16000)
+            w.writeframes(pcm.tobytes())
+        r = requests.post(GROQ_STT, timeout=(3, 15), headers={"Authorization": f"Bearer {key}"},
+                          files={"file": ("speech.wav", buf.getvalue(), "audio/wav")},
+                          data={"model": getattr(config, "CLOUD_STT_MODEL", "whisper-large-v3-turbo"),
+                                "temperature": "0"})
+        if not r.ok:
+            print(f"[stt] Groq Whisper {r.status_code}: {r.text[:100]}")
+            return ""
+        return (r.json().get("text") or "").strip()
+    except Exception as e:
+        print(f"[stt] Groq Whisper failed ({type(e).__name__}); using the local result")
+        return ""
 
 
 def _echoes_hint(text: str, prompt: str) -> bool:
