@@ -370,10 +370,43 @@ def find_card():
     return usb
 
 
+def pulse_devices():
+    """When the desktop's PulseAudio is running it holds the EMEET ("Device or resource busy"),
+    so go through it: point its default speaker and mic at the EMEET and use ALSA's "pulse" device."""
+    try:
+        sinks = subprocess.run(["pactl", "list", "short", "sinks"], stdout=subprocess.PIPE,
+                               stderr=subprocess.DEVNULL, timeout=5).stdout.decode()
+        sources = subprocess.run(["pactl", "list", "short", "sources"], stdout=subprocess.PIPE,
+                                 stderr=subprocess.DEVNULL, timeout=5).stdout.decode()
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if not sinks.strip():
+        return None
+
+    def pick(listing, skip_monitor=False):
+        names = [line.split("\t")[1] for line in listing.splitlines() if "\t" in line]
+        if skip_monitor:
+            names = [n for n in names if not n.endswith(".monitor")]
+        for want in ("emeet", "usb"):
+            for n in names:
+                if want in n.lower():
+                    return n
+        return None
+    sink, source = pick(sinks), pick(sources, skip_monitor=True)
+    if sink:
+        os.environ["PULSE_SINK"] = sink
+    if source:
+        os.environ["PULSE_SOURCE"] = source
+    log("using PulseAudio: speaker {} | mic {}".format(sink or "default", source or "default"))
+    return "pulse", "pulse"
+
+
 def devices():
-    card = find_card()
-    default = "plughw:CARD={}".format(card) if card else "default"
-    return os.getenv("HUB_MIC", default), os.getenv("HUB_SPEAKER", default)
+    if os.getenv("HUB_MIC") or os.getenv("HUB_SPEAKER") or not pulse_devices():
+        card = find_card()
+        default = "plughw:CARD={}".format(card) if card else "default"
+        return os.getenv("HUB_MIC", default), os.getenv("HUB_SPEAKER", default)
+    return "pulse", "pulse"
 
 
 class Mic:
@@ -391,11 +424,16 @@ class Mic:
     def read(self):
         data = self.proc.stdout.read(CHUNK * 2)
         if len(data) < CHUNK * 2:
-            log("the microphone stopped; opening it again")
+            self.fails = getattr(self, "fails", 0) + 1
+            if self.fails in (1, 5) or self.fails % 60 == 0:
+                log("the microphone stopped (unplugged or busy); trying again")
             self.proc.kill()
-            time.sleep(1)
+            time.sleep(min(10, self.fails))
             self.open()
             return np.zeros(CHUNK, dtype=np.int16)
+        if getattr(self, "fails", 0):
+            log("microphone is back")
+            self.fails = 0
         return np.frombuffer(data, dtype=np.int16)
 
     def drain(self, seconds):

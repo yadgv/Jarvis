@@ -9,7 +9,7 @@ VENV="$HOME/.jarvis-hub/venv"
 
 echo "== 1/5 System packages (asks for your password)"
 sudo apt-get update -qq
-sudo apt-get install -y -qq git alsa-utils espeak-ng python3.8 python3.8-venv python3.8-dev
+sudo apt-get install -y -qq git alsa-utils pulseaudio-utils libasound2-plugins espeak-ng python3.8 python3.8-venv python3.8-dev
 sudo usermod -aG audio "$USER" || true
 
 echo "== 2/5 Jarvis code"
@@ -42,7 +42,7 @@ echo "   Sound card: ${CARD:-none found, using default}"
 "$VENV/bin/python" "$DIR/hub/nano_hub.py" --say "Hello sir. The room hub is installed." || true
 
 echo "== 5/5 Start on boot"
-sed -e "s|__USER__|$USER|g" -e "s|__DIR__|$DIR|g" -e "s|__VENV__|$VENV|g" \
+sed -e "s|__USER__|$USER|g" -e "s|__DIR__|$DIR|g" -e "s|__VENV__|$VENV|g" -e "s|__UID__|$(id -u)|g" \
   "$DIR/hub/jarvis-hub.service" | sudo tee /etc/systemd/system/jarvis-hub.service >/dev/null
 sudo systemctl daemon-reload
 sudo systemctl enable -q jarvis-hub

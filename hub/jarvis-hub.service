@@ -13,6 +13,9 @@ ExecStart=__VENV__/bin/python -u __DIR__/hub/nano_hub.py
 Restart=always
 RestartSec=5
 Environment=PYTHONUNBUFFERED=1
+# Reach the desktop's PulseAudio, which holds the EMEET while you're logged in.
+Environment=XDG_RUNTIME_DIR=/run/user/__UID__
+Environment=PULSE_SERVER=unix:/run/user/__UID__/pulse/native
 
 [Install]
 WantedBy=multi-user.target

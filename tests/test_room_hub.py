@@ -133,3 +133,21 @@ def test_keys_file_on_the_hub(tmp_path):
     f = tmp_path / "keys.env"
     f.write_text("# my keys\nGROQ_API_KEY=gsk_abc\n")
     assert _nano().env_keys(str(f)) == {"GROQ_API_KEY": "gsk_abc"}
+
+
+def test_uses_pulseaudio_when_it_holds_the_emeet(monkeypatch):
+    nano = _nano()
+    out = {"sinks": "0\talsa_output.platform-hda\tmodule\n1\talsa_output.usb-EMEET_M0-00.analog-stereo\tmodule\n",
+           "sources": "1\talsa_output.usb-EMEET_M0-00.analog-stereo.monitor\tm\n2\talsa_input.usb-EMEET_M0-00.mono\tm\n"}
+
+    class R:
+        def __init__(self, cmd, **k):
+            self.stdout = out[cmd[-1]].encode()
+    monkeypatch.setattr(nano.subprocess, "run", R)
+    monkeypatch.delenv("HUB_MIC", raising=False)
+    monkeypatch.delenv("HUB_SPEAKER", raising=False)
+    assert nano.devices() == ("pulse", "pulse")
+    assert os.environ["PULSE_SINK"] == "alsa_output.usb-EMEET_M0-00.analog-stereo"
+    assert os.environ["PULSE_SOURCE"] == "alsa_input.usb-EMEET_M0-00.mono"
+    monkeypatch.delenv("PULSE_SINK")
+    monkeypatch.delenv("PULSE_SOURCE")
