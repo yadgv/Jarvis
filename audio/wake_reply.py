@@ -18,6 +18,7 @@ import sounddevice as sd
 import config
 
 PHRASES = ("Sir?", "Yes, sir?", "At your service, sir.", "Yes?", "I'm listening, sir.", "How can I help, sir?")
+ARABIC_PHRASES = ("نعم؟", "تفضل.", "أنا هنا، تفضل.", "نعم، كيف أقدر أساعدك؟", "سمعتك، تفضل.")
 CACHE_DIR = os.path.join(config.MEMORY_DIR, "wake_replies")
 
 _clips = {}            # phrase -> (int16 audio, rate)
@@ -27,13 +28,22 @@ _last = None
 _echo = False          # a reply was just said: the mic heard it too
 
 
-def phrases():
+def phrases(lang: str = None):
+    """The replies for the language he's speaking now (Nour answers in Arabic)."""
+    from brain import language
+    if (lang or language.current()) == "ar":
+        return tuple(getattr(config, "WAKE_REPLIES_AR", None) or ARABIC_PHRASES)
     return tuple(getattr(config, "WAKE_REPLIES", None) or PHRASES)
+
+
+def all_phrases():
+    return phrases("en") + phrases("ar")
 
 
 def _voice_key():
     from brain import settings
-    return f"{settings.voice_id()}|{settings.speed()}"
+    voices = getattr(config, "VOICES", {}) or {}
+    return f"{settings.voice_id()}|{voices.get(getattr(config, 'ARABIC_VOICE', 'nour'), '')}|{settings.speed()}"
 
 
 def _path(phrase, key):
@@ -79,7 +89,7 @@ def prepare():
     try:
         key = _voice_key()
         clips = {}
-        for phrase in phrases():
+        for phrase in all_phrases():
             path = _path(phrase, key)
             try:
                 if os.path.exists(path):
@@ -122,7 +132,8 @@ def pick():
     global _last
     if _key != _voice_key():
         start()  # voice or speed changed: remake them, beep meanwhile if none
-    choices = [p for p in _clips if p != _last] or list(_clips)
+    mine = [p for p in phrases() if p in _clips]
+    choices = [p for p in mine if p != _last] or mine
     if not choices:
         return None
     _last = random.choice(choices)
@@ -144,7 +155,7 @@ def play() -> float:
 
 
 def _words(text):
-    return re.sub(r"[^a-z' ]+", " ", (text or "").lower()).split()
+    return re.sub(r"[^a-z' \u0620-\u064a]+", " ", (text or "").lower()).split()
 
 
 def strip_echo(text: str) -> str:

@@ -115,7 +115,7 @@ MAX_FACTS = 100                          # long-term facts kept in memory/facts.
 AUTO_MEMORY = True                       # after each chat, save lasting facts he mentioned without being asked
 FACTS_IN_PROMPT = 25                     # past this many saved facts, only the most relevant ones go to Claude
 SYSTEM_PROMPT = (
-    "You are JARVIS, a British AI assistant for Ziad. "
+    "You are a personal AI assistant for Ziad. "
     "Replies are spoken aloud, so no markdown, no lists, no emojis, and never code: if he wants code or a "
     "file, make it with a tool and just say what you made. Never think out loud or talk about your tools. "
     "When he tells you something worth knowing later, or asks you to remember "
@@ -137,7 +137,15 @@ VOICE = "jarvis"                         # a name from VOICES below
 # Fish Audio voices by name: copy a voice's ID from its page on fish.audio to add one.
 VOICES = {
     "jarvis": "e13fa398a7f445a685316a3de6089ce7",
+    "nour": "f634d7248e37421baa1494d46baa6f5d",   # Arabic
 }
+# Two names: Hikari speaks English, Nour speaks Arabic (brain/language.py).
+NAME_EN = "Hikari"
+NAME_AR = "Nour"
+LANGUAGE = "en"                          # language at first start: "en" or "ar"
+AUTO_LANGUAGE = True                     # switch to whichever language you speak
+ARABIC_VOICE = "nour"                    # Fish voice (from VOICES) for Arabic words
+ARABIC_OFFLINE_VOICE = "ar_JO-kareem-medium"   # Piper voice for Arabic when Fish is unavailable
 
 # --- Skills ---
 # Arduino over USB (flash hardware/arduino/jarvis_bridge first). Port is found
@@ -242,6 +250,13 @@ DICTATION_KEY = "f9"
 # "wake"  = say "Hey Jarvis"
 MODE = "wake"
 WAKE_WORD_MODEL = "hey_jarvis"
+# Your own trained wake words ("Hey Nour", "Hey Hikari"): put the .onnx files in
+# ./wakewords (see wakewords/README.md). Used when the file exists; a name with
+# "nour" in it switches him to Arabic, "hikari" to English.
+CUSTOM_WAKE_WORDS = [
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "wakewords", "hey_nour.onnx"),
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "wakewords", "hey_hikari.onnx"),
+]
 WAKE_THRESHOLD = 0.5
 # Also wake on just "Jarvis": a short word said on its own (a pause before and
 # after) is transcribed on the PC and wakes him only if it's his name.
@@ -298,8 +313,9 @@ DUCK_VOLUME = 0.2                        # their volume while ducked (0-1 of wha
 # --- Speech-to-text ---
 # Bigger models hear more accurately but take longer. "small.en" (~250 MB, one-time
 # download) mishears far less than "base.en" on a PC; Pi 4/5: "tiny.en" or "base.en".
-WHISPER_MODEL = "tiny.en" if ON_PI else "small.en"
-WHISPER_FALLBACK_MODEL = "base.en"       # used if the main one can't load (e.g. no internet for the download)
+# Multilingual models (no ".en") so he understands Arabic too; "small.en" if you only speak English.
+WHISPER_MODEL = "tiny" if ON_PI else "small"
+WHISPER_FALLBACK_MODEL = "base"       # used if the main one can't load (e.g. no internet for the download)
 WHISPER_BEAM_SIZE = 1                    # readings tried (1 = fastest; 3 is a little more accurate but ~40% slower)
 WHISPER_THREADS = min(8, os.cpu_count() or 4)   # CPU cores Whisper may use
 # Words he uses that Whisper doesn't expect. They're given to Whisper as a hint,

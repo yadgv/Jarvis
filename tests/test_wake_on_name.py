@@ -78,3 +78,18 @@ def test_name_wakes_him(ww, monkeypatch):
     monkeypatch.setattr(config, "ROOM_CONTEXT", False)
     assert ww.wait_for_wake_word(stream) is None
     assert heard
+
+
+@pytest.mark.parametrize("text,lang", [
+    ("Nour.", "ar"), ("Hey Noor?", "ar"), ("يا نور", "ar"), ("نور", "ar"),
+    ("Hikari!", "en"), ("Hey Hikari.", "en"), ("Jarvis", "en"), ("Nour, what time is it?", None),
+])
+def test_names_pick_language(ww, text, lang):
+    assert ww.name_language(text) == lang
+    assert ww.is_name(text) is (lang is not None)
+
+
+def test_wake_model_language(ww):
+    assert ww.model_language("hey_nour") == "ar"
+    assert ww.model_language("hey_hikari") == "en"
+    assert ww.model_language("hey_jarvis") is None

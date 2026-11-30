@@ -52,7 +52,8 @@ def _system_prompt(about: str = "") -> str:
     now = datetime.now().astimezone()
     hour = now.strftime("%I").lstrip("0") or "12"
     stamp = now.strftime(f"%A %d %B %Y, {hour}:%M %p")
-    prompt = f"{config.SYSTEM_PROMPT} {settings.prompt_lines()}{_HISTORY_NOTE}\nCurrent local date and time: {stamp} ({now.tzname()})."
+    from brain import language
+    prompt = f"{config.SYSTEM_PROMPT} {language.prompt_line()} {settings.prompt_lines()}{_HISTORY_NOTE}\nCurrent local date and time: {stamp} ({now.tzname()})."
     facts = memory.load_facts()
     # Many facts: only the ones that matter for what he just said (and the last reply).
     recent = _history[-1]["content"] if _history else ""

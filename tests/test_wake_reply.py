@@ -11,6 +11,9 @@ def _ready(monkeypatch, tmp_path, fish):
     monkeypatch.setattr(wake_reply, "_fish", fish)
     monkeypatch.setattr(wake_reply, "_game_on", lambda: False)
     monkeypatch.setattr(config, "WAKE_REPLIES", ("Sir?", "Yes, sir?"), raising=False)
+    monkeypatch.setattr(config, "WAKE_REPLIES_AR", ("نعم؟",), raising=False)
+    from brain import language
+    monkeypatch.setattr(language, "_current", "en")
     wake_reply._clips.clear()
     wake_reply.prepare()
 
@@ -18,7 +21,7 @@ def _ready(monkeypatch, tmp_path, fish):
 def test_replies_are_cached_and_said_instead_of_beep(monkeypatch, tmp_path):
     calls = []
     _ready(monkeypatch, tmp_path, lambda p: calls.append(p) or (np.ones(4410, np.int16), 44100))
-    assert sorted(calls) == ["Sir?", "Yes, sir?"]
+    assert sorted(calls) == ["Sir?", "Yes, sir?", "نعم؟"]
     played = []
     monkeypatch.setattr(wake_reply.sd, "play", lambda a, r: played.append(a.size))
     assert recorder.chime(None) > 0.1 and played == [4410]
@@ -26,7 +29,7 @@ def test_replies_are_cached_and_said_instead_of_beep(monkeypatch, tmp_path):
     calls.clear()
     wake_reply._clips.clear()
     wake_reply.prepare()
-    assert calls == [] and len(wake_reply._clips) == 2
+    assert calls == [] and len(wake_reply._clips) == 3
     # Doesn't repeat the same one twice in a row
     a, b = wake_reply._last, (wake_reply.pick() and wake_reply._last)
     assert a != b
@@ -36,3 +39,11 @@ def test_game_mode_beeps_instead(monkeypatch, tmp_path):
     _ready(monkeypatch, tmp_path, lambda p: (np.ones(10, np.int16), 44100))
     monkeypatch.setattr(wake_reply, "_game_on", lambda: True)
     assert wake_reply.play() == 0.0
+
+
+def test_nour_answers_in_arabic(monkeypatch, tmp_path):
+    _ready(monkeypatch, tmp_path, lambda p: (np.ones(10, np.int16), 44100))
+    from brain import language
+    monkeypatch.setattr(language, "_current", "ar")
+    wake_reply.pick()
+    assert wake_reply._last == "نعم؟"

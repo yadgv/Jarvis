@@ -647,3 +647,13 @@ brain/memory.py  saving history and facts in memory/
 hardware/      Arduino sketch Jarvis talks to over USB
 skills/        tools Jarvis can use (timers, weather, web search, memory)
 ```
+
+## Arabic mode: Nour and Hikari
+
+He has two names: **Hikari** speaks English and **Nour** speaks Arabic. Speak
+Arabic and he answers as Nour, in Arabic, in the Nour Fish voice; speak English
+and Hikari is back (`AUTO_LANGUAGE`). Or say "speak Arabic" / "تكلم إنجليزي".
+Call him by name ("Nour", "يا نور", "Hikari"), or train "Hey Nour" / "Hey Hikari"
+wake words (see `wakewords/README.md`). Mixed sentences ("hello in Arabic is
+مرحبا") are read with each part in its own voice. Offline Arabic uses the Piper
+voice `ar_JO-kareem-medium` (downloads the first time).

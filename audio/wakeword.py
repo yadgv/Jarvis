@@ -44,7 +44,8 @@ def _options():
     - Speex noise suppression (Linux/Pi, needs speexdsp-ns).
     - custom_verifier_models: a small model trained on *your* voice
       (python train_my_voice.py), so other people saying "Hey Jarvis" don't."""
-    opts = {"wakeword_models": [config.WAKE_WORD_MODEL], "inference_framework": "onnx"}
+    models = [config.WAKE_WORD_MODEL] + custom_models()
+    opts = {"wakeword_models": models, "inference_framework": "onnx"}
     if config.WAKE_VAD_THRESHOLD:
         opts["vad_threshold"] = config.WAKE_VAD_THRESHOLD
     if config.WAKE_NOISE_SUPPRESSION:
@@ -54,6 +55,27 @@ def _options():
         except ImportError:
             print("[wake] noise suppression needs: pip install speexdsp-ns (Linux only)")
     return opts
+
+
+def custom_models():
+    """Trained "Hey Nour" / "Hey Hikari" models that are actually on disk."""
+    return [p for p in (getattr(config, "CUSTOM_WAKE_WORDS", None) or []) if p and os.path.exists(p)]
+
+
+def model_language(model_name: str):
+    """'ar' for a Nour wake word, 'en' for Hikari, None for the others (Hey Jarvis)."""
+    low = (model_name or "").lower()
+    if "nour" in low or "noor" in low:
+        return "ar"
+    if "hikari" in low:
+        return "en"
+    return None
+
+
+def _switch_for(lang):
+    if lang and getattr(config, "AUTO_LANGUAGE", True):
+        from brain import language
+        language.set_language(lang)
 
 
 def _load():
@@ -90,13 +112,28 @@ def take_room_audio():
     return np.concatenate(chunks).astype(np.float32) / 32768.0
 
 
-NAME = re.compile(r"^(?:(?:hey|hi|ok|okay|yo|oi)[ ,]+)?(?:jarvis|jervis|jarvas|javis|jarvi|jarves)$")
+EN_NAMES = r"(?:jarvis|jervis|jarvas|javis|jarvi|jarves|hikari|hikary|hikkari|hekari|hikaru|hi kari|hey kari)"
+AR_NAMES = r"(?:nour|noor|nur|noura|نور|نوور)"
+ARABIC_NAMES_EN = r"(?:هيكاري|هيكارى|هكاري|هيكارو)"
+NAME = re.compile(r"^(?:(?:hey|hi|ok|okay|yo|oi|ya|يا|هاي)[ ,]+)?(" + EN_NAMES + "|" + AR_NAMES + "|"
+                  + ARABIC_NAMES_EN + r")$")
+
+
+def _clean(text):
+    return re.sub(r"[^a-z\u0620-\u064a ,]", "", (text or "").lower()).strip(" ,")
 
 
 def is_name(text: str) -> bool:
-    """True if the transcript is just his name ("Jarvis", "Jarvis?", "Hey Jarvis.")."""
-    words = re.sub(r"[^a-z ,]", "", (text or "").lower()).strip(" ,")
-    return bool(NAME.match(words))
+    """True if the transcript is just his name ("Hikari", "Nour?", "يا نور", "Hey Jarvis.")."""
+    return bool(NAME.match(_clean(text)))
+
+
+def name_language(text: str):
+    """'ar' if he was called Nour, 'en' if Hikari (or Jarvis), None if it wasn't his name."""
+    m = NAME.match(_clean(text))
+    if not m:
+        return None
+    return "ar" if re.fullmatch(AR_NAMES, m.group(1)) else "en"
 
 
 class NameSpotter:
@@ -152,6 +189,8 @@ def _heard_name(audio, quiet: bool = False) -> bool:
     from audio.stt import transcribe
     text = transcribe(audio.astype(np.float32) / 32768.0, hints=False)
     named = is_name(text)
+    if named:
+        _switch_for(name_language(text))
     if config.WAKE_DEBUG or (text and (named or not quiet)):
         print(f"[wake] short word heard: {text!r}")
     return named
@@ -179,12 +218,14 @@ def wait_for_wake_word(stream, poll=None):
                 _model.reset()
                 return
         scores = _model.predict(data[:, 0])
-        score = max(scores.values())
+        best = max(scores, key=scores.get)
+        score = scores[best]
         if config.WAKE_DEBUG and score > 0.1:
-            print(f"[wake] score {score:.2f}")
+            print(f"[wake] score {score:.2f} ({best})")
         if score > config.WAKE_THRESHOLD:
             hits += 1
             if hits >= config.WAKE_CONSECUTIVE_FRAMES:
+                _switch_for(model_language(best))
                 _model.reset()
                 return
         else:

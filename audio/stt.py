@@ -73,7 +73,11 @@ def hint() -> str:
         if len(text) + len(w) > 600:
             break
         text += (", " if text else "") + w
-    return f"Talking to Jarvis about {text}."
+    return f"Talking to {_name()} about {text}."
+
+
+def _name():
+    return getattr(config, "NAME_EN", "Hikari")
 
 
 _model = None
@@ -104,6 +108,28 @@ def _model_retry():
     _model = _load()
 
 
+LANGUAGES = ("en", "ar")
+last_language = "en"   # what the last thing heard was spoken in
+
+
+def _english_only() -> bool:
+    name = str(getattr(_model, "model_name", "") or config.WHISPER_MODEL)
+    return name.endswith(".en")
+
+
+def _pick_language(info):
+    """Whisper's guess, kept to English or Arabic: noise or an accent sometimes
+    reads as Urdu, Persian or Welsh, which would come out in the wrong script."""
+    guess = getattr(info, "language", None)
+    if guess in LANGUAGES:
+        return guess
+    probs = dict(getattr(info, "all_language_probs", None) or [])
+    if probs:
+        return max(LANGUAGES, key=lambda l: probs.get(l, 0.0))
+    from brain import language
+    return language.current()
+
+
 def transcribe(audio, hints: bool = True) -> str:
     """hints=False for the "was that his name?" check, where hinting "Jarvis"
     would make other short words sound like it."""
@@ -114,16 +140,31 @@ def transcribe(audio, hints: bool = True) -> str:
         _ready.wait(120)
     if _model is None:
         _model_retry()
-    opts = dict(language="en", beam_size=max(1, int(getattr(config, "WHISPER_BEAM_SIZE", 1))),
+    global last_language
+    opts = dict(language=None, beam_size=max(1, int(getattr(config, "WHISPER_BEAM_SIZE", 1))),
                 vad_filter=True, without_timestamps=True, condition_on_previous_text=False,
                 # keep a little sound either side of each stretch of speech, so a
                 # quiet last word isn't trimmed off ("...the whiteboard" -> "...the")
                 vad_parameters={"speech_pad_ms": 400})
     prompt = hint() if hints else ""
-    if prompt:
+    if _english_only() or not getattr(config, "AUTO_LANGUAGE", True):
+        from brain import language
+        opts["language"] = "en" if _english_only() else language.current()
+    if prompt and opts["language"] != "ar":
         opts["initial_prompt"] = prompt
     try:
-        segments, _ = _model.transcribe(audio, **opts)
+        segments, info = _model.transcribe(audio, **opts)
+        lang = opts["language"] or _pick_language(info)
+        if opts["language"] is None and (lang != getattr(info, "language", lang)
+                                         or (lang == "ar" and "initial_prompt" in opts)):
+            # Heard as another language (read it again as English or Arabic), or
+            # Arabic with the English word hint (drop it). Segments are only
+            # decoded when read, so this costs just the quick language check.
+            opts["language"] = lang
+            if lang == "ar":
+                opts.pop("initial_prompt", None)
+            segments, info = _model.transcribe(audio, **opts)
+        last_language = lang
         text = " ".join(s.text.strip() for s in segments).strip()
     except TypeError:   # an older faster-whisper without some option: the plain way
         segments, _ = _model.transcribe(audio, language="en", beam_size=1, vad_filter=True)
@@ -133,4 +174,5 @@ def transcribe(audio, hints: bool = True) -> str:
 
 def _echoes_hint(text: str, prompt: str) -> bool:
     """Whisper sometimes "hears" the hint itself in noise: that's not him."""
-    return "talking to jarvis about" in text.lower()
+    low = text.lower()
+    return "talking to jarvis about" in low or f"talking to {_name().lower()} about" in low

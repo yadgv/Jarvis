@@ -100,4 +100,5 @@ def test_falls_back_to_smaller_model(monkeypatch):
         return "model"
     monkeypatch.setattr(stt, "_load_one", load)
     monkeypatch.setattr(config, "WHISPER_MODEL", "small.en")
+    monkeypatch.setattr(config, "WHISPER_FALLBACK_MODEL", "base.en")
     assert stt._load() == "model" and tried == ["small.en", "base.en"]
