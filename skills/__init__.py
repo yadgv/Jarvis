@@ -55,6 +55,7 @@ from skills import browser_bridge  # noqa: E402,F401
 from skills import phone  # noqa: E402
 from skills import pointer  # noqa: E402
 from skills import govee  # noqa: E402
+from skills import lecture_notes  # noqa: E402
 
 MODULES = [
     briefing,
@@ -100,6 +101,7 @@ MODULES = [
     phone,
     pointer,
     govee,
+    lecture_notes,
 ]
 # Counts conversation turns, so a tool can tell "he said yes" (a later turn)
 # from the model confirming its own draft in the same turn.
@@ -218,6 +220,9 @@ _BRIEF = re.compile(r"\b(brief|article|what i have up|i have (?:up|open)|summari
                     r"the brief|section \d|sections?|reader|lab manual)\b", re.I)
 BRIEF_TOOLS = ("brief_document", "edit_brief", "read_brief", "save_brief_as_word", "view_document")
 _RECAP = re.compile(r"\b(what did (?:i|we) do|recap|my day|today so far|what have i (?:done|been doing))\b", re.I)
+_NOTES = re.compile(r"\b(?:(?:take|taking|took|stop|start)\s+(?:the\s+|some\s+)?notes|notes\s+(?:on|for|of)\s+"
+                    r"(?:this|the|my)\b|(?:end|over)\s+of\s+(?:the\s+)?(?:class|lecture|call|meeting)|"
+                    r"summari[sz]e\s+(?:my\s+)?(?:last\s+)?notes|transcri(?:be|pt))", re.I)
 _TASKS = re.compile(r"\b(working on|doing|busy|done yet|finished|progress|status|cancel|stop|abort|tasks?|jobs?)\b", re.I)
 
 
@@ -534,6 +539,8 @@ def pick_tools(text, limit=12, exclude=()):
         keep.add("daily_recap")
     if _TASKS.search(text or "") and background.active():
         keep |= {"list_tasks", "cancel_task"}
+    if _NOTES.search(text or ""):
+        keep |= {"start_notes", "stop_notes", "summarize_notes", "notes_status"}
     if re.search(r"\b(?:lights?|bulb|govee|lamp)\b", text or "", re.I):
         keep.add("light")
     keep -= set(exclude)
