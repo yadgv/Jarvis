@@ -17,9 +17,11 @@ and these environment variables (all optional):
   HUB_PC                 the PC's address, if finding it on the network doesn't work
   HUB_WAKE_THRESHOLD     0.5 (lower = wakes more easily)
 """
+import hashlib
 import io
 import json
 import os
+import random
 import re
 import socket
 import subprocess
@@ -45,6 +47,7 @@ PC_PORT = 47330
 HOME = (43.91, -78.74, "Courtice")  # weather for the free brains
 GROQ_STT = "https://api.groq.com/openai/v1/audio/transcriptions"
 FISH_URL = "https://api.fish.audio/v1/tts"
+WAKE_REPLIES = ("Sir?", "Yes, sir?", "At your service, sir.", "Yes?", "I'm listening, sir.", "How can I help, sir?")
 # Free brains, tried in order (OpenAI-style). Claude is never used here: it's paid.
 FREE = [
     ("GROQ_API_KEY", "https://api.groq.com/openai/v1/chat/completions", ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]),
@@ -519,6 +522,7 @@ class Voice:
         self.device = device
         self.key, self.voice, self.model = fish_settings()
         self.fish_failed_at = 0
+        self.replies, self.last_reply = {}, None
 
     def say(self, text):
         log("Jarvis:", text)
@@ -545,6 +549,49 @@ class Voice:
     def _play(self, pcm, rate):
         subprocess.run(["aplay", "-q", "-D", self.device, "-f", "S16_LE", "-r", str(rate), "-c", "1", "-t", "raw"],
                        input=pcm, timeout=300)
+
+    def _fish_pcm(self, text):
+        r = requests.post(FISH_URL, timeout=(4, 30), headers={"Authorization": "Bearer " + self.key, "model": self.model},
+                          json={"text": text, "reference_id": self.voice, "format": "pcm",
+                                "sample_rate": 44100, "latency": "balanced"})
+        return r.content if r.ok and r.content else None
+
+    def prepare_replies(self):
+        """Make "Yes, sir?" and friends once in the Jarvis voice and keep them on disk."""
+        folder = os.path.join(HUB_DIR, "wake_replies")
+        os.makedirs(folder, exist_ok=True)
+        for text in WAKE_REPLIES:
+            path = os.path.join(folder, hashlib.sha1("{}|{}".format(self.voice, text).encode()).hexdigest()[:16] + ".pcm")
+            if not os.path.exists(path) and self.key:
+                try:
+                    pcm = self._fish_pcm(text)
+                    if pcm:
+                        with open(path + ".tmp", "wb") as f:
+                            f.write(pcm)
+                        os.replace(path + ".tmp", path)
+                except requests.RequestException as e:
+                    log("wake reply not made ({})".format(e))
+            if os.path.exists(path):
+                with open(path, "rb") as f:
+                    self.replies[text] = f.read()
+        log("{} wake replies ready".format(len(self.replies)))
+
+    def reply(self):
+        """Answer the wake word with a short "Sir?" (cached Jarvis voice, else espeak-ng, else a beep)."""
+        text = random.choice([t for t in WAKE_REPLIES if t != self.last_reply] or list(WAKE_REPLIES))
+        self.last_reply = text
+        try:
+            if text in self.replies:
+                self._play(self.replies[text], 44100)
+                return
+            out = subprocess.run(["espeak-ng", "-v", "en-gb", "-s", "165", "--stdout", text],
+                                 stdout=subprocess.PIPE, timeout=10).stdout
+            if out:
+                subprocess.run(["aplay", "-q", "-D", self.device], input=out, timeout=10)
+                return
+        except (OSError, subprocess.SubprocessError):
+            pass
+        self.chime()
 
     def chime(self):
         t = np.arange(int(RATE * 0.12)) / RATE
@@ -588,7 +635,7 @@ class Hub:
 
     def converse(self):
         """After the wake word: listen, answer, and keep listening a few seconds for a follow-up."""
-        self.voice.chime()
+        self.voice.reply()
         wait = 5.0
         while True:
             samples = record(self.mic, self.noise, start_wait=wait)
@@ -622,6 +669,7 @@ class Hub:
         model = Model(wakeword_models=["hey_jarvis"], inference_framework="onnx")
         threshold = float(os.getenv("HUB_WAKE_THRESHOLD", "0.5"))
         threading.Thread(target=self.pc.up, daemon=True).start()  # find and pair with the PC early
+        threading.Thread(target=self.voice.prepare_replies, daemon=True).start()
         log("listening for 'Hey Jarvis'")
         self.voice.say("Room hub online, sir.")
         while True:

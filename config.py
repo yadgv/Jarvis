@@ -251,6 +251,8 @@ NAME_MAX_SECONDS = 1.2                   # longer than this is talking, not call
 NAME_PAUSE_SECONDS = 0.3                 # quiet needed before and after the word
 WAKE_CONSECUTIVE_FRAMES = 2              # frames in a row above threshold (raise if it misfires)
 WAKE_CHIME = True                        # beep when Jarvis starts listening
+WAKE_REPLY = True                        # ...or answer "Yes, sir?" instead (beeps in game mode)
+WAKE_REPLIES = None                      # your own list, e.g. ("Sir?", "Yes, sir?"); None = the built-in ones
 WAKE_DEBUG = False                       # print wake-word scores to help tuning
 BARGE_IN = True                          # say "Hey Jarvis" while he's talking to cut him off
 BARGE_IN_ON_NAME = True                  # just "Jarvis" (said on its own) cuts him off too

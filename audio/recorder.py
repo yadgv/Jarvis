@@ -148,12 +148,19 @@ def record_until_silence(stream, start_timeout: float = None, ignore_seconds: fl
 
 
 def chime(stream) -> float:
-    """Short two-tone beep so you know Jarvis is listening. Returns its length.
+    """A short spoken reply ("Yes, sir?") or two-tone beep so you know Jarvis is listening. Returns its length.
     The mic keeps running (like GLaDOS and Home Assistant's pre-roll buffer),
     so "Hey Jarvis, what's the weather" said in one go isn't cut; the
     recorder just doesn't count the beep as speech."""
     if not config.WAKE_CHIME:
         return 0.0
+    try:
+        from audio import wake_reply
+        said = wake_reply.play()  # "Yes, sir?" instead of the beep
+        if said:
+            return said
+    except Exception as e:
+        print(f"[wake reply] {e}")
     rate = 22050
     t1 = np.linspace(0, 0.07, int(rate * 0.07), endpoint=False)
     t2 = np.linspace(0, 0.09, int(rate * 0.09), endpoint=False)
