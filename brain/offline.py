@@ -221,7 +221,7 @@ def _command(t: str, macros: bool = True):
     m = re.fullmatch(r"(?:open|launch|start|run)(?: up)? (?:the |my )?([a-z0-9][a-z0-9 .+'-]{0,40}?)(?: app| application| program)?"
                      r"(?: for me| now| real quick)?", t)
     if m and not re.search(r"\.(?:com|org|net|ca)\b|\bwebsite\b|\bsite\b|\bfolder\b|\bsettings\b|"
-                           r"\btimer\b|\bfile\b", m.group(1)):
+                           r"\btimer\b|\bfile\b|\band\b|\bthen\b|\bplay\b", m.group(1)):   # "open youtube and play X": a request
         return "open_app", {"name": m.group(1).strip()}
     return None
 

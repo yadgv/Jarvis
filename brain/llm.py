@@ -705,6 +705,21 @@ class _HandOff(Exception):
     """The local model passed the question on to Claude."""
 
 
+def _drop_handoff(chunks):
+    """The local model sometimes answers and then adds "[Claude]" at the end: never say that out loud.
+    Holds back a few characters so a marker split across chunks is still caught."""
+    keep = len(local_llm.HANDOFF)
+    buf = ""
+    for chunk in chunks:
+        buf = re.sub(r"\s*\[claude\]", "", buf + chunk, flags=re.I)
+        if len(buf) > keep:
+            yield buf[:-keep]
+            buf = buf[-keep:]
+    buf = re.sub(r"\s*\[claude\]?\s*$", "", buf, flags=re.I) if buf.lower().rstrip().endswith("[claude]") else buf
+    if buf:
+        yield buf
+
+
 def _local_turn(user_text, said):
     """An easy question answered by the local Ollama model (brain/local_llm.py).
     Raises _HandOff before saying anything if it should go to Claude instead."""
@@ -730,7 +745,7 @@ def _local_turn(user_text, said):
             if local_llm.handed_off(head):
                 raise _HandOff()
             yield head
-    yield from _sentences(pieces(), said)
+    yield from _sentences(_drop_handoff(pieces()), said)
     print(f"[brain] local model {config.LOCAL_MODEL} answered in {time.perf_counter() - t0:.1f}s")
 
 

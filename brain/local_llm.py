@@ -42,7 +42,11 @@ _NEEDS_TOOL = re.compile(
     r"google|find|buzz|claude|code|job|watch|check|turn|set|start|stop|cancel|my|mine|"
     r"3d|print|printer|openscad|stl|whiteboard|board|mind\s?map|timeline|free.body|circuit|step\s+by\s+step|equation|solve|diagram|drawing|draw|show|clear|erase|wipe|hide|step|next|back|wire|wiring|"
     r"files?|folders?|downloads|desktop|documents|organi[sz]e|sort|tidy|rename|delete|undo|make|create|save|"
-    r"spreadsheet|summari[sz]e|read|slides?|powerpoint|presentation|excel|pdf|graph|chart|plot|document)\b",
+    r"spreadsheet|summari[sz]e|read|slides?|powerpoint|presentation|excel|pdf|graph|chart|plot|document|"
+    # Live test bench, Nov 30: the local model answered these itself ("old chap, which article?").
+    r"this|that|these|those|it|here|up|brief|breathe|article|essay|page|tab|slideshow|deck|theme|style|pretty|"
+    r"prettier|repetitive|boring|quiz|test\s+me|canvas|due|homework|assignment|class|course|lecture|mouse|"
+    r"pointer|cursor|arrow|model|split|youtube|brave|browser)\b",
     re.IGNORECASE)
 
 SYSTEM = (
