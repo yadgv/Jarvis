@@ -546,6 +546,18 @@ startup log shows a `[phone]` line saying whether the bot and calls are set up.
 phone" (the deck open in PowerPoint, or the last one Jarvis made), "put the brief on my phone", or "send my
 shopping list to my phone: milk, eggs". They arrive in your Jarvis Telegram chat; files up to 50 MB.
 
+## Govee light
+
+Say "lights on/off", "close/open the light", "dim the light to 30" or "make the light blue":
+no AI call needed, on the PC and the room hub. Setup: Govee Home app > the bulb > gear > turn on
+**LAN Control**. Check it with `python govee.py`. If it isn't found, let the replies through
+Windows Firewall (PowerShell as administrator, once; this also lets the room hub find the PC):
+
+    New-NetFirewallRule -DisplayName "Jarvis" -Direction Inbound -Protocol UDP -LocalPort 4002,47331 -Action Allow
+    New-NetFirewallRule -DisplayName "Jarvis hub" -Direction Inbound -Protocol TCP -LocalPort 47330 -Action Allow
+
+No LAN Control option? Put a free cloud key in `.env` as `GOVEE_API_KEY` (app > Profile > gear > Apply for API Key).
+
 ## Room hub (Jetson Nano)
 An always-on speaker in your room (Jetson Nano 2GB + EMEET speakerphone over USB). Say "Hey Jarvis":
 when the PC is on, the PC Jarvis answers (all its tools); when it's off, the free cloud brains

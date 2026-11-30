@@ -77,3 +77,8 @@ def test_hub_fixed_command_switches_light(monkeypatch):
     spec.loader.exec_module(nano)
     monkeypatch.setattr(nano.govee, "lan_send", lambda cmd, data: True)
     assert nano.fixed_command("hey jarvis lights off") == "Light off, sir."
+
+
+def test_light_tool_offered_to_small_models():
+    import skills
+    assert "light" in skills.pick_tools("can you turn my govee lights purple and slowly fade")

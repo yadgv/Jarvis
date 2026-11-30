@@ -534,6 +534,8 @@ def pick_tools(text, limit=12, exclude=()):
         keep.add("daily_recap")
     if _TASKS.search(text or "") and background.active():
         keep |= {"list_tasks", "cancel_task"}
+    if re.search(r"\b(?:lights?|bulb|govee|lamp)\b", text or "", re.I):
+        keep.add("light")
     keep -= set(exclude)
     return keep | {n for n in CORE_TOOLS if n in _BY_NAME and n not in exclude}
 

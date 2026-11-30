@@ -48,7 +48,20 @@ def _udp():
     return s
 
 
-def scan(wait=1.5):
+def local_ip():
+    """This computer's address on the home network (so the scan goes out the Wi-Fi/Ethernet
+    adapter, not a VPN or virtual one, which is what Windows often picks)."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect(("10.255.255.255", 1))
+        return s.getsockname()[0]
+    except OSError:
+        return None
+    finally:
+        s.close()
+
+
+def scan(wait=2.0):
     """The IP of the first Govee light answering on the LAN, or None."""
     listen = _udp()
     try:
@@ -60,6 +73,12 @@ def scan(wait=1.5):
     listen.settimeout(wait)
     send = _udp()
     send.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 2)
+    me = local_ip()
+    if me:
+        try:
+            send.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF, socket.inet_aton(me))
+        except OSError:
+            pass
     try:
         msg = {"msg": {"cmd": "scan", "data": {"account_topic": "reserve"}}}
         send.sendto(json.dumps(msg).encode(), SCAN_GROUP)
@@ -214,3 +233,16 @@ def handle(text, key=None):
     """The spoken reply if the text is a light command, else None."""
     found = parse(text)
     return control(found[0], found[1], key) if found else None
+
+
+if __name__ == "__main__":
+    # python govee.py  -> checks the light can be found, and says why not
+    ip = os.getenv("GOVEE_IP") or scan(3.0)
+    if ip:
+        print("Found the Govee light at", ip, "- turning it on.")
+        print(control("on"))
+    else:
+        print("No Govee light answered on the network (this PC is {}).".format(local_ip()))
+        print("1. Govee Home app > the bulb > gear > LAN Control: on (bulb on the same Wi-Fi).")
+        print("2. Windows Firewall may block the reply: see the README's Govee section.")
+        print("3. Or set GOVEE_IP (router's device list) or GOVEE_API_KEY in .env.")
