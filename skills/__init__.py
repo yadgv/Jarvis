@@ -55,6 +55,7 @@ from skills import browser_bridge  # noqa: E402,F401
 from skills import phone  # noqa: E402
 from skills import pointer  # noqa: E402
 from skills import govee  # noqa: E402
+from skills import modes  # noqa: E402
 
 MODULES = [
     briefing,
@@ -100,6 +101,7 @@ MODULES = [
     phone,
     pointer,
     govee,
+    modes,
 ]
 # Counts conversation turns, so a tool can tell "he said yes" (a later turn)
 # from the model confirming its own draft in the same turn.
@@ -113,6 +115,7 @@ def new_turn():
 
 SKILLS = [skill for module in MODULES for skill in module.SKILLS]
 _BY_NAME = {s["name"]: s for s in SKILLS}
+_MODULE_OF = {s["name"]: m.__name__.rsplit(".", 1)[-1] for m in MODULES for s in m.SKILLS}
 
 
 def register(new_skills):
@@ -644,6 +647,9 @@ def run(name: str, args: dict) -> str:
     skill = _BY_NAME.get(name)
     if skill is None:
         return f"Unknown tool {name}."
+    if modes.blocks_tool(_MODULE_OF.get(name, "")):
+        return ("Game mode is on, so no windows: answer out loud instead. "
+                "If he really wants it on screen, he can say 'game mode off'.")
     if name in NEEDS_INTERNET:
         from brain import network
         if not network.online():

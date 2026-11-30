@@ -721,9 +721,43 @@ class JarvisWidget:
         self.last_activity = time.time()
 
     # ----- updates -----
+    def _game_hide(self) -> bool:
+        """Game mode (skills/modes.py): every Jarvis window stays hidden so the
+        game keeps the focus. Returns True while hidden."""
+        modes = sys.modules.get("skills.modes")
+        quiet = bool(modes and modes.quiet_ui())
+        wins = [w for w in (self.root, self.orbwin, getattr(self, "hit", None)) if w is not None]
+        if quiet and not getattr(self, "_gaming", False):
+            self._gaming = True
+            for w in wins:
+                try:
+                    w.withdraw()
+                except tk.TclError:
+                    pass
+        elif not quiet and getattr(self, "_gaming", False):
+            self._gaming = False
+            for w in wins[1:]:
+                try:
+                    w.deiconify()
+                except tk.TclError:
+                    pass
+            self.last_activity = 0
+            self._place(lift=False)
+        return quiet
+
     def tick(self):
         now = time.perf_counter()
         dt, self.last_tick = min(0.1, now - self.last_tick), now
+        if self._game_hide():
+            try:
+                while True:     # keep the queue short; nothing is shown while gaming
+                    kind, text = self.events.get_nowait()
+                    if kind == "status":
+                        self.status = text
+            except queue.Empty:
+                pass
+            self.root.after(250, self.tick)
+            return
         try:
             while True:
                 kind, text = self.events.get_nowait()

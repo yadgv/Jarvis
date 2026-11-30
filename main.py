@@ -40,7 +40,7 @@ from audio.stt import transcribe
 from audio.tts import speak
 from audio import ducking, smart_turn
 from brain.llm import clip_last_reply, reset, think_stream
-from skills import briefing, jobs, mcp_tools, reminders, system, timers
+from skills import briefing, jobs, mcp_tools, modes, reminders, system, timers
 import skills  # noqa: E402
 import telegram_bot  # noqa: E402
 import room_hub  # noqa: E402
@@ -398,7 +398,8 @@ def main():
     startup.mark("modules loaded")
     from brain import settings as saved_settings
     saved_settings.apply()  # choices from the orb's Settings window (mic, wake sensitivity, ...)
-    timers.announce = say
+    timers.announce = modes.gated(say)  # held back in focus/game mode
+    modes.start()
     reminders.start()  # also reads out any that came due while he was off
     jobs.start()  # standing jobs and watches from memory/jobs.json
     threading.Thread(target=_start_extras, daemon=True, name="startup-extras").start()
