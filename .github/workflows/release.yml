@@ -1,0 +1,25 @@
+name: release
+
+# Every merge to main that passes the tests becomes a release. Hikari on the PC
+# and the room hub on the Nano install releases, never untested commits.
+on:
+  workflow_run:
+    workflows: [tests]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tag and publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          TAG="v$(date -u +%Y.%m.%d)-${{ github.run_number }}"
+          gh release create "$TAG" --repo "${{ github.repository }}" --target "$SHA" --title "$TAG" --generate-notes
