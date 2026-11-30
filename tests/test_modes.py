@@ -9,7 +9,7 @@ def _reset(monkeypatch, tmp_path):
     monkeypatch.setattr(memory, "MEMORY_DIR", tmp_path, raising=False)
     monkeypatch.setattr(memory, "_read", lambda f, d: d)
     monkeypatch.setattr(memory, "_write", lambda f, d: None)
-    modes._game.update(manual=None, auto=False)
+    modes._game.update(on=False, asked=None, asked_at=0.0, open=False)
     modes._focus.update(until=0.0, timer=None, saved=None)
     modes._held.clear()
 
@@ -66,22 +66,37 @@ def test_prayer_reminders_still_speak(monkeypatch, tmp_path):
     modes.set_game_mode({"mode": "on"})
     say("Sir, Maghrib is in 10 minutes, at 4:42 PM.")
     say("Sir, it's time for Maghrib.")
-    modes.set_game_mode({"mode": "auto"})
+    modes.set_game_mode({"mode": "off"})
     assert len(said) == 2
 
 
 def test_maximised_apps_are_not_games():
-    # A maximised window with the taskbar hidden covers the whole screen too.
     for exe, path in (("claude.exe", r"c:\users\z\appdata\local\claude\claude.exe"),
                       ("pythonw3.13.exe", r"c:\program files\windowsapps\python\pythonw3.13.exe"),
-                      ("searchhost.exe", r"c:\windows\systemapps\searchhost.exe")):
-        assert not modes.looks_like_game("x", exe, True, path)
+                      ("notepad.exe", r"c:\windows\notepad.exe")):
+        assert not modes.looks_like_game("x", exe, False, path)
     assert modes.looks_like_game("Hades", "hades.exe", True, r"d:\steam\steamapps\common\hades\hades.exe")
     assert modes.looks_like_game("Minecraft 1.21", "javaw.exe", False)
 
 
-def test_hotkey_snoozes_auto_game_mode(monkeypatch, tmp_path):
+def test_game_seen_asks_first_and_yes_turns_it_on(monkeypatch, tmp_path):
     _reset(monkeypatch, tmp_path)
-    modes._game.update(auto=True, front=42)
-    modes.snooze_auto()
-    assert not modes.game_on() and modes._game["snooze"] == 42
+    said = []
+    monkeypatch.setattr(skills.timers, "announce", modes.gated(said.append))
+    modes._offer(7, "Hades - Steam")
+    assert not modes.game_on() and "Want game mode on?" in said[0]
+    modes._offer(7, "Hades - Steam")          # not asked twice
+    assert len(said) == 1
+    assert "Game mode on" in modes.quick("yeah")
+    assert modes.game_on()
+    assert modes.quick("game mode off") == "Game mode off."
+    assert modes.quick("what's the weather") is None
+
+
+def test_no_means_no(monkeypatch, tmp_path):
+    _reset(monkeypatch, tmp_path)
+    monkeypatch.setattr(skills.timers, "announce", modes.gated(lambda t: None))
+    modes._offer(9, "Valorant")
+    assert modes.quick("no thanks") == "Okay, no game mode."
+    assert not modes.game_on()
+    assert modes.quick("yes") is None

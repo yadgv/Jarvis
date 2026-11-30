@@ -4,8 +4,7 @@ Focus mode ("focus for 45 minutes"): Windows notification banners off,
 distracting sites closed when they come to the front, Jarvis's own
 unprompted remarks held back, and a check-in when the time is up.
 
-Game mode ("game mode on", or on its own when a full-screen app is in
-front): Jarvis never takes the focus from the game. The orb and its panel
+Game mode ("game mode on", or "yes" when Jarvis sees a game and asks): Jarvis never takes the focus from the game. The orb and its panel
 hide, windows like the whiteboard aren't opened, and he only speaks when
 spoken to (timers and alarms still go off, out loud only). Anything else he
 wanted to say waits until the game is over.
@@ -32,7 +31,7 @@ GAME_AUTO_EVERY = 3.0
 
 _lock = threading.Lock()
 _focus = {"until": 0.0, "sites": [], "minutes": 0, "timer": None, "saved": None}
-_game = {"manual": None, "auto": False, "snooze": None, "front": None}   # manual: True/False when he said so, None = automatic
+_game = {"on": False, "asked": None, "asked_at": 0.0, "open": False}   # asked: the window he was asked about
 _held = []          # things he'd have been told unprompted, kept for later
 _started = False
 
@@ -43,8 +42,7 @@ def focus_on() -> bool:
 
 
 def game_on() -> bool:
-    m = _game["manual"]
-    return m if m is not None else _game["auto"]
+    return _game["on"]
 
 
 def quiet_ui() -> bool:
@@ -160,6 +158,9 @@ def _front():
         if mon and u.GetMonitorInfoW(mon, ctypes.byref(mi)):
             m = mi.rcMonitor
             full = r.left <= m.left and r.top <= m.top and r.right >= m.right and r.bottom >= m.bottom
+            # A maximised app has a title bar; a full-screen game doesn't.
+            if u.GetWindowLongW(hwnd, -16) & 0x00C00000 == 0x00C00000:
+                full = False
     return title, exe, full, full_path, hwnd
 
 
@@ -174,21 +175,60 @@ GAME_EXES = ("robloxplayerbeta.exe", "minecraft.exe", "valorant.exe", "valorant-
              "cs2.exe", "csgo.exe", "rocketleague.exe", "overwatch.exe", "gta5.exe")
 
 
+NOT_GAMES = BROWSERS + ("explorer.exe", "vlc.exe", "applemusic.exe", "itunes.exe", "powerpnt.exe",
+                        "code.exe", "claude.exe", "searchhost.exe", "startmenuexperiencehost.exe",
+                        "shellexperiencehost.exe", "lockapp.exe", "textinputhost.exe", "applicationframehost.exe")
+
+
 def looks_like_game(title: str, exe: str, full: bool, path: str = "") -> bool:
-    """A window from a known game, or from a game launcher's install folder."""
+    """A known game, a window from a game launcher's folder, or a full-screen
+    window with no title bar that isn't a browser, a player or Jarvis.
+    Only used to ASK about game mode, never to switch it on."""
     if not exe:
         return False
     exe, path = exe.lower(), (path or "").lower()
     if exe in GAME_EXES or (exe in ("javaw.exe", "java.exe") and "minecraft" in (title or "").lower()):
         return True
-    return full and any(f in path for f in GAME_FOLDERS)
+    if any(f in path for f in GAME_FOLDERS):
+        return True
+    return full and exe not in NOT_GAMES and not exe.startswith("python")
 
 
-def snooze_auto():
-    """He pressed Jarvis's shortcut: he wants Jarvis now, so automatic game
-    mode stays off until a different window comes to the front."""
-    _game["snooze"] = _game["front"]
-    _game["auto"] = False
+ASK_AGAIN = 30 * 60   # seconds before asking about the same game window again
+ANSWER_WITHIN = 120   # seconds a "yes" counts as the answer
+
+
+def _offer(hwnd, title):
+    """A game came to the front: ask once, out loud, if he wants game mode."""
+    if game_on() or _game["asked"] == hwnd and time.time() - _game["asked_at"] < ASK_AGAIN:
+        return
+    _game.update(asked=hwnd, asked_at=time.time(), open=True)
+    name = (title or "").split(" - ")[0].strip()[:40]
+    say = getattr(timers.announce, "inner", timers.announce)
+    say(f"Sir, looks like you're playing{' ' + name if name else ''}. Want game mode on?")
+
+
+_YES = re.compile(r"\W*(?:hey jarvis\W*)?(?:yes|yeah|yep|yup|sure|ok(?:ay)?|please|go ahead|do it|turn it on)\b.*", re.I)
+_NO = re.compile(r"\W*(?:hey jarvis\W*)?(?:no|nah|nope|not now|don'?t)\b.*", re.I)
+_SWITCH = re.compile(r"\W*(?:hey jarvis\W*)?(?:turn |switch |put )?(?:on |off )?(?:the )?game ?mode(?: on| off)?\W*"
+                     r"(?:please)?\W*", re.I)
+
+
+def quick(text: str):
+    """His answer to "Want game mode on?", or "game mode on/off": the reply,
+    with no model. None when it's neither."""
+    t = (text or "").strip()
+    if _SWITCH.fullmatch(t):
+        off = re.search(r"\boff\b", t, re.I)
+        return set_game_mode({"mode": "off" if off else "on"})
+    if _game["open"] and time.time() - _game["asked_at"] < ANSWER_WITHIN and not game_on():
+        if _YES.fullmatch(t) or _NO.fullmatch(t):
+            _game["open"] = False
+        if _YES.fullmatch(t):
+            return set_game_mode({"mode": "on"})
+        if _NO.fullmatch(t):
+            return "Okay, no game mode."
+    return None
 
 
 def distracting(title: str, url: str, sites) -> str:
@@ -220,11 +260,8 @@ def _watch_once():
     if not front:
         return
     title, exe, full, path, hwnd = front
-    _game["front"] = hwnd
-    if _game["snooze"] is not None and hwnd != _game["snooze"]:
-        _game["snooze"] = None
-    _game["auto"] = (getattr(_cfg(), "GAME_MODE_AUTO", True) and _game["snooze"] is None
-                     and looks_like_game(title, exe, full, path))
+    if getattr(_cfg(), "GAME_MODE_ASK", True) and looks_like_game(title, exe, full, path):
+        _offer(hwnd, title)
     if focus_on() and exe in BROWSERS:
         url = ""
         try:
@@ -336,13 +373,9 @@ def focus_status(a=None):
 
 
 def set_game_mode(a):
-    v = str(a.get("mode", "on")).lower()
-    if v == "auto":
-        _game["manual"] = None
-        return "Game mode is automatic again: on whenever a full-screen game is in front."
-    on = v in ("on", "true", "yes", "1")
+    on = str(a.get("mode", "on")).lower() in ("on", "true", "yes", "1")
     was = game_on()
-    _game["manual"] = on
+    _game["on"] = on
     if was and not on:
         _release_held()
     return ("Game mode on: I'll stay hidden and won't take the focus from your game. "
@@ -381,12 +414,12 @@ SKILLS = [
     },
     {
         "name": "game_mode",
-        "description": ("Game mode on/off/auto. On: Jarvis hides his orb, opens no windows and never "
-                        "takes the focus from the game; he only speaks when spoken to. Auto (default): "
-                        "on whenever a full-screen game is in front."),
+        "description": ("Game mode on/off. On: Jarvis hides his orb, opens no windows and never "
+                        "takes the focus from the game; he only speaks when spoken to. When a game comes "
+                        "to the front he asks first; it only turns on when he says so."),
         "parameters": {
             "type": "object",
-            "properties": {"mode": {"type": "string", "enum": ["on", "off", "auto"]}},
+            "properties": {"mode": {"type": "string", "enum": ["on", "off"]}},
             "required": ["mode"],
         },
         "run": set_game_mode,

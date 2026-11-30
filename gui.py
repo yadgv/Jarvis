@@ -756,8 +756,8 @@ class JarvisWidget:
                         self.status = text
                     elif kind == "hotkey":   # he wants Jarvis: show him again
                         modes = sys.modules.get("skills.modes")
-                        if modes and modes._game["manual"] is None:
-                            modes.snooze_auto()
+                        if modes:
+                            modes.set_game_mode({"mode": "off"})
                             self._game_hide()
                             self.on_hotkey(text)
                             break

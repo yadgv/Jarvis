@@ -841,6 +841,13 @@ def _think_stream(user_text: str, followup: bool = False, note: str = "", exclud
     def turn():
         global _claude_off_until
         nonlocal asked, exclude
+        game = skills.modes.quick(request) if light else None   # "yes" to "Want game mode on?"
+        if game:
+            source["kind"] = "no model"
+            tools_used.append(f"game_mode -> {game[:80]}")
+            said.append(game)
+            yield game
+            return
         if light and (yield from _music_offer_turn(request, said, tools_used)):
             source["kind"] = "no model"
             return
