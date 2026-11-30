@@ -5,7 +5,18 @@ on:
     branches: [main]
   pull_request:
 
+env:
+  # Audio, speech and API libraries are stubbed in tests/conftest.py.
+  TEST_DEPS: pytest numpy requests icalendar recurring-ical-events python-docx python-pptx openpyxl fpdf2
+
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ruff (real errors only, not style)
+        run: pipx run ruff check --select E9,F63,F7,F82 --output-format github .
+
   test:
     runs-on: ubuntu-latest
     strategy:
@@ -17,9 +28,36 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install test dependencies
-        # Audio, speech and API libraries are stubbed in tests/conftest.py.
-        run: pip install pytest numpy requests icalendar recurring-ical-events python-docx python-pptx openpyxl fpdf2
+        run: pip install $TEST_DEPS
       - name: Compile everything
         run: python -m compileall -q .
       - name: Run tests
         run: pytest -q
+      - name: Test bench (offline routing)
+        run: python run_tests.py --offline
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install test dependencies
+        shell: bash
+        run: pip install $TEST_DEPS
+      - name: Run tests
+        run: pytest -q
+
+  hub:
+    # The Nano runs Ubuntu 18.04 with Python 3.8.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.8"
+      - name: Compile hub code on Python 3.8
+        run: python -m py_compile hub/*.py
+      - name: Shellcheck hub scripts
+        run: shellcheck -S warning hub/*.sh
