@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Jarvis room hub on a Jetson Nano (JetPack 4 / Ubuntu 18.04) or a Pi.
 # One command on the Nano:
-#   curl -fsSL https://raw.githubusercontent.com/yadgv/Jarvis/main/hub/install_nano.sh | bash
+#   wget -qO- https://raw.githubusercontent.com/yadgv/Jarvis/main/hub/install_nano.sh | bash
 # Run it again any time to update.
 set -euo pipefail
 DIR="$HOME/Jarvis"
@@ -23,8 +23,18 @@ mkdir -p "$HOME/.jarvis-hub"
 "$VENV/bin/pip" install -q --no-deps openwakeword==0.6.0
 "$VENV/bin/python" -c "import openwakeword.utils as u; u.download_models(['hey_jarvis'])"
 # Small local Whisper so it can still hear you with no internet (optional).
-"$VENV/bin/pip" install -q "faster-whisper==1.1.0" "ctranslate2==4.5.0" \
-  || echo "   (local speech-to-text didn't install: it needs the internet to hear you)"
+if ! "$VENV/bin/python" -c "import faster_whisper" 2>/dev/null; then
+  "$VENV/bin/pip" install --prefer-binary "av==12.3.0" "tokenizers==0.20.3" "ctranslate2==4.5.0" \
+    "huggingface_hub<0.32" "faster-whisper==1.1.0" 2>&1 | tail -5 || true
+fi
+"$VENV/bin/python" -c "import faster_whisper; from faster_whisper import WhisperModel; WhisperModel('tiny.en', device='cpu', compute_type='int8')" \
+  && echo "   local speech-to-text OK" || echo "   (local speech-to-text didn't install: paste the lines above to Claude)"
+
+if ! grep -qs GROQ_API_KEY "$HOME/.jarvis-hub/keys.env" "$HOME/.jarvis-hub/hub.json"; then
+  echo "   The hub hears you with Groq's free Whisper. It gets the key from the PC when they pair,"
+  read -rp "   or paste your Groq key now (gsk_..., Enter to skip): " KEY </dev/tty || KEY=""
+  [ -n "$KEY" ] && echo "GROQ_API_KEY=$KEY" > "$HOME/.jarvis-hub/keys.env" && chmod 600 "$HOME/.jarvis-hub/keys.env"
+fi
 
 echo "== 4/5 Speaker check"
 CARD=$(grep -iE 'emeet|usb' /proc/asound/cards | head -1 | sed -E 's/^ *[0-9]+ \[([^ ]+) *\].*/\1/' || true)

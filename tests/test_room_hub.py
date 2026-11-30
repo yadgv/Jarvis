@@ -127,3 +127,9 @@ def test_find_card(tmp_path, monkeypatch):
     monkeypatch.setattr("builtins.open", lambda p, *a, **k: __import__("io").StringIO(cards)
                         if p == "/proc/asound/cards" else real_open(p, *a, **k))
     assert nano.find_card() == "Speakerphone"
+
+
+def test_keys_file_on_the_hub(tmp_path):
+    f = tmp_path / "keys.env"
+    f.write_text("# my keys\nGROQ_API_KEY=gsk_abc\n")
+    assert _nano().env_keys(str(f)) == {"GROQ_API_KEY": "gsk_abc"}

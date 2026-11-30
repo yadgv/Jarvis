@@ -277,6 +277,24 @@ def _weather_note(text):
         return ""
 
 
+KEYS_FILE = os.path.join(HUB_DIR, "keys.env")
+
+
+def env_keys(path=None):
+    """Keys typed in ~/.jarvis-hub/keys.env (GROQ_API_KEY=gsk_...), for when the PC hasn't paired yet."""
+    out = {}
+    try:
+        with open(path or KEYS_FILE) as f:
+            for line in f:
+                k, _, v = line.strip().partition("=")
+                v = v.strip().strip('"').strip("'")
+                if k.strip() and v and not k.startswith("#"):
+                    out[k.strip()] = v
+    except OSError:
+        pass
+    return out
+
+
 class FreeBrain:
     """The free cloud brains, for when the PC is off. Keeps a short conversation."""
 
@@ -287,6 +305,7 @@ class FreeBrain:
 
     def keys(self):
         keys = dict(self.state.get("keys") or {})
+        keys.update(env_keys())
         for name, _, _ in FREE:
             if os.getenv(name):
                 keys[name] = os.getenv(name)
@@ -445,7 +464,7 @@ def transcribe(samples, keys):
         segs, _ = _local_whisper.transcribe(samples.astype(np.float32) / 32768.0, language="en", beam_size=1)
         return " ".join(s.text for s in segs).strip()
     except Exception as e:
-        log("no local speech-to-text ({}); can't hear without the internet".format(type(e).__name__))
+        log("no local speech-to-text ({}: {}); it can only hear with a Groq key".format(type(e).__name__, e))
         return ""
 
 
@@ -529,7 +548,14 @@ class Hub:
             samples = record(self.mic, self.noise, start_wait=wait)
             if samples is None:
                 return
-            text = transcribe(samples, self.brain.keys())
+            keys = self.brain.keys()
+            if not keys.get("GROQ_API_KEY"):
+                self.pc.up()  # not paired yet: pairing brings the Groq key used to hear him
+                keys = self.brain.keys()
+                if not keys.get("GROQ_API_KEY"):
+                    log("no Groq key yet: start PC Jarvis so the hub can pair, or put GROQ_API_KEY=gsk_... in "
+                        + KEYS_FILE)
+            text = transcribe(samples, keys)
             log("You:", text)
             if not text or len(re.sub(r"\W", "", text)) < 2:
                 return

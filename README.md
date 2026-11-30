@@ -553,7 +553,7 @@ answer (never Claude); with no internet, only the time, date and timers work.
 
 On the Nano, one command (run it again to update):
 ```
-curl -fsSL https://raw.githubusercontent.com/yadgv/Jarvis/main/hub/install_nano.sh | bash
+wget -qO- https://raw.githubusercontent.com/yadgv/Jarvis/main/hub/install_nano.sh | bash
 ```
 The hub finds the PC on your Wi-Fi and pairs by itself the first time both are on (the PC copies its
 free API keys over, never the Claude key). When Windows asks whether Python may use the network,
