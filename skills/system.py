@@ -20,7 +20,8 @@ SKILLS = [
         "description": (
             "Turn Jarvis off. Use only when the user clearly wants you to stop running: "
             "'shut down', 'power off', 'turn yourself off', 'goodbye', 'that's all, go to sleep'. "
-            "Not for shutting down other devices."
+            "Not for 'stop talking', 'be quiet', 'never mind' or 'that's all' (those only end the conversation), "
+            "and not for shutting down other devices."
         ),
         "parameters": {"type": "object", "properties": {}},
         "run": shut_down,

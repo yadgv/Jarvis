@@ -798,6 +798,22 @@ def _screen_note(fresh=False) -> str:
             f"never read this note aloud):\n<<<\n{text[:2500]}\n>>>]\n")
 
 
+# shut_down is only offered when he says something like it: "just stop talking" after
+# "Anything else?" used to power Jarvis off (it only means: end the conversation).
+_OFF_WORDS = re.compile(r"\b(?:shut(?:ting)? (?:yourself |jarvis )?down|shutdown|power (?:yourself )?(?:down|off)|"
+                        r"turn (?:yourself |jarvis )?off|go to sleep|goodbye|good bye|bye|exit|quit)\b", re.I)
+
+
+def _light_note(note: str) -> bool:
+    """True when the note is only "he's answering your question" and/or what was said in the room before
+    the wake word: simple commands ("skip this song") and his playlist pick still run with no model."""
+    import room_context
+    rest = note or ""
+    rest = rest.replace("[He's answering the question you just asked him.]\n", "")
+    rest = re.sub(re.escape(room_context.NOTE.split("{text}")[0]) + r".*?\]\n", "", rest, flags=re.S)
+    return not rest.strip()
+
+
 def _think_stream(user_text: str, followup: bool = False, note: str = "", exclude_tools=()):
     """Yields the reply one sentence at a time while Claude is still writing,
     so Jarvis can start speaking the first sentence straight away.
@@ -813,7 +829,8 @@ def _think_stream(user_text: str, followup: bool = False, note: str = "", exclud
     request = paid.answer(user_text)   # a yes to "Shall I use Claude?" brings back what he asked
     asked = (FOLLOWUP_NOTE if followup else "") + note + request
     # Overheard chatter must never be able to switch him off.
-    exclude = tuple(exclude_tools) + (("shut_down",) if followup else ())
+    exclude = tuple(exclude_tools) + (("shut_down",) if followup or not _OFF_WORDS.search(request) else ())
+    light = _light_note(note)
     # Build the system prompt once per turn: Claude's thinking blocks are tied
     # to it, so if the clock ticked over to a new minute between tool rounds the
     # API rejected the second round ("Invalid signature in thinking block").
@@ -824,13 +841,13 @@ def _think_stream(user_text: str, followup: bool = False, note: str = "", exclud
     def turn():
         global _claude_off_until
         nonlocal asked, exclude
-        if not note and (yield from _music_offer_turn(request, said, tools_used)):
+        if light and (yield from _music_offer_turn(request, said, tools_used)):
             source["kind"] = "no model"
             return
         if not network.online():
             yield from _offline_turn(user_text, asked, said, tools_used, exclude, followup)
             return
-        if not paid.straight_to_claude() and not note:
+        if not paid.straight_to_claude() and light:
             # Simple commands (timers, the time, volume, media keys, opening apps, clearing the board)
             # and questions answered before: no model at all.
             if (yield from _no_model_turn(request, followup, said, tools_used)):
