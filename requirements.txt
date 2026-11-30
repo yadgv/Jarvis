@@ -4,6 +4,7 @@ openwakeword
 piper-tts
 kokoro-onnx
 pyttsx3
+miniaudio  # plays Quran recitation (skills/quran.py)
 sounddevice
 numpy
 requests

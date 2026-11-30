@@ -145,7 +145,9 @@ NAME_AR = "Nour"
 LANGUAGE = "en"                          # language at first start: "en" or "ar"
 AUTO_LANGUAGE = True                     # switch to whichever language you speak
 ARABIC_VOICE = "nour"                    # Fish voice (from VOICES) for Arabic words
-ARABIC_OFFLINE_VOICE = "ar_JO-kareem-medium"   # Piper voice for Arabic when Fish is unavailable
+ARABIC_OFFLINE_VOICE = "ar_JO-kareem-medium"
+QURAN_RECITER = "ar.alafasy"              # Mishary Alafasy (alquran.cloud audio edition)
+QURAN_TRANSLATION = "en.sahih"            # Saheeh International   # Piper voice for Arabic when Fish is unavailable
 
 # --- Skills ---
 # Arduino over USB (flash hardware/arduino/jarvis_bridge first). Port is found

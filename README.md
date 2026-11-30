@@ -657,3 +657,10 @@ Call him by name ("Nour", "يا نور", "Hikari"), or train "Hey Nour" / "Hey H
 wake words (see `wakewords/README.md`). Mixed sentences ("hello in Arabic is
 مرحبا") are read with each part in its own voice. Offline Arabic uses the Piper
 voice `ar_JO-kareem-medium` (downloads the first time).
+
+### Quran
+
+"Read Ayat al-Kursi", "what does 2:255 mean", "find the ayah about patience",
+"play Surah Al-Mulk", "شغل سورة الكهف", "stop the recitation". Text comes from
+alquran.cloud (downloaded once to memory/quran, then offline); recitation is
+Mishary Alafasy (`QURAN_RECITER`), played with `pip install miniaudio`.
