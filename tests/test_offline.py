@@ -17,6 +17,10 @@ from tests.test_brain import end, llm, use_plan  # noqa: F401
 def no_wifi(monkeypatch):
     monkeypatch.setattr(network, "_check", lambda: False)
     monkeypatch.setattr(network, "_state", {"online": None, "until": 0.0})
+    # A network check another test left running in the background can still
+    # finish and write "online" into _state: answer "offline" outright.
+    monkeypatch.setattr(network, "online", lambda: False)
+    monkeypatch.setattr(network, "recheck", lambda: False)
     monkeypatch.setattr(offline, "_model_off_until", 0.0)
 
 
