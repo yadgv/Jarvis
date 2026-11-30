@@ -754,10 +754,18 @@ class JarvisWidget:
                     kind, text = self.events.get_nowait()
                     if kind == "status":
                         self.status = text
+                    elif kind == "hotkey":   # he wants Jarvis: show him again
+                        modes = sys.modules.get("skills.modes")
+                        if modes and modes._game["manual"] is None:
+                            modes.snooze_auto()
+                            self._game_hide()
+                            self.on_hotkey(text)
+                            break
             except queue.Empty:
                 pass
-            self.root.after(250, self.tick)
-            return
+            if self._gaming:
+                self.root.after(250, self.tick)
+                return
         try:
             while True:
                 kind, text = self.events.get_nowait()

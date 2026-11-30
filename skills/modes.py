@@ -32,7 +32,7 @@ GAME_AUTO_EVERY = 3.0
 
 _lock = threading.Lock()
 _focus = {"until": 0.0, "sites": [], "minutes": 0, "timer": None, "saved": None}
-_game = {"manual": None, "auto": False}   # manual: True/False when he said so, None = automatic
+_game = {"manual": None, "auto": False, "snooze": None, "front": None}   # manual: True/False when he said so, None = automatic
 _held = []          # things he'd have been told unprompted, kept for later
 _started = False
 
@@ -137,13 +137,14 @@ def _front():
     u.GetClassNameW(hwnd, cls, 256)
     pid = wintypes.DWORD()
     u.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-    exe = ""
+    exe = full_path = ""
     h = k.OpenProcess(0x1000, False, pid.value)   # PROCESS_QUERY_LIMITED_INFORMATION
     if h:
         size = wintypes.DWORD(512)
         path = ctypes.create_unicode_buffer(512)
         if k.QueryFullProcessImageNameW(h, 0, path, ctypes.byref(size)):
-            exe = path.value.rsplit("\\", 1)[-1].lower()
+            full_path = path.value.lower()
+            exe = full_path.rsplit("\\", 1)[-1]
         k.CloseHandle(h)
     full = False
     if cls.value not in ("Progman", "WorkerW", "Shell_TrayWnd") and exe not in ("explorer.exe",):
@@ -159,16 +160,35 @@ def _front():
         if mon and u.GetMonitorInfoW(mon, ctypes.byref(mi)):
             m = mi.rcMonitor
             full = r.left <= m.left and r.top <= m.top and r.right >= m.right and r.bottom >= m.bottom
-    return title, exe, full
+    return title, exe, full, full_path, hwnd
 
 
-def looks_like_game(title: str, exe: str, full: bool) -> bool:
-    """A full-screen window that isn't a browser, Jarvis or a video player."""
-    if not full or not exe:
+# Where games live. A window only counts as a game if it comes from one of
+# these (full screen alone isn't enough: maximised apps with a hidden taskbar,
+# Windows' own overlays and Jarvis's pointer all cover the screen too).
+GAME_FOLDERS = ("\\steamapps\\common\\", "\\epic games\\", "\\riot games\\", "\\xboxgames\\",
+                "\\windowsapps\\microsoft.minecraft", "\\ubisoft game launcher\\games\\",
+                "\\ea games\\", "\\gog galaxy\\games\\", "\\battle.net\\", "\\rockstar games\\")
+GAME_EXES = ("robloxplayerbeta.exe", "minecraft.exe", "valorant.exe", "valorant-win64-shipping.exe",
+             "fortniteclient-win64-shipping.exe", "leagueclient.exe", "league of legends.exe",
+             "cs2.exe", "csgo.exe", "rocketleague.exe", "overwatch.exe", "gta5.exe")
+
+
+def looks_like_game(title: str, exe: str, full: bool, path: str = "") -> bool:
+    """A window from a known game, or from a game launcher's install folder."""
+    if not exe:
         return False
-    not_games = BROWSERS + ("python.exe", "pythonw.exe", "python3.13.exe", "vlc.exe",
-                           "applemusic.exe", "itunes.exe", "powerpnt.exe", "code.exe")
-    return exe not in not_games
+    exe, path = exe.lower(), (path or "").lower()
+    if exe in GAME_EXES or (exe in ("javaw.exe", "java.exe") and "minecraft" in (title or "").lower()):
+        return True
+    return full and any(f in path for f in GAME_FOLDERS)
+
+
+def snooze_auto():
+    """He pressed Jarvis's shortcut: he wants Jarvis now, so automatic game
+    mode stays off until a different window comes to the front."""
+    _game["snooze"] = _game["front"]
+    _game["auto"] = False
 
 
 def distracting(title: str, url: str, sites) -> str:
@@ -199,8 +219,12 @@ def _watch_once():
     front = _front()
     if not front:
         return
-    title, exe, full = front
-    _game["auto"] = looks_like_game(title, exe, full) if getattr(_cfg(), "GAME_MODE_AUTO", True) else False
+    title, exe, full, path, hwnd = front
+    _game["front"] = hwnd
+    if _game["snooze"] is not None and hwnd != _game["snooze"]:
+        _game["snooze"] = None
+    _game["auto"] = (getattr(_cfg(), "GAME_MODE_AUTO", True) and _game["snooze"] is None
+                     and looks_like_game(title, exe, full, path))
     if focus_on() and exe in BROWSERS:
         url = ""
         try:

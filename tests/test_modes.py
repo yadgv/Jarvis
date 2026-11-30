@@ -68,3 +68,20 @@ def test_prayer_reminders_still_speak(monkeypatch, tmp_path):
     say("Sir, it's time for Maghrib.")
     modes.set_game_mode({"mode": "auto"})
     assert len(said) == 2
+
+
+def test_maximised_apps_are_not_games():
+    # A maximised window with the taskbar hidden covers the whole screen too.
+    for exe, path in (("claude.exe", r"c:\users\z\appdata\local\claude\claude.exe"),
+                      ("pythonw3.13.exe", r"c:\program files\windowsapps\python\pythonw3.13.exe"),
+                      ("searchhost.exe", r"c:\windows\systemapps\searchhost.exe")):
+        assert not modes.looks_like_game("x", exe, True, path)
+    assert modes.looks_like_game("Hades", "hades.exe", True, r"d:\steam\steamapps\common\hades\hades.exe")
+    assert modes.looks_like_game("Minecraft 1.21", "javaw.exe", False)
+
+
+def test_hotkey_snoozes_auto_game_mode(monkeypatch, tmp_path):
+    _reset(monkeypatch, tmp_path)
+    modes._game.update(auto=True, front=42)
+    modes.snooze_auto()
+    assert not modes.game_on() and modes._game["snooze"] == 42
