@@ -37,7 +37,8 @@ def test_only_his_folders(private_files):
     for bad in ("/etc/passwd", "C:\\Windows\\System32\\drivers", str(private_files / "AppData" / "x"),
                 str(private_files / "Downloads" / ".." / ".." / "secret")):
         assert not files.allowed(bad), bad
-    assert "outside" in files.read_file({"path": "/etc/passwd"})
+    outside = os.path.abspath("/etc/passwd")  # absolute on Windows too (C:\\etc\\passwd)
+    assert "outside" in files.read_file({"path": outside})
     assert "can't save there" in files.make_file({"name": "x.txt", "folder": "/etc"})
 
 
