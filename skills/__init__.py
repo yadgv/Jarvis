@@ -55,6 +55,7 @@ from skills import browser_bridge  # noqa: E402,F401
 from skills import phone  # noqa: E402
 from skills import pointer  # noqa: E402
 from skills import govee  # noqa: E402
+from skills import prayer  # noqa: E402
 
 MODULES = [
     briefing,
@@ -100,6 +101,7 @@ MODULES = [
     phone,
     pointer,
     govee,
+    prayer,
 ]
 # Counts conversation turns, so a tool can tell "he said yes" (a later turn)
 # from the model confirming its own draft in the same turn.
