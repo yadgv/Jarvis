@@ -56,6 +56,7 @@ from skills import phone  # noqa: E402
 from skills import pointer  # noqa: E402
 from skills import govee  # noqa: E402
 from skills import habits  # noqa: E402
+from skills import prayer  # noqa: E402
 
 MODULES = [
     briefing,
@@ -102,6 +103,7 @@ MODULES = [
     pointer,
     govee,
     habits,
+    prayer,
 ]
 # Counts conversation turns, so a tool can tell "he said yes" (a later turn)
 # from the model confirming its own draft in the same turn.
@@ -216,6 +218,9 @@ _SCREEN = re.compile(r"\b(screen|looking at|this page|this site|web ?page|websit
                      r"read (?:me )?(?:this|that|it)|error|dialog|inspect|page code|source code|html|the code)\b", re.I)
 _VISUAL = re.compile(r"\b(picture|photo|image|video|diagram|chart|graph|drawing|looks? like|colou?rs?|layout|design|"
                      r"screenshot|icon|logo|meme|map)\b", re.I)
+_EXPLAIN = re.compile(r"\b(explain|help me (?:with|understand|solve)|homework|question \d|this (?:question|problem|"
+                      r"equation|error)|what does (?:this|that|it) (?:mean|error)|i don'?t (?:get|understand)|"
+                      r"stuck|hint|how do i (?:solve|fix|do) (?:this|that|it)|walk me through)\b", re.I)
 _BRIEF = re.compile(r"\b(brief|article|what i have up|i have (?:up|open)|summari[sz]e|summary|outline|tl;?dr|this (?:article|page|pdf|paper|document|doc)|"
                     r"the brief|section \d|sections?|reader|lab manual)\b", re.I)
 BRIEF_TOOLS = ("brief_document", "edit_brief", "read_brief", "save_brief_as_word", "view_document")
@@ -524,6 +529,8 @@ def pick_tools(text, limit=12, exclude=()):
         keep |= {"read_screen", "make_document", "quiz_me"}
     if _SCREEN.search(text or "") or _BRIEF.search(text or ""):
         keep.add("read_screen")
+    if _EXPLAIN.search(text or ""):
+        keep.add("explain_screen")    # tutor: free text first, picture only when there's no text
     if _CONTROL.search(text or ""):
         keep.add("use_computer")      # clicking and typing for him (cheap tiers first, Claude only if needed)
     if _VISUAL.search(text or ""):
@@ -553,6 +560,7 @@ FILLERS = {
     "use_computer": "Working on it, sir.",
     "look_at_screen": "Having a look, sir.",
     "read_screen": "Having a look, sir.",
+    "explain_screen": "Let me take a look, sir.",
     "whats_the_buzz": "Seeing what people are saying, sir.",
     "web_search": "Searching now, sir.",
     "find_files": "Looking through your files, sir.",
@@ -620,7 +628,7 @@ NEEDS_INTERNET = {"get_weather", "get_news", "web_search", "whats_the_buzz", "ge
 # (time, timers, memory) show nothing: a chip that flashes is just noise.
 TASK_LABELS = {
     "open_app": "Opening {name}", "open_website": "Opening {url}", "open_file": "Opening the file", "open_folder": "Opening {folder}",
-    "use_computer": "Working on the screen", "look_at_screen": "Looking at the screen", "read_screen": "Reading the screen",
+    "use_computer": "Working on the screen", "look_at_screen": "Looking at the screen", "read_screen": "Reading the screen", "explain_screen": "Explaining the screen",
     "web_search": "Searching the web", "get_weather": "Checking the weather", "get_news": "Getting the news",
     "check_email": "Checking email", "get_calendar_events": "Checking the calendar",
     "show_diagram": "Drawing on the whiteboard", "make_document": "Making the document",
