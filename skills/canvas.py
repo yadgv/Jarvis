@@ -1,10 +1,10 @@
 """Canvas (the school's course site): class files into his folders, study
 notes on them, and what's due.
 
-His school doesn't allow Canvas access tokens, so Jarvis signs in the way a
+His school doesn't allow Canvas access tokens, so Hikari signs in the way a
 person does: "sign in to Canvas" opens a browser window (Edge, through
 Playwright) on the Canvas page; he logs in there once, school login and
-2-step code included. Jarvis keeps that sign-in (the browser's cookies, in
+2-step code included. Hikari keeps that sign-in (the browser's cookies, in
 memory/canvas_profile) and uses it to read the same pages Canvas's own site
 reads (/api/v1/...). When it runs out, he's asked to sign in again.
 
@@ -15,7 +15,7 @@ reads (/api/v1/...). When it runs out, he's asked to sign in again.
     "What's due this week?"                  (also works from the Canvas calendar feed link, no sign-in)
 
 Setup: pip install playwright (it uses the Edge already on the PC). The
-Canvas address goes in .env as CANVAS_URL, or just tell Jarvis
+Canvas address goes in .env as CANVAS_URL, or just tell Hikari
 ("my Canvas is learn.example.ca").
 """
 import json

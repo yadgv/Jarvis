@@ -1,6 +1,6 @@
-"""What Jarvis says when you call him: "Sir?", "Yes, sir?"... instead of a beep.
+"""What Hikari says when you call him: "Sir?", "Yes, sir?"... instead of a beep.
 
-The clips are made once in the Jarvis voice (Fish Audio) and kept in
+The clips are made once in the Hikari voice (Fish Audio) and kept in
 memory/wake_replies, so answering is instant. Offline, or before they're
 made, the local voice is used; if that isn't ready either, the old beep.
 In game mode he just beeps (quieter, shorter, doesn't talk over the game).
@@ -159,7 +159,7 @@ def _words(text):
 
 
 def strip_echo(text: str) -> str:
-    """The mic keeps running while Jarvis says "Yes, sir?", so Whisper hears it
+    """The mic keeps running while Hikari says "Yes, sir?", so Whisper hears it
     too ("Yes, sir? Turn on the lights"). Drop it from the start of what he
     heard right after a reply. Only once, so a later "yes" is kept."""
     global _echo

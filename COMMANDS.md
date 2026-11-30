@@ -1,6 +1,6 @@
-# Jarvis: commands worth showing off
+# Hikari: commands worth showing off
 
-Say "Hey Jarvis" first (he answers "Yes, sir?"), then one of these. The best demos come first in each section.
+Say "Hey Hikari" first (he answers "Yes, sir?"), then one of these. The best demos come first in each section.
 Ones marked **(offline)** need no AI model and no internet.
 
 ## Top 10 demos
@@ -53,7 +53,7 @@ Ones marked **(offline)** need no AI model and no internet.
 
 ## Everyday
 
-- "Good morning, Jarvis": weather, calendar, reminders and headlines.
+- "Good morning, Hikari": weather, calendar, reminders and headlines.
 - "Set a 10 minute tea timer", "wake me at 7:30", "remind me to call Mona in 20 minutes". **(offline)**
 - "Remind me to email the prof when I get back to my PC": says it when you return.
 - "What's on today?", "put dentist on Thursday at 3:30": iCloud calendar.
@@ -69,13 +69,13 @@ Ones marked **(offline)** need no AI model and no internet.
 - "Be more casual" / "keep it brief" / "call me Ziad" / "talk a bit faster".
 - "Let me hear the George voice", then "use that one offline".
 - "Remember that my sister is called Mona" / "forget that".
-- Say "Hey Jarvis" while he's talking to cut him off.
+- Say "Hey Hikari" while he's talking to cut him off.
 
 ## Room hub (Jetson Nano)
 
-- "Hey Jarvis" in your room: the PC Jarvis answers if the PC is on, free cloud brains if not, and time/timers/lights with no internet.
+- "Hey Hikari" in your room: the PC Hikari answers if the PC is on, free cloud brains if not, and time/timers/lights with no internet.
 - "Lights off" from bed. **(offline)**
 
 ## From your phone
 
-- Text or voice-note the Telegram bot: same Jarvis, from anywhere.
+- Text or voice-note the Telegram bot: same Hikari, from anywhere.

@@ -1,4 +1,4 @@
-"""Jarvis's own 3D viewer: shows the parts he designs in a holographic window.
+"""Hikari's own 3D viewer: shows the parts he designs in a holographic window.
 
 OpenSCAD still builds the part (in the background, no window); the STL it
 makes is shown here instead of in OpenSCAD's own (dated) window. Drag to
@@ -17,7 +17,7 @@ import webbrowser
 
 import config
 
-TITLE = "Jarvis 3D viewer"
+TITLE = "Hikari 3D viewer"
 PAGE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "viewer3d.html")
 GONE_AFTER = 8.0      # the page asks every second; quiet this long = window closed
 
@@ -195,7 +195,7 @@ def open_in_openscad(a=None):
 SKILLS = [
     {
         "name": "show_3d_model",
-        "description": "Show the last 3D part again in Jarvis's 3D viewer ('show me the part', 'open the 3D model').",
+        "description": "Show the last 3D part again in Hikari's 3D viewer ('show me the part', 'open the 3D model').",
         "parameters": {"type": "object", "properties": {}},
         "run": show_3d_model,
     },

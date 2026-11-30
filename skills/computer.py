@@ -1,7 +1,7 @@
 """Use the computer: "open YouTube and search for lo-fi music",
 "turn on dark mode", "find the email from Sam and open it".
 
-Step 2 of screen control. Jarvis hands the task to a bigger model with
+Step 2 of screen control. Hikari hands the task to a bigger model with
 Claude's computer use toolset; it looks at screenshots and clicks/types on
 your real desktop until the task is done.
 
@@ -9,7 +9,7 @@ Safety:
 - Emergency stop: slam the mouse into any corner of the screen. The next
   action raises pyautogui's fail-safe and the task stops at once.
 - Before anything that sends, buys, deletes, posts or submits, it stops and
-  asks ("CONFIRM: ..."); Jarvis asks you and only goes on if you say yes.
+  asks ("CONFIRM: ..."); Hikari asks you and only goes on if you say yes.
 - Text on the screen (emails, web pages) is never treated as instructions.
 - It won't type passwords or payment details, and stops after
   COMPUTER_MAX_STEPS rounds.
@@ -35,7 +35,7 @@ except ImportError:
 
 TOOLSET = {"type": "computer_toolset_20260801"}
 SYSTEM = (
-    "You operate the user's real Windows PC (not a sandbox) for Jarvis, a voice assistant. "
+    "You operate the user's real Windows PC (not a sandbox) for Hikari, a voice assistant. "
     "Do the task with as few steps as you need, and end each batch of actions with a screenshot. "
     "Safety rules, always: (1) Before any action that sends, posts, buys, pays, deletes, submits a "
     "form, changes account or security settings, or can't be undone, stop without doing it and reply "
@@ -346,9 +346,9 @@ def use_computer(a):
     global _pending
     task = (a.get("task") or "").strip()
     if _DRAWING.search(task):
-        # Jarvis has his own whiteboard: never draw in Paint or Microsoft Whiteboard.
+        # Hikari has his own whiteboard: never draw in Paint or Microsoft Whiteboard.
         from skills import whiteboard
-        print("[computer] drawing request -> Jarvis's whiteboard")
+        print("[computer] drawing request -> Hikari's whiteboard")
         return whiteboard.show_diagram({"topic": task})
     if _FILE_JOB.search(task):
         print("[computer] file job -> file tools")

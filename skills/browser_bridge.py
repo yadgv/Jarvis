@@ -1,13 +1,13 @@
-"""The browser tells Jarvis what's on the page: no screenshots, no clicking.
+"""The browser tells Hikari what's on the page: no screenshots, no clicking.
 
 A small extension for Chrome or Edge (the browser_extension folder, loaded
-once with "Load unpacked") sends the tab you're looking at to Jarvis over
+once with "Load unpacked") sends the tab you're looking at to Hikari over
 localhost: its address, title, the page's readable text and what you've
 selected. On request it also sends the page's code (the HTML you'd see with
 Inspect element). Nothing leaves your PC.
 
 Only the extension can post here: requests must come from a browser extension
-(Origin chrome-extension://...), so a web page can't feed Jarvis fake text.
+(Origin chrome-extension://...), so a web page can't feed Hikari fake text.
 """
 import http.server
 import json
@@ -96,15 +96,15 @@ def _touch(agent: str):
     global _last_contact
     if not _last_contact:
         browser = "Brave/Chrome/Edge" if "Chrome" in agent else (agent.split(" ")[-1] or "browser")
-        print(f"[browser] Jarvis eyes extension connected ({browser})")
+        print(f"[browser] Hikari eyes extension connected ({browser})")
     _last_contact = time.time()
 
 
 def not_connected_hint() -> str:
-    return (f"[browser] no word from the Jarvis eyes extension on port {port()}. In Brave: open brave://extensions, "
-            "check 'Jarvis eyes' is there and switched on (if not: Developer mode > Load unpacked > the "
+    return (f"[browser] no word from the Hikari eyes extension on port {port()}. In Brave: open brave://extensions, "
+            "check 'Hikari eyes' is there and switched on (if not: Developer mode > Load unpacked > the "
             "browser_extension folder), click its reload arrow, then reload the page. Its toolbar badge says ON "
-            "when it reaches Jarvis")
+            "when it reaches Hikari")
 
 
 class _Handler(http.server.BaseHTTPRequestHandler):
@@ -113,7 +113,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         ok = origin.startswith(("chrome-extension://", "extension://", "moz-extension://"))
         if not ok and origin not in _refused:
             _refused.add(origin)
-            print(f"[browser] refused a request from {origin or 'no origin'} (only the Jarvis eyes extension may post)")
+            print(f"[browser] refused a request from {origin or 'no origin'} (only the Hikari eyes extension may post)")
         return ok
 
     def _send(self, obj, code=200):
@@ -207,4 +207,4 @@ def start():
         print(f"[browser] couldn't listen on port {port()} for the browser extension: {e}")
         return
     threading.Thread(target=_server.serve_forever, daemon=True, name="browser-bridge").start()
-    print(f"[browser] waiting for the Jarvis eyes extension on 127.0.0.1:{port()}")
+    print(f"[browser] waiting for the Hikari eyes extension on 127.0.0.1:{port()}")

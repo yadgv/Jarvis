@@ -1,8 +1,8 @@
-"""Long jobs run in the background, so he can talk to Jarvis meanwhile.
+"""Long jobs run in the background, so he can talk to Hikari meanwhile.
 
 Screen control, carrying out a file sort, 3D parts, documents, whiteboard
 drawings and "what's the buzz" research can take a while. Asked for in a live
-conversation, they start here and Jarvis says he's on it; he can be asked
+conversation, they start here and Hikari says he's on it; he can be asked
 anything else in the meantime. When a job finishes, he tells you at the next
 quiet moment (not in the middle of another conversation).
 
@@ -69,7 +69,7 @@ def wants(name: str, args: dict, live: bool) -> bool:
 
 
 def start(name: str, args: dict, run, label: str = "") -> str:
-    """Start run(args) in its own thread; returns what Jarvis should say now."""
+    """Start run(args) in its own thread; returns what Hikari should say now."""
     from brain import paid
     label = (label or name.replace("_", " ")).rstrip(".").rstrip()
     task = Task(name, args, label)
@@ -116,7 +116,7 @@ def start(name: str, args: dict, run, label: str = "") -> str:
 
 def _announce(task):
     """Tell him at the next quiet moment: the main loop picks this up while
-    waiting for "Hey Jarvis" (or the next typed message). If he's away from
+    waiting for "Hey Hikari" (or the next typed message). If he's away from
     the PC, his phone gets a message too."""
     try:
         from skills import phone
@@ -190,7 +190,7 @@ def _stop(task):
 SKILLS = [
     {
         "name": "list_tasks",
-        "description": "What Jarvis is working on in the background right now ('what are you working on?', "
+        "description": "What Hikari is working on in the background right now ('what are you working on?', "
                        "'is that done yet?').",
         "parameters": {"type": "object", "properties": {}},
         "run": list_tasks,

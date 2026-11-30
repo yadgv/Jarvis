@@ -129,7 +129,7 @@ def test_show_me_your_pointer(monkeypatch, no_overlay):
                  "test the pointer"):
         assert skills.route(said)["direct"] == [("test_pointer", {})], said
     out = pointer.test_pointer()
-    assert "middle of his screen" in out and no_overlay[-1]["label"] == "Jarvis pointer"
+    assert "middle of his screen" in out and no_overlay[-1]["label"] == "Hikari pointer"
     assert "middle of his screen" in pointer.point_at({})       # nothing named: show it anyway, then ask
 
 

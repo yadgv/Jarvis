@@ -6,7 +6,7 @@ model and several images.
 
 Works with most Windows apps (Settings, Explorer, Apple Music, Spotify, Office,
 browsers' own buttons). Some apps draw everything themselves and show nothing;
-then Jarvis falls back to use_computer (screenshots).
+then Hikari falls back to use_computer (screenshots).
 
 Needs: pip install uiautomation (Windows only).
 """

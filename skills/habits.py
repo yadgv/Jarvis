@@ -1,7 +1,7 @@
 """Habits and goals, tracked by voice. Works with no AI and no internet.
 
 - Habits: "track a habit: workout", "I did my workout", "skipped reading today".
-  Each day is logged, so Jarvis knows your streak and your week.
+  Each day is logged, so Hikari knows your streak and your week.
 - Goals: "new goal: read 12 books", "add 1 to read 12 books", "how are my goals".
 - Evening check-in (HABIT_CHECKIN_TIME): asks about any habit not ticked off today.
 - Weekly recap (HABIT_RECAP_DAY at the check-in time): how the week went.

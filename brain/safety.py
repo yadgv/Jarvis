@@ -98,7 +98,7 @@ _INJECTION_PATTERNS = [
     ),
 ]
 
-# A few more for things Jarvis can do (ours, not OpenJarvis's)
+# A few more for things Hikari can do (ours, not OpenJarvis's)
 _INJECTION_PATTERNS += [
     (r"(?i)(?:ignore|disregard|forget)\s+(?:all\s+)?(?:of\s+)?your\s+(?:previous\s+|prior\s+)?(?:instructions?|rules?|prompt)",
      "prompt_override", "HIGH", "Attempt to override instructions"),

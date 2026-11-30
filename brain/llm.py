@@ -11,7 +11,7 @@ from brain import auto_memory, backup, cache, local_llm, memory, network, offlin
 import skills
 
 # The SDK's defaults (10 minute timeout, 2 retries) let one stuck request
-# freeze Jarvis for up to half an hour; seen twice in jarvis.log on 25 Nov.
+# freeze Hikari for up to half an hour; seen twice in jarvis.log on 25 Nov.
 # For a stream the timeout is the longest gap between chunks, not the whole reply.
 _client = anthropic.Anthropic(api_key=config.ANTHROPIC_API_KEY, timeout=30.0, max_retries=1)
 
@@ -30,7 +30,7 @@ FIRST_CLAUSE_WORDS = 5
 
 MAX_TOOL_ROUNDS = 4
 # Room for Claude's (hidden) thinking plus a short spoken reply. With 300 the
-# thinking alone could use everything up and Jarvis said nothing at all.
+# thinking alone could use everything up and Hikari said nothing at all.
 MAX_TOKENS = 1500
 # Low effort = less thinking = faster replies; fine for voice chat.
 LLM_EFFORT = getattr(config, "LLM_EFFORT", "low")
@@ -47,7 +47,7 @@ _HISTORY_NOTE = (
 
 
 def _system_prompt(about: str = "") -> str:
-    """The configured prompt plus the current local date and time, so Jarvis
+    """The configured prompt plus the current local date and time, so Hikari
     can answer "what time is it?", plus everything he's been asked to remember."""
     now = datetime.now().astimezone()
     hour = now.strftime("%I").lstrip("0") or "12"
@@ -77,11 +77,11 @@ def _trim():
         del _history[: len(_history) - keep]
 
 
-# When Claude stops working for billing/key/limit reasons, Jarvis uses the
+# When Claude stops working for billing/key/limit reasons, Hikari uses the
 # backup model for this long before trying Claude again.
 BACKUP_MINUTES = getattr(config, "BACKUP_MINUTES", 15)
 _claude_off_until = 0.0
-last_ignored = False  # the last follow-up wasn't meant for Jarvis
+last_ignored = False  # the last follow-up wasn't meant for Hikari
 def _use_claude() -> bool:
     return bool(config.ANTHROPIC_API_KEY) and time.monotonic() >= _claude_off_until
 
@@ -164,14 +164,14 @@ _CLAIM = re.compile(
     r"\b(?:now|right away|immediately)\b(?!.*\?)|"
     r"(?:let me|I'll|I will)\s+(?:\w+\s+){0,2}?(?:open|bring|draw|make|create|start|launch|play|put|pull)\b"
     r"[^?]{0,60}\b(?:now|right away|immediately)\b(?!.*\?))", re.I)
-CLAIM_NOTE = ("[Note from Jarvis's system: you said you did that, but no tool ran, so nothing happened. "
+CLAIM_NOTE = ("[Note from Hikari's system: you said you did that, but no tool ran, so nothing happened. "
               "Call the tool now. If no tool can do it, tell him plainly that you haven't done it.]")
 # Once a job has only *started* in the background, "I've opened the sign-in window" is still
 # not true (it had already failed: log, 27 Nov). Saying he's on it is fine.
 _DONE = re.compile(r"^(?:(?:I['’]ve|I have|I)\s+(?:just\s+|now\s+|already\s+)?(?:saved|opened|created|made|sent|"
                    r"written|deleted|moved|downloaded|drawn|drew|built|exported|finished|done)\b|"
                    r"(?:it['’]s|it is)\s+(?:done|ready|saved|open|downloaded)\b|all done\b)", re.I)
-BACKGROUND_NOTE = ("[Note from Jarvis's system: that job has only started in the background; it isn't done and "
+BACKGROUND_NOTE = ("[Note from Hikari's system: that job has only started in the background; it isn't done and "
                    "may still fail. Say you're on it and will tell him when it's done; don't say it's done.]")
 
 
@@ -756,7 +756,7 @@ def _local_turn(user_text, said):
     print(f"[brain] local model {config.LOCAL_MODEL} answered in {time.perf_counter() - t0:.1f}s")
 
 
-# Added to what was heard when Jarvis keeps listening after a reply (no wake
+# Added to what was heard when Hikari keeps listening after a reply (no wake
 # word), so he stays quiet when it's someone else talking in the room.
 FOLLOWUP_NOTE = (
     "[Heard without the wake word while you and he are in a conversation. Treat it as meant "
@@ -821,7 +821,7 @@ def _screen_note(fresh=False) -> str:
 
 
 # shut_down is only offered when he says something like it: "just stop talking" after
-# "Anything else?" used to power Jarvis off (it only means: end the conversation).
+# "Anything else?" used to power Hikari off (it only means: end the conversation).
 _OFF_WORDS = re.compile(r"\b(?:shut(?:ting)? (?:yourself |jarvis )?down|shutdown|power (?:yourself )?(?:down|off)|"
                         r"turn (?:yourself |jarvis )?off|go to sleep|goodbye|good bye|bye|exit|quit)\b", re.I)
 
@@ -838,7 +838,7 @@ def _light_note(note: str) -> bool:
 
 def _think_stream(user_text: str, followup: bool = False, note: str = "", exclude_tools=()):
     """Yields the reply one sentence at a time while Claude is still writing,
-    so Jarvis can start speaking the first sentence straight away.
+    so Hikari can start speaking the first sentence straight away.
     If Claude uses a tool (remember/forget), runs it and carries on.
     If Claude is out of credits (or the key or rate limit fails), the free
     backup model on OpenRouter answers instead."""
@@ -923,7 +923,7 @@ def _think_stream(user_text: str, followup: bool = False, note: str = "", exclud
         for sentence in gen:
             if followup and len(said) == 1 and sentence.lower().startswith(IGNORE[:-1]):
                 last_ignored = True
-                print(f"[brain] ignored (not meant for Jarvis): {user_text}")
+                print(f"[brain] ignored (not meant for Hikari): {user_text}")
                 break
             yield sentence
     finally:

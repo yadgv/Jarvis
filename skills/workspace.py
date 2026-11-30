@@ -1,11 +1,11 @@
-"""Doc workspace: Jarvis briefs an article or PDF, and you both edit the brief.
+"""Doc workspace: Hikari briefs an article or PDF, and you both edit the brief.
 
 "Brief this article" takes what's on screen (the web page in your browser, or
 the PDF / Word file you have open), snaps that window to the left half of the
-screen and opens Jarvis's brief on the right half, in the same holographic
+screen and opens Hikari's brief on the right half, in the same holographic
 style as the whiteboard. You type in the brief directly; by voice you can ask
 "make section 2 shorter" or "add a point about the costs" and it changes in
-front of you. A file or link that isn't on screen opens in Jarvis's own reader
+front of you. A file or link that isn't on screen opens in Hikari's own reader
 on the left instead. Briefs autosave as Markdown in Documents/Jarvis Docs, and
 "save it as a Word doc" makes a .docx beside it. Free models write it first.
 """
@@ -152,7 +152,7 @@ def _url_source(url: str) -> dict:
         if re.match(r"^/[A-Za-z]:", path):
             path = path[1:]
         return _file_source(path)
-    r = requests.get(url, timeout=20, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Jarvis"})
+    r = requests.get(url, timeout=20, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Hikari"})
     r.raise_for_status()
     kind = r.headers.get("content-type", "").lower()
     if "pdf" in kind or url.lower().split("?")[0].endswith(".pdf"):
@@ -197,7 +197,7 @@ def _windows(user32):
             tool = user32.GetWindowLongW(hwnd, -20) & 0x80          # WS_EX_TOOLWINDOW: not a real app window
         except Exception:
             tool = 0
-        if pid.value == me or tool:                                  # Jarvis's own orb, panel, menus
+        if pid.value == me or tool:                                  # Hikari's own orb, panel, menus
             return True
         if user32.IsWindowVisible(hwnd) and not user32.IsIconic(hwnd):
             n = user32.GetWindowTextLengthW(hwnd)
@@ -212,17 +212,17 @@ def _windows(user32):
 
 
 def is_jarvis_window(title: str) -> bool:
-    """Jarvis's own windows ("J.A.R.V.I.S.", "Jarvis brief", "Servo · Jarvis 3D viewer"), but not his
-    apps that just mention the Jarvis folder ("jarvis.log - Jarvis Main - Visual Studio Code")."""
-    first = title.split(" - ")[0]                                # "Jarvis brief - Microsoft Edge" too
-    letters = re.sub(r"[^a-z]", "", first.lower())              # "J.A.R.V.I.S." is Jarvis too
+    """Hikari's own windows ("J.A.R.V.I.S.", "Hikari brief", "Servo · Hikari 3D viewer"), but not his
+    apps that just mention the Hikari folder ("jarvis.log - Jarvis Main - Visual Studio Code")."""
+    first = title.split(" - ")[0]                                # "Hikari brief - Microsoft Edge" too
+    letters = re.sub(r"[^a-z]", "", first.lower())              # "J.A.R.V.I.S." is Hikari too
     if " - " in title:
         return bool(re.search(r"jarvis(?:brief|whiteboard|dviewer|settings|pointer)$", letters))
     return "jarvis" in letters
 
 
 def his_window(windows):
-    """The window he's looking at: the front-most one that isn't Jarvis's own."""
+    """The window he's looking at: the front-most one that isn't Hikari's own."""
     for hwnd, title in windows:
         t = title.strip()
         if not t or is_jarvis_window(t) or t in ("Program Manager", "Windows Input Experience", "Settings"):
@@ -334,7 +334,7 @@ def _folder():
 
 
 def _save_doc(text: str, by: str):
-    """New brief text (from him or Jarvis): bump the version and autosave the .md."""
+    """New brief text (from him or Hikari): bump the version and autosave the .md."""
     with _lock:
         _ws.update(doc=text, by=by, doc_version=_ws["doc_version"] + 1)
         path = _ws["file"]
@@ -529,11 +529,11 @@ def pane_open(pane: str) -> bool:
     return now - _opened[pane] < 10
 
 
-TITLES = {"brief": "Jarvis brief", "source": "Jarvis reader"}
+TITLES = {"brief": "Hikari brief", "source": "Hikari reader"}
 
 
 def open_pane(pane: str, side: str):
-    """Open (or move) Jarvis's brief or reader window to one half of the screen."""
+    """Open (or move) Hikari's brief or reader window to one half of the screen."""
     from skills import hudwin, whiteboard
     rect = hudwin.half_rect(side)
     see = max(90, whiteboard.opacity())   # text needs to stay readable
@@ -564,7 +564,7 @@ def _snap_left(hwnd):
 
 
 def _load(source: dict, hwnd):
-    """Show a new source: his own window on the left (or Jarvis's reader), the brief on the right."""
+    """Show a new source: his own window on the left (or Hikari's reader), the brief on the right."""
     with _lock:
         _ws.update(version=_ws["version"] + 1, title=source["name"], kind=source["kind"], name=source["name"],
                    path=source.get("path", ""), url=source.get("url", ""), text=source["text"],
@@ -660,7 +660,7 @@ def save_brief_as_word(a=None):
 
 
 def view_document(a):
-    """Open a document or link in Jarvis's reader (no brief)."""
+    """Open a document or link in Hikari's reader (no brief)."""
     try:
         source, hwnd = find_source((a or {}).get("source") or "")
     except Exception as e:
@@ -777,7 +777,7 @@ SKILLS = [
     },
     {
         "name": "view_document",
-        "description": "Open a PDF, Word file or web link in Jarvis's reader, without a brief ('open my lab manual').",
+        "description": "Open a PDF, Word file or web link in Hikari's reader, without a brief ('open my lab manual').",
         "parameters": {"type": "object", "properties": {"source": {"type": "string"}}, "required": ["source"]},
         "run": view_document,
     },

@@ -1,6 +1,6 @@
 """Morning briefing: weather, today's calendar, reminders and a few headlines.
 
-Jarvis gives it on your first hello of the day ("good morning", "hey Jarvis,
+Hikari gives it on your first hello of the day ("good morning", "hey Hikari,
 hi"...), and any time you ask for it ("brief me", "what's my day look like").
 """
 import re

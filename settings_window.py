@@ -1,8 +1,8 @@
 """The Settings window: right-click the orb > Settings...
 
 Everything here is saved in memory/settings.json (brain/settings.py) and is
-used again the next time Jarvis starts. Save applies it straight away, except
-the microphone, which is picked when Jarvis starts listening.
+used again the next time Hikari starts. Save applies it straight away, except
+the microphone, which is picked when Hikari starts listening.
 """
 import sys
 import threading
@@ -26,7 +26,7 @@ class SettingsWindow:
     def __init__(self, root, widget=None):
         self.widget = widget
         self.win = tk.Toplevel(root)
-        self.win.title("Jarvis settings")
+        self.win.title("Hikari settings")
         self.win.configure(bg=BG)
         self.win.attributes("-topmost", True)   # the orb is on top, so this has to be too
         self.win.resizable(False, False)
@@ -182,14 +182,14 @@ class SettingsWindow:
 
     def _listening(self, card):
         self._row(card, "Wake word", self._slider("wake_sensitivity", 1, 10),
-                  note="higher = hears \"Hey Jarvis\" more easily (and wakes by mistake more)")
+                  note="higher = hears \"Hey Hikari\" more easily (and wakes by mistake more)")
         self._row(card, "Chime", self._check("wake_chime", "Beep when he starts listening"))
         self._row(card, "Keep listening", self._slider("followup_seconds", 0, 30),
-                  note="seconds of quiet before a conversation ends and \"Hey Jarvis\" is needed again (0 = off)")
+                  note="seconds of quiet before a conversation ends and \"Hey Hikari\" is needed again (0 = off)")
         mics = [DEFAULT_MIC] + settings.microphones()
         self.values["mic"] = self.values.get("mic") or DEFAULT_MIC
         self._row(card, "Microphone", self._combo("mic", mics, 22), note="used from the next start")
-        self._row(card, "Room mode", self._check("room_mode", "Hears the room before \"Hey Jarvis\""))
+        self._row(card, "Room mode", self._check("room_mode", "Hears the room before \"Hey Hikari\""))
 
     def _brain(self, card):
         self._row(card, "Paid AI", self._check("ask_paid", "Ask before using Claude (costs money)"))
@@ -205,7 +205,7 @@ class SettingsWindow:
         if IS_WINDOWS:
             import autostart
             self.values["start_at_login"] = autostart.is_on()
-            self._row(card, "Start", self._check("start_at_login", "Start Jarvis with Windows"))
+            self._row(card, "Start", self._check("start_at_login", "Start Hikari with Windows"))
 
     # ----- actions -----
     def show(self):

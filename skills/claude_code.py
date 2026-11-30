@@ -1,18 +1,18 @@
-"""Hand coding jobs to Claude Code by voice: "Jarvis, ask Claude Code to fix the timer bug".
+"""Hand coding jobs to Claude Code by voice: "Hikari, ask Claude Code to fix the timer bug".
 
 Idea from OpenLive (github.com/katipally/openlive, Apache-2.0), which
 voice-drives coding agents. Runs the `claude` command line in print mode
 (`claude -p`) inside one of the folders in CLAUDE_CODE_PROJECTS, in the
-background. When it finishes Jarvis says a short summary, and the full answer
+background. When it finishes Hikari says a short summary, and the full answer
 goes to Telegram if the bot is set up.
 
-Like email replies, a task only starts after Jarvis has read it back and you
+Like email replies, a task only starts after Hikari has read it back and you
 said yes in a later turn. Needs Claude Code installed and signed in
 (docs.claude.com/claude-code).
 
 "Build me a pomodoro timer app" makes a new folder in Documents/Jarvis apps
 and has Claude Code build a small app or web page there (one index.html when
-it can, so it just opens in the browser). When it's done Jarvis opens it, and
+it can, so it just opens in the browser). When it's done Hikari opens it, and
 the folder becomes a project, so "add a dark mode to my pomodoro app" works
 later."""
 import json
@@ -229,7 +229,7 @@ SKILLS = [
         "name": "plan_claude_code_task",
         "description": (
             "Prepare a coding job for Claude Code (an AI coding agent) in one of his project folders, "
-            "e.g. 'ask Claude Code to fix the timer bug in Jarvis'. Step 1 of 2: this only prepares it."
+            "e.g. 'ask Claude Code to fix the timer bug in Hikari'. Step 1 of 2: this only prepares it."
         ),
         "parameters": {
             "type": "object",

@@ -1,9 +1,9 @@
 """'Third person in the room' (off by default: ROOM_CONTEXT in config.py).
 
-While waiting for "Hey Jarvis", the last ROOM_CONTEXT_SECONDS of sound are
+While waiting for "Hey Hikari", the last ROOM_CONTEXT_SECONDS of sound are
 kept in memory (audio/wakeword.py). When you call him, that audio is turned
 into text on this PC while you're talking, and handed to Claude as background
-for this one question, so "Jarvis, what do you think?" or "settle this for us"
+for this one question, so "Hikari, what do you think?" or "settle this for us"
 works. It's never saved, and never added to the conversation history.
 Idea from isair/jarvis ("A third person in the room")."""
 import threading

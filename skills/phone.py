@@ -64,9 +64,9 @@ def confirm(question: str, wait: float = CONFIRM_WAIT):
     if not (ready() and away()):
         return None
     import telegram_bot
-    ring(f"Jarvis here. I need your OK: {question}. Check Telegram.")
+    ring(f"Hikari here. I need your OK: {question}. Check Telegram.")
     print(f"[phone] asking on Telegram: {question}")
-    answer = telegram_bot.ask(f"Jarvis needs your OK:\n{question}", wait=wait)
+    answer = telegram_bot.ask(f"Hikari needs your OK:\n{question}", wait=wait)
     print(f"[phone] answer: {answer}")
     return answer
 
@@ -83,9 +83,9 @@ def status() -> str:
 
 def _test_run(wait: float):
     import telegram_bot
-    rang = ring("Jarvis here. This is a test call. Check Telegram and tap Approve or Deny.")
+    rang = ring("Hikari here. This is a test call. Check Telegram and tap Approve or Deny.")
     print(f"[phone] test: call {'placed' if rang else 'not placed'}; sending Approve/Deny to Telegram")
-    answer = telegram_bot.ask("Test from Jarvis: tap Approve or Deny.", wait=wait)
+    answer = telegram_bot.ask("Test from Hikari: tap Approve or Deny.", wait=wait)
     word = {True: "Approve", False: "Deny", None: "nothing (timed out)"}[answer]
     print(f"[phone] test answer: {word}")
     telegram_bot.notify(f"Test done: you tapped {word}. Phone alerts work." if answer is not None
@@ -101,7 +101,7 @@ def test_phone(a=None):
     print(line)
     if not (telegram_bot._token() and telegram_bot._allowed()):
         return ("The Telegram bot isn't set up, so I can't test. He needs TELEGRAM_BOT_TOKEN and "
-                "TELEGRAM_ALLOWED_IDS in .env (see the README, 'Talk to Jarvis from your phone').")
+                "TELEGRAM_ALLOWED_IDS in .env (see the README, 'Talk to Hikari from your phone').")
     threading.Thread(target=_test_run, args=(120,), daemon=True, name="phone-test").start()
     calls = (getattr(config, "CALLMEBOT_USER", "") or "").strip()
     return ("Test sent: an Approve/Deny message is on its way to his Telegram"

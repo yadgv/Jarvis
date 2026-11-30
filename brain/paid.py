@@ -1,7 +1,7 @@
 """Ask before using the paid AI (Claude).
 
 Groq's free models do almost everything. When only Claude can do something
-(the free ones failed, or it needs to see the screen), Jarvis asks first:
+(the free ones failed, or it needs to see the screen), Hikari asks first:
 "The free models couldn't manage that, sir. Shall I use Claude? It costs a
 little." A yes covers that one request (a whole screen task counts as one,
 however many steps it takes); "yes, always" turns the question off, and so

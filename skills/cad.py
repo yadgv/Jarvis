@@ -1,8 +1,8 @@
-"""3D printable parts: "Jarvis, make me a phone stand" writes an OpenSCAD file.
+"""3D printable parts: "Hikari, make me a phone stand" writes an OpenSCAD file.
 
 A big free model on Groq (WHITEBOARD_MODELS) writes OpenSCAD code for the
 part, in millimetres, with the sizes as named variables at the top so they're
-easy to tweak. Jarvis saves it in Documents/Jarvis 3D, and if OpenSCAD is
+easy to tweak. Hikari saves it in Documents/Jarvis 3D, and if OpenSCAD is
 installed (openscad.org, free) he also exports an STL ready for the slicer,
 puts a preview picture on the whiteboard, and opens the file in OpenSCAD.
 "Make it 10 mm taller" changes the last part.
@@ -43,7 +43,7 @@ _last = {"path": None, "code": None, "what": None}
 
 def _console(path):
     """On Windows openscad.exe is the window app: it prints no errors where
-    Jarvis can read them. openscad.com, next to it, is the same program for
+    Hikari can read them. openscad.com, next to it, is the same program for
     the command line, so use that when it's there."""
     if path and path.lower().endswith(".exe"):
         for name in ("openscad.com", "openscad.console.exe"):
@@ -143,7 +143,7 @@ def _keep(what, details, code, built: bool):
 def _save(code, stem):
     """Writes the .scad in Documents/Jarvis 3D. If Windows refuses (a OneDrive Documents folder mid-sync, or
     ransomware protection blocking Python: both show up as "No such file or directory"), it goes in
-    Jarvis 3D in his home folder instead, so the design isn't lost."""
+    Hikari 3D in his home folder instead, so the design isn't lost."""
     from skills import files
     places = [files._folder("documents"), os.path.expanduser("~")]
     err = None
@@ -267,7 +267,7 @@ def make_3d_model(a):
     if os.path.exists(stl):
         from skills import viewer3d
         try:
-            viewer3d.show(stl, stem, scad)   # Jarvis's own viewer: drag to turn it, scroll to zoom
+            viewer3d.show(stl, stem, scad)   # Hikari's own viewer: drag to turn it, scroll to zoom
             out.append("it's in the 3D viewer (drag to turn it)")
         except Exception as e:
             print(f"[3d] viewer: {e}")
@@ -291,7 +291,7 @@ SKILLS = [
         "name": "make_3d_model",
         "description": ("Design a 3D printable part ('make me a phone stand', 'a 30 mm box with a lid', 'a bracket "
                         "for my servo'): writes an OpenSCAD file in Documents/Jarvis 3D, exports the STL and shows "
-                        "it in Jarvis's 3D viewer if OpenSCAD is installed. To change the last part ('make it 10 mm taller') "
+                        "it in Hikari's 3D viewer if OpenSCAD is installed. To change the last part ('make it 10 mm taller') "
                         "pass change. Pass only sizes he actually said; never invent sizes (the designer knows "
                         "common boards like the Arduino Uno)."),
         "parameters": {"type": "object", "properties": {

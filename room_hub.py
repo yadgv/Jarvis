@@ -1,6 +1,6 @@
 """The PC side of the room hub (the Jetson Nano speaker, hub/nano_hub.py).
 
-The hub hears "Hey Jarvis", turns speech into text and asks the PC Jarvis
+The hub hears "Hey Hikari", turns speech into text and asks the PC Hikari
 here when the PC is on. When the PC is off it answers on its own with the
 free brains.
 
@@ -25,7 +25,7 @@ import config
 
 HUB_NOTE = ("[Said out loud to the room hub, the speaker in his room (not at the PC). Your reply is spoken there: "
             "keep it short. Anything on the PC screen may be out of his sight.]\n")
-HUB_EXCLUDE = ("shut_down",)  # "turn off" in the room shouldn't switch the PC Jarvis off
+HUB_EXCLUDE = ("shut_down",)  # "turn off" in the room shouldn't switch the PC Hikari off
 # Only the free keys (brains, Govee light) go to the hub: never the paid Claude key.
 FREE_KEYS = ("GROQ_API_KEY", "CEREBRAS_API_KEY", "GEMINI_API_KEY", "MISTRAL_API_KEY", "GITHUB_MODELS_TOKEN",
              "OPENROUTER_API_KEY", "GOVEE_API_KEY")
@@ -98,7 +98,7 @@ def ask(text: str) -> str:
     except Exception:
         pass
     reply = " ".join(llm.think_stream(text, note=HUB_NOTE, exclude_tools=HUB_EXCLUDE)).strip()
-    print(f"Jarvis (room hub): {reply}")
+    print(f"Hikari (room hub): {reply}")
     return reply
 
 

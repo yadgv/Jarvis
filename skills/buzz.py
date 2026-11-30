@@ -7,7 +7,7 @@ Algolia, Reddit, Polymarket betting odds and web news), ranks by engagement,
 and leaves the summary to the model. The Hacker News query trick (all words
 but the first optional, low-score stories dropped) is from its hackernews.py.
 
-Jarvis says a short summary; the full brief with links goes to Telegram if
+Hikari says a short summary; the full brief with links goes to Telegram if
 the bot is set up."""
 import json
 import time

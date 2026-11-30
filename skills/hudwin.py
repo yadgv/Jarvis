@@ -1,7 +1,7 @@
-"""Where Jarvis's own windows (whiteboard, 3D viewer, doc workspace) go.
+"""Where Hikari's own windows (whiteboard, 3D viewer, doc workspace) go.
 
 They open wide (16:9, centred) rather than tall, or side by side for a
-split screen: his article on the left half, Jarvis's brief on the right.
+split screen: his article on the left half, Hikari's brief on the right.
 Windows only; elsewhere the browser decides.
 """
 import sys

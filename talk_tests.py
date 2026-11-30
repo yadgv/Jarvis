@@ -1,4 +1,4 @@
-"""Jarvis talks to Jarvis: a second AI plays you, with a goal, and has a real
+"""Hikari talks to Hikari: a second AI plays you, with a goal, and has a real
 back-and-forth with him. A third call grades each conversation.
 
     python3.13 talk_tests.py                 every scenario (free models only, never Claude)
@@ -101,8 +101,8 @@ def run_scenario(scenario, rec, delay):
         took = time.perf_counter() - start
         tools = [c[0] for c in rec.calls[n:]]
         used += tools
-        print(f"  Jarvis: {reply[:200]}  ({took:.1f}s{', ' + ', '.join(tools) if tools else ''})")
-        lines += [("Ziad", said, []), ("Jarvis", reply or "(said nothing)", tools)]
+        print(f"  Hikari: {reply[:200]}  ({took:.1f}s{', ' + ', '.join(tools) if tools else ''})")
+        lines += [("Ziad", said, []), ("Hikari", reply or "(said nothing)", tools)]
         asked = reply.rstrip().endswith("?")
         time.sleep(delay)
     else:
@@ -116,11 +116,11 @@ def run_scenario(scenario, rec, delay):
     problems = ([f"never used {', '.join(missing)}"] if missing else []) + \
                ([f"used {', '.join(bad)} (must not)"] if bad else []) + \
                [p for p in grade["problems"]]
-    errors = [text for who, text, _ in lines if who == "Jarvis" and text.startswith("(error")]
+    errors = [text for who, text, _ in lines if who == "Hikari" and text.startswith("(error")]
     ok = not missing and not bad and not errors and grade["goal_done"] is not False and (grade["score"] or 0) >= 3
     if ok is False and not (missing or bad or errors) and grade["score"] is None and (
             "stopped early" in ended or any(p.startswith("not graded") for p in grade["problems"])):
-        ok = None                          # cut short by the free models, not by Jarvis: not a fail
+        ok = None                          # cut short by the free models, not by Hikari: not a fail
     out = "stopped early" in ended or any(p.startswith("not graded: no free models") for p in grade["problems"])
     return {"id": scenario["id"], "goal": scenario["goal"], "ok": ok, "score": grade["score"], "out_of_models": out,
             "goal_done": grade["goal_done"], "ended": ended, "tools": used, "problems": problems,
@@ -147,7 +147,7 @@ def report(results, folder=None):
                    "talks": results},
                   f, indent=1)
     skip_note = f", {skips} skipped (no free models left)" if skips else ""
-    lines = [f"# Jarvis talks to Jarvis, {stamp}", "",
+    lines = [f"# Hikari talks to Hikari, {stamp}", "",
              f"**Passed {passed}/{len(ran)}{skip_note}, average grade {avg}**", ""]
     for r in results:
         mark = "⏭️" if r["ok"] is None else "✅" if r["ok"] else "❌"

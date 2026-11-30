@@ -1,14 +1,14 @@
-"""Teach "Hey Jarvis" your voice, so he ignores other people (and the TV)
+"""Teach "Hey Hikari" your voice, so he ignores other people (and the TV)
 saying it. Takes about 3 minutes:
 
     python train_my_voice.py
 
 Needs: pip install scikit-learn scipy tqdm
 
-It records you saying "Hey Jarvis" a few times, then some ordinary talking
+It records you saying "Hey Hikari" a few times, then some ordinary talking
 and room noise, and trains openWakeWord's "custom verifier" on them
 (github.com/dscripka/openWakeWord, docs/custom_verifier_models.md, Apache-2.0).
-The result is memory/my_voice_verifier.pkl; Jarvis loads it at startup.
+The result is memory/my_voice_verifier.pkl; Hikari loads it at startup.
 Delete that file to go back to waking for anyone. Run again to retrain
 (for example after moving the mic or to a new room)."""
 import os
@@ -20,7 +20,7 @@ import sounddevice as sd
 
 import config
 
-POSITIVES = 8          # "Hey Jarvis" clips (openWakeWord suggests at least 3)
+POSITIVES = 8          # "Hey Hikari" clips (openWakeWord suggests at least 3)
 NEGATIVE_SECONDS = 6   # length of each ordinary-talking clip
 SENTENCES = [
     "What's the weather like in Toronto tomorrow?",
@@ -59,10 +59,10 @@ def main():
     os.makedirs(CLIP_DIR, exist_ok=True)
     positives, negatives = [], []
 
-    print(f"\nPart 1 of 3: say \"Hey Jarvis\" {POSITIVES} times, the way you normally would,"
+    print(f"\nPart 1 of 3: say \"Hey Hikari\" {POSITIVES} times, the way you normally would,"
           "\nfrom where you usually sit. Each recording is 2 seconds.")
     for i in range(POSITIVES):
-        input(f"  [{i + 1}/{POSITIVES}] press Enter, then say \"Hey Jarvis\"...")
+        input(f"  [{i + 1}/{POSITIVES}] press Enter, then say \"Hey Hikari\"...")
         positives.append(save(f"positive_{i}.wav", record(2.0)))
 
     print(f"\nPart 2 of 3: read each sentence aloud ({NEGATIVE_SECONDS} seconds each).")
@@ -89,10 +89,10 @@ def main():
             **opts(),
         )
     except ValueError as e:
-        # Usually: none of the "Hey Jarvis" clips scored as the wake word.
+        # Usually: none of the "Hey Hikari" clips scored as the wake word.
         print(f"Training failed: {e}\nTry again a little closer to the mic.")
         return
-    print(f"\nDone: {config.WAKE_VERIFIER}\nRestart Jarvis. He'll now only wake for your voice."
+    print(f"\nDone: {config.WAKE_VERIFIER}\nRestart Hikari. He'll now only wake for your voice."
           "\nIf he stops hearing you, run this again (closer to how you normally talk) or delete that file.")
 
 

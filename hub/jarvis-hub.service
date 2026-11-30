@@ -1,6 +1,6 @@
-# Jarvis room hub: starts on boot, restarts if it stops. install_nano.sh fills this in.
+# Hikari room hub: starts on boot, restarts if it stops. install_nano.sh fills this in.
 [Unit]
-Description=Jarvis room hub
+Description=Hikari room hub
 After=network-online.target sound.target
 Wants=network-online.target
 

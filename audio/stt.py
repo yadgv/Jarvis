@@ -85,7 +85,7 @@ _ready = threading.Event()
 
 
 def _load_and_warm():
-    """In the background, so Jarvis is up while the model loads. Warming up
+    """In the background, so Hikari is up while the model loads. Warming up
     once means the first real question isn't slow."""
     global _model
     t = time.perf_counter()
@@ -131,7 +131,7 @@ def _pick_language(info):
 
 
 def transcribe(audio, hints: bool = True) -> str:
-    """hints=False for the "was that his name?" check, where hinting "Jarvis"
+    """hints=False for the "was that his name?" check, where hinting "Hikari"
     would make other short words sound like it."""
     if len(audio) == 0:
         return ""

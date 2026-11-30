@@ -1,6 +1,6 @@
 """Reminders for any day and time. Unlike timers they're saved to
 memory/reminders.json, so they survive a restart; any that came due while
-Jarvis was off are read out when he starts.
+Hikari was off are read out when he starts.
 """
 import threading
 import time

@@ -1,6 +1,6 @@
 """Keyboard shortcuts that work from any app (Settings > Look to change them).
 
-  ctrl+alt+j   type to Jarvis: opens the text box with the cursor in it
+  ctrl+alt+j   type to Hikari: opens the text box with the cursor in it
   ctrl+alt+h   show or hide the whole text panel next to the orb
 
 Written like "ctrl+alt+j", "ctrl+shift+space" or "f8". Uses pynput (already
@@ -106,7 +106,7 @@ def start(prefs: dict, on_action, dictation_key: str = "") -> dict:
         print(f"[hotkeys] couldn't start the shortcuts: {e}")
         _listener = None
         return {}
-    names = {"type_key": "type to Jarvis", "panel_key": "show/hide the text"}
+    names = {"type_key": "type to Hikari", "panel_key": "show/hide the text"}
     print("[hotkeys] " + ", ".join(f"{c.upper()} = {names[a]}" for c, a in combos.items()))
     return combos
 

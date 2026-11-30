@@ -5,7 +5,7 @@
    and locking the PC.
 2. Anything else goes to the local Ollama model (config.LOCAL_MODEL, or
    OFFLINE_MODEL), with only the tools that work offline.
-3. If there's no local model either, Jarvis says briefly that it needs the
+3. If there's no local model either, Hikari says briefly that it needs the
    internet.
 
 Speech-to-text (faster-whisper), the wake word (openWakeWord) and the backup
@@ -36,7 +36,7 @@ BASICS = ("I'm offline at the moment, sir. I can still do the time, timers, alar
           "volume, music controls and opening apps.")
 
 SYSTEM = (
-    "You are Jarvis, a British AI butler, speaking out loud: one or two short sentences, "
+    "You are Hikari, a British AI butler, speaking out loud: one or two short sentences, "
     "no lists or markdown. The internet is down, so you only have the tools you're given, "
     "which work offline: timers, alarms, reminders, apps, volume, media keys, settings, memory. "
     "Use them for those requests. If a request needs the internet (weather, news, search, "

@@ -264,7 +264,7 @@ def test_change_on_an_empty_board_is_a_new_drawing(board):
 
 
 def test_window_title_keeps_the_name_windows_looks_for():
-    assert ": '') + 'Jarvis whiteboard'" in wb.APP_JS
+    assert ": '') + 'Hikari whiteboard'" in wb.APP_JS
 
 
 def test_see_through_window(monkeypatch):

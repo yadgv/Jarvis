@@ -477,7 +477,7 @@ def make(kind, spec, folder=None, name=None, theme=None):
     folder = folder or files._folder("documents")
     os.makedirs(folder, exist_ok=True)
     stem = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "", name or spec["title"])
-    stem = re.sub(r"\s+", " ", stem).strip()[:80] or "Jarvis document"
+    stem = re.sub(r"\s+", " ", stem).strip()[:80] or "Hikari document"
     path = files._unique(os.path.join(folder, stem + KINDS[kind]))
     theme = theme or (DEFAULT_THEME if kind == "slides" else "corporate")
     _build(kind, spec, path, theme)
@@ -486,7 +486,7 @@ def make(kind, spec, folder=None, name=None, theme=None):
     return path
 
 
-# ---------- decks he has open (not only ones Jarvis made) ----------
+# ---------- decks he has open (not only ones Hikari made) ----------
 
 _OFFICE_TITLE = re.compile(r"^(.+?\.(?:pptx|docx))(?:\s*\[[^\]]*\])?(?:\s*-\s*\w[\w ]*)?\s*$|^(.+?)\s+-\s+(PowerPoint|Word)\s*$",
                            re.I)
@@ -519,7 +519,7 @@ def open_office_files():
 
 def find_doc(name=""):
     """(doc, error). doc = {"kind", "spec", "path", "theme", "mine"}: the file he means ("" = the one he's
-    working on: open in PowerPoint/Word, else the last one Jarvis made)."""
+    working on: open in PowerPoint/Word, else the last one Hikari made)."""
     from skills import files
     mine = last()
     wanted = (name or "").strip()
@@ -621,8 +621,8 @@ def import_docx(path):
 
 
 def restyle_document(a):
-    """New look for his deck or Word document (the one open, one he names, or the last one Jarvis made),
-    same content. Jarvis's own files are restyled in place; his own are saved as a copy beside them."""
+    """New look for his deck or Word document (the one open, one he names, or the last one Hikari made),
+    same content. Hikari's own files are restyled in place; his own are saved as a copy beside them."""
     from skills import files
     doc, err = find_doc(a.get("file") or "")
     if err:
@@ -674,7 +674,7 @@ def _parse_script(text):
 
 def write_script(a):
     """A presenter script (what to say on each slide) for his deck, as a Word document; the deck's speaker
-    notes get it too when it's one Jarvis made."""
+    notes get it too when it's one Hikari made."""
     from brain import llm
     from skills import files
     missing = _missing("word")

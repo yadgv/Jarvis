@@ -1,5 +1,5 @@
 """Prayer time reminders. Once a week (or when the saved times run low)
-Jarvis fetches the next 8 days of prayer times for HOME_COORDS from the free
+Hikari fetches the next 8 days of prayer times for HOME_COORDS from the free
 Aladhan API and saves them to memory/prayer_times.json, so reminders keep
 working offline. A few minutes before each prayer he says so.
 """
@@ -229,7 +229,7 @@ SKILLS = [
     {
         "name": "set_prayer_reminders",
         "description": ("Turn prayer reminders on or off, or change how many minutes before each prayer "
-                        "Jarvis reminds him, or the calculation method (Aladhan method number; 2 = ISNA)."),
+                        "Hikari reminds him, or the calculation method (Aladhan method number; 2 = ISNA)."),
         "parameters": {"type": "object", "properties": {
             "on": {"type": "boolean"},
             "minutes_before": {"type": "integer"},

@@ -6,7 +6,7 @@
     "Stop the Pomodoro" / "how long left?"
 
 During focus time, if YouTube, Instagram, TikTok, Reddit, Netflix or Twitch
-is the window in front, Jarvis nudges him back to work (at most every couple
+is the window in front, Hikari nudges him back to work (at most every couple
 of minutes). The quiz questions come from the free models.
 """
 import json

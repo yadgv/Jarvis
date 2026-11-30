@@ -121,7 +121,7 @@ def test_save_as_word(ws, monkeypatch):
 
 def test_page_and_tools():
     page = open(workspace.PAGE_FILE, encoding="utf-8").read()
-    assert "JARVIS // BRIEF" in page and "/doc" in page and "pane" in page
+    assert "HIKARI // BRIEF" in page and "/doc" in page and "pane" in page
     import skills
     for ask in ("brief this article", "make section 2 shorter", "summarise this pdf"):
         assert "brief_document" in skills.pick_tools(ask) or "edit_brief" in skills.pick_tools(ask), ask

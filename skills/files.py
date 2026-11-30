@@ -55,10 +55,10 @@ SKIP = {".crdownload", ".part", ".partial", ".tmp", ".download", ".lnk", ".ini"}
 _plan = None  # {"what", "moves": [(src, dst)], "trash": [paths], "turn", "at"}
 
 
-# ---------- where he lets Jarvis go ----------
+# ---------- where he lets Hikari go ----------
 
 def roots() -> dict:
-    """{name: absolute path} of the folders Jarvis may use."""
+    """{name: absolute path} of the folders Hikari may use."""
     home = os.path.expanduser("~")
     found = {}
     for name in getattr(config, "FILE_FOLDERS", ["Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos"]):
@@ -503,7 +503,7 @@ def _save_plan(folder, groups, trash):
     docs = _folder("documents")
     if not docs:
         return ""
-    lines = [f"# Plan: sort {_show(folder)}", f"Made by Jarvis on {datetime.now():%A %d %B %Y, %H:%M}", ""]
+    lines = [f"# Plan: sort {_show(folder)}", f"Made by Hikari on {datetime.now():%A %d %B %Y, %H:%M}", ""]
     for sub, names in groups.items():
         lines.append(f"## {sub} ({len(names)})")
         lines += [f"- [ ] {n}" for n in names]
@@ -651,7 +651,7 @@ def undo_files(a):
     back, binned, problems = 0, [], []
     for src, dst in reversed(last["moves"]):
         try:
-            if not src:  # a file Jarvis made: to the Recycle Bin
+            if not src:  # a file Hikari made: to the Recycle Bin
                 if os.path.exists(dst):
                     recycle(dst)
                 binned.append(os.path.basename(dst))
@@ -750,7 +750,7 @@ SKILLS = [
     },
     {
         "name": "undo_files",
-        "description": "Undo the last file change Jarvis made (a sort, rename, move or new file): 'undo that'.",
+        "description": "Undo the last file change Hikari made (a sort, rename, move or new file): 'undo that'.",
         "parameters": {"type": "object", "properties": {}},
         "run": undo_files,
     },

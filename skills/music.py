@@ -1,6 +1,6 @@
 """Play a song, artist, album or playlist by name in the Apple Music app.
 
-Apple Music for Windows has no API to start a track, so Jarvis opens the app
+Apple Music for Windows has no API to start a track, so Hikari opens the app
 and first drives it through its buttons' names (UI Automation, no screenshots).
 If that can't find the song, it falls back to screen control (use_computer),
 which needs Claude and takes several seconds. Pause/skip/volume use the media

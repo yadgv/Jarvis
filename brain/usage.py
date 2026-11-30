@@ -1,4 +1,4 @@
-"""Counts the tokens Jarvis sends to the AI models, so savings can be measured.
+"""Counts the tokens Hikari sends to the AI models, so savings can be measured.
 
 Free models are counted by size (about 4 characters a token: close enough to
 compare one day with another); Claude by the real numbers it sends back.

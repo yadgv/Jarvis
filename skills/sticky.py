@@ -1,6 +1,6 @@
 """Sticky notes for when he's back: "remind me to email the prof when I get
-back to my PC". Jarvis says them the moment he's back: the keyboard or mouse
-is used again after being away (Windows), or the next time Jarvis starts.
+back to my PC". Hikari says them the moment he's back: the keyboard or mouse
+is used again after being away (Windows), or the next time Hikari starts.
 Saved in memory/sticky.json, so a restart doesn't lose them.
 """
 import sys
@@ -75,7 +75,7 @@ def start():
     """At startup: he's at the PC now, so say any notes left; then watch for him coming back."""
     global _started
     try:
-        deliver("Jarvis started")
+        deliver("Hikari started")
     except Exception as e:
         print(f"[sticky] {e}")
     if sys.platform == "win32" and not _started:
@@ -99,7 +99,7 @@ def remind_when_back(a):
     notes.append({"text": text[:200], "at": time.time()})
     memory._write(FILE, notes[-20:])
     when = (f"when he's back at the PC (after {AWAY_MINUTES} minutes away)" if sys.platform == "win32"
-            else "the next time Jarvis starts")
+            else "the next time Hikari starts")
     return f"Noted. I'll remind him {when}: {text}."
 
 

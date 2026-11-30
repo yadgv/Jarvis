@@ -3,7 +3,7 @@
 Like skills/diagram.py, the model only describes what to draw as JSON and
 these functions lay it out neatly. Each one returns (svg, problems) and puts
 every part that gets its own spoken step into a <g id="step-N"> group, so the
-whiteboard draws them one by one while Jarvis explains.
+whiteboard draws them one by one while Hikari explains.
 """
 import ast
 import math

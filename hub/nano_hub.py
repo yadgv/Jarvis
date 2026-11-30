@@ -1,15 +1,15 @@
-"""Jarvis room hub: runs on the Jetson Nano (or a Pi) with a USB speakerphone.
+"""Hikari room hub: runs on the Jetson Nano (or a Pi) with a USB speakerphone.
 
-  1. Listens for "Hey Jarvis" (openWakeWord, on the Nano).
+  1. Listens for "Hey Hikari" (openWakeWord, on the Nano).
   2. Records what you say and turns it into text (Groq's free Whisper; the
      small local Whisper when the internet is down, if it's installed).
   3. Answers:
-       PC Jarvis is on   -> the PC answers (all its tools, memory and music)
+       PC Hikari is on   -> the PC answers (all its tools, memory and music)
        PC is off         -> the free cloud brains (keys copied from the PC when they paired; never Claude)
        no internet       -> fixed commands only (time, date, timers, the Govee light)
      "Lights on/off", "dim the light to 30", "make the light blue" are always done right
      here (govee.py), with no brain, whether the PC is on or not.
-  4. Speaks the reply (Fish Audio, the same Jarvis voice; espeak-ng if that fails).
+  4. Speaks the reply (Fish Audio, the same Hikari voice; espeak-ng if that fails).
 
 Kept to Python 3.8 (Ubuntu 18.04 on the Nano). Settings: ~/.jarvis-hub/hub.json
 and these environment variables (all optional):
@@ -36,7 +36,7 @@ import numpy as np
 import requests
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import govee  # noqa: E402  (the Govee light; shared with PC Jarvis)
+import govee  # noqa: E402  (the Govee light; shared with PC Hikari)
 
 RATE = 16000
 CHUNK = 1280                      # 80 ms: what openWakeWord wants
@@ -58,7 +58,7 @@ FREE = [
     ("GITHUB_MODELS_TOKEN", "https://models.github.ai/inference/chat/completions", ["openai/gpt-4.1-mini"]),
     ("OPENROUTER_API_KEY", "https://openrouter.ai/api/v1/chat/completions", ["nvidia/nemotron-3.5-super-vl:free"]),
 ]
-SYSTEM = ("You are JARVIS, a British AI butler for Ziad, answering from the speaker in his room while his PC "
+SYSTEM = ("You are HIKARI, a British AI butler for Ziad, answering from the speaker in his room while his PC "
           "is off. Replies are spoken: one to three short sentences, no lists, markdown or emojis. Call him sir. "
           "You can't control the PC, music or his calendar right now; if he asks, say the PC is off. "
           "Never make things up. Now: {now}.{extra}")
@@ -89,7 +89,7 @@ def save_state(state: dict):
 
 
 def fish_settings():
-    """The Fish Audio key and voice from the PC's config.py (same Jarvis voice)."""
+    """The Fish Audio key and voice from the PC's config.py (same Hikari voice)."""
     key, voice = os.getenv("FISH_API_KEY"), None
     try:
         with open(os.path.join(REPO, "config.py")) as f:
@@ -118,7 +118,7 @@ class PC:
         return "http://{}:{}{}".format(self.addr, self.port, path)
 
     def find(self, wait=1.5):
-        """Ask the home network where PC Jarvis is (UDP broadcast)."""
+        """Ask the home network where PC Hikari is (UDP broadcast)."""
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
         s.settimeout(wait)
@@ -131,7 +131,7 @@ class PC:
                 if self.state.get("pc") != self.addr:
                     self.state["pc"] = self.addr
                     save_state(self.state)
-                    log("found PC Jarvis at", self.addr)
+                    log("found PC Hikari at", self.addr)
                 return True
         except (OSError, ValueError):
             pass
@@ -165,9 +165,9 @@ class PC:
                 self.state["token"] = r.json()["token"]
                 self.state["keys"] = r.json().get("keys") or {}
                 save_state(self.state)
-                log("paired with PC Jarvis; free brain keys saved for when it's off")
+                log("paired with PC Hikari; free brain keys saved for when it's off")
                 return True
-            log("PC Jarvis won't pair:", r.text[:120])
+            log("PC Hikari won't pair:", r.text[:120])
         except (requests.RequestException, ValueError) as e:
             log("pairing failed:", e)
         return False
@@ -213,7 +213,7 @@ _timers = []  # (when, label)
 
 def _clean(text):
     t = re.sub(r"[^\w\s:']", " ", (text or "").lower())
-    t = re.sub(r"^\s*(hey\s+)?jarvis\s+", "", t)
+    t = re.sub(r"^\s*(hey\s+)?(?:jarvis|hikari|nour|noor)\s+", "", t)
     return re.sub(r"\s+", " ", t).strip()
 
 
@@ -525,7 +525,7 @@ class Voice:
         self.replies, self.last_reply = {}, None
 
     def say(self, text):
-        log("Jarvis:", text)
+        log("Hikari:", text)
         if self.key and time.time() - self.fish_failed_at > 300:
             try:
                 r = requests.post(FISH_URL, timeout=(4, 30), headers={"Authorization": "Bearer " + self.key,
@@ -557,7 +557,7 @@ class Voice:
         return r.content if r.ok and r.content else None
 
     def prepare_replies(self):
-        """Make "Yes, sir?" and friends once in the Jarvis voice and keep them on disk."""
+        """Make "Yes, sir?" and friends once in the Hikari voice and keep them on disk."""
         folder = os.path.join(HUB_DIR, "wake_replies")
         os.makedirs(folder, exist_ok=True)
         for text in WAKE_REPLIES:
@@ -577,7 +577,7 @@ class Voice:
         log("{} wake replies ready".format(len(self.replies)))
 
     def reply(self):
-        """Answer the wake word with a short "Sir?" (cached Jarvis voice, else espeak-ng, else a beep)."""
+        """Answer the wake word with a short "Sir?" (cached Hikari voice, else espeak-ng, else a beep)."""
         text = random.choice([t for t in WAKE_REPLIES if t != self.last_reply] or list(WAKE_REPLIES))
         self.last_reply = text
         try:
@@ -646,7 +646,7 @@ class Hub:
                 self.pc.up()  # not paired yet: pairing brings the Groq key used to hear him
                 keys = self.brain.keys()
                 if not keys.get("GROQ_API_KEY"):
-                    log("no Groq key yet: start PC Jarvis so the hub can pair, or put GROQ_API_KEY=gsk_... in "
+                    log("no Groq key yet: start PC Hikari so the hub can pair, or put GROQ_API_KEY=gsk_... in "
                         + KEYS_FILE)
             text = transcribe(samples, keys)
             log("You:", text)
@@ -666,11 +666,16 @@ class Hub:
             openwakeword.utils.download_models(["hey_jarvis"])
         except Exception as e:
             log("couldn't download the wake word model ({}); using the copy on disk".format(e))
-        model = Model(wakeword_models=["hey_jarvis"], inference_framework="onnx")
+        # "Hey Hikari" / "Hey Nour" once trained (wakewords/README.md): put the .onnx
+        # files in ~/.jarvis-hub or the repo's wakewords folder. "Hey Jarvis" until then.
+        here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        custom = [p for name in ("hey_hikari.onnx", "hey_nour.onnx")
+                  for p in (os.path.join(HUB_DIR, name), os.path.join(here, "wakewords", name)) if os.path.exists(p)]
+        model = Model(wakeword_models=["hey_jarvis"] + custom, inference_framework="onnx")
         threshold = float(os.getenv("HUB_WAKE_THRESHOLD", "0.5"))
         threading.Thread(target=self.pc.up, daemon=True).start()  # find and pair with the PC early
         threading.Thread(target=self.voice.prepare_replies, daemon=True).start()
-        log("listening for 'Hey Jarvis'")
+        log("listening for 'Hey Hikari'")
         self.voice.say("Room hub online, sir.")
         while True:
             chunk = self.mic.read()

@@ -37,7 +37,7 @@ def test_show_serves_the_part(viewer, tmp_path):
     assert info == {"version": 1, "name": "bracket", "has_model": True, "openscad": True}
     assert _get("/model.stl") == open(stl, "rb").read()
     page = _get("/").decode()
-    assert "Jarvis 3D viewer" in page and "webgl" in page and "Open in OpenSCAD" in page
+    assert "Hikari 3D viewer" in page and "webgl" in page and "Open in OpenSCAD" in page
     viewer3d.show(stl, "bracket v2", str(scad))
     assert json.loads(_get("/info.json"))["version"] == 2       # the open page reloads it
 

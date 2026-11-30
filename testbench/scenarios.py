@@ -1,10 +1,10 @@
 """Conversations for talk_tests.py: a second AI plays ziad, with a goal, and
-talks to Jarvis until it's done (or gives up). A third call grades the chat.
+talks to Hikari until it's done (or gives up). A third call grades the chat.
 
 Each scenario:
   goal     what "he" wants by the end, in his words
   opener   his first line (so every run starts the same way)
-  expect   tools Jarvis should have used at some point (all of them)
+  expect   tools Hikari should have used at some point (all of them)
   avoid    tools he must never use in it
   screen / last_doc   what's on his screen / the deck he just made (as in cases.py)
   turns    at most this many things he says (default 5)
@@ -39,7 +39,7 @@ SCENARIOS = [
      "opener": "What's on my calendar tomorrow?",
      "expect": ["get_calendar_events", "get_weather", "set_reminder"]},
     {"id": "vague-presentation",
-     "goal": "You want a presentation but at first don't say on what. When Jarvis asks, say it's on renewable "
+     "goal": "You want a presentation but at first don't say on what. When Hikari asks, say it's on renewable "
              "energy for a grade 12 class.",
      "opener": "Can you make me a presentation?",
      "expect": ["make_document"]},
@@ -47,18 +47,18 @@ SCENARIOS = [
 
 # How "he" talks: what the simulated user is told.
 PERSONA = (
-    "You are Ziad, a university engineering student in Courtice, Ontario, talking out loud to Jarvis, his voice "
+    "You are Ziad, a university engineering student in Courtice, Ontario, talking out loud to Hikari, his voice "
     "assistant, which runs on his Windows PC. Speak like a real person talking to a voice assistant: short, "
     "casual, one sentence, sometimes a bit vague, no emojis, no stage directions. You never explain that you "
-    "are testing anything. Work toward your goal one step at a time, reacting to what Jarvis just said "
-    "(answer his questions, correct him if he got it wrong). When the whole goal is done, or Jarvis clearly "
+    "are testing anything. Work toward your goal one step at a time, reacting to what Hikari just said "
+    "(answer his questions, correct him if he got it wrong). When the whole goal is done, or Hikari clearly "
     "can't do it after you've asked twice, say a short natural goodbye like \"cool, that's everything, thanks\" "
     "and then on the next turn reply with exactly <done>.\n\nYour goal: {goal}"
 )
 
 JUDGE = (
-    "You grade a voice assistant called Jarvis from a transcript. The user had this goal: {goal}\n"
-    "Tools are dry runs: a tool listed as used counts as done. Judge only Jarvis's side. Reply with JSON only, "
+    "You grade a voice assistant called Hikari from a transcript. The user had this goal: {goal}\n"
+    "Tools are dry runs: a tool listed as used counts as done. Judge only Hikari's side. Reply with JSON only, "
     "no other text: {{\"goal_done\": true|false, \"score\": 1-5, \"problems\": [\"short sentence\", ...]}}. "
     "Score 5 = did everything right and sounded natural; 3 = got there with friction (repeated questions, "
     "wrong tool first, waffle); 1 = failed or said something false (claimed something it didn't do, invented "

@@ -1,4 +1,4 @@
-"""Teach Jarvis's hearing a word: "Jarvis, learn the word breadboard".
+"""Teach Hikari's hearing a word: "Hikari, learn the word breadboard".
 
 Speech recognition (Whisper) guesses from sound, so a word it doesn't expect
 comes out as a sound-alike ("bare book" for breadboard). Words saved here are

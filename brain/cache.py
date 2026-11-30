@@ -1,4 +1,4 @@
-"""Answers Jarvis has already worked out, reused instead of asking a model again.
+"""Answers Hikari has already worked out, reused instead of asking a model again.
 
 Two kinds, both in memory/answer_cache.json:
 

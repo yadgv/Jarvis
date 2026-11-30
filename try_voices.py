@@ -4,7 +4,7 @@
     python try_voices.py fable      just one
     python try_voices.py fable george "Your custom line, sir."
 
-Then set OFFLINE_VOICE in config.py to the one you like (or tell Jarvis
+Then set OFFLINE_VOICE in config.py to the one you like (or tell Hikari
 "use the fable voice offline"). The first run downloads each voice into voices/.
 """
 import sys

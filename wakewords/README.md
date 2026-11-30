@@ -12,5 +12,5 @@ an hour each on Google Colab, no recordings needed):
 3. Do it again with `hey hikari`.
 4. Save them here as `hey_nour.onnx` and `hey_hikari.onnx`, then restart.
 
-"Hey Nour" switches him to Arabic, "Hey Hikari" to English. "Hey Jarvis" keeps
+"Hey Nour" switches him to Arabic, "Hey Hikari" to English. "Hey Hikari" keeps
 working too until you remove `WAKE_WORD_MODEL` from config.py.

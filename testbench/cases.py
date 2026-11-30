@@ -1,12 +1,12 @@
-"""The conversations Jarvis is tested on, taken from his real logs.
+"""The conversations Hikari is tested on, taken from his real logs.
 
 Each case is a short conversation. Each turn:
   say        what he says (as Whisper would type it, misheard words included)
-  tool       the tool Jarvis should use: a name, or a list (any of them is fine), or "none" (no tool)
+  tool       the tool Hikari should use: a name, or a list (any of them is fine), or "none" (no tool)
   not        tools he must NOT use for it (live runs check this)
   hide       tools that must not even be offered to the model (so it can't pick them)
   close      True if this should end the conversation, False if it must not
-  answering  True if Jarvis just asked him a question (so his words are the answer)
+  answering  True if Hikari just asked him a question (so his words are the answer)
   says_not   a regex the spoken reply must not match (live mode only)
 Setup per case:
   screen     a page on his screen ("cbc" is a news article)
@@ -155,7 +155,7 @@ CASES = [
     {"id": "bye-its-okay", "turns": [
         {"say": "It's okay.", "close": True, "answering": True}]},
     {"id": "bye-thats-all", "turns": [
-        {"say": "No, Jarvis, it's okay. That's all for now.", "close": True, "answering": True}]},
+        {"say": "No, Hikari, it's okay. That's all for now.", "close": True, "answering": True}]},
     {"id": "bye-cool-thanks", "turns": [
         {"say": "Cool, that's everything, thank you.", "close": True}]},
     {"id": "bye-see-ya", "turns": [
@@ -168,9 +168,9 @@ CASES = [
         {"say": "No, no, just keep continuing building the 3D part.", "close": False, "answering": True}]},
     # ---------- his name mid-conversation ----------
     {"id": "name-front", "turns": [
-        {"say": "Jarvis, and what about Friday?", "close": False, "addressed": True}]},
+        {"say": "Hikari, and what about Friday?", "close": False, "addressed": True}]},
     {"id": "name-end", "turns": [
-        {"say": "What do you think, Jarvis?", "close": False, "addressed": True}]},
+        {"say": "What do you think, Hikari?", "close": False, "addressed": True}]},
     {"id": "name-misheard", "turns": [
         {"say": "Travis, set a timer for five minutes", "tool": "set_timer", "addressed": True}]},
     {"id": "name-other-person", "turns": [

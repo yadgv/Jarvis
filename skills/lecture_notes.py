@@ -1,4 +1,4 @@
-"""Lecture and meeting notes: Jarvis listens to a class or a call, then writes a
+"""Lecture and meeting notes: Hikari listens to a class or a call, then writes a
 summary and the to-dos into Documents/School.
 
     "Take notes on this lecture"               (listens with the mic)
@@ -94,7 +94,7 @@ def _folder_for(course):
 # ---------- listening ----------
 
 def _mic_reader(s):
-    """The mic, read alongside Jarvis's own listening (Windows lets two programs share it)."""
+    """The mic, read alongside Hikari's own listening (Windows lets two programs share it)."""
     import sounddevice as sd
     block = RATE // 2
     with sd.InputStream(samplerate=RATE, channels=1, dtype="float32", blocksize=block,
@@ -338,7 +338,7 @@ def _open(path):
 SKILLS = [
     {
         "name": "start_notes",
-        "description": ("Start taking notes on a lecture, class or meeting (Zoom, Teams): Jarvis listens, keeps a live "
+        "description": ("Start taking notes on a lecture, class or meeting (Zoom, Teams): Hikari listens, keeps a live "
                         "transcript, and writes a summary and to-dos into Documents/School when stopped. "
                         "source: 'mic' for a class in the room (default), 'computer' for an online meeting or "
                         "lecture playing on the PC, 'both' for an online meeting where he talks too."),
@@ -363,7 +363,7 @@ SKILLS = [
     },
     {
         "name": "notes_status",
-        "description": "Whether Jarvis is taking lecture/meeting notes now, and for how long.",
+        "description": "Whether Hikari is taking lecture/meeting notes now, and for how long.",
         "parameters": {"type": "object", "properties": {}},
         "run": notes_status,
     },

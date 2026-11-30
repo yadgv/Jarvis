@@ -1,6 +1,6 @@
 """Approve-later queue: background jobs can suggest an action, and it waits for
 his yes. E.g. a watch on his inbox notices "Mom asked if Sunday works" and
-suggests "reply to Mom that Sunday works"; Jarvis mentions it, and nothing
+suggests "reply to Mom that Sunday works"; Hikari mentions it, and nothing
 happens until he says yes in a later conversation turn.
 
 Idea from OpenJarvis's proactive tools (github.com/open-jarvis/OpenJarvis,

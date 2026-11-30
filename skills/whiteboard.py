@@ -1,4 +1,4 @@
-"""The whiteboard: Jarvis draws a diagram and talks you through it step by step.
+"""The whiteboard: Hikari draws a diagram and talks you through it step by step.
 
 "Show me how to wire a servo to my Arduino" opens a window with a labelled
 drawing (board, pins, wires, parts). Each step lights up its own wires while
@@ -175,7 +175,7 @@ def draw(topic: str, change: str = "", source_text: str = "") -> dict:
 # ---------- the page ----------
 
 PAGE = """<!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>Jarvis whiteboard</title>
+<html><head><meta charset="utf-8"><title>Hikari whiteboard</title>
 <style>
 :root{--c:#5fe1ff;--c2:#3fb6ff;--dim:#8db4c6;--hi:#e4f8ff;--line:rgba(95,225,255,.28);--glass:rgba(8,24,34,.62)}
 html,body{height:100%}
@@ -246,7 +246,7 @@ body.calm,body.calm *{animation:none!important;transition:none!important}
 ::-webkit-scrollbar{width:6px}::-webkit-scrollbar-thumb{background:rgba(95,225,255,.25)}
 </style></head>
 <body><div id="board" class="panel"><i class="br tl"></i><i class="br tr"></i><i class="br bl"></i><i class="br brr"></i>
-<div class="tag a">JARVIS &middot; VISUAL LINK</div><div class="tag b" id="clock">--:--:--</div><div class="tag c" id="stepTag">STANDBY</div>
+<div class="tag a">HIKARI &middot; VISUAL LINK</div><div class="tag b" id="clock">--:--:--</div><div class="tag c" id="stepTag">STANDBY</div>
 <div id="zoom"><button id="zin">+</button><button id="zout">&minus;</button>
 <button id="fit" style="width:60px;font-size:11px">Fit</button></div>
 <div id="empty"><div class="ring"></div>Board clear</div></div>
@@ -284,7 +284,7 @@ async function poll() {
         const old = svg; old.classList.add('going'); svg = null;
         await new Promise(r => setTimeout(r, 280)); old.remove();
       }
-      document.title = (b.title ? b.title + ' \u00b7 ' : '') + 'Jarvis whiteboard';   // keeps the name Windows finds it by
+      document.title = (b.title ? b.title + ' \u00b7 ' : '') + 'Hikari whiteboard';   // keeps the name Windows finds it by
       document.getElementById('title').textContent = b.title || 'Whiteboard';
       const doc = new DOMParser().parseFromString(b.svg || '<svg xmlns="http://www.w3.org/2000/svg"/>', 'image/svg+xml');
       const board = document.getElementById('board');
@@ -413,7 +413,7 @@ function show(n) {
   const now = groups.find(g => parseInt(g.id.slice(5)) === n);
   if (home && !handMoved) later(120, () => glideTo(n > 0 && now ? stepView(now) || home : home));
 }
-// Tell Jarvis when this window closes, so he opens a new one next time.
+// Tell Hikari when this window closes, so he opens a new one next time.
 window.addEventListener('pagehide', () => { try { navigator.sendBeacon('/bye'); } catch (e) {} });
 function go(n) { handMoved = false; fetch('/step?n=' + n, {cache: 'no-store'}); }
 document.getElementById('next').onclick = () => go(step + 1);
@@ -546,7 +546,7 @@ def window_open() -> bool:
     return now - _launched < 10              # still starting up
 
 
-TITLE = "Jarvis whiteboard"
+TITLE = "Hikari whiteboard"
 
 
 def _user32():
@@ -782,7 +782,7 @@ def clear(close=False) -> str:
 
 def reopen() -> str:
     """Open the window again, with the last drawing if the board was cleared
-    or Jarvis was restarted."""
+    or Hikari was restarted."""
     restored = not _board["svg"] and _restore()
     open_window()
     if _board["svg"]:

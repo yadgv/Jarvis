@@ -1,4 +1,4 @@
-"""Jarvis's skills (tools the language model can call).
+"""Hikari's skills (tools the language model can call).
 
 Each skill module exposes SKILLS: a list of dicts with
     name, description, parameters (JSON Schema), run(args) -> str
@@ -174,7 +174,7 @@ def _words(text):
 
 
 import re as _re
-# Anything about drawing or the board goes to Jarvis's own whiteboard, never
+# Anything about drawing or the board goes to Hikari's own whiteboard, never
 # Paint or Microsoft Whiteboard through use_computer.
 _BOARD = _re.compile(r"\b(white ?board|board|draw|drawing|drawn|diagram|sketch|visuali[sz]e|"
                      r"schematic|wiring|mind ?map|timeline|free[- ]body|forces? diagram|circuit|y ?=|plot|graph (?:of )?(?:y|f|sin|cos|tan|x)|step by step|wire (?:up|it|this|that|a|an|the)|show me how)\b", _re.I)
@@ -699,7 +699,7 @@ def run(name: str, args: dict) -> str:
     label = task_label(name, args)
     handler = getattr(_local, "handler", None)
     if background.wants(name, args or {}, live=handler is not None):
-        # A long job: it runs on its own thread and he can talk to Jarvis meanwhile.
+        # A long job: it runs on its own thread and he can talk to Hikari meanwhile.
         return background.start(name, args or {}, lambda a: _call(skill, name, a), label) + note
     done = threading.Event()
     if handler:

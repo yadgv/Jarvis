@@ -3,7 +3,7 @@ import math
 
 
 class Roamer:
-    """Makes the orb wander while Jarvis is listening, thinking or talking, then
+    """Makes the orb wander while Hikari is listening, thinking or talking, then
     glide back home when he's done. Pure maths (no Tk), so it can be tested.
 
     It stays near the edges of the screen on the home corner's side (a band

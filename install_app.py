@@ -1,12 +1,12 @@
-"""Make Jarvis an app you can open: a "Jarvis" shortcut on the Desktop and in
+"""Make Hikari an app you can open: a "Hikari" shortcut on the Desktop and in
 the Start menu, with the orb as its icon. It opens the widget (gui.py) with no
 console window; everything that would have printed goes to jarvis.log.
 
     python install_app.py            add the shortcuts (asks about starting at login)
-    python install_app.py --login    ...and start Jarvis when you log in too
+    python install_app.py --login    ...and start Hikari when you log in too
     python install_app.py remove     take the shortcuts away
 
-Run it once with the same Python you run Jarvis with (python3.13 on this PC).
+Run it once with the same Python you run Hikari with (python3.13 on this PC).
 Pin it to the taskbar by right-clicking the Start menu entry.
 """
 import os
@@ -17,7 +17,8 @@ import autostart
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ICON = os.path.join(HERE, "jarvis.ico")
-NAME = "Jarvis.lnk"
+NAME = "Hikari.lnk"
+OLD_NAMES = ("Jarvis.lnk",)   # shortcuts from before the rename, removed on install
 
 # Makes one .lnk with Windows' own shortcut maker. Values come in through
 # environment variables, so paths with spaces or quotes need no escaping.
@@ -30,7 +31,7 @@ $s.TargetPath = $env:J_TARGET
 $s.Arguments = $env:J_ARGS
 $s.WorkingDirectory = $env:J_WORKDIR
 $s.IconLocation = $env:J_ICON
-$s.Description = 'Jarvis, your voice assistant'
+$s.Description = 'Hikari, your voice assistant'
 $s.Save()
 Write-Output $path
 """
@@ -94,7 +95,7 @@ def make_shortcut(folder: str) -> str:
 
 def install(login=None) -> list:
     if sys.platform != "win32":
-        return ["The Jarvis app shortcut is for Windows. On the Pi, use deploy/install_pi.sh."]
+        return ["The Hikari app shortcut is for Windows. On the Pi, use deploy/install_pi.sh."]
     lines = []
     if not os.path.exists(ICON):
         try:
@@ -103,25 +104,37 @@ def install(login=None) -> list:
             lines.append(f"(Couldn't draw the orb icon: {e}. The shortcut gets Python's icon.)")
     for folder in ("DESKTOP", start_menu_folder()):
         lines.append(f"Made {make_shortcut(folder)}")
+    lines += _remove_old()
     if login is None:
         try:
-            login = input("Start Jarvis when you log in to Windows? [y/N] ").strip().lower().startswith("y")
+            login = input("Start Hikari when you log in to Windows? [y/N] ").strip().lower().startswith("y")
         except EOFError:
             login = False
     if login:
         lines.append(autostart.turn_on())
-    lines.append("Done. Open Jarvis from the Desktop or the Start menu; the log is in jarvis.log.")
+    lines.append("Done. Open Hikari from the Desktop or the Start menu; the log is in jarvis.log.")
+    return lines
+
+
+def _remove_old() -> list:
+    lines = []
+    for folder in (desktop_folder(), start_menu_folder()):
+        for name in OLD_NAMES:
+            path = os.path.join(folder, name)
+            if os.path.exists(path):
+                os.remove(path)
+                lines.append(f"Removed the old {path}")
     return lines
 
 
 def remove() -> list:
-    lines = []
+    lines = _remove_old()
     for folder in (desktop_folder(), start_menu_folder()):
         path = os.path.join(folder, NAME)
         if os.path.exists(path):
             os.remove(path)
             lines.append(f"Removed {path}")
-    return lines + ["The Jarvis shortcuts are gone (starting at login is unchanged: python autostart.py off)."]
+    return lines + ["The Hikari shortcuts are gone (starting at login is unchanged: python autostart.py off)."]
 
 
 if __name__ == "__main__":

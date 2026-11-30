@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Part · Jarvis 3D viewer</title>
+<title>Part · Hikari 3D viewer</title>
 <style>
   :root { --c: #3fe6ff; --c2: #9ff4ff; --amber: #ffb547; --bg: #04121a; }
   html, body { margin: 0; height: 100%; background: radial-gradient(ellipse at 50% 40%, #0a2a38 0%, #05151e 55%, #020a0f 100%);
@@ -44,7 +44,7 @@
 <canvas id="gl"></canvas>
 <div class="scan"></div>
 <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
-<div id="head" class="hud"><div class="tag">JARVIS // FABRICATION</div><div class="name" id="name">No part loaded</div></div>
+<div id="head" class="hud"><div class="tag">HIKARI // FABRICATION</div><div class="name" id="name">No part loaded</div></div>
 <div id="clock" class="hud"></div>
 <div id="msg" class="hud"></div>
 <div id="hint" class="hud">DRAG ROTATE · RIGHT-DRAG PAN · SCROLL ZOOM · DOUBLE-CLICK RESET</div>
@@ -340,12 +340,12 @@ async function poll() {
     const info = await (await fetch("/info.json", {cache: "no-store"})).json();
     if (info.version !== version) {
       version = info.version; partName = info.name || "Part";
-      document.title = `${partName} · Jarvis 3D viewer`;
+      document.title = `${partName} · Hikari 3D viewer`;
       $("name").textContent = partName;
       $("bScad").style.display = info.openscad ? "" : "none";
       if (info.has_model) await load(info.version);
     }
-  } catch (e) { /* Jarvis restarting: try again */ }
+  } catch (e) { /* Hikari restarting: try again */ }
   setTimeout(poll, 1000);
 }
 async function load(v) {
@@ -376,7 +376,7 @@ async function post(path) {
     const r = await (await fetch(path, {method: "POST"})).json();
     $("msg").textContent = r.message || "";
     setTimeout(() => { $("msg").textContent = ""; }, 4000);
-  } catch (e) { $("msg").textContent = "JARVIS ISN'T ANSWERING"; }
+  } catch (e) { $("msg").textContent = "HIKARI ISN'T ANSWERING"; }
 }
 $("bScad").onclick = () => post("/openscad");
 $("bFolder").onclick = () => post("/folder");

@@ -1,4 +1,4 @@
-"""Timers and alarms. When one goes off, Jarvis says so out loud.
+"""Timers and alarms. When one goes off, Hikari says so out loud.
 
 main.py sets `announce` to a function that speaks a message; until then
 finished timers are just printed.

@@ -1,6 +1,6 @@
 """Voice macros: "when I say 'study time', open Canvas, Apple Music and Notes".
 
-Jarvis saves the steps in memory/macros.json and, when he hears the phrase
+Hikari saves the steps in memory/macros.json and, when he hears the phrase
 again, runs each step through the simple-command parser in brain/offline.py,
 so no model (and no internet) is needed to save or run one."""
 import json

@@ -30,7 +30,7 @@ TEXT_KINDS = {"TextControl", "EditControl", "DocumentControl", "HyperlinkControl
 
 
 def front_window():
-    """(hwnd, title) of the window he's looking at (not Jarvis's own), or (None, '')."""
+    """(hwnd, title) of the window he's looking at (not Hikari's own), or (None, '')."""
     if sys.platform != "win32":
         return None, ""
     try:
@@ -296,7 +296,7 @@ def read_screen(a=None):
         from skills import browser_bridge
         tip = ""
         if BROWSER.search(seen["title"] or "") and not browser_bridge.connected():
-            tip = (" For web pages, the Jarvis browser extension isn't connected: tell him to load the "
+            tip = (" For web pages, the Hikari browser extension isn't connected: tell him to load the "
                    "browser_extension folder once (chrome://extensions > Developer mode > Load unpacked).")
         return (f"I couldn't read any text from \"{seen['title'] or 'the screen'}\".{tip} If it's a picture or "
                 "video he wants understood, use look_at_screen (free with Gemini, else it asks before using Claude).")

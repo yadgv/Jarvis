@@ -3,7 +3,7 @@
 Windows uses the system's virtual media/volume keys (no extra packages).
 On Linux (e.g. the Raspberry Pi) it uses amixer and playerctl when they're installed.
 Apps are only opened from the APPS list in config.py or the Start menu's shortcuts,
-so Jarvis can't be talked into running arbitrary commands.
+so Hikari can't be talked into running arbitrary commands.
 """
 import glob
 import os

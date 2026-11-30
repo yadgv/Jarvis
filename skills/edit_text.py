@@ -1,5 +1,5 @@
 """Edit by voice: select text in any app and say "make this more formal",
-"fix the spelling", "translate this to French". Jarvis copies the selection,
+"fix the spelling", "translate this to French". Hikari copies the selection,
 rewrites it and pastes the new version over it.
 
 Idea from OpenLive's "Edit by voice" (github.com/katipally/openlive, Apache-2.0).

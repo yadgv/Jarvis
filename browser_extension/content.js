@@ -1,5 +1,5 @@
 // Reads the page you're looking at and hands it to the extension's background
-// worker, which passes it to Jarvis on this PC. Runs only while the tab is visible.
+// worker, which passes it to Hikari on this PC. Runs only while the tab is visible.
 (() => {
   const MAX_TEXT = 300000;
   let last = "", timer = null;
@@ -30,7 +30,7 @@
   addEventListener("focus", () => soon(100));
   new MutationObserver(() => soon(3000)).observe(document.documentElement, {childList: true, subtree: true, characterData: true});
 
-  // Jarvis's pointer: find the element he means ("the sign in button") and say where it is on screen.
+  // Hikari's pointer: find the element he means ("the sign in button") and say where it is on screen.
   function norm(t) { return (t || "").toLowerCase().replace(/\s+/g, " ").trim(); }
   function score(text, want) {
     text = norm(text); if (!text || text.length > 200) return 0;

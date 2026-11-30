@@ -1,6 +1,6 @@
 """Hold-a-key dictation: hold DICTATION_KEY, talk, let go, and your words are
 typed into whatever app you're in. Speech is turned into text on this PC
-(faster-whisper, the same as for "Hey Jarvis"); nothing is sent anywhere.
+(faster-whisper, the same as for "Hey Hikari"); nothing is sent anywhere.
 
 Idea from isair/jarvis and OpenLive's "Dictate" mode.
 Needs: pip install pynput pyperclip pyautogui. Set DICTATION_KEY = None to turn off."""

@@ -1,8 +1,8 @@
-// Jarvis bridge: lets Jarvis switch pins and read sensors over USB.
+// Hikari bridge: lets Hikari switch pins and read sensors over USB.
 // Upload with the Arduino IDE (Tools > Board: your board), then close the
-// Serial Monitor so Jarvis can use the port. One command per line, 115200 baud:
+// Serial Monitor so Hikari can use the port. One command per line, 115200 baud:
 //   PING | ON pin | OFF pin | PWM pin 0-255 | SERVO pin 0-180 | TONE pin hz ms | READ pin (A0.. or 2..)
-// Add your own commands in handle() below; Jarvis can send them with the
+// Add your own commands in handle() below; Hikari can send them with the
 // arduino tool's "command" action.
 #include <Servo.h>
 

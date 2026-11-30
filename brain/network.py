@@ -1,5 +1,5 @@
 """Is the internet up? Answers in well under a second and remembers the answer
-for a few seconds, so Jarvis never sits through a 10 second timeout to find
+for a few seconds, so Hikari never sits through a 10 second timeout to find
 out the wifi is down. With no internet he still does the basics
 (brain/offline.py)."""
 import socket

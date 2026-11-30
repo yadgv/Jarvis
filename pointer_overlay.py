@@ -1,4 +1,4 @@
-"""Jarvis's own pointer: a glowing arrow that glides across the screen to show
+"""Hikari's own pointer: a glowing arrow that glides across the screen to show
 him things, with a ring around what it points at and a short label.
 
 It never touches his real mouse: it's a see-through, click-through window on
@@ -10,7 +10,7 @@ and sends one JSON command per line on stdin):
     {"cmd": "ping"}      (answers "pong" on stdout)
     {"cmd": "quit"}
 
-Everything it prints goes to Jarvis's log as "[pointer] window: ...".
+Everything it prints goes to Hikari's log as "[pointer] window: ...".
 
 Coordinates are real screen pixels (this process is DPI aware, like UI
 Automation and the OCR boxes). Run it alone to see a demo: python pointer_overlay.py --demo
@@ -80,7 +80,7 @@ def _click_through(root):
     LAYERED, TRANSPARENT, TOOLWINDOW, NOACTIVATE = 0x80000, 0x20, 0x80, 0x8000000
     style = user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
     user32.SetWindowLongW(hwnd, GWL_EXSTYLE, style | LAYERED | TRANSPARENT | TOOLWINDOW | NOACTIVATE)
-    try:   # left out of screen captures (Windows 10 2004+): Jarvis's on-screen text search never reads its label
+    try:   # left out of screen captures (Windows 10 2004+): Hikari's on-screen text search never reads its label
         user32.SetWindowDisplayAffinity(hwnd, 0x11)
     except Exception:
         pass
@@ -148,7 +148,7 @@ def rounded(x1, y1, x2, y2, r):
 
 
 def palette(base):
-    """The pointer's colours from one colour (Jarvis's orb colour): bright edge, glow, outer haze."""
+    """The pointer's colours from one colour (Hikari's orb colour): bright edge, glow, outer haze."""
     return mix(base, "#ffffff", 0.18), mix(base, "#000000", 0.42), mix(base, "#000000", 0.72)
 
 
@@ -187,7 +187,7 @@ class Pointer:
         self.s = _scale()
         self.pos = (sw - 80.0, 60.0)       # starts near the orb's corner
         self.trail = []                    # [(x, y, time)] behind it while it glides
-        self.colour = self.colour_to = CYAN    # follows Jarvis's orb colour ({"cmd": "colour"})
+        self.colour = self.colour_to = CYAN    # follows Hikari's orb colour ({"cmd": "colour"})
         self.cyan, self.deep, self.halo = palette(CYAN)
         self.arrived_at = 0.0
         self.move = None                   # (start, end, t0, secs)
@@ -271,7 +271,7 @@ class Pointer:
             self.cyan, self.deep, self.halo = palette(self.colour)
             return
         now = time.time()
-        if self.colour != self.colour_to:                      # glide to Jarvis's new colour
+        if self.colour != self.colour_to:                      # glide to Hikari's new colour
             self.colour = toward(self.colour, self.colour_to, 0.12)
             if self.colour == toward(self.colour, self.colour_to, 0.12):
                 self.colour = self.colour_to
@@ -392,7 +392,7 @@ def _read_stdin(q):
             q.put(json.loads(line))
         except ValueError:
             continue
-    q.put({"cmd": "quit"})   # Jarvis closed: go too
+    q.put({"cmd": "quit"})   # Hikari closed: go too
 
 
 def main():
@@ -402,7 +402,7 @@ def main():
     dpi = _dpi_aware()
     q = queue.Queue()
     root = tk.Tk()
-    root.title("Jarvis pointer")
+    root.title("Hikari pointer")
     p = Pointer(root, q)
     say(f"ready: covers {p.size[0]}x{p.size[1]} from {p.ox},{p.oy}; DPI aware: {dpi}; Tk {tk.TkVersion}")
     if "--demo" in sys.argv:

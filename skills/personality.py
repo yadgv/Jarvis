@@ -1,4 +1,4 @@
-"""Changing how Jarvis talks, by voice: style, reply length, what he calls you,
+"""Changing how Hikari talks, by voice: style, reply length, what he calls you,
 speaking speed and voice. Saved in memory/settings.json (see brain/settings.py)."""
 from brain import settings
 

@@ -1,10 +1,10 @@
-"""JARVIS corner widget: a small orb of particles that sits on top of your
+"""HIKARI corner widget: a small orb of particles that sits on top of your
 other windows in the top-right corner of the screen.
 
     python gui.py          (or: python main.py --gui)
 
 - Click the orb to talk (no wake word needed); click again while he's
-  speaking to stop him. "Hey Jarvis" keeps working as usual.
+  speaking to stop him. "Hey Hikari" keeps working as usual.
 - Drag the orb to move it.
 - While you talk to him a panel slides out next to the orb with what you
   said, his reply and a box to type in. It tucks away again when he's done.
@@ -222,7 +222,7 @@ class JarvisWidget:
             self.menu.add_checkbutton(label="Start with Windows", variable=self.autostart,
                                       command=lambda: print("[gui] " + autostart.set_on(self.autostart.get())))
         self.menu.add_separator()
-        self.menu.add_command(label="Quit Jarvis", command=lambda: os._exit(0))
+        self.menu.add_command(label="Quit Hikari", command=lambda: os._exit(0))
 
         self.load_settings()
         self.right, self.top = self._start_position()
@@ -554,7 +554,7 @@ class JarvisWidget:
 
     def _away(self, pointer, screen) -> bool:
         """After a while with nothing going on, the orb slips off the edge of the
-        screen (Settings > Hide when idle). It comes back for "Hey Jarvis", a
+        screen (Settings > Hide when idle). It comes back for "Hey Hikari", a
         reply or a task, or when the mouse touches that edge of the screen."""
         after = int(self.prefs.get("hide_after", 120) or 0)
         if after <= 0 or self.status != "idle" or self.task or self.typing:
@@ -722,7 +722,7 @@ class JarvisWidget:
 
     # ----- updates -----
     def _game_hide(self) -> bool:
-        """Game mode (skills/modes.py): every Jarvis window stays hidden so the
+        """Game mode (skills/modes.py): every Hikari window stays hidden so the
         game keeps the focus. Returns True while hidden."""
         modes = sys.modules.get("skills.modes")
         # getattr: while skills.modes is still being imported (another thread) it has no quiet_ui yet.
@@ -756,7 +756,7 @@ class JarvisWidget:
                     kind, text = self.events.get_nowait()
                     if kind == "status":
                         self.status = text
-                    elif kind == "hotkey":   # he wants Jarvis: show him again
+                    elif kind == "hotkey":   # he wants Hikari: show him again
                         modes = sys.modules.get("skills.modes")
                         if modes:
                             modes.set_game_mode({"mode": "off"})
@@ -1013,7 +1013,7 @@ def start():
     JarvisWidget(root)
     root.lift()
     threading.Thread(target=run_voice_loop, daemon=True).start()
-    print("[gui] Jarvis is in the top-right corner of your screen. "
+    print("[gui] Hikari is in the top-right corner of your screen. "
           "Click him to talk, drag to move, right-click for options.")
     root.mainloop()
 
@@ -1023,9 +1023,9 @@ def launch():
         # Started at login with pythonw (no console): keep everything in jarvis.log.
         sys.stdout = sys.stderr = open(config.LOG_FILE, "a", encoding="utf-8", buffering=1)
     if ui_events.already_running():
-        print("[gui] Jarvis is already running (look for the orb in the corner).")
+        print("[gui] Hikari is already running (look for the orb in the corner).")
         return
-    print("[gui] starting the JARVIS widget...")
+    print("[gui] starting the HIKARI widget...")
     try:
         start()
     except Exception:

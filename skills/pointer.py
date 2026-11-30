@@ -1,4 +1,4 @@
-"""Jarvis's own pointer, for showing him things on screen: "where's the export
+"""Hikari's own pointer, for showing him things on screen: "where's the export
 button?", "show me how to add a slide number in PowerPoint".
 
 A glowing arrow glides to the thing and rings it with a label
@@ -31,7 +31,7 @@ _glock = threading.Lock()       # the guide's step counter
 _proc = None
 guide = {"task": "", "steps": [], "i": 0, "at": 0.0, "gen": 0}
 last_target = {"what": "", "at": 0.0}
-colour = {"now": ""}                      # Jarvis's orb colour, which the pointer takes on     # "point to it" means the last thing he asked about
+colour = {"now": ""}                      # Hikari's orb colour, which the pointer takes on     # "point to it" means the last thing he asked about
 _STOP = {"the", "a", "an", "button", "icon", "option", "menu", "tab", "link", "box", "field", "on", "in", "my",
          "this", "that", "thing", "where", "is", "s", "to", "of"}
 
@@ -241,7 +241,7 @@ def covered(word, rects):
 
 
 def own_rects():
-    """Where Jarvis's own windows are (the orb, its text panel, the whiteboard...): what he says there
+    """Where Hikari's own windows are (the orb, its text panel, the whiteboard...): what he says there
     ("click New File") must never be mistaken for the real button."""
     if not IS_WINDOWS:
         return []
@@ -264,7 +264,7 @@ def own_rects():
         user32.EnumWindows(each, 0)
         return out
     except Exception as e:
-        print(f"[pointer] couldn't find Jarvis's own windows: {e}")
+        print(f"[pointer] couldn't find Hikari's own windows: {e}")
         return []
 
 
@@ -314,7 +314,7 @@ def locate(what, others=True):
 
 
 def _other_windows(front, most=3):
-    """The next few windows he can see, front to back (not Jarvis's own, not the front one)."""
+    """The next few windows he can see, front to back (not Hikari's own, not the front one)."""
     if not IS_WINDOWS:
         return []
     try:
@@ -360,7 +360,7 @@ _pong = threading.Event()
 
 
 def _listen(proc):
-    """Everything the pointer window prints goes into Jarvis's log as [pointer] lines."""
+    """Everything the pointer window prints goes into Hikari's log as [pointer] lines."""
     for line in proc.stdout:
         line = line.rstrip()
         if not line:
@@ -476,7 +476,7 @@ def test_pointer(a=None):
         last = " | ".join(_heard[-4:]) or "nothing"
         return ("The pointer window didn't start, so he can't see it. Its last words: " + last[:300] +
                 ". Say it didn't start and that the details are in the log.")
-    show({"x": w / 2 - 70, "y": h / 2 - 20, "w": 140, "h": 40, "name": "Jarvis pointer"}, hold=6)
+    show({"x": w / 2 - 70, "y": h / 2 - 20, "w": 140, "h": 40, "name": "Hikari pointer"}, hold=6)
     return "The pointer is showing in the middle of his screen for 6 seconds. Ask if he can see it."
 
 

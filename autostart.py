@@ -1,10 +1,10 @@
-"""Start Jarvis when you log in to Windows.
+"""Start Hikari when you log in to Windows.
 
     python autostart.py on       start the widget at every login
     python autostart.py off      stop doing that
     python autostart.py          show whether it's on
 
-It puts a small Jarvis.vbs file in your Startup folder that runs gui.py with
+It puts a small Hikari.vbs file in your Startup folder that runs gui.py with
 pythonw (no console window). Turning it off just deletes that file. You can
 also untick "Start with Windows" in the widget's right-click menu, or turn it
 off in Task Manager > Startup apps.
@@ -13,7 +13,8 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-NAME = "Jarvis.vbs"
+NAME = "Hikari.vbs"
+OLD_NAMES = ("Jarvis.vbs",)   # from before he was renamed: replaced, never run twice
 
 
 def startup_folder() -> str:
@@ -40,14 +41,32 @@ def script(python: str = None) -> str:
     python = python or windowless_python()
     gui = os.path.join(HERE, "gui.py")
     return (
-        "' Starts Jarvis at login. Delete this file (or run: python autostart.py off) to stop.\r\n"
+        "' Starts Hikari at login. Delete this file (or run: python autostart.py off) to stop.\r\n"
         'Set sh = CreateObject("WScript.Shell")\r\n'
         f'sh.CurrentDirectory = "{HERE}"\r\n'
         f'sh.Run """{python}"" ""{gui}""", 0, False\r\n'
     )
 
 
+def _old_paths():
+    return [os.path.join(startup_folder(), n) for n in OLD_NAMES]
+
+
+def _remove_old():
+    for path in _old_paths():
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+
+
 def is_on() -> bool:
+    """On if the Hikari file is there. An old Jarvis.vbs is swapped for it."""
+    if not os.path.exists(shortcut_path()) and any(os.path.exists(p) for p in _old_paths()):
+        if sys.platform == "win32":
+            turn_on()
+        else:
+            return True
     return os.path.exists(shortcut_path())
 
 
@@ -57,13 +76,15 @@ def turn_on() -> str:
     os.makedirs(startup_folder(), exist_ok=True)
     with open(shortcut_path(), "w", encoding="utf-8") as f:
         f.write(script())
-    return "Jarvis will now start when you log in to Windows."
+    _remove_old()
+    return "Hikari will now start when you log in to Windows."
 
 
 def turn_off() -> str:
-    if is_on():
+    if os.path.exists(shortcut_path()):
         os.remove(shortcut_path())
-    return "Jarvis won't start automatically any more."
+    _remove_old()
+    return "Hikari won't start automatically any more."
 
 
 def set_on(on: bool) -> str:

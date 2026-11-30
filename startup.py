@@ -1,4 +1,4 @@
-"""Startup timing: how long each part takes before Jarvis is ready, in the log.
+"""Startup timing: how long each part takes before Hikari is ready, in the log.
 
     [startup] speech recognition loaded in 2.1s (4.3s since launch)
 """

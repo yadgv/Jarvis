@@ -8,8 +8,8 @@ Claude Desktop's config, so examples can be pasted straight in:
         "home":  {"url": "http://homeassistant.local:8123/api/mcp", "headers": {"Authorization": "Bearer ..."}}
     }}
 
-Each server's tools become Jarvis tools named <server>__<tool>. Servers start
-in the background when Jarvis starts; one that fails is skipped (see the log).
+Each server's tools become Hikari tools named <server>__<tool>. Servers start
+in the background when Hikari starts; one that fails is skipped (see the log).
 Needs: pip install mcp
 """
 import asyncio
@@ -112,7 +112,7 @@ async def _main(servers, register):
             except Exception as e:
                 print(f"[mcp] {name} failed to start: {type(e).__name__}: {e}")
         _ready.set()
-        await asyncio.Event().wait()  # keep the servers running until Jarvis exits
+        await asyncio.Event().wait()  # keep the servers running until Hikari exits
 
 
 def start(register=None) -> bool:

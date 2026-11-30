@@ -1,4 +1,4 @@
-"""Ask Jarvis a list of real questions and see how he does.
+"""Ask Hikari a list of real questions and see how he does.
 
     python3.13 run_tests.py              live: the free AI models answer (never Claude)
     python3.13 run_tests.py --offline    no AI: only the routing he decides himself
@@ -203,7 +203,7 @@ def run(cases, live, delay):
                 results.append(row)
                 print(f"  {'PASS' if row['ok'] else 'FAIL'}  {turn['say']}")
                 if row.get("spoken"):
-                    print(f"        Jarvis: {row['spoken'][:160]}")
+                    print(f"        Hikari: {row['spoken'][:160]}")
                 for p in row["problems"]:
                     print(f"        - {p}")
     finally:
@@ -223,7 +223,7 @@ def report(results, live, folder=None):
     with open(base + ".json", "w", encoding="utf-8") as f:
         json.dump({"when": stamp, "live": live, "passed": passed, "total": len(results), "turns": results},
                   f, indent=1)
-    lines = [f"# Jarvis test run {stamp} ({'live, free models' if live else 'offline routing'})", "",
+    lines = [f"# Hikari test run {stamp} ({'live, free models' if live else 'offline routing'})", "",
              f"**Passed {rate}**", ""]
     fails = [r for r in results if not r["ok"]]
     if fails:
@@ -232,9 +232,9 @@ def report(results, live, folder=None):
             lines.append(f"- **{r['case']}** turn {r['turn']}: \"{r['say']}\"")
             lines += [f"  - {p}" for p in r["problems"]]
             if r.get("spoken"):
-                lines.append(f"  - Jarvis said: \"{r['spoken'][:300]}\"")
+                lines.append(f"  - Hikari said: \"{r['spoken'][:300]}\"")
         lines.append("")
-    lines += ["## Every turn", "", "| | case | he said | tools | Jarvis said | s |", "|---|---|---|---|---|---|"]
+    lines += ["## Every turn", "", "| | case | he said | tools | Hikari said | s |", "|---|---|---|---|---|---|"]
     for r in results:
         said = (r.get("spoken") or "").replace("|", "/").replace("\n", " ")[:120]
         lines.append(f"| {'✅' if r['ok'] else '❌'} | {r['case']} | {r['say']} | {', '.join(r['tools'])} | "

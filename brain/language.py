@@ -118,7 +118,7 @@ def prompt_line() -> str:
     """Added to the system prompt every turn."""
     en, ar = name("en"), name("ar")
     base = (f"Your name is {en} when you speak English and {ar} when you speak Arabic; never call yourself "
-            f"Jarvis. When he asks for a translation, put the translated words themselves in their own script "
+            f"Hikari. When he asks for a translation, put the translated words themselves in their own script "
             f"(Arabic letters for Arabic) so each part is read in the right voice. ")
     base += ("When he greets you, greet him back warmly in his language: answer السلام عليكم (or salam) with "
              "وعليكم السلام ورحمة الله, صباح الخير with صباح النور, مساء الخير with مساء النور. If the next "

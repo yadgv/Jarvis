@@ -24,7 +24,7 @@ def test_a_talk_runs_ends_on_goodbye_and_is_graded(monkeypatch, tmp_path):
                     avoid=["web_search"], screen=None)
     [r] = talk_tests.run([scenario], delay=0)
     assert r["ok"] and r["score"] == 4 and r["ended"].startswith("conversation closed")
-    assert [t["who"] for t in r["transcript"]] == ["Ziad", "Jarvis", "Ziad", "Jarvis", "Ziad"]
+    assert [t["who"] for t in r["transcript"]] == ["Ziad", "Hikari", "Ziad", "Hikari", "Ziad"]
     assert r["tools"] == ["play_music", "set_timer"] and r["problems"] == ["a bit wordy"]
     assert not isinstance(skills.run, talk_tests.fakes.Recorder)
     passed, total = talk_tests.report([r], folder=str(tmp_path))

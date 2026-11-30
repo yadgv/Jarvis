@@ -1,10 +1,10 @@
-"""Turns music down while Jarvis listens and talks, then back up.
+"""Turns music down while Hikari listens and talks, then back up.
 
 Idea from Home Assistant's linux-voice-assistant (github.com/OHF-Voice/
 linux-voice-assistant, Apache-2.0), which ducks its media player during a
 conversation. On Windows each app has its own volume in the mixer; pycaw
 (pip install pycaw) sets it for the apps in config.DUCK_APPS only, so
-Jarvis's own voice stays at full volume. Elsewhere this does nothing."""
+Hikari's own voice stays at full volume. Elsewhere this does nothing."""
 import sys
 import threading
 

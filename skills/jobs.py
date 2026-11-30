@@ -3,7 +3,7 @@ first meeting", "every Monday at 9, sum up my unread email", "check every 15
 minutes and tell me when Mom emails".
 
 Idea from GAIA's workflows (github.com/theexperiencecompany/gaia). Each job is
-a prompt Jarvis runs on a schedule in the background (no conversation history,
+a prompt Hikari runs on a schedule in the background (no conversation history,
 read-only tools only). A watcher only speaks up when the answer is new.
 Saved in memory/jobs.json, so they survive a restart."""
 import hashlib
@@ -172,7 +172,7 @@ def _tick(now=None):
         items = _load()
         for j in items:
             if datetime.fromisoformat(j["next"]) <= now and j["id"] not in _running:
-                # A job missed while Jarvis was off runs once, then carries on as normal.
+                # A job missed while Hikari was off runs once, then carries on as normal.
                 j["next"] = next_run(j, now).isoformat(timespec="minutes")
                 _running.add(j["id"])
                 due.append(dict(j))

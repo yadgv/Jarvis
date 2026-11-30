@@ -76,7 +76,7 @@ def app_defaults() -> dict:
     return {
         "show_panel": True,            # what you said and his reply, next to the orb
         "show_text_box": True,         # "Click here to type" under the reply
-        "type_key": "ctrl+alt+j",      # shortcut: type to Jarvis (hotkeys.py)
+        "type_key": "ctrl+alt+j",      # shortcut: type to Hikari (hotkeys.py)
         "panel_key": "ctrl+alt+h",     # shortcut: show/hide the whole text panel
         **COLOURS,
         "orb_size": "medium",
@@ -187,7 +187,7 @@ def microphones() -> list:
 
 def apply():
     """Put the saved Settings-window choices into config, so the rest of
-    Jarvis picks them up. Only what was saved is touched: config.py stays the
+    Hikari picks them up. Only what was saved is touched: config.py stays the
     default for everything else."""
     saved = memory._read(FILE, {})
     if not isinstance(saved, dict):

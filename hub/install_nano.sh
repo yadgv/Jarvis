@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Jarvis room hub on a Jetson Nano (JetPack 4 / Ubuntu 18.04) or a Pi.
+# Hikari room hub on a Jetson Nano (JetPack 4 / Ubuntu 18.04) or a Pi.
 # One command on the Nano:
 #   wget -qO- https://raw.githubusercontent.com/yadgv/Jarvis/main/hub/install_nano.sh | bash
 # Run it again any time to update.
@@ -12,7 +12,7 @@ sudo apt-get update -qq
 sudo apt-get install -y -qq git alsa-utils pulseaudio-utils libasound2-plugins espeak-ng python3.8 python3.8-venv python3.8-dev
 sudo usermod -aG audio "$USER" || true
 
-echo "== 2/5 Jarvis code"
+echo "== 2/5 Hikari code"
 if [ -d "$DIR/.git" ]; then git -C "$DIR" pull -q --ff-only; else git clone -q https://github.com/yadgv/Jarvis.git "$DIR"; fi
 
 echo "== 3/5 Python packages (a few minutes)"
@@ -48,5 +48,5 @@ sudo systemctl daemon-reload
 sudo systemctl enable -q jarvis-hub
 sudo systemctl restart jarvis-hub
 echo
-echo "Done. Say \"Hey Jarvis\"."
+echo "Done. Say \"Hey Hikari\"."
 echo "Live log:  journalctl -u jarvis-hub -f"

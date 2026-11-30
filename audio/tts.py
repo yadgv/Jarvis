@@ -19,7 +19,7 @@ import sounddevice as sd
 import config
 from brain import language, network, settings, textfix
 
-# Only one thing talks at a time (e.g. a timer going off while Jarvis is mid-sentence).
+# Only one thing talks at a time (e.g. a timer going off while Hikari is mid-sentence).
 _speaking = threading.RLock()
 
 # ---------- Fish Audio ----------
@@ -447,7 +447,7 @@ _stop = threading.Event()
 
 
 def stop():
-    """Cut off whatever is playing right now (used when you interrupt Jarvis)."""
+    """Cut off whatever is playing right now (used when you interrupt Hikari)."""
     _stop.set()
     try:
         sd.stop()
@@ -462,7 +462,7 @@ _stream_level = None  # loudness of the streamed audio being played, if any
 
 
 def level() -> float:
-    """Loudness (0-1) of what Jarvis is saying right now."""
+    """Loudness (0-1) of what Hikari is saying right now."""
     if _stream_level is not None:
         return _stream_level
     playing = _now_playing

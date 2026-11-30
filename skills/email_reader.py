@@ -2,12 +2,12 @@
 
 Gmail needs an app password (your normal password won't work):
   1. Turn on 2-Step Verification: myaccount.google.com > Security.
-  2. Make an app password at myaccount.google.com/apppasswords (name it "Jarvis").
+  2. Make an app password at myaccount.google.com/apppasswords (name it "Hikari").
   3. Add to .env:
        GMAIL_ADDRESS=you@gmail.com
        GMAIL_APP_PASSWORD=abcd efgh ijkl mnop
 Reading never marks mail as read. Replies go out over Gmail's SMTP with the
-same app password, and only after Jarvis has read the draft back and he said yes
+same app password, and only after Hikari has read the draft back and he said yes
 in a later turn.
 """
 import email

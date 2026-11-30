@@ -1,10 +1,10 @@
 """Focus mode and game mode.
 
 Focus mode ("focus for 45 minutes"): Windows notification banners off,
-distracting sites closed when they come to the front, Jarvis's own
+distracting sites closed when they come to the front, Hikari's own
 unprompted remarks held back, and a check-in when the time is up.
 
-Game mode ("game mode on", or "yes" when Jarvis sees a game and asks): Jarvis never takes the focus from the game. The orb and its panel
+Game mode ("game mode on", or "yes" when Hikari sees a game and asks): Hikari never takes the focus from the game. The orb and its panel
 hide, windows like the whiteboard aren't opened, and he only speaks when
 spoken to (timers and alarms still go off, out loud only). Anything else he
 wanted to say waits until the game is over.
@@ -46,7 +46,7 @@ def game_on() -> bool:
 
 
 def quiet_ui() -> bool:
-    """True while nothing of Jarvis's may appear on screen."""
+    """True while nothing of Hikari's may appear on screen."""
     return game_on()
 
 
@@ -169,7 +169,7 @@ def _front():
 
 # Where games live. A window only counts as a game if it comes from one of
 # these (full screen alone isn't enough: maximised apps with a hidden taskbar,
-# Windows' own overlays and Jarvis's pointer all cover the screen too).
+# Windows' own overlays and Hikari's pointer all cover the screen too).
 GAME_FOLDERS = ("\\steamapps\\common\\", "\\epic games\\", "\\riot games\\", "\\xboxgames\\",
                 "\\windowsapps\\microsoft.minecraft", "\\ubisoft game launcher\\games\\",
                 "\\ea games\\", "\\gog galaxy\\games\\", "\\battle.net\\", "\\rockstar games\\")
@@ -185,7 +185,7 @@ NOT_GAMES = BROWSERS + ("explorer.exe", "vlc.exe", "applemusic.exe", "itunes.exe
 
 def looks_like_game(title: str, exe: str, full: bool, path: str = "") -> bool:
     """A known game, a window from a game launcher's folder, or a full-screen
-    window with no title bar that isn't a browser, a player or Jarvis.
+    window with no title bar that isn't a browser, a player or Hikari.
     Only used to ASK about game mode, never to switch it on."""
     if not exe:
         return False
@@ -289,7 +289,7 @@ def _cfg():
 
 def start():
     """Background watcher (main.py calls this); also cleans up a focus session
-    that was running when Jarvis was closed."""
+    that was running when Hikari was closed."""
     global _started
     if _started:
         return
@@ -420,7 +420,7 @@ SKILLS = [
     },
     {
         "name": "game_mode",
-        "description": ("Game mode on/off. On: Jarvis hides his orb, opens no windows and never "
+        "description": ("Game mode on/off. On: Hikari hides his orb, opens no windows and never "
                         "takes the focus from the game; he only speaks when spoken to. When a game comes "
                         "to the front he asks first; it only turns on when he says so."),
         "parameters": {

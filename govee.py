@@ -1,6 +1,6 @@
 """Govee Wi-Fi lights (e.g. the H6004 bulb): on/off, brightness and colour.
 
-Used by PC Jarvis (skills/govee.py) and the room hub (hub/nano_hub.py), so it
+Used by PC Hikari (skills/govee.py) and the room hub (hub/nano_hub.py), so it
 needs only the standard library and runs on Python 3.8.
 
 Two ways in, tried in this order:
@@ -150,7 +150,7 @@ def cloud_send(key, kind, instance, value):
     return out.get("code") == 200
 
 
-# ---------- what Jarvis calls ----------
+# ---------- what Hikari calls ----------
 
 def control(action, value=None, key=None):
     """action: on, off, brightness (1-100), colour (name), or kelvin. The spoken reply."""

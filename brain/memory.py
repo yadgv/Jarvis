@@ -1,9 +1,9 @@
 """Memory that survives restarts.
 
-- history.json: the recent conversation, so Jarvis picks up where you left off.
+- history.json: the recent conversation, so Hikari picks up where you left off.
   It's ignored if it's older than HISTORY_MAX_AGE_HOURS.
 - facts.json: lasting facts about you ("my sister is called Mona"), saved
-  when you ask Jarvis to remember something and given to him on every request.
+  when you ask Hikari to remember something and given to him on every request.
 
 Both live in the memory/ folder, which git ignores.
 """

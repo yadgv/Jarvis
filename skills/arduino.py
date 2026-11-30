@@ -1,7 +1,7 @@
 """Talking to an Arduino over USB (works the same on Windows and the Pi).
 
 Flash hardware/arduino/jarvis_bridge/jarvis_bridge.ino, plug the board in and
-Jarvis finds it. Name what's wired to it in config.py (ARDUINO_DEVICES for
+Hikari finds it. Name what's wired to it in config.py (ARDUINO_DEVICES for
 things to switch, ARDUINO_SENSORS for things to read), then say
 "turn on the desk lamp" or "what's the light level?".
 
@@ -28,7 +28,7 @@ _port = None  # the open serial.Serial
 
 
 def _serial():
-    import serial  # pyserial; imported here so Jarvis runs without it
+    import serial  # pyserial; imported here so Hikari runs without it
     return serial
 
 
