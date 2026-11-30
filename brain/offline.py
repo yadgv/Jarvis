@@ -22,6 +22,7 @@ import skills
 OFFLINE_TOOLS = (
     "set_timer", "set_alarm", "list_timers", "cancel_timer",
     "set_reminder", "list_reminders", "cancel_reminder",
+    "add_habit", "habit_check_in", "habit_status", "weekly_recap", "add_goal", "goal_progress", "remove_habit",
     "remember", "forget", "list_jobs", "cancel_job",
     "open_app", "set_volume", "media", "lock_screen", "open_settings", "dark_mode",
     "open_folder", "set_brightness", "app_controls", "start_with_windows",
@@ -132,6 +133,10 @@ def _command(t: str, macros: bool = True):
         found = _macros.parse(t)
         if found:
             return found
+    from skills import habits
+    habit = habits.parse(t)
+    if habit:
+        return habit
     light = govee.parse(t)
     if light:
         return "light", {"action": light[0], "value": light[1]} if light[1] is not None else {"action": light[0]}
