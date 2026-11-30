@@ -157,6 +157,9 @@ COMPUTER_EFFORT = "medium"
 COMPUTER_MAX_STEPS = 40                  # rounds of look-and-act before pausing to ask whether to keep going
 # Morning briefing (weather, calendar, reminders, news) on your first hello of the day.
 MORNING_BRIEFING = True
+HABIT_CHECKINS = True                   # evening "did you do your habits?" + weekly recap
+HABIT_CHECKIN_TIME = "21:00"
+HABIT_RECAP_DAY = "sunday"
 BRIEFING_FROM_HOUR = 4                   # a hello before this hour counts as the night before
 BRIEFING_HEADLINES = 3
 NEWS_REGION = ("en-CA", "CA", "CA:en")   # Google News language, country, edition

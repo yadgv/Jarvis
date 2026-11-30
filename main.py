@@ -40,7 +40,7 @@ from audio.stt import transcribe
 from audio.tts import speak
 from audio import ducking, smart_turn
 from brain.llm import clip_last_reply, reset, think_stream
-from skills import briefing, jobs, mcp_tools, reminders, system, timers
+from skills import briefing, habits, jobs, mcp_tools, reminders, system, timers
 import skills  # noqa: E402
 import telegram_bot  # noqa: E402
 import room_hub  # noqa: E402
@@ -400,6 +400,7 @@ def main():
     saved_settings.apply()  # choices from the orb's Settings window (mic, wake sensitivity, ...)
     timers.announce = say
     reminders.start()  # also reads out any that came due while he was off
+    habits.start()  # evening habit check-in and weekly recap
     jobs.start()  # standing jobs and watches from memory/jobs.json
     threading.Thread(target=_start_extras, daemon=True, name="startup-extras").start()
     print("JARVIS online.")
