@@ -63,6 +63,7 @@ from skills import macros  # noqa: E402
 from skills import habits  # noqa: E402
 from skills import prayer  # noqa: E402
 from skills import lecture_notes  # noqa: E402
+from skills import my_files  # noqa: E402
 
 MODULES = [
     briefing,
@@ -113,6 +114,7 @@ MODULES = [
     habits,
     prayer,
     lecture_notes,
+    my_files,
     language_tools,
     translate,
     quran,
@@ -494,6 +496,13 @@ ARABIC_TOOLS = ("set_language", "translate", "quran_read", "quran_search", "qura
                 "get_prayer_times", "open_app", "open_website", "set_alarm", "get_news", "pomodoro", "quiz_me")
 
 
+# "What did my Thermo notes say about...", "check my slides for...", "according to my syllabus".
+MY_FILES = re.compile(r"\b(?:my|the)\s+(?:\w+\s+){0,3}(?:notes?|files?|slides?|syllabus|lectures?|readings?|"
+                      r"textbook|handouts?|documents?|pdfs?)\b.{0,40}\b(?:say|said|says|about|on|mention\w*|cover\w*|for)\b|"
+                      r"\b(?:according to|check|search|in|from) (?:my|the) (?:\w+\s+){0,3}(?:notes?|files?|slides?|"
+                      r"syllabus|lectures?)\b|\b(?:re-?index|rescan) my files\b", re.I)
+
+
 def pick_tools(text, limit=12, exclude=()):
     """Names of the tools that look relevant to what he said (plus CORE_TOOLS),
     so a model with a small token budget isn't sent all of them. Scores each
@@ -533,6 +542,8 @@ def pick_tools(text, limit=12, exclude=()):
         pass
     if _CANVAS.search(text or ""):
         keep |= set(CANVAS_TOOLS)
+    if MY_FILES.search(text or ""):
+        keep |= {"search_my_files", "reindex_my_files"}
     if re.search(r"\b(?:test|try)\b.*\b(?:phone|call|telegram|alerts?)\b", text or "", re.I):
         keep.add("test_phone_alerts")
     if POINT_WORDS.search(text or ""):

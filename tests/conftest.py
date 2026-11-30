@@ -102,3 +102,12 @@ def private_caches(monkeypatch, tmp_path):
     monkeypatch.setattr(usage, "_path", lambda: str(tmp_path / "token_use.json"))
     monkeypatch.setattr(cache, "_path", lambda: str(tmp_path / "answer_cache.json"))
     monkeypatch.setattr(cache, "_data", None)
+
+
+@pytest.fixture(autouse=True)
+def private_file_index(monkeypatch, tmp_path):
+    """Answering from his files keeps its index in memory/; tests use their own, keyword search only."""
+    from skills import my_files
+    monkeypatch.setattr(my_files, "db_path", lambda: str(tmp_path / "rag.sqlite3"))
+    monkeypatch.setattr(my_files, "_embedder", ("", None))
+    monkeypatch.setattr(my_files, "_last_scan", 0.0)

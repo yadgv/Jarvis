@@ -390,6 +390,7 @@ def _start_extras():
                         ("room hub link", room_hub.start),
                         ("MCP tools", mcp_tools.start), ("end-of-sentence model", smart_turn.load),
                         ("notes for when you're back", skills.sticky.start),
+                        ("my files index", skills.my_files.start),
                         ("browser extension link", skills.browser_bridge.start),
                         ("phone alerts check", lambda: print(skills.phone.status())),
                         ("token count", _token_summary)):

@@ -213,6 +213,11 @@ def _write_notes(transcript, notes_path, title, course, started=None):
     with open(notes_path, "w", encoding="utf-8") as f:
         f.write(f"# {title}\n\n" + (f"*{course} · {when}*\n\n" if course else f"*{when}*\n\n" if when else "")
                 + notes + f"\n\n---\nFull transcript: {os.path.basename(transcript)}\n")
+    try:
+        from skills import my_files
+        threading.Thread(target=my_files.index_file, args=(notes_path,), daemon=True).start()  # askable right away
+    except Exception:
+        pass
     return notes
 
 

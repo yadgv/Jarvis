@@ -195,6 +195,13 @@ ICLOUD_CALENDAR = os.getenv("ICLOUD_CALENDAR", "")   # calendar name to add to; 
 CANVAS_URL = os.getenv("CANVAS_URL", "")
 CANVAS_CALENDAR_FEED = os.getenv("CANVAS_CALENDAR_FEED", "")
 SCHOOL_FOLDER = os.getenv("SCHOOL_FOLDER", "")   # empty = Documents\School
+# Answering from his files ("what did my Thermo notes say about entropy?", skills/my_files.py):
+# everything in SCHOOL_FOLDER plus RAG_FOLDERS is indexed in memory/rag.sqlite3. Embeddings come
+# from Ollama (ollama pull nomic-embed-text), else fastembed, else plain keyword search.
+RAG = True
+RAG_FOLDERS = []                    # more folders to index, e.g. [r"C:\Users\ziada\Documents\Notes"]
+RAG_EMBED_MODEL = "nomic-embed-text"
+RAG_RESCAN_MINUTES = 10             # how often new/changed files are picked up
 # Reading Gmail (read-only): app password from myaccount.google.com/apppasswords. Put in .env:
 # GMAIL_ADDRESS=you@gmail.com and GMAIL_APP_PASSWORD=abcd efgh ijkl mnop
 # Talk to Hikari from your phone with a private Telegram bot (see telegram_bot.py):

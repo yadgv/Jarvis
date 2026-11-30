@@ -357,6 +357,15 @@ No access token needed: Hikari signs in to Canvas the way you do.
 
 Then try "what classes do I have on Canvas?", "download my thermo files" (saved to `Documents\School\<class>\<module>`, skipping ones you have), "download my statics files and write notes on them" (a `- notes.md` beside each file plus a class overview, by the free models) and "what's due this week?". What's due also goes in the morning briefing. Optional: paste the link from Canvas > Calendar > Calendar Feed ("my Canvas calendar feed is ...") and "what's due" works even without signing in.
 
+## Ask your own files (notes, slides, syllabus)
+
+"What did my Thermo notes say about entropy?", "check my syllabus: when's the Statics midterm?".
+Everything in Documents\School (Canvas downloads, lecture notes) plus `RAG_FOLDERS` and Hikari's
+memory is indexed in `memory/rag.sqlite3` (new files every 10 minutes, or "re-index my files").
+The free brain answers from the closest passages and names the file (and PDF page or slide).
+For search by meaning, not just keywords: `ollama pull nomic-embed-text` (or
+`python3.13 -m pip install fastembed` without Ollama), then say "re-index my files".
+
 ## Lecture and meeting notes
 
 "Take notes on this Thermo lecture" starts listening with the mic; "take notes on this call" also records
