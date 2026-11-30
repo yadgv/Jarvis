@@ -140,6 +140,27 @@ def _keep(what, details, code, built: bool):
         cache.forget(cache.job_key(SYSTEM, key))
 
 
+def _save(code, stem):
+    """Writes the .scad in Documents/Jarvis 3D. If Windows refuses (a OneDrive Documents folder mid-sync, or
+    ransomware protection blocking Python: both show up as "No such file or directory"), it goes in
+    Jarvis 3D in his home folder instead, so the design isn't lost."""
+    from skills import files
+    places = [files._folder("documents"), os.path.expanduser("~")]
+    err = None
+    for base in [p for p in places if p]:
+        folder = os.path.join(base, FOLDER_NAME)
+        try:
+            os.makedirs(folder, exist_ok=True)
+            scad = files._unique(os.path.join(folder, stem + ".scad"))
+            with open(scad, "w", encoding="utf-8") as f:
+                f.write(code)
+            return scad
+        except OSError as e:
+            print(f"[3d] couldn't save in {folder}: {e}")
+            err = e
+    raise err
+
+
 def _render(exe, scad, out, extra=()):
     """Run OpenSCAD; '' if it worked, else why not. Everything goes in the log."""
     cmd = [exe, "-o", out, *extra, scad]
@@ -202,13 +223,9 @@ def make_3d_model(a):
         return f"Couldn't design it: {e}. Offer to try again."
     except Exception as e:
         return f"Couldn't design it: {type(e).__name__}: {e}"
-    folder = os.path.join(files._folder("documents") or os.path.expanduser("~"), FOLDER_NAME)
-    os.makedirs(folder, exist_ok=True)
     stem = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "", a.get("name") or what or _last["what"] or "part")
     stem = re.sub(r"\s+", " ", stem).strip()[:60] or "part"
-    scad = files._unique(os.path.join(folder, stem + ".scad"))
-    with open(scad, "w", encoding="utf-8") as f:
-        f.write(code)
+    scad = _save(code, stem)
     made = [("", scad)]
     _last.update(path=scad, code=code, what=what or _last["what"])
     sizes = re.findall(r"^\s*([a-z_][a-z0-9_]*)\s*=\s*([-\d.]+)\s*;", code, re.M | re.I)[:6]

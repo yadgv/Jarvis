@@ -136,7 +136,9 @@ def _menu_items(top):
             raise AttributeError("uiautomation has no _AutomationClient")
         ua = client.instance().IUIAutomation
         cond = ua.CreatePropertyCondition(auto.PropertyId.ControlTypeProperty, auto.ControlType.MenuItemControl)
-        found = top.Element.FindAll(auto.TreeScope.Descendants, cond)
+        # TreeScope isn't re-exported at the top level in every uiautomation version either (Descendants = 4).
+        scope = getattr(auto, "TreeScope", None) or getattr(getattr(auto, "uiautomation", None), "TreeScope", None)
+        found = top.Element.FindAll(scope.Descendants if scope else 4, cond)
         items = [auto.Control.CreateControlFromElement(found.GetElement(i)) for i in range(min(found.Length, 200))]
         return [c for c in items if c is not None and not getattr(c, "IsOffscreen", False)]
     except Exception as e:

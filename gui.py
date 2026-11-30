@@ -725,7 +725,9 @@ class JarvisWidget:
         """Game mode (skills/modes.py): every Jarvis window stays hidden so the
         game keeps the focus. Returns True while hidden."""
         modes = sys.modules.get("skills.modes")
-        quiet = bool(modes and modes.quiet_ui())
+        # getattr: while skills.modes is still being imported (another thread) it has no quiet_ui yet.
+        quiet_ui = getattr(modes, "quiet_ui", None)
+        quiet = bool(quiet_ui and quiet_ui())
         wins = [w for w in (self.root, self.orbwin, getattr(self, "hit", None)) if w is not None]
         if quiet and not getattr(self, "_gaming", False):
             self._gaming = True
