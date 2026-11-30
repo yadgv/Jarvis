@@ -6,6 +6,14 @@ from audio import recorder, wake_reply
 
 
 def _ready(monkeypatch, tmp_path, fish):
+    # A background prepare() started elsewhere (main.py's start()) would use the
+    # fakes below and remake the clips under us: start no more, and let any
+    # running one finish before anything is patched.
+    import threading
+    monkeypatch.setattr(wake_reply, "start", lambda: None)
+    for t in threading.enumerate():
+        if t.name == "wake-replies":
+            t.join(20)
     monkeypatch.setattr(wake_reply, "CACHE_DIR", str(tmp_path))
     monkeypatch.setattr(wake_reply, "_voice_key", lambda: "v|1")
     monkeypatch.setattr(wake_reply, "_fish", fish)
@@ -14,13 +22,6 @@ def _ready(monkeypatch, tmp_path, fish):
     monkeypatch.setattr(config, "WAKE_REPLIES_AR", ("نعم؟",), raising=False)
     from brain import language
     monkeypatch.setattr(language, "_current", "en")
-    # A background prepare() started elsewhere (main.py's start()) would remake
-    # the clips under us: let any running one finish, and start no more.
-    import threading
-    monkeypatch.setattr(wake_reply, "start", lambda: None)
-    for t in threading.enumerate():
-        if t.name == "wake-replies":
-            t.join(20)
     wake_reply._clips.clear()
     wake_reply.prepare()
 
