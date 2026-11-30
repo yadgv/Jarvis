@@ -2,6 +2,8 @@
 
 Wake word → Whisper → Claude → Piper voice. Runs on Windows now and on a Raspberry Pi later.
 
+**Showing him off?** See [COMMANDS.md](COMMANDS.md) for the coolest things to say.
+
 ## Windows setup
 1. Install Python 3.11 (tick "Add to PATH").
 2. In the `jarvis` folder:
