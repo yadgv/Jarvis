@@ -14,6 +14,9 @@ def _ready(monkeypatch, tmp_path, fish):
     monkeypatch.setattr(config, "WAKE_REPLIES_AR", ("نعم؟",), raising=False)
     from brain import language
     monkeypatch.setattr(language, "_current", "en")
+    # A background prepare() started by another test may still hold the lock: let it finish.
+    if wake_reply._busy.acquire(timeout=20):
+        wake_reply._busy.release()
     wake_reply._clips.clear()
     wake_reply.prepare()
 
