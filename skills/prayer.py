@@ -16,6 +16,7 @@ from skills import timers
 FILE = "prayer_times.json"
 API = "https://api.aladhan.com/v1/timings/{date}"
 PRAYERS = ("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha")
+ARABIC = {"Fajr": "الفجر", "Dhuhr": "الظهر", "Asr": "العصر", "Maghrib": "المغرب", "Isha": "العشاء"}
 DAYS_AHEAD = 8
 REFRESH_EVERY = timedelta(days=7)
 CHECK_EVERY = 30  # seconds
@@ -111,12 +112,48 @@ def check(now=None):
             data["said"] = data["said"][-30:]
             _save(data)
     for at, p in sorted(due):
-        mins = round((at - now).total_seconds() / 60)
-        if mins > 0:
-            timers.announce(f"Sir, {p} is in {mins} minute{'s' * (mins != 1)}, at {_clock(at)}.")
-        else:
-            timers.announce(f"Sir, it's time for {p}.")
+        timers.announce(reminder_line(p, at, now))
     return len(due)
+
+
+def reminder_line(p, at, now):
+    """What he says before a prayer, in the language he's speaking."""
+    from brain import language
+    mins = round((at - now).total_seconds() / 60)
+    if language.current() == "ar":
+        if mins > 0:
+            return f"باقي {mins} {'دقائق' if 3 <= mins <= 10 else 'دقيقة'} على صلاة {ARABIC.get(p, p)}."
+        return f"حان وقت صلاة {ARABIC.get(p, p)}."
+    if mins > 0:
+        return f"Sir, {p} is in {mins} minute{'s' * (mins != 1)}, at {_clock(at)}."
+    return f"Sir, it's time for {p}."
+
+
+def next_prayer(now=None):
+    """(name, time) of the next prayer from the saved times (no download), or None."""
+    now = now or datetime.now()
+    days = _load()["days"]
+    for day in (now.date().isoformat(), (now.date() + timedelta(days=1)).isoformat()):
+        for p, hhmm in sorted(days.get(day, {}).items(), key=lambda kv: kv[1]):
+            try:
+                at = _when(day, hhmm)
+            except ValueError:
+                continue
+            if at > now:
+                return p, at
+    return None
+
+
+def prompt_line(now=None) -> str:
+    """For the system prompt, so greetings can mention the next prayer."""
+    try:
+        nxt = next_prayer(now)
+    except Exception:
+        return ""
+    if not nxt:
+        return ""
+    p, at = nxt
+    return f"Next prayer: {p} ({ARABIC.get(p, p)}) at {_clock(at)}."
 
 
 def start():

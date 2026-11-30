@@ -11,9 +11,11 @@ from brain import memory
 
 FILE = "briefing.json"
 GREETING = re.compile(
-    r"^(?:hey |hi |hello |ok |okay )?(?:jarvis[ ,]*)?"
-    r"(good (morning|afternoon|evening|day)|morning|hi|hello|hey|hiya|yo|what'?s up|sup|howdy)"
-    r"(?: there)?(?: jarvis| sir)?$")
+    r"^(?:hey |hi |hello |ok |okay |يا )?(?:(?:jarvis|hikari|nour|نور)[ ,]*)?"
+    r"(good (morning|afternoon|evening|day)|morning|hi|hello|hey|hiya|yo|what'?s up|sup|howdy|"
+    r"salam|salaam|as ?salamu? ?alaikum|assalamu alaikum|salam alaikum|"
+    r"السلام عليكم|سلام عليكم|السلام عليكم ورحمة الله|صباح الخير|مساء الخير|مرحبا|اهلا|هلا|هلا والله)"
+    r"(?: there)?(?: jarvis| hikari| nour| sir| يا نور| نور)?$")
 
 
 def _section(name, fn):

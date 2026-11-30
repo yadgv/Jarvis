@@ -64,3 +64,59 @@ def test_split_runs():
 def test_voice_for_arabic():
     assert language.voice_for("مرحبا") == config.VOICES["nour"]
     assert language.voice_for("hello") != config.VOICES["nour"]
+
+
+def test_arabic_greetings_count_as_hello():
+    from skills import briefing
+    for said in ("السلام عليكم", "صباح الخير", "salam alaikum", "good morning hikari", "صباح الخير يا نور"):
+        assert briefing.GREETING.match(said), said
+
+
+def test_study_session_ends_with_blessing(monkeypatch):
+    from skills import study
+    assert "الله يوفقك" in study.session_done_line(4)
+    monkeypatch.setattr(language, "_current", "ar")
+    line = study.session_done_line(4)
+    assert line.startswith("خلصت") and "الله يوفقك" in line
+
+
+def test_prayer_lines(monkeypatch):
+    from datetime import datetime
+    from skills import prayer
+    monkeypatch.setattr(prayer, "_load", lambda: {"days": {"2026-11-30": {"Asr": "14:10", "Maghrib": "16:40"}},
+                                                    "said": [], "settings": {}})
+    now = datetime(2026, 11, 30, 15, 0)
+    assert prayer.next_prayer(now)[0] == "Maghrib"
+    assert "المغرب" in prayer.prompt_line(now)
+    monkeypatch.setattr(language, "_current", "ar")
+    assert prayer.reminder_line("Maghrib", datetime(2026, 11, 30, 16, 40), now.replace(hour=16, minute=30)) \
+        == "باقي 10 دقائق على صلاة المغرب."
+
+
+def test_translate(monkeypatch):
+    from skills import translate
+
+    class R:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"responseData": {"translatedText": "حظا سعيدا"}}
+    sent = {}
+    monkeypatch.setattr(translate.requests, "get", lambda url, params, timeout: sent.update(params) or R())
+    out = translate.translate({"text": "good luck"})
+    assert sent["langpair"] == "en|ar" and "حظا سعيدا" in out
+    translate.translate({"text": "مرحبا"})
+    assert sent["langpair"] == "ar|en"
+
+
+def test_translate_offline_falls_back(monkeypatch):
+    from skills import translate
+    monkeypatch.setattr(translate.requests, "get", lambda *a, **k: (_ for _ in ()).throw(OSError()))
+    assert "Translate it yourself" in translate.translate({"text": "hello", "to": "arabic"})
+
+
+def test_translate_tool_offered():
+    import skills
+    assert "translate" in skills.pick_tools("how do you say good luck in Arabic")
+    assert "translate" in skills.pick_tools("ترجم لي هذا")

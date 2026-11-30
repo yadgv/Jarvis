@@ -49,6 +49,7 @@ from skills import canvas  # noqa: E402
 from skills import recap  # noqa: E402
 from skills import vocab  # noqa: E402
 from skills import language_tools  # noqa: E402
+from skills import translate  # noqa: E402
 from skills import viewer3d  # noqa: E402
 from skills import workspace  # noqa: E402
 from skills import sight  # noqa: E402
@@ -112,6 +113,7 @@ MODULES = [
     prayer,
     lecture_notes,
     language_tools,
+    translate,
 ]
 # Counts conversation turns, so a tool can tell "he said yes" (a later turn)
 # from the model confirming its own draft in the same turn.
@@ -486,7 +488,7 @@ _CONTROL = re.compile(r"\b(?:click|double.click|right.click|press|tap|type (?:in
 
 
 _ARABIC = re.compile(r"[\u0620-\u064a]")
-ARABIC_TOOLS = ("set_language", "play_music", "media", "set_volume", "set_reminder", "get_calendar_events",
+ARABIC_TOOLS = ("set_language", "translate", "play_music", "media", "set_volume", "set_reminder", "get_calendar_events",
                 "get_prayer_times", "open_app", "open_website", "set_alarm", "get_news", "pomodoro", "quiz_me")
 
 
@@ -533,6 +535,9 @@ def pick_tools(text, limit=12, exclude=()):
         keep.add("test_phone_alerts")
     if POINT_WORDS.search(text or ""):
         keep |= {"point_at", "show_me_how"}
+    if re.search(r"\b(?:translat\w*|in arabic|in english|arabic for|english for|say .+ in arabic|mean in)\b",
+                 text or "", re.I):
+        keep.add("translate")
     if _ARABIC.search(text or ""):
         # Arabic shares no words with the (English) tool descriptions: offer the everyday ones.
         keep |= {n for n in ARABIC_TOOLS if n in _BY_NAME and n not in exclude}
