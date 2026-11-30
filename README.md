@@ -354,6 +354,15 @@ No access token needed: Jarvis signs in to Canvas the way you do.
 
 Then try "what classes do I have on Canvas?", "download my thermo files" (saved to `Documents\School\<class>\<module>`, skipping ones you have), "download my statics files and write notes on them" (a `- notes.md` beside each file plus a class overview, by the free models) and "what's due this week?". What's due also goes in the morning briefing. Optional: paste the link from Canvas > Calendar > Calendar Feed ("my Canvas calendar feed is ...") and "what's due" works even without signing in.
 
+## Lecture and meeting notes
+
+"Take notes on this Thermo lecture" starts listening with the mic; "take notes on this call" also records
+the computer's sound (Zoom, Teams; needs `pip install soundcard`). Each minute is transcribed with the local
+Whisper into `Documents\School\<class>\Notes\<date> <title> - transcript.txt` (or `School\Notes`).
+"Stop taking notes" writes `... - notes.md` (summary, key points, to-dos, deadlines) with the free models,
+opens it and reads out the to-dos. Claude is only used last, after asking. If no model is reachable, the
+transcript is kept: "summarize my last notes" tries again.
+
 ## Recap of your day
 
 "What did I do today?" (or "yesterday") gives a short spoken recap, from `jarvis.log`: what you asked and what Jarvis did, grouped by morning, afternoon and evening.
