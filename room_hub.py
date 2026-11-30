@@ -26,9 +26,9 @@ import config
 HUB_NOTE = ("[Said out loud to the room hub, the speaker in his room (not at the PC). Your reply is spoken there: "
             "keep it short. Anything on the PC screen may be out of his sight.]\n")
 HUB_EXCLUDE = ("shut_down",)  # "turn off" in the room shouldn't switch the PC Jarvis off
-# Only the free brains' keys go to the hub: never the paid Claude key.
+# Only the free keys (brains, Govee light) go to the hub: never the paid Claude key.
 FREE_KEYS = ("GROQ_API_KEY", "CEREBRAS_API_KEY", "GEMINI_API_KEY", "MISTRAL_API_KEY", "GITHUB_MODELS_TOKEN",
-             "OPENROUTER_API_KEY")
+             "OPENROUTER_API_KEY", "GOVEE_API_KEY")
 MAX_BODY = 20_000
 _server = None
 _lock = threading.Lock()

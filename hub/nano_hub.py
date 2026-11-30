@@ -6,7 +6,9 @@
   3. Answers:
        PC Jarvis is on   -> the PC answers (all its tools, memory and music)
        PC is off         -> the free cloud brains (keys copied from the PC when they paired; never Claude)
-       no internet       -> fixed commands only (time, date, timers)
+       no internet       -> fixed commands only (time, date, timers, the Govee light)
+     "Lights on/off", "dim the light to 30", "make the light blue" are always done right
+     here (govee.py), with no brain, whether the PC is on or not.
   4. Speaks the reply (Fish Audio, the same Jarvis voice; espeak-ng if that fails).
 
 Kept to Python 3.8 (Ubuntu 18.04 on the Nano). Settings: ~/.jarvis-hub/hub.json
@@ -31,6 +33,9 @@ from datetime import datetime, timedelta
 import numpy as np
 import requests
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import govee  # noqa: E402  (the Govee light; shared with PC Jarvis)
+
 RATE = 16000
 CHUNK = 1280                      # 80 ms: what openWakeWord wants
 HUB_DIR = os.path.expanduser("~/.jarvis-hub")
@@ -54,7 +59,7 @@ SYSTEM = ("You are JARVIS, a British AI butler for Ziad, answering from the spea
           "is off. Replies are spoken: one to three short sentences, no lists, markdown or emojis. Call him sir. "
           "You can't control the PC, music or his calendar right now; if he asks, say the PC is off. "
           "Never make things up. Now: {now}.{extra}")
-OFFLINE = "I'm offline at the moment, sir. I can still tell you the time and set timers."
+OFFLINE = "I'm offline at the moment, sir. I can still tell you the time, set timers and switch the light."
 
 
 def log(*a):
@@ -220,9 +225,12 @@ def duration(text):
     return total or None
 
 
-def fixed_command(text, speak=None, now=None):
+def fixed_command(text, speak=None, now=None, keys=None):
     """The commands that work with no brain at all. The reply, or None."""
     t = _clean(text)
+    light = govee.handle(text, (keys or {}).get("GOVEE_API_KEY"))
+    if light:
+        return light
     now = now or datetime.now()
     if re.search(r"\b(what time|the time|time is it)\b", t):
         return "It's {}, sir.".format(now.strftime("%I:%M %p").lstrip("0"))
@@ -564,7 +572,7 @@ class Hub:
         self.noise = 300.0
 
     def answer(self, text):
-        quick = fixed_command(text, speak=self.voice.say)
+        quick = fixed_command(text, speak=self.voice.say, keys=self.brain.keys())
         if quick and not re.search(r"\b(and|then|also)\b", _clean(text)):
             return quick
         if self.pc.up():

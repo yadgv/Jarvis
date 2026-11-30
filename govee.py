@@ -1,0 +1,216 @@
+"""Govee Wi-Fi lights (e.g. the H6004 bulb): on/off, brightness and colour.
+
+Used by PC Jarvis (skills/govee.py) and the room hub (hub/nano_hub.py), so it
+needs only the standard library and runs on Python 3.8.
+
+Two ways in, tried in this order:
+  1. LAN control: UDP on the home network. Free, instant, works with no internet.
+     Turn it on per light in the Govee Home app: the light > settings (gear) > LAN Control.
+  2. The Govee cloud API: free key from the Govee Home app (Profile > Settings >
+     Apply for API Key; it's emailed). Put it in .env as GOVEE_API_KEY.
+
+Optional settings (environment / .env):
+  GOVEE_IP       the light's address, if finding it on the network doesn't work
+  GOVEE_API_KEY  the cloud key (only needed if LAN control isn't available)
+"""
+import json
+import os
+import re
+import socket
+import time
+import urllib.request
+import uuid
+
+SCAN_GROUP = ("239.255.255.250", 4001)
+LISTEN_PORT = 4002
+CONTROL_PORT = 4003
+CLOUD = "https://openapi.api.govee.com/router/api/v1"
+COLOURS = {
+    "red": (255, 0, 0), "green": (0, 255, 0), "blue": (0, 0, 255), "yellow": (255, 200, 0),
+    "orange": (255, 110, 0), "purple": (140, 0, 255), "violet": (140, 0, 255), "pink": (255, 60, 150),
+    "cyan": (0, 255, 255), "teal": (0, 180, 160), "magenta": (255, 0, 255),
+}
+WHITES = {"warm white": 2700, "warm": 2700, "white": 4000, "cool white": 6500, "cool": 6500,
+          "daylight": 6500, "natural": 4000}
+_found = {"ip": None, "at": 0.0}
+_cloud_device = {}
+
+
+def _log(*a):
+    print("[govee]", *a, flush=True)
+
+
+# ---------- LAN ----------
+
+def _udp():
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    return s
+
+
+def scan(wait=1.5):
+    """The IP of the first Govee light answering on the LAN, or None."""
+    listen = _udp()
+    try:
+        listen.bind(("", LISTEN_PORT))
+    except OSError as e:
+        _log("can't listen on", LISTEN_PORT, e)
+        listen.close()
+        return None
+    listen.settimeout(wait)
+    send = _udp()
+    send.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 2)
+    try:
+        msg = {"msg": {"cmd": "scan", "data": {"account_topic": "reserve"}}}
+        send.sendto(json.dumps(msg).encode(), SCAN_GROUP)
+        data, addr = listen.recvfrom(2048)
+        info = json.loads(data.decode()).get("msg", {}).get("data", {})
+        return info.get("ip") or addr[0]
+    except (OSError, ValueError):
+        return None
+    finally:
+        send.close()
+        listen.close()
+
+
+def lan_ip():
+    if os.getenv("GOVEE_IP"):
+        return os.getenv("GOVEE_IP")
+    if _found["ip"] and time.time() - _found["at"] < 3600:
+        return _found["ip"]
+    ip = scan()
+    if ip:
+        _found.update(ip=ip, at=time.time())
+    return ip
+
+
+def lan_send(cmd, data):
+    ip = lan_ip()
+    if not ip:
+        return False
+    s = _udp()
+    try:
+        s.sendto(json.dumps({"msg": {"cmd": cmd, "data": data}}).encode(), (ip, CONTROL_PORT))
+        return True
+    except OSError as e:
+        _log("LAN send failed:", e)
+        _found["ip"] = None
+        return False
+    finally:
+        s.close()
+
+
+# ---------- cloud ----------
+
+def _cloud(path, key, body=None):
+    req = urllib.request.Request(CLOUD + path, data=json.dumps(body).encode() if body is not None else None,
+                                 headers={"Govee-API-Key": key, "Content-Type": "application/json"},
+                                 method="POST" if body is not None else "GET")
+    with urllib.request.urlopen(req, timeout=6) as r:
+        return json.loads(r.read().decode())
+
+
+def cloud_device(key):
+    if _cloud_device.get("device"):
+        return _cloud_device
+    for d in _cloud("/user/devices", key).get("data") or []:
+        if str(d.get("type", "")).endswith("light") or str(d.get("sku", "")).startswith("H6"):
+            _cloud_device.update(sku=d["sku"], device=d["device"])
+            return _cloud_device
+    return None
+
+
+def cloud_send(key, kind, instance, value):
+    dev = cloud_device(key)
+    if not dev:
+        return False
+    body = {"requestId": uuid.uuid4().hex, "payload": {
+        "sku": dev["sku"], "device": dev["device"],
+        "capability": {"type": "devices.capabilities." + kind, "instance": instance, "value": value}}}
+    out = _cloud("/device/control", key, body)
+    return out.get("code") == 200
+
+
+# ---------- what Jarvis calls ----------
+
+def control(action, value=None, key=None):
+    """action: on, off, brightness (1-100), colour (name), or kelvin. The spoken reply."""
+    key = key if key is not None else os.getenv("GOVEE_API_KEY", "")
+    if action in ("on", "off"):
+        lan = ("turn", {"value": 1 if action == "on" else 0})
+        cloud = ("on_off", "powerSwitch", 1 if action == "on" else 0)
+        done = "Light {}, sir.".format(action)
+    elif action == "brightness":
+        level = max(1, min(100, int(value)))
+        lan = ("brightness", {"value": level})
+        cloud = ("range", "brightness", level)
+        done = "Light at {} percent, sir.".format(level)
+    elif action == "colour" and value in WHITES:
+        return control("kelvin", WHITES[value], key)
+    elif action == "colour" and value in COLOURS:
+        r, g, b = COLOURS[value]
+        lan = ("colorwc", {"color": {"r": r, "g": g, "b": b}, "colorTemInKelvin": 0})
+        cloud = ("color_setting", "colorRgb", (r << 16) + (g << 8) + b)
+        done = "Light set to {}, sir.".format(value)
+    elif action == "kelvin":
+        k = max(2000, min(9000, int(value)))
+        lan = ("colorwc", {"color": {"r": 0, "g": 0, "b": 0}, "colorTemInKelvin": k})
+        cloud = ("color_setting", "colorTemperatureK", k)
+        done = "Light set to {}, sir.".format("warm white" if k < 3500 else "white")
+    else:
+        return "I don't know that light setting, sir."
+    if lan_send(*lan):
+        if action in ("brightness", "colour", "kelvin"):
+            lan_send("turn", {"value": 1})
+        return done
+    if key:
+        try:
+            if cloud_send(key, *cloud):
+                return done
+        except Exception as e:
+            _log("cloud failed:", e)
+            return "The light didn't answer, sir."
+    return ("I can't find the light, sir. Turn on LAN Control for it in the Govee Home app, "
+            "or add a Govee API key.")
+
+
+_LIGHT = r"(?:the |my |bedroom |room )*(?:lights?|bulb|govee|lamp light)"
+
+
+def parse(text):
+    """(action, value) for a plain light command ("lights off", "dim the light to 30"), else None."""
+    t = re.sub(r"[^\w\s%]", " ", (text or "").lower())
+    t = re.sub(r"^\s*(?:hey\s+)?jarvis\s+", "", t)
+    t = re.sub(r"\s+", " ", t).strip()
+    t = re.sub(r"\s*(?:please|for me|jarvis)$", "", t).strip()
+    if not re.search(r"\b(?:lights?|bulb|govee)\b", t):
+        return None
+    m = re.fullmatch(r"(?:turn|switch|shut|put) (on|off) " + _LIGHT + "|(?:turn|switch|shut|put) " + _LIGHT
+                     + r" (on|off)|" + _LIGHT + r" (on|off)", t)
+    if m:
+        return (m.group(1) or m.group(2) or m.group(3)), None
+    m = re.fullmatch(r"(open|close) " + _LIGHT, t)
+    if m:
+        return ("on" if m.group(1) == "open" else "off"), None
+    m = re.fullmatch(r"(?:set |dim |turn |put )?" + _LIGHT + r" (?:brightness )?(?:to |at )?(\d{1,3}) ?(?:%|percent)?|"
+                     r"(?:set |dim |turn |put )?(?:the )?brightness (?:of " + _LIGHT + r" )?(?:to |at )?(\d{1,3}) ?(?:%|percent)?|"
+                     r"dim " + _LIGHT + r" (?:to |at )?(\d{1,3}) ?(?:%|percent)?", t)
+    if m:
+        return "brightness", int(m.group(1) or m.group(2) or m.group(3))
+    if re.fullmatch(r"(?:dim|lower) " + _LIGHT + r"|" + _LIGHT + r" dimmer", t):
+        return "brightness", 30
+    if re.fullmatch(r"(?:brighten|brighter) " + _LIGHT + r"|" + _LIGHT + r" (?:brighter|full|max)|"
+                    r"(?:max|full) (?:brightness )?" + _LIGHT, t):
+        return "brightness", 100
+    names = "|".join(sorted(list(COLOURS) + list(WHITES), key=len, reverse=True))
+    m = re.fullmatch(r"(?:make|turn|set|change|put) " + _LIGHT + r" (?:to |colour |color )*(" + names + r")|"
+                     + _LIGHT + r" (?:to )?(" + names + r")", t)
+    if m:
+        return "colour", m.group(1) or m.group(2)
+    return None
+
+
+def handle(text, key=None):
+    """The spoken reply if the text is a light command, else None."""
+    found = parse(text)
+    return control(found[0], found[1], key) if found else None

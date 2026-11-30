@@ -29,6 +29,8 @@ LOG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "jarvis.log"
 # --- Brain ---
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY")
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
+# Govee light cloud key (free; only if LAN Control is off). See govee.py.
+GOVEE_API_KEY = os.getenv("GOVEE_API_KEY")
 if not (ANTHROPIC_API_KEY or GROQ_API_KEY or os.getenv("OPENROUTER_API_KEY") or os.getenv("CEREBRAS_API_KEY")
         or os.getenv("GEMINI_API_KEY") or os.getenv("MISTRAL_API_KEY") or os.getenv("GITHUB_MODELS_TOKEN")):
     print("[setup] No brain is set up, so Jarvis can't think.\n"

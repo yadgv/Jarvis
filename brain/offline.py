@@ -15,6 +15,7 @@ import time
 from datetime import datetime, timedelta
 
 import config
+import govee
 import skills
 
 # Tools that work with no internet.
@@ -125,6 +126,9 @@ def _timer_label(t: str):
 
 def _command(t: str):
     """(tool name, args) or ("say", text) for a simple command, else None."""
+    light = govee.parse(t)
+    if light:
+        return "light", {"action": light[0], "value": light[1]} if light[1] is not None else {"action": light[0]}
     if re.search(r"\bwhat(?:'s| is)? the time\b|\bwhat time is it\b|^time$|\bthe time now\b", t):
         return "say", f"It's {_say_time(datetime.now())}, sir."
     if re.search(r"\bwhat(?:'s| is)? (?:the |today's )?date\b|\bwhat day is (?:it|today)\b|"

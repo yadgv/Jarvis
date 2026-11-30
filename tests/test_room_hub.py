@@ -99,6 +99,9 @@ def test_hub_asks_pc_first_then_free_brains_then_offline(monkeypatch):
     class Brain:
         def think(self, text):
             return "From the cloud."
+
+        def keys(self):
+            return {}
     hub.pc, hub.brain = PC(), Brain()
     monkeypatch.setattr(nano, "online", lambda: True)
     assert hub.answer("play some music") == "From the PC."
