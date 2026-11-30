@@ -591,7 +591,7 @@ def complete(system: str, user: str, max_tokens: int = 400, small: bool = True, 
 # question back) goes to the model, which is told the command already ran.
 _QUICK_FAILED = re.compile(r"^(?:couldn't|could not|i don't know|no |say |give |what |that time|"
                            r"the duration|nothing has been)", re.I)
-_QUICK_NOT_OVERHEARD = {"open_app", "lock_screen"}
+_QUICK_NOT_OVERHEARD = {"open_app", "lock_screen", "run_macro"}
 
 
 def _media_ambiguous(request, args) -> bool:

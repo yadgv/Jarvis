@@ -26,6 +26,7 @@ OFFLINE_TOOLS = (
     "open_app", "set_volume", "media", "lock_screen", "open_settings", "dark_mode",
     "open_folder", "set_brightness", "app_controls", "start_with_windows",
     "change_setting", "get_settings", "try_offline_voice", "whiteboard_step", "arduino", "shut_down",
+    "save_macro", "run_macro", "list_macros", "delete_macro",
     "make_file", "find_files", "read_file", "show_chart", "open_file", "organize_folder", "file_action", "undo_files",
 )
 
@@ -124,8 +125,13 @@ def _timer_label(t: str):
     return None
 
 
-def _command(t: str):
+def _command(t: str, macros: bool = True):
     """(tool name, args) or ("say", text) for a simple command, else None."""
+    if macros:
+        from skills import macros as _macros   # voice macros: "when I say study time, open ..."
+        found = _macros.parse(t)
+        if found:
+            return found
     light = govee.parse(t)
     if light:
         return "light", {"action": light[0], "value": light[1]} if light[1] is not None else {"action": light[0]}
