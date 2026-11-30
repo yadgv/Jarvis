@@ -44,6 +44,8 @@ def test_offline_phrases():
     assert cmd("how are my habits")[0] == "habit_status"
     assert cmd("weekly recap")[0] == "weekly_recap"
     assert cmd("new goal read 12 books") == ("add_goal", {"name": "read 12 books"})
+    assert cmd("add 2 to read 12 books") is None  # no such goal yet: left to the model
+    habits.add_goal({"name": "read 12 books"})
     assert cmd("add 2 to read 12 books") == ("goal_progress", {"name": "read 12 books", "amount": 2.0})
     assert "Logged meditate" in offline.quick("I did my meditate")[0]
 

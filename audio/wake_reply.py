@@ -8,6 +8,7 @@ In game mode he just beeps (quieter, shorter, doesn't talk over the game).
 import hashlib
 import os
 import random
+import re
 import threading
 import wave
 
@@ -23,6 +24,7 @@ _clips = {}            # phrase -> (int16 audio, rate)
 _key = None            # the voice the clips were made in
 _busy = threading.Lock()
 _last = None
+_echo = False          # a reply was just said: the mic heard it too
 
 
 def phrases():
@@ -134,6 +136,35 @@ def play() -> float:
     clip = pick()
     if clip is None:
         return 0.0
+    global _echo
     audio, rate = clip
+    _echo = True
     sd.play(audio, rate)  # doesn't wait: recording starts straight away
     return audio.size / rate + 0.15
+
+
+def _words(text):
+    return re.sub(r"[^a-z' ]+", " ", (text or "").lower()).split()
+
+
+def strip_echo(text: str) -> str:
+    """The mic keeps running while Jarvis says "Yes, sir?", so Whisper hears it
+    too ("Yes, sir? Turn on the lights"). Drop it from the start of what he
+    heard right after a reply. Only once, so a later "yes" is kept."""
+    global _echo
+    if not _echo:
+        return text
+    _echo = False
+    said = _words(text)
+    for phrase in sorted(phrases(), key=lambda p: -len(_words(p))):
+        w = _words(phrase)
+        if w and said[:len(w)] == w:
+            m = re.match(r"\W*" + r"\W+".join(re.escape(x) for x in w) + r"\b\W*", text, re.I)
+            if m:
+                return text[m.end():].strip()
+    return text
+
+
+def clear():
+    global _echo
+    _echo = False

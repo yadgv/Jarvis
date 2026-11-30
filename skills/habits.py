@@ -249,7 +249,7 @@ def parse(t: str):
                     r"how did my (?:week|habits|goals) go|(?:habit|goal) recap", t):
         return "weekly_recap", {}
     m = re.match(r"(?:add|log) (\d+(?:\.\d+)?|one|a) (?:\w+ )?(?:to|for|on) (?:my |the )?(.+?)(?: goal)?$", t)
-    if m:
+    if m and _find(_load()["goals"], m.group(2)):   # not "add 5 minutes to the timer"
         n = 1 if m.group(1) in ("one", "a") else float(m.group(1))
         return "goal_progress", {"name": m.group(2), "amount": n}
     for rx, done in ((_DONE, True), (_SKIP, False)):

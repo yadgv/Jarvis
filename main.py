@@ -38,7 +38,7 @@ from audio import tts
 from audio.recorder import calibrate, chime, open_stream, record_until_silence
 from audio.stt import transcribe
 from audio.tts import speak
-from audio import ducking, smart_turn
+from audio import ducking, smart_turn, wake_reply
 from brain.llm import clip_last_reply, reset, think_stream
 from skills import briefing, habits, jobs, mcp_tools, modes, prayer, reminders, system, timers
 import skills  # noqa: E402
@@ -379,7 +379,6 @@ def _token_summary():
 def _start_extras():
     """The parts that don't need to be ready for the first "Hey Jarvis": started
     in the background once he's online, each timed in the log."""
-    from audio import wake_reply
     for name, start in (("wake replies", wake_reply.start), ("phone bot (Telegram)", telegram_bot.start), ("dictation key", dictation.start),
                         ("room hub link", room_hub.start),
                         ("MCP tools", mcp_tools.start), ("end-of-sentence model", smart_turn.load),
@@ -482,7 +481,8 @@ def main():
             if typed is not None:
                 text = typed.strip()
             else:
-                text = transcribe(audio) if len(audio) else ""
+                text = wake_reply.strip_echo(transcribe(audio)) if len(audio) else ""
+            wake_reply.clear()
             if not text:
                 if typed is None and len(audio):
                     print("[heard sound but couldn't make out words]")

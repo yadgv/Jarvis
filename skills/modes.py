@@ -76,8 +76,11 @@ def _release_held():
     with _lock:
         items, _held[:] = list(_held), []
     if items:
+        # In its own thread: this can be called from the orb's window (a hotkey
+        # while gaming), and speaking there would freeze the window.
         fn = getattr(timers.announce, "inner", timers.announce)
-        fn("While you were busy: " + " ".join(items))
+        threading.Thread(target=fn, args=("While you were busy: " + " ".join(items),),
+                         daemon=True, name="modes-held").start()
 
 
 # ----- Windows notifications -----
@@ -208,8 +211,11 @@ def _offer(hwnd, title):
     say(f"Sir, looks like you're playing{' ' + name if name else ''}. Want game mode on?")
 
 
-_YES = re.compile(r"\W*(?:hey jarvis\W*)?(?:yes|yeah|yep|yup|sure|ok(?:ay)?|please|go ahead|do it|turn it on)\b.*", re.I)
-_NO = re.compile(r"\W*(?:hey jarvis\W*)?(?:no|nah|nope|not now|don'?t)\b.*", re.I)
+# Only a short answer counts ("yes", "sure, go ahead"): "okay, what's the
+# weather" or "please open Chrome" is a new request, not a yes.
+_TAIL = r"(?:\W+(?:please|sir|jarvis|thanks|thank you|go ahead|do it|turn it on|not now|game mode|for now))*\W*"
+_YES = re.compile(r"\W*(?:hey jarvis\W*)?(?:yes|yeah|yep|yup|sure|ok(?:ay)?|please|go ahead|do it|turn it on)" + _TAIL, re.I)
+_NO = re.compile(r"\W*(?:hey jarvis\W*)?(?:no|nah|nope|not now|don'?t)(?:\W+thanks|\W+sir|\W+no)*\W*", re.I)
 _SWITCH = re.compile(r"\W*(?:hey jarvis\W*)?(?:turn |switch |put )?(?:on |off )?(?:the )?game ?mode(?: on| off)?\W*"
                      r"(?:please)?\W*", re.I)
 
