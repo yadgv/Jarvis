@@ -57,3 +57,14 @@ def test_detection_helpers():
     assert modes.looks_like_game("Valorant", "valorant.exe", True)
     assert not modes.looks_like_game("YouTube", "chrome.exe", True)
     assert not modes.looks_like_game("Notepad", "notepad.exe", False)
+
+
+def test_prayer_reminders_still_speak(monkeypatch, tmp_path):
+    _reset(monkeypatch, tmp_path)
+    said = []
+    say = modes.gated(said.append)
+    modes.set_game_mode({"mode": "on"})
+    say("Sir, Maghrib is in 10 minutes, at 4:42 PM.")
+    say("Sir, it's time for Maghrib.")
+    modes.set_game_mode({"mode": "auto"})
+    assert len(said) == 2

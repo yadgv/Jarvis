@@ -57,7 +57,7 @@ def blocks_tool(module_name: str) -> bool:
 
 
 # ----- speaking -----
-_URGENT = re.compile(r"^Sir, (your .+ is done|it's time:)")
+_URGENT = re.compile(r"^Sir, (your .+ is done|it's time:|it's time for \w+\.|\w+ is in \d+ minutes?, at)")
 
 
 def gated(say):
