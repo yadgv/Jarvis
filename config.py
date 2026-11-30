@@ -189,6 +189,9 @@ TELEGRAM_ALLOWED_IDS = os.getenv("TELEGRAM_ALLOWED_IDS", "")
 PHONE_ALERTS = True                      # away from the PC: finished jobs and Approve/Deny questions go to Telegram
 PHONE_AWAY_SECONDS = 180                 # this long without talking to him = you're away
 CALLMEBOT_USER = os.getenv("CALLMEBOT_USER", "")  # your Telegram @username: ring your phone for Approve/Deny (free, callmebot.com)
+# Room hub (the Jetson Nano speaker, hub/nano_hub.py): it hands what you say to this PC when it's on.
+ROOM_HUB = True                          # listen for it on the home network
+HUB_PORT = 47330                         # and UDP 47331 to be found
 TELEGRAM_ON = True                       # the phone bot (also in the orb's right-click Settings)
 GMAIL_ADDRESS = os.getenv("GMAIL_ADDRESS")
 GMAIL_APP_PASSWORD = os.getenv("GMAIL_APP_PASSWORD")

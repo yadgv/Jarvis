@@ -1,0 +1,18 @@
+# Jarvis room hub: starts on boot, restarts if it stops. install_nano.sh fills this in.
+[Unit]
+Description=Jarvis room hub
+After=network-online.target sound.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=__USER__
+SupplementaryGroups=audio
+WorkingDirectory=__DIR__/hub
+ExecStart=__VENV__/bin/python -u __DIR__/hub/nano_hub.py
+Restart=always
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

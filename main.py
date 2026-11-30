@@ -43,6 +43,7 @@ from brain.llm import clip_last_reply, reset, think_stream
 from skills import briefing, jobs, mcp_tools, reminders, system, timers
 import skills  # noqa: E402
 import telegram_bot  # noqa: E402
+import room_hub  # noqa: E402
 import dictation  # noqa: E402
 import room_context  # noqa: E402
 
@@ -379,6 +380,7 @@ def _start_extras():
     """The parts that don't need to be ready for the first "Hey Jarvis": started
     in the background once he's online, each timed in the log."""
     for name, start in (("phone bot (Telegram)", telegram_bot.start), ("dictation key", dictation.start),
+                        ("room hub link", room_hub.start),
                         ("MCP tools", mcp_tools.start), ("end-of-sentence model", smart_turn.load),
                         ("notes for when you're back", skills.sticky.start),
                         ("browser extension link", skills.browser_bridge.start),

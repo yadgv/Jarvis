@@ -1,0 +1,129 @@
+"""The room hub: the PC side (room_hub.py) and the Nano side (hub/nano_hub.py)."""
+import ast
+import importlib.util
+import json
+import os
+import threading
+import urllib.request
+from datetime import datetime
+
+import pytest
+
+import config
+import room_hub
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _nano():
+    spec = importlib.util.spec_from_file_location("nano_hub", os.path.join(ROOT, "hub", "nano_hub.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_nano_hub_is_python_38():
+    """The Nano runs Ubuntu 18.04: the hub must parse as Python 3.8."""
+    with open(os.path.join(ROOT, "hub", "nano_hub.py")) as f:
+        ast.parse(f.read(), feature_version=(3, 8))
+
+
+def test_first_hub_pairs_and_others_are_refused(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "MEMORY_DIR", str(tmp_path))
+    monkeypatch.setattr(config, "GROQ_API_KEY", "gsk_x", raising=False)
+    monkeypatch.setattr(config, "ANTHROPIC_API_KEY", "sk-ant-paid", raising=False)
+    got = room_hub.pair("nano-1", "ziad-desktop")
+    assert got["token"] and got["keys"]["GROQ_API_KEY"] == "gsk_x"
+    assert "ANTHROPIC_API_KEY" not in got["keys"]  # never the paid key
+    assert room_hub.pair("nano-1")["token"] == got["token"]
+    assert room_hub.pair("someone-else") == {}
+    assert room_hub.token_ok(got["token"]) and not room_hub.token_ok("guess")
+
+
+def test_only_home_addresses():
+    assert room_hub.is_home_address("192.168.1.20") and room_hub.is_home_address("10.0.0.5")
+    assert not room_hub.is_home_address("8.8.8.8")
+
+
+def test_ask_over_http(tmp_path, monkeypatch):
+    import http.server
+    from brain import llm
+    monkeypatch.setattr(config, "MEMORY_DIR", str(tmp_path))
+    monkeypatch.setattr(llm, "think_stream", lambda text, note="", exclude_tools=(): iter(["Heard:", text]))
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), room_hub._Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = "http://127.0.0.1:{}".format(server.server_address[1])
+
+    def post(path, body, token=""):
+        req = urllib.request.Request(base + path, data=json.dumps(body).encode(),
+                                     headers={"X-Hub-Token": token, "Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=5) as r:
+                return r.status, json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            return e.code, None
+    try:
+        assert post("/ask", {"text": "hi"})[0] == 401
+        status, paired = post("/pair", {"id": "nano", "name": "n"})
+        assert status == 200
+        assert post("/ask", {"text": "lights"}, paired["token"]) == (200, {"reply": "Heard: lights"})
+    finally:
+        server.shutdown()
+
+
+def test_fixed_commands_without_a_brain():
+    nano = _nano()
+    now = datetime(2026, 11, 30, 9, 5)
+    assert nano.fixed_command("Hey Jarvis, what time is it?", now=now) == "It's 9:05 AM, sir."
+    assert "Monday" in nano.fixed_command("what's the date", now=now)
+    assert nano.fixed_command("set a timer for five minutes", now=now) == "Timer set for 5 minutes, sir."
+    assert nano.duration("timer for 1 hour and 30 seconds") == 3630
+    assert nano.fixed_command("cancel the timer") == "Timer cancelled, sir."
+    assert nano.fixed_command("tell me a joke") is None
+
+
+def test_hub_asks_pc_first_then_free_brains_then_offline(monkeypatch):
+    nano = _nano()
+    hub = nano.Hub.__new__(nano.Hub)
+    hub.voice = type("V", (), {"say": lambda self, t: None})()
+
+    class PC:
+        on = True
+
+        def up(self):
+            return self.on
+
+        def ask(self, text):
+            return "From the PC."
+
+    class Brain:
+        def think(self, text):
+            return "From the cloud."
+    hub.pc, hub.brain = PC(), Brain()
+    monkeypatch.setattr(nano, "online", lambda: True)
+    assert hub.answer("play some music") == "From the PC."
+    hub.pc.on = False
+    assert hub.answer("tell me a joke") == "From the cloud."
+    monkeypatch.setattr(nano, "online", lambda: False)
+    assert hub.answer("tell me a joke") == nano.OFFLINE
+    assert hub.answer("what time is it").startswith("It's")
+
+
+def test_free_brain_never_uses_claude():
+    nano = _nano()
+    assert all("anthropic" not in url for _, url, _ in nano.FREE)
+
+
+def test_fish_settings_come_from_pc_config():
+    key, voice, model = _nano().fish_settings()
+    assert key == config.FISH_API_KEY and voice == config.FISH_VOICE_ID and model == config.FISH_MODEL
+
+
+def test_find_card(tmp_path, monkeypatch):
+    nano = _nano()
+    cards = (" 0 [tegrahda       ]: tegra-hda - tegra-hda\n"
+             " 2 [Speakerphone   ]: USB-Audio - EMEET OfficeCore M0 Plus\n")
+    real_open = open
+    monkeypatch.setattr("builtins.open", lambda p, *a, **k: __import__("io").StringIO(cards)
+                        if p == "/proc/asound/cards" else real_open(p, *a, **k))
+    assert nano.find_card() == "Speakerphone"

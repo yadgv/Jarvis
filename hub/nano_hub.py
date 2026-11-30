@@ -1,0 +1,574 @@
+"""Jarvis room hub: runs on the Jetson Nano (or a Pi) with a USB speakerphone.
+
+  1. Listens for "Hey Jarvis" (openWakeWord, on the Nano).
+  2. Records what you say and turns it into text (Groq's free Whisper; the
+     small local Whisper when the internet is down, if it's installed).
+  3. Answers:
+       PC Jarvis is on   -> the PC answers (all its tools, memory and music)
+       PC is off         -> the free cloud brains (keys copied from the PC when they paired; never Claude)
+       no internet       -> fixed commands only (time, date, timers)
+  4. Speaks the reply (Fish Audio, the same Jarvis voice; espeak-ng if that fails).
+
+Kept to Python 3.8 (Ubuntu 18.04 on the Nano). Settings: ~/.jarvis-hub/hub.json
+and these environment variables (all optional):
+  HUB_MIC, HUB_SPEAKER   ALSA devices, e.g. plughw:CARD=EMEET  (default: the first EMEET/USB card)
+  HUB_PC                 the PC's address, if finding it on the network doesn't work
+  HUB_WAKE_THRESHOLD     0.5 (lower = wakes more easily)
+"""
+import io
+import json
+import os
+import re
+import socket
+import subprocess
+import sys
+import threading
+import time
+import uuid
+import wave
+from datetime import datetime, timedelta
+
+import numpy as np
+import requests
+
+RATE = 16000
+CHUNK = 1280                      # 80 ms: what openWakeWord wants
+HUB_DIR = os.path.expanduser("~/.jarvis-hub")
+STATE = os.path.join(HUB_DIR, "hub.json")
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PC_PORT = 47330
+HOME = (43.91, -78.74, "Courtice")  # weather for the free brains
+GROQ_STT = "https://api.groq.com/openai/v1/audio/transcriptions"
+FISH_URL = "https://api.fish.audio/v1/tts"
+# Free brains, tried in order (OpenAI-style). Claude is never used here: it's paid.
+FREE = [
+    ("GROQ_API_KEY", "https://api.groq.com/openai/v1/chat/completions", ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]),
+    ("CEREBRAS_API_KEY", "https://api.cerebras.ai/v1/chat/completions", ["gpt-oss-120b"]),
+    ("GEMINI_API_KEY", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+     ["gemini-flash-latest", "gemini-flash-lite-latest"]),
+    ("MISTRAL_API_KEY", "https://api.mistral.ai/v1/chat/completions", ["mistral-small-latest"]),
+    ("GITHUB_MODELS_TOKEN", "https://models.github.ai/inference/chat/completions", ["openai/gpt-4.1-mini"]),
+    ("OPENROUTER_API_KEY", "https://openrouter.ai/api/v1/chat/completions", ["nvidia/nemotron-3.5-super-vl:free"]),
+]
+SYSTEM = ("You are JARVIS, a British AI butler for Ziad, answering from the speaker in his room while his PC "
+          "is off. Replies are spoken: one to three short sentences, no lists, markdown or emojis. Call him sir. "
+          "You can't control the PC, music or his calendar right now; if he asks, say the PC is off. "
+          "Never make things up. Now: {now}.{extra}")
+OFFLINE = "I'm offline at the moment, sir. I can still tell you the time and set timers."
+
+
+def log(*a):
+    print("[hub]", *a, flush=True)
+
+
+# ---------- settings ----------
+
+def load_state() -> dict:
+    try:
+        with open(STATE) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def save_state(state: dict):
+    os.makedirs(HUB_DIR, exist_ok=True)
+    tmp = STATE + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(state, f)
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, STATE)
+
+
+def fish_settings():
+    """The Fish Audio key and voice from the PC's config.py (same Jarvis voice)."""
+    key, voice = os.getenv("FISH_API_KEY"), None
+    try:
+        with open(os.path.join(REPO, "config.py")) as f:
+            src = f.read()
+        if not key:
+            m = re.search(r'FISH_API_KEY\s*=\s*os\.getenv\("FISH_API_KEY",\s*"([^"]+)"\)', src)
+            key = m.group(1) if m else None
+        m = re.search(r'FISH_VOICE_ID\s*=\s*"([^"]+)"', src)
+        voice = m.group(1) if m else None
+        m = re.search(r'FISH_MODEL\s*=\s*"([^"]+)"', src)
+        model = m.group(1) if m else "s1"
+    except OSError:
+        model = "s1"
+    return key, voice, model
+
+
+# ---------- the PC ----------
+
+class PC:
+    def __init__(self, state):
+        self.state = state
+        self.addr = os.getenv("HUB_PC") or state.get("pc")
+        self.port = PC_PORT
+
+    def _url(self, path):
+        return "http://{}:{}{}".format(self.addr, self.port, path)
+
+    def find(self, wait=1.5):
+        """Ask the home network where PC Jarvis is (UDP broadcast)."""
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+        s.settimeout(wait)
+        try:
+            s.sendto(b"JARVIS_HUB?", ("255.255.255.255", PC_PORT + 1))
+            data, addr = s.recvfrom(256)
+            if data.startswith(b"JARVIS_PC"):
+                parts = data.split()
+                self.addr, self.port = addr[0], int(parts[1]) if len(parts) > 1 else PC_PORT
+                if self.state.get("pc") != self.addr:
+                    self.state["pc"] = self.addr
+                    save_state(self.state)
+                    log("found PC Jarvis at", self.addr)
+                return True
+        except (OSError, ValueError):
+            pass
+        finally:
+            s.close()
+        return False
+
+    def up(self) -> bool:
+        if time.time() < getattr(self, "down_until", 0):
+            return False  # it was off a moment ago: don't wait for it again on every request
+        ok = self._up()
+        self.down_until = 0 if ok else time.time() + 20
+        return ok
+
+    def _up(self) -> bool:
+        if self.addr:
+            try:
+                if requests.get(self._url("/ping"), timeout=1).ok:
+                    return self.paired()
+            except requests.RequestException:
+                pass
+        return self.find() and self.paired()
+
+    def paired(self) -> bool:
+        if self.state.get("token"):
+            return True
+        try:
+            r = requests.post(self._url("/pair"), timeout=3,
+                              json={"id": self.state["id"], "name": socket.gethostname()})
+            if r.status_code == 200 and r.json().get("token"):
+                self.state["token"] = r.json()["token"]
+                self.state["keys"] = r.json().get("keys") or {}
+                save_state(self.state)
+                log("paired with PC Jarvis; free brain keys saved for when it's off")
+                return True
+            log("PC Jarvis won't pair:", r.text[:120])
+        except (requests.RequestException, ValueError) as e:
+            log("pairing failed:", e)
+        return False
+
+    def ask(self, text):
+        """The PC's reply, or None if it couldn't answer."""
+        try:
+            r = requests.post(self._url("/ask"), json={"text": text}, timeout=(2, 120),
+                              headers={"X-Hub-Token": self.state.get("token", "")})
+            if r.status_code == 401:  # it forgot us (room_hub.json deleted): pair again
+                self.state.pop("token", None)
+                save_state(self.state)
+                return None
+            if r.ok:
+                self.refresh_keys()
+                return r.json().get("reply") or "Done."
+        except (requests.RequestException, ValueError) as e:
+            log("PC didn't answer:", e)
+        return None
+
+    def refresh_keys(self):
+        if time.time() - self.state.get("keys_at", 0) < 6 * 3600:
+            return
+        try:
+            r = requests.post(self._url("/keys"), json={}, timeout=3,
+                              headers={"X-Hub-Token": self.state.get("token", "")})
+            if r.ok:
+                self.state["keys"] = r.json().get("keys") or {}
+                self.state["keys_at"] = time.time()
+                save_state(self.state)
+        except (requests.RequestException, ValueError):
+            pass
+
+
+# ---------- answers without the PC ----------
+
+_NUMS = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
+         "eight": 8, "nine": 9, "ten": 10, "fifteen": 15, "twenty": 20, "thirty": 30, "forty": 40,
+         "forty five": 45, "fifty": 50, "sixty": 60, "ninety": 90}
+_UNITS = {"second": 1, "seconds": 1, "minute": 60, "minutes": 60, "hour": 3600, "hours": 3600}
+_timers = []  # (when, label)
+
+
+def _clean(text):
+    t = re.sub(r"[^\w\s:']", " ", (text or "").lower())
+    t = re.sub(r"^\s*(hey\s+)?jarvis\s+", "", t)
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def duration(text):
+    """Seconds in 'set a timer for five minutes' (None if there isn't one)."""
+    total = 0
+    pat = r"(\d+|" + "|".join(sorted(_NUMS, key=len, reverse=True)) + r")\s*(seconds?|minutes?|hours?)\b"
+    for num, unit in re.findall(pat, text):
+        total += (int(num) if num.isdigit() else _NUMS[num]) * _UNITS[unit]
+    if re.search(r"\bhalf an hour\b", text):
+        total += 1800
+    return total or None
+
+
+def fixed_command(text, speak=None, now=None):
+    """The commands that work with no brain at all. The reply, or None."""
+    t = _clean(text)
+    now = now or datetime.now()
+    if re.search(r"\b(what time|the time|time is it)\b", t):
+        return "It's {}, sir.".format(now.strftime("%I:%M %p").lstrip("0"))
+    if re.search(r"\b(what day|the date|today's date|what's the date)\b", t):
+        return "It's {}, sir.".format(now.strftime("%A, %B ") + str(now.day))
+    if re.search(r"\b(cancel|stop|clear)\b.*\btimers?\b", t):
+        n = len(_timers)
+        del _timers[:]
+        return "Timer cancelled, sir." if n else "There's no timer running, sir."
+    if re.search(r"\btimer\b", t) or re.match(r"(remind me|wake me) in\b", t):
+        secs = duration(t)
+        if not secs:
+            return None
+        when = now + timedelta(seconds=secs)
+        _timers.append((when, t))
+        if speak:
+            threading.Thread(target=_ring, args=(when, speak), daemon=True).start()
+        return "Timer set for {}, sir.".format(_say_duration(secs))
+    if re.fullmatch(r"(are you there|you there|hello|hi|testing)", t):
+        return "At your service, sir."
+    return None
+
+
+def _say_duration(secs):
+    parts = []
+    for name, size in (("hour", 3600), ("minute", 60), ("second", 1)):
+        n, secs = divmod(secs, size)
+        if n:
+            parts.append("{} {}{}".format(n, name, "s" if n != 1 else ""))
+    return " and ".join(parts)
+
+
+def _ring(when, speak):
+    while datetime.now() < when:
+        time.sleep(0.5)
+    if any(w == when for w, _ in _timers):
+        _timers[:] = [x for x in _timers if x[0] != when]
+        speak("Sir, your timer is done.")
+
+
+def _weather_note(text):
+    if not re.search(r"\b(weather|temperature|rain|snow|cold|warm|hot|forecast|umbrella|jacket)\b", text.lower()):
+        return ""
+    try:
+        r = requests.get("https://api.open-meteo.com/v1/forecast", timeout=5, params={
+            "latitude": HOME[0], "longitude": HOME[1], "timezone": "auto",
+            "current": "temperature_2m,apparent_temperature,weather_code,wind_speed_10m",
+            "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max", "forecast_days": 2})
+        return " Weather in {} (Celsius, from Open-Meteo): {}".format(HOME[2], json.dumps(r.json().get("current"))
+                                                                     + json.dumps(r.json().get("daily")))
+    except (requests.RequestException, ValueError):
+        return ""
+
+
+class FreeBrain:
+    """The free cloud brains, for when the PC is off. Keeps a short conversation."""
+
+    def __init__(self, state):
+        self.state = state
+        self.history = []
+        self.rest = {}
+
+    def keys(self):
+        keys = dict(self.state.get("keys") or {})
+        for name, _, _ in FREE:
+            if os.getenv(name):
+                keys[name] = os.getenv(name)
+        return keys
+
+    def think(self, text):
+        keys = self.keys()
+        now = datetime.now().strftime("%A %d %B %Y, %I:%M %p")
+        messages = [{"role": "system", "content": SYSTEM.format(now=now, extra=_weather_note(text))}]
+        messages += self.history[-6:] + [{"role": "user", "content": text}]
+        for key_name, url, models in FREE:
+            if not keys.get(key_name):
+                continue
+            for model in models:
+                if time.time() < self.rest.get(model, 0):
+                    continue
+                body = {"model": model, "messages": messages, "max_tokens": 400}
+                if "gpt-oss" in model or "gemini" in model:
+                    body["reasoning_effort"] = "low"
+                try:
+                    r = requests.post(url, json=body, timeout=(4, 20),
+                                      headers={"Authorization": "Bearer " + keys[key_name]})
+                    if r.status_code != 200:
+                        raise RuntimeError("{} {}".format(r.status_code, r.text[:120]))
+                    reply = (r.json()["choices"][0]["message"].get("content") or "").strip()
+                    if not reply:
+                        raise RuntimeError("empty reply")
+                except Exception as e:
+                    log("brain {} failed: {}".format(model, e))
+                    self.rest[model] = time.time() + (300 if "429" in str(e) else 60)
+                    continue
+                reply = re.sub(r"[*#`_]", "", reply)
+                self.history += [{"role": "user", "content": text}, {"role": "assistant", "content": reply}]
+                return reply
+        return None
+
+
+def online() -> bool:
+    try:
+        socket.create_connection(("1.1.1.1", 53), timeout=2).close()
+        return True
+    except OSError:
+        return False
+
+
+# ---------- sound ----------
+
+def find_card():
+    """The EMEET (or first USB) sound card's ALSA name."""
+    try:
+        with open("/proc/asound/cards") as f:
+            cards = f.read()
+    except OSError:
+        return None
+    usb = None
+    for m in re.finditer(r"^\s*\d+\s+\[(\S+)\s*\]:\s*(.*)$", cards, re.M):
+        name, desc = m.group(1), m.group(2)
+        if "emeet" in (name + desc).lower():
+            return name
+        if usb is None and "usb" in desc.lower():
+            usb = name
+    return usb
+
+
+def devices():
+    card = find_card()
+    default = "plughw:CARD={}".format(card) if card else "default"
+    return os.getenv("HUB_MIC", default), os.getenv("HUB_SPEAKER", default)
+
+
+class Mic:
+    """16 kHz mono from arecord, read in 80 ms chunks."""
+
+    def __init__(self, device):
+        self.device = device
+        self.proc = None
+        self.open()
+
+    def open(self):
+        self.proc = subprocess.Popen(["arecord", "-q", "-D", self.device, "-f", "S16_LE", "-r", str(RATE),
+                                      "-c", "1", "-t", "raw"], stdout=subprocess.PIPE)
+
+    def read(self):
+        data = self.proc.stdout.read(CHUNK * 2)
+        if len(data) < CHUNK * 2:
+            log("the microphone stopped; opening it again")
+            self.proc.kill()
+            time.sleep(1)
+            self.open()
+            return np.zeros(CHUNK, dtype=np.int16)
+        return np.frombuffer(data, dtype=np.int16)
+
+    def drain(self, seconds):
+        for _ in range(int(seconds * RATE / CHUNK)):
+            self.read()
+
+
+def loudness(chunk):
+    return float(np.sqrt(np.mean(chunk.astype(np.float32) ** 2)))
+
+
+def record(mic, noise, start_wait=5.0, max_seconds=15.0):
+    """What he says next, until he stops talking. None if he says nothing."""
+    level = max(400.0, noise * 3)
+    chunks, heard, quiet, waited = [], False, 0.0, 0.0
+    step = CHUNK / RATE
+    while True:
+        c = mic.read()
+        loud = loudness(c) > level
+        if heard:
+            chunks.append(c)
+            quiet = 0.0 if loud else quiet + step
+            if quiet > 0.9 or len(chunks) * step > max_seconds:
+                break
+        elif loud:
+            heard = True
+            chunks.append(c)
+        else:
+            waited += step
+            chunks = (chunks + [c])[-3:]  # a little from just before he started
+            if waited > start_wait:
+                return None
+    return np.concatenate(chunks)
+
+
+def to_wav(samples, rate=RATE):
+    buf = io.BytesIO()
+    w = wave.open(buf, "wb")
+    w.setnchannels(1)
+    w.setsampwidth(2)
+    w.setframerate(rate)
+    w.writeframes(samples.astype(np.int16).tobytes())
+    w.close()
+    return buf.getvalue()
+
+
+_local_whisper = None
+
+
+def transcribe(samples, keys):
+    if keys.get("GROQ_API_KEY"):
+        try:
+            r = requests.post(GROQ_STT, timeout=(3, 15), headers={"Authorization": "Bearer " + keys["GROQ_API_KEY"]},
+                              files={"file": ("speech.wav", to_wav(samples), "audio/wav")},
+                              data={"model": "whisper-large-v3-turbo", "language": "en"})
+            if r.ok:
+                return (r.json().get("text") or "").strip()
+            log("Groq Whisper:", r.status_code, r.text[:100])
+        except (requests.RequestException, ValueError) as e:
+            log("Groq Whisper failed:", e)
+    global _local_whisper
+    try:
+        if _local_whisper is None:
+            from faster_whisper import WhisperModel
+            _local_whisper = WhisperModel("tiny.en", device="cpu", compute_type="int8")
+        segs, _ = _local_whisper.transcribe(samples.astype(np.float32) / 32768.0, language="en", beam_size=1)
+        return " ".join(s.text for s in segs).strip()
+    except Exception as e:
+        log("no local speech-to-text ({}); can't hear without the internet".format(type(e).__name__))
+        return ""
+
+
+class Voice:
+    def __init__(self, device):
+        self.device = device
+        self.key, self.voice, self.model = fish_settings()
+        self.fish_failed_at = 0
+
+    def say(self, text):
+        log("Jarvis:", text)
+        if self.key and time.time() - self.fish_failed_at > 300:
+            try:
+                r = requests.post(FISH_URL, timeout=(4, 30), headers={"Authorization": "Bearer " + self.key,
+                                                                      "model": self.model},
+                                  json={"text": text, "reference_id": self.voice, "format": "pcm",
+                                        "sample_rate": 44100, "latency": "balanced"})
+                if r.ok and r.content:
+                    self._play(r.content, 44100)
+                    return
+                log("Fish Audio:", r.status_code, r.text[:100])
+            except requests.RequestException as e:
+                log("Fish Audio failed:", e)
+            self.fish_failed_at = time.time()
+        try:
+            out = subprocess.run(["espeak-ng", "-v", "en-gb", "-s", "165", "--stdout", text],
+                                 stdout=subprocess.PIPE, timeout=60).stdout
+            subprocess.run(["aplay", "-q", "-D", self.device], input=out, timeout=120)
+        except (OSError, subprocess.SubprocessError) as e:
+            log("couldn't speak:", e)
+
+    def _play(self, pcm, rate):
+        subprocess.run(["aplay", "-q", "-D", self.device, "-f", "S16_LE", "-r", str(rate), "-c", "1", "-t", "raw"],
+                       input=pcm, timeout=300)
+
+    def chime(self):
+        t = np.arange(int(RATE * 0.12)) / RATE
+        tone = np.concatenate([np.sin(2 * np.pi * 880 * t), np.sin(2 * np.pi * 1320 * t)]) * 6000
+        try:
+            self._play(tone.astype(np.int16).tobytes(), RATE)
+        except (OSError, subprocess.SubprocessError):
+            pass
+
+
+# ---------- the loop ----------
+
+class Hub:
+    def __init__(self):
+        self.state = load_state()
+        if not self.state.get("id"):
+            self.state["id"] = uuid.uuid4().hex
+            save_state(self.state)
+        self.pc = PC(self.state)
+        self.brain = FreeBrain(self.state)
+        mic_dev, spk_dev = devices()
+        log("microphone", mic_dev, "| speaker", spk_dev)
+        self.voice = Voice(spk_dev)
+        self.mic = Mic(mic_dev)
+        self.noise = 300.0
+
+    def answer(self, text):
+        quick = fixed_command(text, speak=self.voice.say)
+        if quick and not re.search(r"\b(and|then|also)\b", _clean(text)):
+            return quick
+        if self.pc.up():
+            reply = self.pc.ask(text)
+            if reply is not None:
+                return reply
+        if online():
+            reply = self.brain.think(text)
+            if reply:
+                return reply
+            return quick or "Sorry sir, the free brains are all busy. Try me again in a minute."
+        return quick or OFFLINE
+
+    def converse(self):
+        """After the wake word: listen, answer, and keep listening a few seconds for a follow-up."""
+        self.voice.chime()
+        wait = 5.0
+        while True:
+            samples = record(self.mic, self.noise, start_wait=wait)
+            if samples is None:
+                return
+            text = transcribe(samples, self.brain.keys())
+            log("You:", text)
+            if not text or len(re.sub(r"\W", "", text)) < 2:
+                return
+            if re.fullmatch(r"(that's all|thanks?( you)?|never mind|stop|cancel|goodbye)\W*", text.lower().strip()):
+                self.voice.say("Very good, sir.")
+                return
+            self.voice.say(self.answer(text))
+            self.mic.drain(0.3)  # skip the tail of his own voice
+            wait = 4.0
+
+    def run(self):
+        from openwakeword.model import Model
+        import openwakeword.utils
+        try:
+            openwakeword.utils.download_models(["hey_jarvis"])
+        except Exception as e:
+            log("couldn't download the wake word model ({}); using the copy on disk".format(e))
+        model = Model(wakeword_models=["hey_jarvis"], inference_framework="onnx")
+        threshold = float(os.getenv("HUB_WAKE_THRESHOLD", "0.5"))
+        threading.Thread(target=self.pc.up, daemon=True).start()  # find and pair with the PC early
+        log("listening for 'Hey Jarvis'")
+        self.voice.say("Room hub online, sir.")
+        while True:
+            chunk = self.mic.read()
+            self.noise = 0.995 * self.noise + 0.005 * loudness(chunk)
+            scores = model.predict(chunk)
+            if max(scores.values() or [0]) >= threshold:
+                log("woken")
+                try:
+                    self.converse()
+                except Exception as e:
+                    log("error: {}: {}".format(type(e).__name__, e))
+                    self.voice.say("Sorry sir, something went wrong.")
+                model.reset()
+                self.mic.drain(0.2)
+
+
+if __name__ == "__main__":
+    if "--say" in sys.argv:  # test the speaker:  python nano_hub.py --say hello
+        Voice(devices()[1]).say(" ".join(sys.argv[sys.argv.index("--say") + 1:]) or "Testing, sir.")
+    else:
+        Hub().run()

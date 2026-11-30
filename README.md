@@ -546,6 +546,20 @@ startup log shows a `[phone]` line saying whether the bot and calls are set up.
 phone" (the deck open in PowerPoint, or the last one Jarvis made), "put the brief on my phone", or "send my
 shopping list to my phone: milk, eggs". They arrive in your Jarvis Telegram chat; files up to 50 MB.
 
+## Room hub (Jetson Nano)
+An always-on speaker in your room (Jetson Nano 2GB + EMEET speakerphone over USB). Say "Hey Jarvis":
+when the PC is on, the PC Jarvis answers (all its tools); when it's off, the free cloud brains
+answer (never Claude); with no internet, only the time, date and timers work.
+
+On the Nano, one command (run it again to update):
+```
+curl -fsSL https://raw.githubusercontent.com/yadgv/Jarvis/main/hub/install_nano.sh | bash
+```
+The hub finds the PC on your Wi-Fi and pairs by itself the first time both are on (the PC copies its
+free API keys over, never the Claude key). When Windows asks whether Python may use the network,
+choose Allow. To pair a different hub, delete `memory/room_hub.json` on the PC.
+Log on the Nano: `journalctl -u jarvis-hub -f`. Test the speaker: `~/.jarvis-hub/venv/bin/python ~/Jarvis/hub/nano_hub.py --say hello`.
+
 ## Raspberry Pi
 Use a Pi 4 (4 GB) or Pi 5 with Raspberry Pi OS 64-bit, a USB mic and a speaker.
 ```
@@ -601,6 +615,8 @@ ui_events.py   connects the window to the voice loop
 telegram_bot.py  phone chat over Telegram
 tests/         automated tests
 deploy/        Raspberry Pi setup script and service
+hub/           Room hub for the Jetson Nano (nano_hub.py, install_nano.sh)
+room_hub.py    The PC side of the room hub (LAN endpoint)
 config.py      all settings
 audio/         recorder, wake word, speech-to-text, text-to-speech
 brain/llm.py   Claude, conversation memory and tools
