@@ -1,11 +1,15 @@
-"""Teach "Hey Hikari" your voice, so he ignores other people (and the TV)
+"""Teach the "Hey Jarvis" wake word your voice, so he ignores other people (and the TV)
 saying it. Takes about 3 minutes:
 
     python train_my_voice.py
 
 Needs: pip install scikit-learn scipy tqdm
 
-It records you saying "Hey Hikari" a few times, then some ordinary talking
+It checks the built-in "Hey Jarvis" wake word (the one openWakeWord ships),
+so say "Hey Jarvis" here, not "Hey Hikari": that one needs its own model
+(wakewords/README.md). Calling him "Hikari" or "Nour" by name never needs this.
+
+It records you saying "Hey Jarvis" a few times, then some ordinary talking
 and room noise, and trains openWakeWord's "custom verifier" on them
 (github.com/dscripka/openWakeWord, docs/custom_verifier_models.md, Apache-2.0).
 The result is memory/my_voice_verifier.pkl; Hikari loads it at startup.
@@ -20,7 +24,7 @@ import sounddevice as sd
 
 import config
 
-POSITIVES = 8          # "Hey Hikari" clips (openWakeWord suggests at least 3)
+POSITIVES = 8          # "Hey Jarvis" clips (openWakeWord suggests at least 3)
 NEGATIVE_SECONDS = 6   # length of each ordinary-talking clip
 SENTENCES = [
     "What's the weather like in Toronto tomorrow?",
@@ -59,10 +63,10 @@ def main():
     os.makedirs(CLIP_DIR, exist_ok=True)
     positives, negatives = [], []
 
-    print(f"\nPart 1 of 3: say \"Hey Hikari\" {POSITIVES} times, the way you normally would,"
+    print(f"\nPart 1 of 3: say \"Hey Jarvis\" {POSITIVES} times, the way you normally would,"
           "\nfrom where you usually sit. Each recording is 2 seconds.")
     for i in range(POSITIVES):
-        input(f"  [{i + 1}/{POSITIVES}] press Enter, then say \"Hey Hikari\"...")
+        input(f"  [{i + 1}/{POSITIVES}] press Enter, then say \"Hey Jarvis\"...")
         positives.append(save(f"positive_{i}.wav", record(2.0)))
 
     print(f"\nPart 2 of 3: read each sentence aloud ({NEGATIVE_SECONDS} seconds each).")
@@ -80,18 +84,23 @@ def main():
     def opts():  # fresh each time: openWakeWord rewrites the model list in place
         return {"wakeword_models": [config.WAKE_WORD_MODEL], "inference_framework": "onnx"}
     name = next(iter(Model(**opts()).models))  # "hey_jarvis"
+    tmp = config.WAKE_VERIFIER + ".new"
     try:
         openwakeword.train_custom_verifier(
             positive_reference_clips=positives,
             negative_reference_clips=negatives,
-            output_path=config.WAKE_VERIFIER,
+            output_path=tmp,
             model_name=name,
             **opts(),
         )
-    except ValueError as e:
-        # Usually: none of the "Hey Hikari" clips scored as the wake word.
-        print(f"Training failed: {e}\nTry again a little closer to the mic.")
+    except Exception as e:
+        # Usually: none of the "Hey Jarvis" clips scored as the wake word.
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        print(f"Training failed: {e}\nNothing was changed: he wakes the same as before."
+              "\nTry again saying \"Hey Jarvis\" a little closer to the mic.")
         return
+    os.replace(tmp, config.WAKE_VERIFIER)   # only a finished verifier replaces the old one
     print(f"\nDone: {config.WAKE_VERIFIER}\nRestart Hikari. He'll now only wake for your voice."
           "\nIf he stops hearing you, run this again (closer to how you normally talk) or delete that file.")
 

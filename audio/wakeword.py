@@ -80,7 +80,16 @@ def _switch_for(lang):
 
 def _load():
     # Fresh options for each Model: openWakeWord rewrites the model list in place.
-    model = Model(**_options())
+    try:
+        model = Model(**_options())
+    except Exception as e:
+        if not custom_models():
+            raise
+        # A broken "Hey Nour"/"Hey Hikari" file must never stop him waking.
+        print(f"[wake] couldn't load your own wake word models ({type(e).__name__}: {e}); "
+              f"using {config.WAKE_WORD_MODEL} and his name only")
+        config.CUSTOM_WAKE_WORDS = []
+        model = Model(**_options())
     if config.WAKE_VERIFIER and os.path.exists(config.WAKE_VERIFIER):
         try:
             name = next(iter(model.models))  # "hey_jarvis"
