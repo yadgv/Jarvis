@@ -37,11 +37,15 @@ import requests
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import govee  # noqa: E402  (the Govee light; shared with PC Hikari)
+import updater  # noqa: E402  (new releases from GitHub, rollback; shared with PC Hikari)
 
 RATE = 16000
 CHUNK = 1280                      # 80 ms: what openWakeWord wants
 HUB_DIR = os.path.expanduser("~/.jarvis-hub")
 STATE = os.path.join(HUB_DIR, "hub.json")
+UPDATE_STATE = os.path.join(HUB_DIR, "update_state.json")
+UPDATE_HOUR = 3  # nightly update check, 3 AM
+UPDATE_ASK = re.compile(r"\b(update|upgrade) (yourself|the hub|the room hub|hikari)\b|\bcheck for updates?\b")
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PC_PORT = 47330
 HOME = (43.91, -78.74, "Courtice")  # weather for the free brains
@@ -618,7 +622,33 @@ class Hub:
         self.mic = Mic(mic_dev)
         self.noise = 300.0
 
+    def update_now(self, restart_in=0):
+        """Install the newest release (no pip: re-run install_nano.sh for new packages), then restart.
+        What to say, or None if there's nothing new."""
+        state = updater.load(UPDATE_STATE)
+        note = updater.update(state, pip=False)
+        if not note:
+            return None
+        state["note"] = note
+        updater.save(UPDATE_STATE, state)
+        threading.Timer(restart_in, updater.restart).start()
+        return "Updating now, sir. Back in a moment."
+
+    def nightly_updates(self):
+        last = None
+        while True:
+            time.sleep(300)
+            now = datetime.now()
+            if now.hour == UPDATE_HOUR and last != now.date():
+                last = now.date()
+                try:
+                    self.update_now()
+                except Exception as e:
+                    log("update failed: {}".format(e))
+
     def answer(self, text):
+        if UPDATE_ASK.search(_clean(text)):
+            return self.update_now(restart_in=6) or "I'm already up to date, sir."
         quick = fixed_command(text, speak=self.voice.say, keys=self.brain.keys())
         if quick and not re.search(r"\b(and|then|also)\b", _clean(text)):
             return quick
@@ -677,6 +707,10 @@ class Hub:
         threading.Thread(target=self.voice.prepare_replies, daemon=True).start()
         log("listening for 'Hey Hikari'")
         self.voice.say("Room hub online, sir.")
+        note = updater.pop_note(UPDATE_STATE)
+        if note:
+            self.voice.say(note)
+        threading.Thread(target=self.nightly_updates, daemon=True).start()
         while True:
             chunk = self.mic.read()
             self.noise = 0.995 * self.noise + 0.005 * loudness(chunk)
@@ -696,4 +730,5 @@ if __name__ == "__main__":
     if "--say" in sys.argv:  # test the speaker:  python nano_hub.py --say hello
         Voice(devices()[1]).say(" ".join(sys.argv[sys.argv.index("--say") + 1:]) or "Testing, sir.")
     else:
+        updater.on_start(UPDATE_STATE, pip=False)  # may roll back a release that keeps crashing
         Hub().run()

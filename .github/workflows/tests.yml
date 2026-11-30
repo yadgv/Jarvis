@@ -58,6 +58,6 @@ jobs:
         with:
           python-version: "3.8"
       - name: Compile hub code on Python 3.8
-        run: python -m py_compile hub/*.py
+        run: python -m py_compile hub/*.py updater.py govee.py
       - name: Shellcheck hub scripts
         run: shellcheck -S warning hub/*.sh

@@ -13,7 +13,12 @@ sudo apt-get install -y -qq git alsa-utils pulseaudio-utils libasound2-plugins e
 sudo usermod -aG audio "$USER" || true
 
 echo "== 2/5 Hikari code"
-if [ -d "$DIR/.git" ]; then git -C "$DIR" pull -q --ff-only; else git clone -q https://github.com/yadgv/Jarvis.git "$DIR"; fi
+if [ -d "$DIR/.git" ]; then git -C "$DIR" checkout -q main; else git clone -q https://github.com/yadgv/Jarvis.git "$DIR"; fi
+# Stand on the newest release (tested), not whatever is on main. After this the hub
+# updates itself every night at 3 and when you say "update yourself" (updater.py).
+git -C "$DIR" fetch -q --tags origin
+TAG=$(git -C "$DIR" describe --tags --abbrev=0 --match 'v*' origin/main 2>/dev/null || true)
+if [ -n "$TAG" ]; then git -C "$DIR" merge -q --ff-only "$TAG" 2>/dev/null || true; echo "   release $TAG"; else git -C "$DIR" merge -q --ff-only origin/main || true; fi
 
 echo "== 3/5 Python packages (a few minutes)"
 mkdir -p "$HOME/.jarvis-hub"
