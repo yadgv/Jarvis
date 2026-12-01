@@ -156,3 +156,29 @@ def test_conversation_decline_resumes(mine, monkeypatch):
     llm.think("put on some music")
     assert " ".join(llm.think_stream("nah", followup=True)).startswith("Okay")
     assert ran == [("media", {"action": "play"})]
+
+
+def test_named_playlist_plays_with_no_model():
+    from skills import music
+    for said, want in (("play my gym playlist", "gym"), ("Hikari, put on the Quran playlist please", "Quran"),
+                       ("can you play my Performative playlist", "Performative"),
+                       ("shuffle my workout play list", "workout")):
+        assert music.playlist_request(said) == want, said
+    for said in ("play Blinding Lights", "play some music", "play a playlist", "what's on my playlist"):
+        assert music.playlist_request(said) is None, said
+
+
+def test_any_playlist_tries_his_library_then_youtube_playlist(monkeypatch):
+    from skills import music, pc_control, ui_automation, quick_actions
+    monkeypatch.setattr(music.time, "sleep", lambda s: None)
+    monkeypatch.setattr(pc_control, "open_app", lambda a: "Opened apple music")
+    monkeypatch.setattr(music.config, "MUSIC_SCREEN_CONTROL", False)
+    tried = []
+    monkeypatch.setattr(ui_automation, "play_library_playlist", lambda app, name: tried.append(name) and None)
+    monkeypatch.setattr(ui_automation, "play_in_app", lambda app, q: None)
+    monkeypatch.setattr(quick_actions, "youtube_playlist", lambda q: "https://www.youtube.com/watch?v=x&list=PLy")
+    opened = []
+    monkeypatch.setattr(quick_actions, "open_url", lambda url, b="": opened.append(url) or "")
+    out = music.play_music({"query": "my gym playlist", "kind": "playlist"})
+    assert tried == ["gym"]
+    assert opened == ["https://www.youtube.com/watch?v=x&list=PLy"] and "playlist" in out

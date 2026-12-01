@@ -98,6 +98,24 @@ def answer_offer(text: str):
     return None
 
 
+_NAMED = re.compile(
+    r"^\W*(?:(?:hey |ok |okay )?(?:jarvis|hikari|nour)\W*)?(?:(?:can|could|would|will) you |please |i (?:want|need) (?:you )?to |"
+    r"i wanna |let'?s |go ahead and |just )?(?:play|put on|start|throw on|blast|shuffle)(?: me| us)? (?:my |the |our )?"
+    r"(.+?)(?: play ?list)(?: on (?:apple music|youtube))?(?: (?:please|now|jarvis|hikari))*\W*$", re.I)
+
+
+def playlist_request(text: str):
+    """ "Play my gym playlist", "put on the Quran playlist", "shuffle my Performative playlist": the name
+    (his saved spelling when it's one of his), or None. Used to play it straight away, with no model."""
+    m = _NAMED.match(text or "")
+    if not m:
+        return None
+    said = m.group(1).strip(" ,.'")
+    if not said or said.lower() in ("a", "some", "any", "random", "that", "this", "another"):
+        return None
+    return pick_playlist(said) or said
+
+
 def play_playlist(name: str) -> str:
     """One of his own saved playlists, by its name in his Library (not a search of all of Apple Music)."""
     opened = pc_control.open_app({"name": config.MUSIC_APP})
@@ -121,15 +139,16 @@ def play_music(a):
     if kind not in KINDS:
         kind = "song"
     if re.search(r"\byoutube\b", query, re.I) or a.get("where") == "youtube":
-        return _on_youtube(re.sub(r"\s*\b(?:on|in)?\s*youtube\b", "", query, flags=re.I))
+        return _on_youtube(re.sub(r"\s*\b(?:on|in)?\s*youtube\b", "", query, flags=re.I), kind)
     if kind == "playlist" and not a.get("_opened"):
-        mine = next((p for p in playlists() if p.lower() == query.lower()), None)
-        if mine:
-            return play_playlist(mine)
+        query = re.sub(r"^(?:my|the|our)\s+|\s+play ?list$", "", query, flags=re.I).strip() or query
+        # His Library first for ANY playlist name (not only the saved list), then the store, then YouTube.
+        mine = next((p for p in playlists() if p.lower() == query.lower()), None) or pick_playlist(query) or query
+        return play_playlist(mine)
     if not a.get("_opened"):
         opened = pc_control.open_app({"name": config.MUSIC_APP})
         if not opened.startswith("Opened"):
-            return _on_youtube(query)
+            return _on_youtube(query, kind)
         time.sleep(config.MUSIC_OPEN_WAIT)  # give the app a moment to come to the front
     # Tier 2: the app's own buttons by name (no screenshots, no big model).
     played = ui_automation.play_in_app(config.MUSIC_APP, query)
@@ -137,7 +156,7 @@ def play_music(a):
         return f"Playing: {played}."
     if not getattr(config, "MUSIC_SCREEN_CONTROL", False):
         # Screen control costs money (Claude): play it on YouTube in his browser instead, for free.
-        return _on_youtube(query)
+        return _on_youtube(query, kind)
     log_tier(3, f"play_music '{query}' falls back to screen control")
     where = ("Look in his Library > Playlists first; if it isn't there, search Apple Music. "
              if kind == "playlist" else "")
@@ -151,8 +170,15 @@ def play_music(a):
     return computer.use_computer({"task": task})
 
 
-def _on_youtube(query):
+def _on_youtube(query, kind="song"):
     from skills import quick_actions
+    if kind == "playlist":   # the whole playlist, not just its top video
+        url = quick_actions.youtube_playlist(query)
+        if url:
+            used = quick_actions.open_url(url, "")
+            return (f"{config.MUSIC_APP} couldn't play it, so: Opened the YouTube playlist {url}"
+                    + (f" in {used}." if used else ".") + " Tell him the playlist is playing on YouTube.")
+        query += " playlist"
     out = quick_actions.open_website({"site": "youtube", "search": query, "play": True})
     return f"{config.MUSIC_APP} couldn't play it, so: {out} Tell him it's playing on YouTube."
 
@@ -161,8 +187,8 @@ SKILLS = [
     {
         "name": "play_music",
         "description": (
-            "Play a specific song, artist, album or playlist by name in Apple Music, e.g. 'play Blinding "
-            "Lights', 'play some Drake', 'put on my workout playlist'. His own saved playlists: "
+            "Play a specific song, artist, album or a WHOLE playlist by name in Apple Music, e.g. 'play Blinding "
+            "Lights', 'play some Drake', 'put on my workout playlist' (kind playlist, query 'workout'). His own saved playlists: "
             + (", ".join(playlists()) or "none") + " (kind playlist). Music with nothing named: an "
             "empty query, and it says what to ask. 'On YouTube': use open_website "
             "(site youtube, play=true) instead. For pause, resume, next or previous "

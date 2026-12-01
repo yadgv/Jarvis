@@ -668,6 +668,14 @@ def _music_offer_turn(request, said, tools_used):
         reply = "Okay, carrying on with what you had on."
     elif music.offer_intent(request):
         reply = music.offer_question()
+    elif music.playlist_request(request):
+        name = music.playlist_request(request)
+        print(f"[brain] playlist '{name}': playing it directly, no model needed")
+        out = str(skills.run("play_music", {"query": name, "kind": "playlist"}))
+        tools_used.append(f"play_music -> {out[:300]}")
+        if not _speakable(out) or re.search(r"\b(?:he|him|his)\b", out, re.I) or len(out) > 200:
+            return False
+        reply = out.strip()
     if not reply:
         return False
     usage.saved("music request")

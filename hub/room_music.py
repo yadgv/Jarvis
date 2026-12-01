@@ -4,14 +4,20 @@ yt-dlp finds the song, mpv plays it (audio only) through PulseAudio, so it comes
 the same speaker as Hikari. Voice commands (handle() returns a reply, or None if the words
 weren't about music):
   play <song / artist>      pause / resume      volume up / down      what's playing
+  play my <name> playlist   a whole YouTube playlist, song after song ("shuffle ..." mixes it)
+  skip / next song          previous song / go back
   stop / shut off music     stops the music and closes Chromium
+His own playlists can be named in ~/.jarvis-hub/playlists.json: {"gym": "https://youtube.com/playlist?list=..."};
+any other name is searched for as a YouTube playlist.
 Runs on Python 3.8 (the Nano)."""
 import json
 import os
+import random
 import re
 import shutil
 import socket
 import subprocess
+import threading
 import time
 
 HUB_DIR = os.path.expanduser("~/.jarvis-hub")
@@ -23,6 +29,13 @@ _proc = None
 _title = ""
 _volume = VOLUME
 _ducked = False
+_queue = []       # playlist: YouTube video ids, played in order
+_qi = 0           # which one is on
+_qname = ""
+_gen = 0          # bumped whenever we start or stop mpv ourselves, so the watcher knows a song ended on its own
+_lock = threading.RLock()
+SAVED = os.path.join(HUB_DIR, "playlists.json")
+MAX_TRACKS = 200
 
 _FILLER = r"(?:can you |could you |would you |will you |please |hikari,? |nour,? )*"
 PLAY = re.compile(r"^" + _FILLER + r"(?:play|put on|queue up|start playing)\s+(?:me\s+)?(?:the\s+song\s+|some\s+)?(.+?)"
@@ -36,6 +49,12 @@ RESUME = re.compile(r"^" + _FILLER + r"(?:resume|unpause|continue|keep playing|p
 LOUDER = re.compile(r"\b(?:louder|volume up|turn (?:it|the music|that) up|raise the volume)\b")
 QUIETER = re.compile(r"\b(?:quieter|softer|volume down|turn (?:it|the music|that) down|lower (?:it|the volume|the music))\b")
 WHAT = re.compile(r"\bwhat(?:'s| is)(?: this| that)?(?: song| playing)\b|\bwhat song\b|\bwho(?:'s| is) (?:this|singing)\b")
+SHUFFLE = re.compile(r"^" + _FILLER + r"shuffle\s+(?:me\s+)?(.+?)(?:\s+please)?$")
+LISTWORD = re.compile(r"\bplay ?list\b|[?&]list=")
+NEXT = re.compile(r"^" + _FILLER + r"(?:skip|next|skip (?:it|this|that|this one|this song|the song|song)|"
+                  r"next (?:one|song|track)|play the next (?:one|song)|skip to the next (?:one|song))$")
+PREV = re.compile(r"^" + _FILLER + r"(?:previous|go back|back|(?:play )?(?:the )?(?:previous|last) (?:one|song|track)|"
+                  r"play that (?:again|one again)|replay(?: that| it| the last one)?)$")
 BARE_STOP = re.compile(r"^" + _FILLER + r"(?:stop|stop it|stop that|enough|off)$")
 
 
@@ -102,14 +121,10 @@ def _kill_mpv():
     _proc = None
 
 
-def play(query):
-    global _proc, _title
-    if not shutil.which("mpv"):
-        return "I don't have a music player yet, sir. Run the hub installer again."
-    url, title = find(query)
-    if not url:
-        return title
+def _start(url, title):
+    global _proc, _title, _gen
     _kill_mpv()
+    _gen += 1
     os.makedirs(HUB_DIR, exist_ok=True)
     _proc = subprocess.Popen(["mpv", "--no-video", "--really-quiet", "--ao=pulse",
                               "--volume={}".format(DUCKED if _ducked else _volume),
@@ -117,14 +132,150 @@ def play(query):
                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     _title = title
     print("[music] playing: " + title, flush=True)
+
+
+def play(query):
+    """One song (ends any playlist)."""
+    global _queue, _qname
+    if not shutil.which("mpv"):
+        return "I don't have a music player yet, sir. Run the hub installer again."
+    url, title = find(query)
+    if not url:
+        return title
+    with _lock:
+        _queue, _qname = [], ""
+        _start(url, title)
     return "Playing {}, sir.".format(title)
+
+
+# ---------- whole playlists ----------
+def saved_playlists():
+    try:
+        with open(SAVED) as f:
+            data = json.load(f)
+        return {k.lower().strip(): v for k, v in data.items() if isinstance(v, str)}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+def _flat(url, limit):
+    """JSON entries of a YouTube list page (search results or a playlist), without opening each video."""
+    tool = ytdlp()
+    if not tool:
+        return None
+    try:
+        out = subprocess.run([tool, "--flat-playlist", "-j", "--playlist-end", str(limit), url],
+                             capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    rows = []
+    for line in out.stdout.splitlines():
+        try:
+            rows.append(json.loads(line))
+        except ValueError:
+            pass
+    return rows
+
+
+def find_playlist(name):
+    """(playlist url, how he'll hear its name) for a saved name, a link, or a YouTube playlist search."""
+    key = re.sub(r"^(?:my|the|our)\s+|\s+play ?list$", "", name.strip()).strip()
+    saved = saved_playlists()
+    if key in saved:
+        return saved[key], key
+    if "list=" in name:
+        return name, "that playlist"
+    rows = _flat("https://www.youtube.com/results?sp=EgIQAw%3D%3D&search_query="
+                 + re.sub(r"\s+", "+", key + " playlist"), 3)
+    for r in rows or []:
+        pid = r.get("id") or ""
+        url = r.get("url") or ""
+        if "list=" in url:
+            return url, r.get("title") or key
+        if pid.startswith(("PL", "OL", "RD", "UU")):
+            return "https://www.youtube.com/playlist?list=" + pid, r.get("title") or key
+    return None, key
+
+
+def play_playlist(name, shuffle=False):
+    """A whole playlist, song after song; skip / previous move through it."""
+    global _queue, _qi, _qname
+    if not shutil.which("mpv"):
+        return "I don't have a music player yet, sir. Run the hub installer again."
+    if not ytdlp():
+        return "I don't have yt-dlp yet, sir. Run the hub installer again."
+    url, label = find_playlist(name)
+    if not url:
+        return "I couldn't find a {} playlist on YouTube, sir.".format(label)
+    ids = [r.get("id") for r in _flat(url, MAX_TRACKS) or [] if len(r.get("id") or "") == 11]
+    if not ids:
+        return "That playlist looks empty, sir."
+    if shuffle:
+        random.shuffle(ids)
+    with _lock:
+        _queue, _qi, _qname = ids, 0, label
+        ok = _play_at(0)
+    if not ok:
+        return "I couldn't play anything from {}, sir.".format(label)
+    return "{} the {} playlist, sir. {} songs, starting with {}.".format(
+        "Shuffling" if shuffle else "Playing", label, len(ids), _title)
+
+
+def _play_at(i, step=1):
+    """Start queue item i; a song YouTube won't play is skipped (up to 5 in a row). True if one started."""
+    global _qi
+    for _ in range(5):
+        if not 0 <= i < len(_queue):
+            return False
+        url, title = find("https://www.youtube.com/watch?v=" + _queue[i])
+        if url:
+            _qi = i
+            _start(url, title)
+            threading.Thread(target=_watch, args=(_gen,), daemon=True).start()
+            return True
+        i += step
+    return False
+
+
+def _watch(gen):
+    """When a playlist song finishes by itself, start the next one."""
+    while True:
+        time.sleep(1)
+        with _lock:
+            if gen != _gen or not _queue:
+                return
+            if _proc is not None and _proc.poll() is None:
+                continue
+            if not _play_at(_qi + 1):
+                _end_queue()
+            return
+
+
+def _end_queue():
+    global _queue, _qname
+    _queue, _qname = [], ""
+
+
+def skip(step=1):
+    with _lock:
+        if not _queue:
+            return "There's no playlist on, sir."
+        if _play_at(max(0, _qi + step), step if step > 0 else 1):
+            return "Here's {}, sir.".format(_title)
+        if step > 0:
+            stop_music()
+            return "That was the end of the playlist, sir."
+        return "I couldn't go back, sir."
 
 
 def stop():
     """Stop the music and close Chromium (he asked for both together)."""
-    global _title
+    global _title, _gen
     was = playing()
-    _kill_mpv()
+    with _lock:
+        _gen += 1
+        _end_queue()
+        _kill_mpv()
     _title = ""
     for name in ("chromium", "chromium-browser"):
         subprocess.run(["pkill", "-f", name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -133,8 +284,11 @@ def stop():
 
 def stop_music():
     """Just the music (routines like movie time), leaving Chromium alone."""
-    global _title
-    _kill_mpv()
+    global _title, _gen
+    with _lock:
+        _gen += 1
+        _end_queue()
+        _kill_mpv()
     _title = ""
 
 
@@ -161,14 +315,23 @@ def handle(text):
         return None
     if STOP.search(t) or (playing() and BARE_STOP.match(t)):
         return stop()
+    m = SHUFFLE.match(t)
+    if m and m.group(1).strip() not in ("it", "this", "that", "them", "on", "off"):
+        return play_playlist(m.group(1).strip(), shuffle=True)
     m = PLAY.match(t)
     if m:
         query = m.group(1).strip()
         if query in ("it", "that", "again", "music again", "it again"):
             return handle("resume")
         if GENERIC.match(query):
-            query = "top hits playlist"
+            return play_playlist("top hits")
+        if LISTWORD.search(query) or LISTWORD.search(text or ""):
+            return play_playlist(re.search(r"https?://\S+", text).group(0) if "list=" in (text or "") else query)
         return play(query)
+    if _queue and NEXT.match(t):
+        return skip(1)
+    if _queue and PREV.match(t):
+        return skip(-1)
     if not playing():
         return None
     if PAUSE.match(t):
@@ -182,7 +345,7 @@ def handle(text):
     if QUIETER.search(t):
         return set_volume(_volume - 15)
     if WHAT.search(t) and _title:
-        return "This is {}, sir.".format(_title)
+        return "This is {}, sir.".format(_title) + (" From the {} playlist.".format(_qname) if _queue else "")
     return None
 
 

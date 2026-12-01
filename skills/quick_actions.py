@@ -190,6 +190,23 @@ def open_website(a):
     return f"Opened {url}" + (f" in {used}." if used else ".") + note
 
 
+def youtube_playlist(query: str) -> str:
+    """A link that plays YouTube's top PLAYLIST for query from its first song ('' if none). Free, no API key."""
+    try:
+        import requests
+        r = requests.get("https://www.youtube.com/results", params={"search_query": query, "sp": "EgIQAw=="},
+                         timeout=8, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+                                             "Accept-Language": "en"})
+        m = re.search(r'"watchEndpoint":\{"videoId":"([\w-]{11})","playlistId":"([\w-]+)"', r.text)
+        if m:
+            return f"https://www.youtube.com/watch?v={m.group(1)}&list={m.group(2)}"
+        m = re.search(r'"playlistId":"((?:PL|OLAK5uy_|RD)[\w-]+)"', r.text)
+        return f"https://www.youtube.com/playlist?list={m.group(1)}" if m else ""
+    except Exception as e:
+        print(f"[web] couldn't look up the YouTube playlist: {e}")
+        return ""
+
+
 def youtube_video(query: str) -> str:
     """The watch link of YouTube's top result for query ('' if it can't be found). Free, no API key."""
     try:
