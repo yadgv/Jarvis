@@ -130,7 +130,10 @@ def _pick_language(info):
     return language.current()
 
 
-def transcribe(audio, hints: bool = True) -> str:
+NAME_PROMPT = "Hikari? Nour? Hey Hikari. Ya Nour."
+
+
+def transcribe(audio, hints: bool = True, name_check: bool = False) -> str:
     """hints=False for the "was that his name?" check, where hinting "Hikari"
     would make other short words sound like it."""
     if len(audio) == 0:
@@ -147,6 +150,19 @@ def transcribe(audio, hints: bool = True) -> str:
                 # quiet last word isn't trimmed off ("...the whiteboard" -> "...the")
                 vad_parameters={"speech_pad_ms": 400})
     prompt = hint() if hints else ""
+    if name_check:
+        # "Was that his name?": one short word. Read it in English letters with
+        # his names as the hint, so "Hikari" and "Nour" come out spelled right
+        # (with no hint and auto language, a lone "Hikari" was heard as
+        # Japanese, "Hi Carrie" or "Ikari").
+        opts["language"] = "en"
+        opts["initial_prompt"] = NAME_PROMPT
+        try:
+            segments, _ = _model.transcribe(audio, **opts)
+            return " ".join(s.text.strip() for s in segments).strip()
+        except TypeError:
+            segments, _ = _model.transcribe(audio, language="en", beam_size=1, vad_filter=True)
+            return " ".join(s.text.strip() for s in segments).strip()
     if _english_only() or not getattr(config, "AUTO_LANGUAGE", True):
         from brain import language
         opts["language"] = "en" if _english_only() else language.current()

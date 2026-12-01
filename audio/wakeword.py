@@ -121,15 +121,17 @@ def take_room_audio():
     return np.concatenate(chunks).astype(np.float32) / 32768.0
 
 
-EN_NAMES = r"(?:jarvis|jervis|jarvas|javis|jarvi|jarves|hikari|hikary|hikkari|hekari|hikaru|hi kari|hey kari)"
-AR_NAMES = r"(?:nour|noor|nur|noura|نور|نوور)"
+EN_NAMES = (r"(?:jarvis|jervis|jarvas|javis|jarvi|jarves|hikari|hikary|hikkari|hekari|hikaru|hikori|hakari|"
+            r"ikari|hi kari|hey kari|hi cari|hi carrie|hey carrie|he kari|he carry|hecari|hickory)")
+AR_NAMES = r"(?:nour|noor|nur|nuur|noure|noura|noir|نور|نوور)"
 ARABIC_NAMES_EN = r"(?:هيكاري|هيكارى|هكاري|هيكارو)"
 NAME = re.compile(r"^(?:(?:hey|hi|ok|okay|yo|oi|ya|يا|هاي)[ ,]+)?(" + EN_NAMES + "|" + AR_NAMES + "|"
                   + ARABIC_NAMES_EN + r")$")
 
 
 def _clean(text):
-    return re.sub(r"[^a-z\u0620-\u064a ,]", "", (text or "").lower()).strip(" ,")
+    text = re.sub(r"[^a-z\u0620-\u064a ,]", "", (text or "").lower()).replace(",", " ")
+    return re.sub(r"\s+", " ", text).strip()
 
 
 def is_name(text: str) -> bool:
@@ -196,7 +198,7 @@ def _heard_name(audio, quiet: bool = False) -> bool:
     """quiet: while he's talking the mic hears his own voice too ("Certainly,
     sir."); those checks aren't logged unless it really was his name."""
     from audio.stt import transcribe
-    text = transcribe(audio.astype(np.float32) / 32768.0, hints=False)
+    text = transcribe(audio.astype(np.float32) / 32768.0, hints=False, name_check=True)
     named = is_name(text)
     if named:
         _switch_for(name_language(text))

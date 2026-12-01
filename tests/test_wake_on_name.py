@@ -93,3 +93,23 @@ def test_wake_model_language(ww):
     assert ww.model_language("hey_nour") == "ar"
     assert ww.model_language("hey_hikari") == "en"
     assert ww.model_language("hey_jarvis") is None
+
+
+@pytest.mark.parametrize("text", ["Hi Kari.", "Ikari?", "Hi, Carrie.", "Noor!", "Nur.", "Ya Nour."])
+def test_common_mishearings_of_his_names(ww, text):
+    assert ww.is_name(text)
+
+
+def test_name_check_reads_english_with_his_names_as_hint(monkeypatch):
+    import types
+    from audio import stt
+    seen = {}
+
+    class Model:
+        def transcribe(self, audio, **k):
+            seen.update(k)
+            return iter([types.SimpleNamespace(text="Hikari?")]), None
+    monkeypatch.setattr(stt, "_model", Model())
+    stt._ready.set()
+    assert stt.transcribe(np.zeros(8000, np.float32), hints=False, name_check=True) == "Hikari?"
+    assert seen["language"] == "en" and "Nour" in seen["initial_prompt"]

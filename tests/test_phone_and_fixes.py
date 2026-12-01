@@ -136,7 +136,7 @@ def test_his_own_voice_isnt_logged_as_a_wake_word(monkeypatch, capsys):
     monkeypatch.setattr(config, "WAKE_VERIFIER", None)
     ww = importlib.import_module("audio.wakeword")
     stt = types.ModuleType("audio.stt")
-    stt.transcribe = lambda audio, hints=True: "Certainly, sir."
+    stt.transcribe = lambda audio, hints=True, name_check=False: "Certainly, sir."
     monkeypatch.setitem(sys.modules, "audio.stt", stt)
     import numpy as np
     assert ww._heard_name(np.zeros(100, np.int16), quiet=True) is False
