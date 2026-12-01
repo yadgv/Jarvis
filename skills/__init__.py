@@ -398,6 +398,16 @@ def guide_intent(text: str) -> str:
     return ""
 
 
+HIDE_POINTER = re.compile(r"\b(?:get rid of|hide|remove|turn off|close|lose|kill|clear|stop showing|"
+                          r"put away|take away)\s+(?:the |that |your |this )?(?:pointer|mouse|cursor|arrow|"
+                          r"(?:blue |cyan )?ring)\b", re.I)
+
+
+def hide_pointer_intent(text: str) -> bool:
+    """ "Get rid of the mouse", "hide your pointer": take Hikari's pointer overlay down (not his real mouse)."""
+    return bool(HIDE_POINTER.search(text or ""))
+
+
 def pointer_test_intent(text: str) -> bool:
     """ "Show me your pointer", "I don't see a mouse", or a bare "can you point to...?" """
     return bool(POINTER_TEST.search(text or ""))
@@ -422,7 +432,10 @@ def route(text: str) -> dict:
         plan["exclude"] |= {"write_script", "make_document", "make_file"}
     task = guide_intent(text)
     target = "" if task else point_target(text)
-    if task:
+    if hide_pointer_intent(text):
+        plan["direct"].append(("hide_pointer", {}))
+        plan["exclude"] |= {"hide_pointer", "test_pointer", "point_at", "show_me_how", "use_computer"}
+    elif task:
         # Walk him through it with the pointer, never just a list of steps (or doing it for him, or a new file)
         plan["direct"].append(("show_me_how", {"task": task}))
         plan["exclude"] |= {"test_pointer", "point_at", "show_me_how", "show_diagram", "whiteboard_step",

@@ -140,20 +140,35 @@ def _keep(what, details, code, built: bool):
         cache.forget(cache.job_key(SYSTEM, key))
 
 
-def _save(code, stem):
+_saved_in = {"folder": None}     # the folder that last worked, so a refusing Documents isn't retried each time
+
+
+def _save(code, stem, replace=None):
     """Writes the .scad in Documents/Jarvis 3D. If Windows refuses (a OneDrive Documents folder mid-sync, or
     ransomware protection blocking Python: both show up as "No such file or directory"), it goes in
     Hikari 3D in his home folder instead, so the design isn't lost."""
     from skills import files
+    if replace:
+        # A change to the part he's working on ("add ventilation") updates that file, not a "(2)" copy.
+        try:
+            with open(replace, "w", encoding="utf-8") as f:
+                f.write(code)
+            return replace
+        except OSError as e:
+            print(f"[3d] couldn't update {replace}: {e}")
     places = [files._folder("documents"), os.path.expanduser("~")]
+    folders = [os.path.join(base, FOLDER_NAME) for base in places if base]
+    if _saved_in["folder"] in folders:
+        folders.remove(_saved_in["folder"])
+        folders.insert(0, _saved_in["folder"])
     err = None
-    for base in [p for p in places if p]:
-        folder = os.path.join(base, FOLDER_NAME)
+    for folder in folders:
         try:
             os.makedirs(folder, exist_ok=True)
             scad = files._unique(os.path.join(folder, stem + ".scad"))
             with open(scad, "w", encoding="utf-8") as f:
                 f.write(code)
+            _saved_in["folder"] = folder
             return scad
         except OSError as e:
             print(f"[3d] couldn't save in {folder}: {e}")
@@ -225,7 +240,7 @@ def make_3d_model(a):
         return f"Couldn't design it: {type(e).__name__}: {e}"
     stem = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "", a.get("name") or what or _last["what"] or "part")
     stem = re.sub(r"\s+", " ", stem).strip()[:60] or "part"
-    scad = _save(code, stem)
+    scad = _save(code, stem, replace=_last["path"] if change and _last["path"] and os.path.exists(_last["path"]) else None)
     made = [("", scad)]
     _last.update(path=scad, code=code, what=what or _last["what"])
     sizes = re.findall(r"^\s*([a-z_][a-z0-9_]*)\s*=\s*([-\d.]+)\s*;", code, re.M | re.I)[:6]

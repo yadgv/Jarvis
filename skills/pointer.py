@@ -539,6 +539,11 @@ def show_me_how(a):
         return "Say what he wants to do."
     if not getattr(config, "POINTER", True):
         return "The pointer is turned off (POINTER in config.py), so explain the steps in words."
+    import skills
+    if skills._NOT_ON_SCREEN.search(task) and not skills._UI_WORDS.search(task):
+        # "wire an LED to an Arduino" happens on the desk, not on his screen: it pointed at the 3D viewer.
+        return ("That isn't something on his screen, so don't use the pointer. If the whiteboard already shows "
+                "it, just say so; otherwise explain or use show_diagram.")
     hwnd, title = sight.front_window()
     controls = _visible_controls(hwnd)
     prompt = (f"He wants to: {task}\nHis window: {title or 'unknown'}\nVisible controls (data):\n<<<\n"

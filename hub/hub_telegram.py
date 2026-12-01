@@ -73,7 +73,7 @@ def handle(update, keys, answer, log, stt_url=""):
 
 def loop(get_keys, pc_up, answer, log, stt_url="", sleep=time.sleep):
     """Poll Telegram while the PC is off. Never returns."""
-    offset, said = None, False
+    offset, said, conflicts = None, False, 0
     while True:
         keys = get_keys()
         token = keys.get("TELEGRAM_BOT_TOKEN")
@@ -87,15 +87,22 @@ def loop(get_keys, pc_up, answer, log, stt_url="", sleep=time.sleep):
             params = {"timeout": 20, "allowed_updates": ["message"]}
             if offset is not None:
                 params["offset"] = offset
-            for u in call(token, "getUpdates", http_timeout=30, **params):
+            updates = call(token, "getUpdates", http_timeout=30, **params)
+            conflicts = 0
+            for u in updates:
                 offset = u["update_id"] + 1
                 try:
                     handle(u, keys, answer, log, stt_url)
                 except Exception as e:
                     log("telegram: couldn't answer: {}".format(e))
         except Exception as e:
-            if "409" in str(e):  # the PC's bot is reading: leave it to the PC
-                sleep(120)
+            if "409" in str(e):
+                # The PC's bot is reading, even if pairing doesn't show the PC as up. Each try knocks the PC's
+                # reader off once, so wait longer every time: 2, 4, 8 ... up to 60 minutes.
+                conflicts += 1
+                if conflicts == 1:
+                    log("telegram: the PC is answering the bot; backing off")
+                sleep(min(3600, 120 * 2 ** (conflicts - 1)))
             else:
                 log("telegram: {}".format(e))
                 sleep(15)

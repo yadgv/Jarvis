@@ -273,8 +273,8 @@ SKILLS = [
                         f"task is just opening a page or searching. Known sites: {', '.join(SITES)}."),
         "parameters": {"type": "object", "properties": {
             "site": {"type": "string"}, "search": {"type": "string"},
-            "browser": {"type": "string", "description": "ONLY if he named a browser; otherwise leave it out"},
-            "play": {"type": "boolean", "description": "YouTube: open the top video so it starts playing"}},
+            "browser": {"type": ["string", "null"], "description": "ONLY if he named a browser; otherwise leave it out"},
+            "play": {"type": ["boolean", "null"], "description": "YouTube: open the top video so it starts playing"}},
             "required": ["site"]},
         "run": open_website,
     },

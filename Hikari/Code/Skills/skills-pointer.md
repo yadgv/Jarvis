@@ -60,3 +60,5 @@ then, because the screen changes as he clicks).
 786
 
 Part of [[Skills]]
+
+`show_me_how` refuses hands-on tasks (wire, solder, circuit...): on Dec 1 it pointed at the 3D viewer for "wire an LED". "Get rid of the mouse/pointer" is routed straight to `hide_pointer` (`skills.hide_pointer_intent`).

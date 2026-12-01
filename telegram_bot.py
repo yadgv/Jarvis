@@ -280,6 +280,15 @@ def _loop():
         except Exception as e:
             if _offline_error(e):
                 continue  # _wait_for_internet() takes it from here, quietly
+            if "Conflict" in str(e):
+                # The room hub polled the same bot (it thinks the PC is off). The hub backs off on its own;
+                # say so once an hour, not every two minutes.
+                if time.time() - _conflict_said[0] > 3600:
+                    _conflict_said[0] = time.time()
+                    print("[telegram] another copy (probably the room hub) is reading the bot too; "
+                          "the PC keeps it, the hub backs off")
+                time.sleep(1)
+                continue
             failures += 1
             if failures in (1, 10) or failures % 100 == 0:
                 print(f"[telegram] connection problem ({e}); retrying")
@@ -287,6 +296,7 @@ def _loop():
 
 
 _thread = None
+_conflict_said = [0.0]
 
 
 def start():

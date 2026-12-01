@@ -12,4 +12,6 @@ updated: 2026-12-01
 - [ ] Screen tasks need Claude, so they stall until ziad approves the paid call (seen in log Dec 1). [[skills-computer]], [[brain-paid]]
 - [ ] Phone app step 2 (web app) not built. [[Phone app]]
 
+- [ ] OneDrive Documents refuses Python writes on ziad's PC (Errno 2); 3D parts fall back to `~/Jarvis 3D`. Likely Windows Controlled Folder Access: allow python.exe there to keep them in Documents. [[skills-cad]]
+
 Daily log review runs at 9 PM in its own thread.

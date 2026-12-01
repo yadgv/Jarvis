@@ -34,3 +34,5 @@ puts a preview picture on the whiteboard, and opens the file in OpenSCAD.
 306
 
 Part of [[Skills]]
+
+A `change` ("add ventilation") rewrites the last part's file instead of saving a "(2)" copy. If Documents refuses the write (OneDrive / Controlled Folder Access on ziad's PC gives Errno 2), parts go to `~/Jarvis 3D`, and that folder is tried first after that.

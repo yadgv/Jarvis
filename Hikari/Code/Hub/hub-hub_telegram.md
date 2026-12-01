@@ -29,3 +29,5 @@ Text and voice notes (heard with Groq Whisper). Runs on Python 3.8 (the Nano).
 101
 
 Part of [[Room hub]]
+
+On 409 Conflict the hub backs off 2, 4, 8 ... up to 60 minutes (each try knocks the PC's reader off once), resetting after a clean poll.

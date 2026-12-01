@@ -58,7 +58,7 @@ def test_change_uses_the_last_part(model, monkeypatch):
     cad.make_3d_model({"change": "make it 10 mm taller"})
     assert "Here is the OpenSCAD for phone stand" in model[1][1] and "10 mm taller" in model[1][1]
     folder = os.path.join(files._folder("documents"), "Jarvis 3D")
-    assert sorted(os.listdir(folder)) == ["phone stand (2).scad", "phone stand.scad"]
+    assert os.listdir(folder) == ["phone stand.scad"]    # a change updates the part, no "(2)" copy
 
 
 def test_with_openscad_exports_stl_and_shows_it_in_the_viewer(model, monkeypatch):

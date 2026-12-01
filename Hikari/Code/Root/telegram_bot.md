@@ -37,3 +37,5 @@ Hikari must be running on the PC for the bot to answer.
 304
 
 Part of [[PC Hikari]]
+
+A getUpdates "Conflict" (the room hub polling the same bot) is logged at most once an hour.
