@@ -268,3 +268,21 @@ def test_stops_listening_after_an_answer_unless_it_asked_something(monkeypatch):
     hub.answer = lambda text: next(replies)
     hub.converse()
     assert said == ["It's 9 PM, sir."] and heard == ["and the date"]
+
+
+def test_name_at_the_start_of_a_sentence():
+    nano = _nano()
+    assert nano.name_then_request("Hikari, turn the lights off.") == "turn the lights off"
+    assert nano.name_then_request("Hikari, Hikari won't move.") == "won't move"
+    assert nano.name_then_request("I'm Kari.") == ""
+    assert nano.name_then_request("Nur") == ""
+    assert nano.name_then_request("there are lumber vessels") is None
+    assert nano.name_then_request("Corey right") is None
+
+
+def test_lights_to_max_and_min():
+    import govee
+    for said in ("Turn my lights to max", "set the lights to maximum", "lights to full brightness",
+                 "turn my lights all the way up"):
+        assert govee.parse(said) == ("brightness", 100), said
+    assert govee.parse("turn the lights to minimum") == ("brightness", 1)

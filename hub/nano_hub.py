@@ -724,6 +724,19 @@ _AR = r"(?:nour|noor|nur|nuur|noure|noura|noir|nor|\u0646\u0648\u0631|\u043d\u04
 NAME = re.compile(r"^(?:(?:hey|hi|ok|okay|yo|ya)\s+)?(" + _EN + "|" + _AR + r")$")
 
 
+def name_then_request(text):
+    """("rest of the sentence") when he starts with his name: "Hikari, turn the lights off" -> "turn the lights
+    off". "" when it's only the name, None when it doesn't start with the name."""
+    t = re.sub(r"[^a-z\u0620-\u064a\u0430-\u044f0-9%' ]", " ", (text or "").lower())
+    t = re.sub(r"\s+", " ", t).strip()
+    t = re.sub(r"^(?:i'?m|um|uh|oh) ", "", t)
+    m = re.match(r"(?:(?:hey|hi|ok|okay|yo|ya)\s+)?(?:" + _EN + "|" + _AR + r")(?: (?:" + _EN + "|" + _AR + r"))*\b",
+                 t)
+    if not m:
+        return None
+    return t[m.end():].strip()
+
+
 def is_name(text):
     t = re.sub(r"[^a-z\u0620-\u064a\u0430-\u044f ]", " ", (text or "").lower())
     return bool(NAME.match(re.sub(r"\s+", " ", t).strip()))
@@ -956,6 +969,13 @@ class Hub:
             if not addressed(text, getattr(self, "last_reply", "")):
                 log("(not for me)")
                 return
+            rest = name_then_request(text)
+            if rest == "":  # just his name again: he's still there, greet and listen
+                self.voice.reply()
+                wait = 6.0
+                continue
+            if rest:
+                text = rest
             if re.fullmatch(r"(that's all|thanks?( you)?|never mind|stop|cancel|goodbye)\W*", text.lower().strip()):
                 self.voice.say("Very good, sir.")
                 return
@@ -995,17 +1015,19 @@ class Hub:
             self.noise = 0.995 * self.noise + 0.005 * loudness(chunk)
             scores = model.predict(chunk)
             woken = max(scores.values() or [0]) >= threshold
+            rest = None
             word = spotter.feed(chunk, loudness(chunk) > max(400.0, self.noise * 3))
             if word is not None and not woken:
                 heard = transcribe(word, self.brain.keys())
                 if heard:
                     log("short word heard:", repr(heard))
-                woken = is_name(heard)
+                rest = name_then_request(heard)
+                woken = is_name(heard) or rest is not None
             if woken:
                 spotter = NameSpotter()
                 log("woken")
                 try:
-                    self.converse()
+                    self.converse(first=rest or None)
                 except Exception as e:
                     log("error: {}: {}".format(type(e).__name__, e))
                     self.voice.say("Sorry sir, something went wrong.")

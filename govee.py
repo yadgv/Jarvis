@@ -238,9 +238,15 @@ def _parse(t):
         return "brightness", int(m.group(1) or m.group(2) or m.group(3))
     if re.fullmatch(r"(?:dim|lower) " + _LIGHT + r"|" + _LIGHT + r" dimmer", t):
         return "brightness", 30
-    if re.fullmatch(r"(?:brighten|brighter) " + _LIGHT + r"|" + _LIGHT + r" (?:brighter|full|max)|"
-                    r"(?:max|full) (?:brightness )?" + _LIGHT, t):
+    if re.fullmatch(r"(?:brighten|brighter) " + _LIGHT + r"|(?:set |turn |put |make )?" + _LIGHT
+                    + r" (?:brightness )?(?:all the way )?(?:up )?(?:to |at |on )?(?:the )?"
+                    r"(?:brighter|full|max|maximum|fully bright|full brightness|max brightness)(?: brightness)?|"
+                    r"(?:set |turn )?(?:max|maximum|full) (?:brightness )?(?:on |for )?" + _LIGHT + r"|"
+                    r"(?:turn )?" + _LIGHT + r" all the way up", t):
         return "brightness", 100
+    if re.fullmatch(r"(?:set |turn |put )?" + _LIGHT + r" (?:brightness )?(?:all the way )?(?:down )?(?:to |at )?"
+                    r"(?:the )?(?:min|minimum|lowest)(?: brightness)?", t):
+        return "brightness", 1
     names = "|".join(sorted(list(COLOURS) + list(WHITES), key=len, reverse=True))
     m = re.fullmatch(r"(?:make|turn|set|change|put) " + _LIGHT + r" (?:to |colour |color )*(" + names + r")|"
                      + _LIGHT + r" (?:to )?(" + names + r")", t)
