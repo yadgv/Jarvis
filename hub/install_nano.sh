@@ -9,8 +9,9 @@ VENV="$HOME/.jarvis-hub/venv"
 
 echo "== 1/5 System packages (asks for your password)"
 sudo apt-get update -qq
-sudo apt-get install -y -qq git alsa-utils pulseaudio-utils libasound2-plugins espeak-ng mpv python3.8 python3.8-venv python3.8-dev
+sudo apt-get install -y -qq git alsa-utils pulseaudio-utils libasound2-plugins espeak-ng mpv i2c-tools python3.8 python3.8-venv python3.8-dev
 sudo usermod -aG audio "$USER" || true
+sudo usermod -aG i2c "$USER" 2>/dev/null || true  # the little OLED screen (hub/oled.py)
 
 echo "== 2/5 Hikari code"
 if [ -d "$DIR/.git" ]; then git -C "$DIR" checkout -q main; else git clone -q https://github.com/yadgv/Jarvis.git "$DIR"; fi
@@ -27,6 +28,7 @@ mkdir -p "$HOME/.jarvis-hub"
 "$VENV/bin/pip" install -q "numpy<1.25" requests tqdm "onnxruntime==1.16.3" "scipy<1.11" "scikit-learn<1.4"
 "$VENV/bin/pip" install -q --no-deps openwakeword==0.6.0
 "$VENV/bin/pip" install -q "icalendar<6" "recurring-ical-events<3"  # his calendar while the PC is off
+"$VENV/bin/pip" install -q --prefer-binary "Pillow<11" smbus2 || echo "   (OLED screen packages didn't install)"
 "$VENV/bin/python" -c "import openwakeword.utils as u; u.download_models(['hey_jarvis'])"
 # Music: yt-dlp finds songs on YouTube, mpv plays them (hub/room_music.py).
 mkdir -p "$HOME/.jarvis-hub/bin"

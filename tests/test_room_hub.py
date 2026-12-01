@@ -385,3 +385,46 @@ def test_hub_answers_telegram_only_from_allowed_ids(monkeypatch):
 def test_hub_gets_the_telegram_bot_when_pairing():
     assert "TELEGRAM_BOT_TOKEN" in room_hub.FREE_KEYS and "TELEGRAM_ALLOWED_IDS" in room_hub.FREE_KEYS
     assert "ANTHROPIC_API_KEY" not in room_hub.FREE_KEYS
+
+
+def test_several_commands_at_once(monkeypatch):
+    nano = _nano()
+    done = []
+    monkeypatch.setattr(nano.govee, "control", lambda a, v=None, k=None: done.append((a, v)) or "ok")
+    monkeypatch.setattr(nano, "online", lambda: True)
+    hub = nano.Hub.__new__(nano.Hub)
+    hub.voice = type("V", (), {"say": lambda self, t: None})()
+    hub.pc = type("P", (), {"up": lambda self: False})()
+    asked = []
+    hub.brain = type("B", (), {"keys": lambda self: {}, "think": lambda self, t: asked.append(t) or "Joke."})()
+    hub.answer("turn the lights on and set to 50%")
+    assert done == [("on", None), ("brightness", 50)] and not asked
+    done.clear()
+    assert hub.answer("turn off the lights and tell me a joke") == "ok Joke."
+    assert asked == ["tell me a joke"]
+    asked.clear()
+    hub.answer("what's the difference between salt and pepper")
+    assert asked == ["what's the difference between salt and pepper"]  # nothing local: asked as said
+
+
+def test_misheard_names():
+    nano = _nano()
+    for heard in ("Hokari", "Hikaree.", "He kari", "Akari", "Hi Carly"):
+        assert nano.is_name(heard), heard
+    for heard in ("Harry", "Sorry", "okay", "car", "turn off the lights"):
+        assert not nano.is_name(heard), heard
+    assert nano.name_then_request("Hey Hokari, turn the lights off") == "turn the lights off"
+
+
+def test_oled_picture_bytes():
+    pytest.importorskip("PIL")
+    import importlib
+    import sys
+    sys.path.insert(0, os.path.join(ROOT, "hub"))
+    oled = importlib.import_module("oled")
+    from PIL import Image
+    img = Image.new("1", (128, 64))
+    img.putpixel((0, 0), 1)
+    img.putpixel((5, 9), 1)
+    rows = oled.pages(img)
+    assert rows.shape == (8, 128) and rows[0][0] == 1 and rows[1][5] == 2

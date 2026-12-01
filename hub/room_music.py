@@ -51,6 +51,10 @@ def playing():
     return _proc is not None and _proc.poll() is None
 
 
+def now_playing():
+    return _title if playing() else ""
+
+
 def ytdlp():
     for p in (os.path.join(HUB_DIR, "bin", "yt-dlp"), os.path.join(HUB_DIR, "venv", "bin", "yt-dlp")):
         if os.path.exists(p):

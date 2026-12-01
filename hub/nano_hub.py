@@ -17,6 +17,7 @@ and these environment variables (all optional):
   HUB_PC                 the PC's address, if finding it on the network doesn't work
   HUB_WAKE_THRESHOLD     0.5 (lower = wakes more easily)
 """
+import difflib
 import hashlib
 import io
 import json
@@ -40,6 +41,7 @@ import govee  # noqa: E402  (the Govee light; shared with PC Hikari)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import room_music as music  # noqa: E402  (YouTube audio through the speaker)
 import hub_telegram  # noqa: E402  (answers Telegram while the PC is off)
+import oled  # noqa: E402  (the little screen, if there is one)
 import updater  # noqa: E402  (new releases from GitHub, rollback; shared with PC Hikari)
 
 RATE = 16000
@@ -536,6 +538,12 @@ MACROS = (
 )
 
 
+def split_commands(text):
+    """"Turn the lights on and set them to 50%" -> ["turn the lights on", "set them to 50%"]."""
+    parts = re.split(r"\s*(?:,\s*)?\b(?:and then|and also|and|then|also|after that)\b\s*,?\s*", text or "", flags=re.I)
+    return [p.strip(" ,.") for p in parts if p.strip(" ,.")] or [text]
+
+
 def which_macro(text):
     t = _clean(text)
     for name, pat in MACROS:
@@ -758,7 +766,7 @@ def transcribe(samples, keys):
 
 # Calling him by name: "Hikari" / "Nour" (and "Jarvis") said on its own, like on the PC.
 _EN = (r"(?:jarvis|jervis|javis|hikari|hikary|hikkari|hekari|hikaru|hikori|hakari|ikari|ikkari|ikori|ykori|"
-       r"ykorri|hikorri|kari|hi kari|hey kari|hi cari|hi carrie|hey carrie|he kari|he carry|hecari|hickory)")
+       r"ykorri|hikorri|akari|icari|ikaru|hikali|hi carly|hey carly|kari|hi kari|hey kari|hi cari|hi carrie|hey carrie|he kari|he carry|hecari|hickory)")
 _AR = r"(?:nour|noor|nur|nuur|noure|noura|noir|nor|\u0646\u0648\u0631|\u043d\u043e\u0440|\u043d\u0443\u0440)"
 NAME = re.compile(r"^(?:(?:hey|hi|ok|okay|yo|ya)\s+)?(" + _EN + "|" + _AR + r")$")
 
@@ -772,8 +780,27 @@ def name_then_request(text):
     m = re.match(r"(?:(?:hey|hi|ok|okay|yo|ya)\s+)?(?:" + _EN + "|" + _AR + r")(?: (?:" + _EN + "|" + _AR + r"))*\b",
                  t)
     if not m:
-        return None
+        n = _fuzzy_prefix(t)
+        return t[n:].strip() if n else None
     return t[m.end():].strip()
+
+
+def sounds_like_name(words):
+    """Whisper's near misses of "Hikari" ("hokari", "hikaree", "he kari"): one or two words, glued."""
+    w = "".join(words)
+    if not 4 <= len(w) <= 9 or not w.isalpha():
+        return False
+    return any(difflib.SequenceMatcher(None, w, n).ratio() >= 0.76 for n in ("hikari", "hikary", "heykari"))
+
+
+def _fuzzy_prefix(t):
+    """Length of a fuzzy "Hikari" at the start of t (after hey/hi/ok), or 0."""
+    words = t.split()
+    start = 1 if words[:1] and words[0] in ("hey", "hi", "ok", "okay", "yo") else 0
+    for n in (2, 1):
+        if len(words) >= start + n and sounds_like_name(words[start:start + n]):
+            return len(" ".join(words[:start + n]))
+    return 0
 
 
 def request_then_name(text):
@@ -781,14 +808,22 @@ def request_then_name(text):
     t = re.sub(r"[^a-z\u0620-\u064a\u0430-\u044f0-9%' ]", " ", (text or "").lower())
     t = re.sub(r"\s+", " ", t).strip()
     m = re.search(r"\b(?:" + _EN + "|" + _AR + r")$", t)
-    if not m or not t[:m.start()].strip():
+    cut = m.start() if m else None
+    if cut is None:
+        words = t.split()
+        for n in (2, 1):
+            if len(words) > n and sounds_like_name(words[-n:]):
+                cut = len(" ".join(words[:-n]))
+                break
+    if cut is None or not t[:cut].strip():
         return None
-    return re.sub(r"\b(?:hey|hi|ok|okay)$", "", t[:m.start()].strip()).strip() or None
+    return re.sub(r"\b(?:hey|hi|ok|okay)$", "", t[:cut].strip()).strip() or None
 
 
 def is_name(text):
     t = re.sub(r"[^a-z\u0620-\u064a\u0430-\u044f ]", " ", (text or "").lower())
-    return bool(NAME.match(re.sub(r"\s+", " ", t).strip()))
+    t = re.sub(r"\s+", " ", t).strip()
+    return bool(NAME.match(t)) or (0 < len(t.split()) <= 3 and _fuzzy_prefix(t) == len(t))
 
 
 # What Whisper "hears" in silence or noise: never a request.
@@ -852,6 +887,7 @@ class Voice:
 
     def say(self, text):
         log("Hikari:", text)
+        oled.show("speaking", text)
         if self.key and time.time() - self.fish_failed_at > 300:
             try:
                 if self._fish_stream(text):
@@ -999,25 +1035,43 @@ class Hub:
     def answer(self, text):
         if UPDATE_ASK.search(_clean(text)):
             return self.update_now(restart_in=6) or "I'm already up to date, sir."
-        routine = self.macro(text)
-        if routine:
-            return routine
-        tune = music.handle(text)  # played here, in the room, even when the PC is on
-        if tune:
-            return tune
-        quick = fixed_command(text, speak=self.voice.say, keys=self.brain.keys())
-        if quick and not re.search(r"\b(and|then|also)\b", _clean(text)):
-            return quick
+        whole = self.macro(text) or (music.handle(text) if music.PLAY.match(music._words(text)) else None)
+        if whole:  # "play rock and roll" is one song, not two commands
+            return whole
+        parts = split_commands(text)
+        replies, rest, light = [], [], False
+        for part in parts:
+            reply, light = self._local(part, light)
+            if reply:
+                replies.append(reply)
+            else:
+                rest.append(part)
+        if rest:
+            replies.append(self._remote(text if len(rest) == len(parts) else " and ".join(rest)))
+        return " ".join(replies)
+
+    def _local(self, part, after_light=False):
+        """(reply, was it the light) for one command the hub can do itself; (None, False) if not."""
+        reply = self.macro(part) or music.handle(part)
+        if reply:
+            return reply, False
+        key = self.brain.keys().get("GOVEE_API_KEY")
+        found = govee.parse(part)
+        if not found and after_light:  # "turn the lights on and set to 50%": the second half is the light too
+            bare = re.sub(r"^(?:and |then |also )?(?:set|turn|make|change|put|dim)?\s*(?:it|them)?\s*", "", _clean(part))
+            found = govee.parse("set the lights " + bare) if bare else None
+        if found:
+            return govee.control(found[0], found[1], key), True
+        return fixed_command(part, speak=self.voice.say, keys=self.brain.keys()), False
+
+    def _remote(self, text):
         if self.pc.up():
             reply = self.pc.ask(text)
             if reply is not None:
                 return reply
         if online():
-            reply = self.brain.think(text)
-            if reply:
-                return reply
-            return quick or "Sorry sir, the free brains are all busy. Try me again in a minute."
-        return quick or OFFLINE
+            return self.brain.think(text) or "Sorry sir, the free brains are all busy. Try me again in a minute."
+        return OFFLINE
 
     def macro(self, text):
         """A routine ("set the mood", "I'm going to sleep now"...): the reply, or None."""
@@ -1082,13 +1136,16 @@ class Hub:
     def converse(self, first=None):
         """After his name: one request; keep listening only if the reply asked him something.
         first: something he already said (a short request just after the last answer)."""
+        oled.show("listening")
         if first is None:
             self.voice.reply()
+            oled.show("listening")
         wait = 7.0
         try:
             self._converse(first, wait)
         finally:
             self.last_talk = time.time()
+            oled.show("idle")
 
     def _converse(self, first, wait):
         """One request, then more only if he's still talking to us: after a reply that asks him
@@ -1108,7 +1165,9 @@ class Hub:
                         log("no Groq key yet: start PC Hikari so the hub can pair, or put GROQ_API_KEY=gsk_... in "
                             + KEYS_FILE)
                 t0 = time.time()
+                oled.show("thinking")
                 text = transcribe(samples, keys)
+                oled.show("thinking", text)
                 log("You:", text, "({:.1f}s to hear)".format(time.time() - t0))
             if not addressed(text, getattr(self, "last_reply", "")):
                 log("(not for me)")
@@ -1159,6 +1218,10 @@ class Hub:
         if note:
             self.voice.say(note)
         threading.Thread(target=self.nightly_updates, daemon=True).start()
+        for k, v in env_keys().items():  # HUB_OLED_SH1106=1 and friends can live in keys.env
+            if k.startswith("HUB_OLED"):
+                os.environ.setdefault(k, v)
+        oled.start(song=music.now_playing, log=log)
         threading.Thread(target=hub_telegram.loop, daemon=True,
                          args=(self.brain.keys, self.pc.up, self.answer, log, GROQ_STT)).start()
         while True:
