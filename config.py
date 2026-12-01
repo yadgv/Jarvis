@@ -225,6 +225,12 @@ MUSIC_OPEN_WAIT = 3                      # seconds to let the app open before se
 # of these first. Edit the list here, or set JARVIS_PLAYLISTS=Name 1, Name 2 in .env. Empty = don't ask.
 MY_PLAYLISTS = [p.strip() for p in os.getenv("JARVIS_PLAYLISTS", "The Playlist, Performative, Quran").split(",")
                 if p.strip()]
+# His own YouTube playlists: "play my Nightcore playlist" opens the whole playlist on YouTube.
+# (The room hub has the same two built in, in hub/room_music.py.)
+YOUTUBE_PLAYLISTS = {
+    "Nightcore": "https://www.youtube.com/playlist?list=PL2AZyrVShtHad6u8iW59F5CVLt2KggJdd",
+    "Nasheed": "https://www.youtube.com/playlist?list=PL2AZyrVShtHbMlsDixEDaumejWgYePhmM",
+}
 # Apps Hikari can open by name. Anything in the Windows Start menu works too
 # ("open Spotify"), so only add ones it can't find. Values are run as-is.
 APPS = {

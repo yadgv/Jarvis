@@ -470,3 +470,10 @@ def test_hub_plays_whole_playlists(monkeypatch, tmp_path):
     assert m.handle("shuffle my gym playlist").startswith("Shuffling the gym playlist")
     m.stop_music()
     assert m._queue == []
+
+
+def test_hub_knows_his_youtube_playlists(monkeypatch, tmp_path):
+    m, calls = _music(monkeypatch, tmp_path)
+    monkeypatch.setattr(m, "SAVED", str(tmp_path / "none.json"))
+    assert m.find_playlist("my nightcore playlist")[0].endswith("PL2AZyrVShtHad6u8iW59F5CVLt2KggJdd")
+    assert m.find_playlist("nasheeds")[0].endswith("PL2AZyrVShtHbMlsDixEDaumejWgYePhmM")

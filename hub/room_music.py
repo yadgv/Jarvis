@@ -10,6 +10,7 @@ weren't about music):
 His own playlists can be named in ~/.jarvis-hub/playlists.json: {"gym": "https://youtube.com/playlist?list=..."};
 any other name is searched for as a YouTube playlist.
 Runs on Python 3.8 (the Nano)."""
+import difflib
 import json
 import os
 import random
@@ -149,13 +150,22 @@ def play(query):
 
 
 # ---------- whole playlists ----------
+# His own YouTube playlists, built in (playlists.json can add more or override these).
+DEFAULT_PLAYLISTS = {
+    "nightcore": "https://www.youtube.com/playlist?list=PL2AZyrVShtHad6u8iW59F5CVLt2KggJdd",
+    "nasheed": "https://www.youtube.com/playlist?list=PL2AZyrVShtHbMlsDixEDaumejWgYePhmM",
+}
+
+
 def saved_playlists():
+    found = dict(DEFAULT_PLAYLISTS)
     try:
         with open(SAVED) as f:
             data = json.load(f)
-        return {k.lower().strip(): v for k, v in data.items() if isinstance(v, str)}
+        found.update({k.lower().strip(): v for k, v in data.items() if isinstance(v, str)})
     except (OSError, ValueError, AttributeError):
-        return {}
+        pass
+    return found
 
 
 def _flat(url, limit):
@@ -181,8 +191,9 @@ def find_playlist(name):
     """(playlist url, how he'll hear its name) for a saved name, a link, or a YouTube playlist search."""
     key = re.sub(r"^(?:my|the|our)\s+|\s+play ?list$", "", name.strip()).strip()
     saved = saved_playlists()
-    if key in saved:
-        return saved[key], key
+    close = difflib.get_close_matches(key, list(saved), n=1, cutoff=0.8)   # "nasheeds" = nasheed
+    if close:
+        return saved[close[0]], close[0]
     if "list=" in name:
         return name, "that playlist"
     rows = _flat("https://www.youtube.com/results?sp=EgIQAw%3D%3D&search_query="

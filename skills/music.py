@@ -39,6 +39,16 @@ def playlists():
     return [p for p in getattr(config, "MY_PLAYLISTS", []) if p.strip()]
 
 
+def all_playlists():
+    """His Apple Music playlists, then his YouTube ones (names he can ask for)."""
+    mine = playlists()
+    return mine + [p for p in youtube_playlists() if p.lower() not in {m.lower() for m in mine}]
+
+
+def youtube_playlists():
+    return dict(getattr(config, "YOUTUBE_PLAYLISTS", {}) or {})
+
+
 def offer_intent(text: str) -> bool:
     """ "Play some music", "put on music", "can you play me something": nothing named, so he's asked first."""
     return bool(playlists()) and bool(_GENERIC.match(text or ""))
@@ -62,7 +72,7 @@ def _key(name):
 
 def pick_playlist(text: str):
     """Which of his playlists he named in text ("Performative", "the Quran one", "the first one"), or None."""
-    names = playlists()
+    names = all_playlists()
     said = re.findall(r"[a-z0-9']+", (text or "").lower())
     found = []
     for name in names:
@@ -79,8 +89,9 @@ def pick_playlist(text: str):
     if found:
         return found[0]
     picks = [_ORDINALS[w] for w in said if w in _ORDINALS]
-    if picks and -len(names) <= picks[0] < len(names):   # "the first one", "the last one"
-        return names[picks[0]]
+    offered = playlists()
+    if picks and -len(offered) <= picks[0] < len(offered):   # "the first one", "the last one" (of those offered)
+        return offered[picks[0]]
     return None
 
 
@@ -118,6 +129,11 @@ def playlist_request(text: str):
 
 def play_playlist(name: str) -> str:
     """One of his own saved playlists, by its name in his Library (not a search of all of Apple Music)."""
+    yt = next((url for n, url in youtube_playlists().items() if n.lower() == name.lower()), None)
+    if yt:   # one of his YouTube playlists: straight to it, in the browser
+        from skills import quick_actions
+        quick_actions.open_url(yt, "")
+        return f"Playing your {name} playlist on YouTube."
     opened = pc_control.open_app({"name": config.MUSIC_APP})
     if not opened.startswith("Opened"):
         return f"I couldn't open {config.MUSIC_APP} to play {name}."
@@ -189,7 +205,7 @@ SKILLS = [
         "description": (
             "Play a specific song, artist, album or a WHOLE playlist by name in Apple Music, e.g. 'play Blinding "
             "Lights', 'play some Drake', 'put on my workout playlist' (kind playlist, query 'workout'). His own saved playlists: "
-            + (", ".join(playlists()) or "none") + " (kind playlist). Music with nothing named: an "
+            + (", ".join(all_playlists()) or "none") + " (kind playlist). Music with nothing named: an "
             "empty query, and it says what to ask. 'On YouTube': use open_website "
             "(site youtube, play=true) instead. For pause, resume, next or previous "
             "use the media tool instead."

@@ -182,3 +182,12 @@ def test_any_playlist_tries_his_library_then_youtube_playlist(monkeypatch):
     out = music.play_music({"query": "my gym playlist", "kind": "playlist"})
     assert tried == ["gym"]
     assert opened == ["https://www.youtube.com/watch?v=x&list=PLy"] and "playlist" in out
+
+
+def test_his_youtube_playlists_open_directly(monkeypatch):
+    from skills import music, quick_actions
+    opened = []
+    monkeypatch.setattr(quick_actions, "open_url", lambda url, b="": opened.append(url) or "")
+    assert music.playlist_request("play my nightcore playlist") == "Nightcore"
+    assert music.play_playlist("Nasheed") == "Playing your Nasheed playlist on YouTube."
+    assert opened == ["https://www.youtube.com/playlist?list=PL2AZyrVShtHbMlsDixEDaumejWgYePhmM"]
