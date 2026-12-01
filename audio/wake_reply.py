@@ -17,8 +17,8 @@ import sounddevice as sd
 
 import config
 
-PHRASES = ("Sir?", "Yes, sir?", "At your service, sir.", "Yes?", "I'm listening, sir.", "How can I help, sir?")
-ARABIC_PHRASES = ("نعم؟", "تفضل.", "أنا هنا، تفضل.", "نعم، كيف أقدر أساعدك؟", "سمعتك، تفضل.")
+PHRASES = ("Sir?", "Yes, sir?")  # short: ziad asked for just these (Dec 1)
+ARABIC_PHRASES = ("نعم؟", "نعم سيدي؟")
 CACHE_DIR = os.path.join(config.MEMORY_DIR, "wake_replies")
 
 _clips = {}            # phrase -> (int16 audio, rate)

@@ -57,7 +57,7 @@ PC_PORT = 47330
 HOME = (43.91, -78.74, "Courtice")  # weather for the free brains
 GROQ_STT = "https://api.groq.com/openai/v1/audio/transcriptions"
 FISH_URL = "https://api.fish.audio/v1/tts"
-WAKE_REPLIES = ("Sir?", "Yes, sir?", "At your service, sir.", "Yes?", "I'm listening, sir.", "How can I help, sir?")
+WAKE_REPLIES = ("Sir?", "Yes, sir?")  # short: ziad asked for just these
 # Free brains, tried in order (OpenAI-style). Claude is never used here: it's paid.
 FREE = [
     ("GROQ_API_KEY", "https://api.groq.com/openai/v1/chat/completions", ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]),
@@ -851,10 +851,11 @@ def addressed(text, last_reply=""):
 
 
 class NameSpotter:
-    """Finds a short word said on its own (a pause, 0.25-1.6 s of speech, a pause): the
-    shape of someone calling "Hikari". feed() returns that word's audio when it ends."""
+    """Finds a short phrase said on its own (a pause, 0.25-4 s of speech, a pause): the shape of
+    someone calling "Hikari", or a quick command with his name ("good morning, Hikari").
+    feed() returns its audio when it ends."""
     PAUSE = 5        # chunks of quiet (0.4 s) before and after
-    MIN, MAX = 3, 20  # 0.24 s to 1.6 s of speech
+    MIN, MAX = 3, 50  # 0.24 s to 4 s of speech
 
     def __init__(self):
         self.speech, self.quiet, self.after, self.too_long = [], self.PAUSE, 0, False

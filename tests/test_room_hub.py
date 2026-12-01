@@ -207,8 +207,8 @@ def test_name_spotter_finds_a_word_said_alone():
     got = [sp.feed(c, s) for c, s in [(quiet, False)] * 6 + [(loud, True)] * 8 + [(quiet, False)] * 6]
     words = [w for w in got if w is not None]
     assert len(words) == 1 and len(words[0]) >= 8 * 1280
-    sp = nano.NameSpotter()  # a long sentence isn't a name
-    got = [sp.feed(c, s) for c, s in [(quiet, False)] * 6 + [(loud, True)] * 40 + [(quiet, False)] * 6]
+    sp = nano.NameSpotter()  # a long sentence (over 4 s) isn't a name
+    got = [sp.feed(c, s) for c, s in [(quiet, False)] * 6 + [(loud, True)] * 75 + [(quiet, False)] * 6]
     assert all(w is None for w in got)
 
 
@@ -477,3 +477,17 @@ def test_hub_knows_his_youtube_playlists(monkeypatch, tmp_path):
     monkeypatch.setattr(m, "SAVED", str(tmp_path / "none.json"))
     assert m.find_playlist("my nightcore playlist")[0].endswith("PL2AZyrVShtHad6u8iW59F5CVLt2KggJdd")
     assert m.find_playlist("nasheeds")[0].endswith("PL2AZyrVShtHbMlsDixEDaumejWgYePhmM")
+
+
+def test_short_command_before_his_name_is_caught():
+    """ "Good morning, Hikari" (about 1.5-3 s) is heard as one phrase, then run as the request."""
+    nano = _nano()
+    import numpy as np
+    spot = nano.NameSpotter()
+    chunk = np.zeros(nano.CHUNK, dtype=np.int16)
+    got = None
+    for speaking in [False] * 6 + [True] * 35 + [False] * 6:  # 2.8 s of speech between pauses
+        got = spot.feed(chunk, speaking) if got is None else got
+    assert got is not None
+    assert nano.request_then_name("Good morning, Hikari.") == "good morning"
+    assert nano.WAKE_REPLIES == ("Sir?", "Yes, sir?")

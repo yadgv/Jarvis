@@ -25,4 +25,5 @@ updated: 2026-12-01
 | 2026-12-01 | PC owns the Telegram bot; hub backs off exponentially on Conflict |
 | 2026-12-01 | Background jobs: no model call to say "on it" or to announce a plain result (saves free-tier calls) |
 | 2026-12-01 | Claude and Gemini share the repo: GEMINI.md/AGENTS.md mirror CLAUDE.md; [[Handoff]] note passes work ([[Claude and Gemini]]) |
+| 2026-12-01 | Wake replies only "Sir?" / "Yes, sir?" (PC and hub); hub runs a short command said before his name ("good morning, Hikari") |
 | Standing | PRs auto-merge once checks pass; replies to ziad brief |

@@ -9,7 +9,7 @@ updated: 2026-12-01
 ---
 # audio/wake_reply.py
 
-What Hikari says when you call him: "Sir?", "Yes, sir?"... instead of a beep.
+What Hikari says when you call him: only "Sir?" or "Yes, sir?" (Arabic: "نعم؟" / "نعم سيدي؟"), instead of a beep.
 
 ## Docstring (more)
 The clips are made once in the Hikari voice (Fish Audio) and kept in

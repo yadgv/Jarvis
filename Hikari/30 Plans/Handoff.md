@@ -9,8 +9,8 @@ updated: 2026-12-01
 Overwrite this when you stop working. Keep it short.
 
 - **Agent:** Claude
-- **Task:** Set up Claude + Gemini workflow (GEMINI.md, AGENTS.md, this note)
-- **Branch / PR:** claude/project-thread-odzyi7
-- **Done:** rules files and vault notes added
+- **Task:** Short wake replies; hub runs "<command> Hikari" (name at the end)
+- **Branch / PR:** claude/project-thread-mkfyo6
+- **Done:** wake replies cut to "Sir?"/"Yes, sir?"; hub name spotter takes phrases up to 4 s
 - **Next:** pick any open item from [[Known issues]] or [[Plans MOC]]
-- **Watch out:** —
+- **Watch out:** the longer spotter sends more short clips to Groq Whisper (free limit 2000/day)
