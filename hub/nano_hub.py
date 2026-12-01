@@ -64,7 +64,8 @@ FREE = [
 ]
 SYSTEM = ("You are HIKARI, a British AI butler for Ziad, answering from the speaker in his room while his PC "
           "is off. Replies are spoken: one to three short sentences, no lists, markdown or emojis. Call him sir. "
-          "You can't control the PC, music or his calendar right now; if he asks, say the PC is off. "
+          "You can't control the PC or music right now; if he asks, say the PC is off. His calendar and new "
+          "emails are given below when he asks about them; if they aren't, say you couldn't read them. "
           "If he speaks Arabic, you are Nour: reply in Arabic. "
           "Never make things up. Now: {now}.{extra}")
 OFFLINE = "I'm offline at the moment, sir. I can still tell you the time, set timers and switch the light."
@@ -293,11 +294,86 @@ def _weather_note(text):
         return ""
 
 
+CAL_WORDS = re.compile(r"\b(calendar|schedule|agenda|events?|plans?|busy|free|meetings?|appointments?|"
+                       r"class(es)?|due|tomorrow|today|tonight|this week|next week|weekend)\b")
+MAIL_WORDS = re.compile(r"\b(e-?mails?|inbox|gmail|mail)\b")
+
+
+def calendar_note(text, keys, now=None):
+    """His events for the next week, read from his calendar links (only when he asks about them)."""
+    urls = (keys.get("CALENDAR_ICS_URLS") or "").split() + (keys.get("CANVAS_CALENDAR_FEED") or "").split()
+    if not urls or not CAL_WORDS.search(text.lower()):
+        return ""
+    try:
+        import icalendar
+        import recurring_ical_events
+    except ImportError:
+        log("calendar needs: pip install icalendar recurring-ical-events (run the installer again)")
+        return ""
+    now = now or datetime.now()
+    start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    end = start + timedelta(days=8)
+    events = []
+    for url in urls:
+        try:
+            r = requests.get(re.sub(r"^webcal://", "https://", url), timeout=10)
+            r.raise_for_status()
+            cal = icalendar.Calendar.from_ical(r.content)
+            for ev in recurring_ical_events.of(cal).between(start, end):
+                when = ev.get("DTSTART").dt
+                if not isinstance(when, datetime):
+                    label = when.strftime("%a %d %b") + " (all day)"
+                    key = datetime(when.year, when.month, when.day)
+                else:
+                    when = when.astimezone().replace(tzinfo=None) if when.tzinfo else when
+                    label, key = when.strftime("%a %d %b %I:%M %p"), when
+                events.append((key, "{}: {}".format(label, str(ev.get("SUMMARY", "(no title)")))))
+        except Exception as e:
+            log("calendar link failed: {}: {}".format(type(e).__name__, e))
+    if not events:
+        return " His calendar has nothing in the next 7 days."
+    events.sort()
+    return " His calendar for the next 7 days: " + "; ".join(e for _, e in events[:25]) + "."
+
+
+def email_note(text, keys):
+    """His newest unread Gmail (sender + subject), only when he asks about email. Read-only."""
+    addr, pw = keys.get("GMAIL_ADDRESS"), (keys.get("GMAIL_APP_PASSWORD") or "").replace(" ", "")
+    if not (addr and pw) or not MAIL_WORDS.search(text.lower()):
+        return ""
+    import email
+    import email.header
+    import imaplib
+
+    def dec(v):
+        return "".join(p.decode(c or "utf-8", "replace") if isinstance(p, bytes) else p
+                       for p, c in email.header.decode_header(v or ""))
+    try:
+        imap = imaplib.IMAP4_SSL("imap.gmail.com", timeout=15)
+        imap.login(addr, pw)
+        imap.select("INBOX", readonly=True)
+        _, data = imap.search(None, "UNSEEN")
+        ids = data[0].split()[-8:]
+        items = []
+        for num in reversed(ids):
+            _, parts = imap.fetch(num, "(BODY.PEEK[HEADER.FIELDS (FROM SUBJECT)])")
+            msg = email.message_from_bytes(parts[0][1])
+            sender = re.sub(r"\s*<.*>", "", dec(msg.get("From"))).strip('" ')
+            items.append("from {}: {}".format(sender, dec(msg.get("Subject"))))
+        imap.logout()
+    except Exception as e:
+        log("Gmail failed: {}: {}".format(type(e).__name__, e))
+        return ""
+    if not items:
+        return " He has no unread email."
+    return " His newest unread emails ({} unread shown): {}.".format(len(items), "; ".join(items))
+
+
 KEYS_FILE = os.path.join(HUB_DIR, "keys.env")
 
 
 def env_keys(path=None):
-    """Keys typed in ~/.jarvis-hub/keys.env (GROQ_API_KEY=gsk_...), for when the PC hasn't paired yet."""
+    """Keys in ~/.jarvis-hub/keys.env (GROQ_API_KEY=gsk_...): a copy of the PC's .env works as-is."""
     out = {}
     try:
         with open(path or KEYS_FILE) as f:
@@ -330,7 +406,8 @@ class FreeBrain:
     def think(self, text):
         keys = self.keys()
         now = datetime.now().strftime("%A %d %B %Y, %I:%M %p")
-        messages = [{"role": "system", "content": SYSTEM.format(now=now, extra=_weather_note(text))}]
+        extra = _weather_note(text) + calendar_note(text, keys) + email_note(text, keys)
+        messages = [{"role": "system", "content": SYSTEM.format(now=now, extra=extra)}]
         messages += self.history[-6:] + [{"role": "user", "content": text}]
         for key_name, url, models in FREE:
             if not keys.get(key_name):

@@ -154,3 +154,38 @@ def test_uses_pulseaudio_when_it_holds_the_emeet(monkeypatch):
     assert os.environ["PULSE_SOURCE"] == "alsa_input.usb-EMEET_M0-00.mono"
     monkeypatch.delenv("PULSE_SINK")
     monkeypatch.delenv("PULSE_SOURCE")
+
+
+def test_hub_gets_calendar_gmail_and_govee_settings(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "MEMORY_DIR", str(tmp_path))
+    monkeypatch.setattr(config, "CALENDAR_ICS_URLS", ["webcal://a/1", "https://b/2"], raising=False)
+    monkeypatch.setattr(config, "GMAIL_ADDRESS", "me@gmail.com", raising=False)
+    monkeypatch.setattr(config, "GMAIL_APP_PASSWORD", "abcd efgh", raising=False)
+    keys = room_hub.pair("nano-x")["keys"]
+    assert keys["CALENDAR_ICS_URLS"] == "webcal://a/1 https://b/2"
+    assert keys["GMAIL_ADDRESS"] == "me@gmail.com" and "ANTHROPIC_API_KEY" not in keys
+
+
+def test_hub_reads_his_calendar_when_asked(monkeypatch):
+    pytest.importorskip("recurring_ical_events")
+    nano = _nano()
+    ics = (b"BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:1\r\nSUMMARY:Thermo exam\r\n"
+           b"DTSTART:20261202T140000\r\nDTEND:20261202T160000\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n")
+
+    class R:
+        content = ics
+
+        def raise_for_status(self):
+            pass
+    seen = []
+    monkeypatch.setattr(nano.requests, "get", lambda url, **k: seen.append(url) or R())
+    keys = {"CALENDAR_ICS_URLS": "webcal://cal/x"}
+    note = nano.calendar_note("what's on my calendar this week", keys, now=datetime(2026, 12, 1, 9))
+    assert "Thermo exam" in note and seen == ["https://cal/x"]
+    assert nano.calendar_note("tell me a joke", keys) == ""
+
+
+def test_no_email_lookup_without_asking_or_a_password():
+    nano = _nano()
+    assert nano.email_note("tell me a joke", {"GMAIL_ADDRESS": "a", "GMAIL_APP_PASSWORD": "b"}) == ""
+    assert nano.email_note("any new email?", {}) == ""

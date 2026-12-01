@@ -26,6 +26,7 @@ mkdir -p "$HOME/.jarvis-hub"
 "$VENV/bin/python" -m pip install -q --upgrade pip
 "$VENV/bin/pip" install -q "numpy<1.25" requests tqdm "onnxruntime==1.16.3" "scipy<1.11" "scikit-learn<1.4"
 "$VENV/bin/pip" install -q --no-deps openwakeword==0.6.0
+"$VENV/bin/pip" install -q "icalendar<6" "recurring-ical-events<3"  # his calendar while the PC is off
 "$VENV/bin/python" -c "import openwakeword.utils as u; u.download_models(['hey_jarvis'])"
 # Small local Whisper so it can still hear you with no internet (optional).
 if ! "$VENV/bin/python" -c "import faster_whisper" 2>/dev/null; then
