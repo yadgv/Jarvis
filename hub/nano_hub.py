@@ -686,6 +686,11 @@ class Mic:
             if self.fails in (1, 5) or self.fails % 60 == 0:
                 log("the microphone stopped (unplugged or busy); trying again")
             self.proc.kill()
+            if self.fails >= 3:
+                # At boot the sound card or PulseAudio may not have been ready when we picked the
+                # devices: start over (systemd restarts us in 5 s) so they're picked again.
+                log("still no microphone: restarting to look for the speakerphone again")
+                os._exit(3)
             time.sleep(min(10, self.fails))
             self.open()
             return np.zeros(CHUNK, dtype=np.int16)

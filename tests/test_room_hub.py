@@ -428,3 +428,18 @@ def test_oled_picture_bytes():
     img.putpixel((5, 9), 1)
     rows = oled.pages(img)
     assert rows.shape == (8, 128) and rows[0][0] == 1 and rows[1][5] == 2
+
+
+def test_mic_restarts_the_hub_when_it_stays_dead(monkeypatch):
+    """At boot the card may not be ready: after a few failures the hub exits so systemd starts it fresh."""
+    nano = _nano()
+    mic = nano.Mic.__new__(nano.Mic)
+    mic.device = "plughw:CARD=Gone"
+    mic.proc = type("P", (), {"stdout": type("S", (), {"read": lambda self, n: b""})(), "kill": lambda self: None})()
+    monkeypatch.setattr(mic, "open", lambda: None)
+    monkeypatch.setattr(nano.time, "sleep", lambda s: None)
+    exits = []
+    monkeypatch.setattr(nano.os, "_exit", lambda code: exits.append(code))
+    for _ in range(3):
+        mic.read()
+    assert exits == [3]
