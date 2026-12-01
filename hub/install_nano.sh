@@ -9,7 +9,7 @@ VENV="$HOME/.jarvis-hub/venv"
 
 echo "== 1/5 System packages (asks for your password)"
 sudo apt-get update -qq
-sudo apt-get install -y -qq git alsa-utils pulseaudio-utils libasound2-plugins espeak-ng python3.8 python3.8-venv python3.8-dev
+sudo apt-get install -y -qq git alsa-utils pulseaudio-utils libasound2-plugins espeak-ng mpv python3.8 python3.8-venv python3.8-dev
 sudo usermod -aG audio "$USER" || true
 
 echo "== 2/5 Hikari code"
@@ -28,6 +28,15 @@ mkdir -p "$HOME/.jarvis-hub"
 "$VENV/bin/pip" install -q --no-deps openwakeword==0.6.0
 "$VENV/bin/pip" install -q "icalendar<6" "recurring-ical-events<3"  # his calendar while the PC is off
 "$VENV/bin/python" -c "import openwakeword.utils as u; u.download_models(['hey_jarvis'])"
+# Music: yt-dlp finds songs on YouTube, mpv plays them (hub/room_music.py).
+mkdir -p "$HOME/.jarvis-hub/bin"
+case "$(uname -m)" in aarch64) YTB=yt-dlp_linux_aarch64 ;; x86_64) YTB=yt-dlp_linux ;; *) YTB=yt-dlp ;; esac
+if wget -qO "$HOME/.jarvis-hub/bin/yt-dlp.new" "https://github.com/yt-dlp/yt-dlp/releases/latest/download/$YTB" \
+   && chmod +x "$HOME/.jarvis-hub/bin/yt-dlp.new" && "$HOME/.jarvis-hub/bin/yt-dlp.new" --version >/dev/null 2>&1; then
+  mv "$HOME/.jarvis-hub/bin/yt-dlp.new" "$HOME/.jarvis-hub/bin/yt-dlp"; echo "   music (yt-dlp) OK"
+else
+  rm -f "$HOME/.jarvis-hub/bin/yt-dlp.new"; "$VENV/bin/pip" install -q --upgrade yt-dlp || echo "   (yt-dlp didn't install: music won't work)"
+fi
 # Small local Whisper so it can still hear you with no internet (optional).
 if ! "$VENV/bin/python" -c "import faster_whisper" 2>/dev/null; then
   "$VENV/bin/pip" install --prefer-binary "av==12.3.0" "tokenizers==0.20.3" "ctranslate2==4.5.0" \

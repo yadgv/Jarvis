@@ -286,3 +286,49 @@ def test_lights_to_max_and_min():
                  "turn my lights all the way up"):
         assert govee.parse(said) == ("brightness", 100), said
     assert govee.parse("turn the lights to minimum") == ("brightness", 1)
+
+
+def _music(monkeypatch, tmp_path):
+    import importlib
+    import subprocess
+    import sys
+    sys.path.insert(0, os.path.join(ROOT, "hub"))
+    m = importlib.import_module("room_music")
+    calls = []
+    monkeypatch.setattr(m, "SOCK", str(tmp_path / "mpv.sock"))
+    monkeypatch.setattr(m.subprocess, "run", lambda args, **k: calls.append(args)
+                        or subprocess.CompletedProcess(args, 0, "", ""))
+    monkeypatch.setattr(m, "_proc", None)
+    return m, calls
+
+
+def test_room_music_is_python_38():
+    with open(os.path.join(ROOT, "hub", "room_music.py")) as f:
+        ast.parse(f.read(), feature_version=(3, 8))
+
+
+def test_shut_off_music_closes_chromium(monkeypatch, tmp_path):
+    m, calls = _music(monkeypatch, tmp_path)
+    for said in ("shut off music", "Hikari, stop the music.", "turn off the music please"):
+        calls.clear()
+        assert m.handle(said)
+        assert ["pkill", "-f", "chromium"] in calls
+
+
+def test_music_commands(monkeypatch, tmp_path):
+    m, calls = _music(monkeypatch, tmp_path)
+    played = []
+    monkeypatch.setattr(m, "play", lambda q: played.append(q) or "Playing")
+    assert m.handle("play Bohemian Rhapsody by Queen") == "Playing"
+    assert m.handle("can you play some music") == "Playing"
+    assert played == ["bohemian rhapsody by queen", "top hits playlist"]
+    # Not music: left for the rest of Hikari.
+    for said in ("turn off the lights", "what time is it", "stop", "turn it up", "what is the weather"):
+        assert m.handle(said) is None
+    monkeypatch.setattr(m, "playing", lambda: True)
+    monkeypatch.setattr(m, "_title", "Song A")
+    assert m.handle("pause the music") == "Paused, sir."
+    assert m.handle("louder").startswith("Volume")
+    assert m.handle("what song is this") == "This is Song A, sir."
+    assert m.handle("what is the weather") is None
+    assert m.handle("stop") and ["pkill", "-f", "chromium"] in calls

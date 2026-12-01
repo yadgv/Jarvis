@@ -37,6 +37,8 @@ import requests
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import govee  # noqa: E402  (the Govee light; shared with PC Hikari)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import room_music as music  # noqa: E402  (YouTube audio through the speaker)
 import updater  # noqa: E402  (new releases from GitHub, rollback; shared with PC Hikari)
 
 RATE = 16000
@@ -922,6 +924,9 @@ class Hub:
     def answer(self, text):
         if UPDATE_ASK.search(_clean(text)):
             return self.update_now(restart_in=6) or "I'm already up to date, sir."
+        tune = music.handle(text)  # played here, in the room, even when the PC is on
+        if tune:
+            return tune
         quick = fixed_command(text, speak=self.voice.say, keys=self.brain.keys())
         if quick and not re.search(r"\b(and|then|also)\b", _clean(text)):
             return quick
@@ -976,6 +981,9 @@ class Hub:
                 continue
             if rest:
                 text = rest
+            if music.playing() and music.BARE_STOP.match(music._words(text)):
+                self.voice.say(music.stop())
+                return
             if re.fullmatch(r"(that's all|thanks?( you)?|never mind|stop|cancel|goodbye)\W*", text.lower().strip()):
                 self.voice.say("Very good, sir.")
                 return
@@ -1026,11 +1034,14 @@ class Hub:
             if woken:
                 spotter = NameSpotter()
                 log("woken")
+                music.duck(True)  # music down while he talks to us
                 try:
                     self.converse(first=rest or None)
                 except Exception as e:
                     log("error: {}: {}".format(type(e).__name__, e))
                     self.voice.say("Sorry sir, something went wrong.")
+                finally:
+                    music.duck(False)
                 model.reset()
                 self.mic.drain(0.2)
 
