@@ -41,6 +41,7 @@ import govee  # noqa: E402  (the Govee light; shared with PC Hikari)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import room_music as music  # noqa: E402  (YouTube audio through the speaker)
 import hub_telegram  # noqa: E402  (answers Telegram while the PC is off)
+import phone_api  # noqa: E402  (the iPhone: Siri Shortcut / web app)
 import oled  # noqa: E402  (the little screen, if there is one)
 import updater  # noqa: E402  (new releases from GitHub, rollback; shared with PC Hikari)
 
@@ -1229,6 +1230,7 @@ class Hub:
         oled.start(song=music.now_playing, log=log)
         threading.Thread(target=hub_telegram.loop, daemon=True,
                          args=(self.brain.keys, self.pc.up, self.answer, log, GROQ_STT)).start()
+        phone_api.start(self.brain.keys(), os.path.join(HUB_DIR, "phone_token"), self.answer, log)
         while True:
             chunk = self.mic.read()
             self.noise = 0.995 * self.noise + 0.005 * loudness(chunk)

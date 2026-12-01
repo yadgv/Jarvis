@@ -1,0 +1,68 @@
+"""The hub's phone API (hub/phone_api.py): Siri Shortcut / web app talk to Hikari."""
+import ast
+import importlib.util
+import json
+import os
+import urllib.error
+import urllib.request
+
+import pytest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _mod():
+    spec = importlib.util.spec_from_file_location("phone_api", os.path.join(ROOT, "hub", "phone_api.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_is_python_38():
+    with open(os.path.join(ROOT, "hub", "phone_api.py")) as f:
+        ast.parse(f.read(), feature_version=(3, 8))
+
+
+def test_addresses():
+    m = _mod()
+    assert m.allowed_address("192.168.1.20") and m.allowed_address("100.101.2.3")  # home, Tailscale
+    assert m.allowed_address("127.0.0.1")
+    assert not m.allowed_address("8.8.8.8") and not m.allowed_address("junk")
+
+
+def test_token_made_once_and_keys_win(tmp_path):
+    m = _mod()
+    path = str(tmp_path / "phone_token")
+    first = m.load_token({}, path)
+    assert first and m.load_token({}, path) == first
+    assert m.load_token({"PHONE_TOKEN": "mine"}, path) == "mine"
+
+
+def _post(port, body, token):
+    req = urllib.request.Request("http://127.0.0.1:{}/ask".format(port), data=json.dumps(body).encode(),
+                                 headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=5) as r:
+        return json.loads(r.read())
+
+
+def test_ask_needs_the_token_and_answers(tmp_path):
+    m = _mod()
+    heard = []
+    srv = m.start({"PHONE_TOKEN": "tok"}, str(tmp_path / "t"), lambda t: heard.append(t) or "Lights on, sir.",
+                  lambda *a: None, port=0)
+    port = srv.server_address[1]
+    try:
+        assert _post(port, {"text": "lights on"}, "tok") == {"reply": "Lights on, sir."}
+        assert heard == ["lights on"]
+        with pytest.raises(urllib.error.HTTPError) as e:
+            _post(port, {"text": "lights on"}, "guess")
+        assert e.value.code == 401 and heard == ["lights on"]
+        with urllib.request.urlopen("http://127.0.0.1:{}/ping".format(port), timeout=5) as r:
+            assert json.loads(r.read()) == {"hikari": True}
+    finally:
+        srv.shutdown()
+
+
+def test_hub_starts_it():
+    with open(os.path.join(ROOT, "hub", "nano_hub.py")) as f:
+        assert "phone_api.start(" in f.read()
