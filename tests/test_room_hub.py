@@ -189,3 +189,30 @@ def test_no_email_lookup_without_asking_or_a_password():
     nano = _nano()
     assert nano.email_note("tell me a joke", {"GMAIL_ADDRESS": "a", "GMAIL_APP_PASSWORD": "b"}) == ""
     assert nano.email_note("any new email?", {}) == ""
+
+
+def test_hub_wakes_on_his_names():
+    nano = _nano()
+    for said in ("Hikari.", "Hey Hikari!", "Nour?", "hey jarvis", "نور"):
+        assert nano.is_name(said), said
+    for said in ("You too.", "What's the weather like?", "Hikari what time is it"):
+        assert not nano.is_name(said), said
+
+
+def test_name_spotter_finds_a_word_said_alone():
+    import numpy as np
+    nano = _nano()
+    sp = nano.NameSpotter()
+    loud, quiet = np.full(1280, 3000, np.int16), np.zeros(1280, np.int16)
+    got = [sp.feed(c, s) for c, s in [(quiet, False)] * 6 + [(loud, True)] * 8 + [(quiet, False)] * 6]
+    words = [w for w in got if w is not None]
+    assert len(words) == 1 and len(words[0]) >= 8 * 1280
+    sp = nano.NameSpotter()  # a long sentence isn't a name
+    got = [sp.feed(c, s) for c, s in [(quiet, False)] * 6 + [(loud, True)] * 40 + [(quiet, False)] * 6]
+    assert all(w is None for w in got)
+
+
+def test_keys_file_saved_on_windows(tmp_path):
+    f = tmp_path / "keys.env"
+    f.write_bytes(b"\xef\xbb\xbfGROQ_API_KEY=gsk_1\r\nGOVEE_API_KEY=\"g2\"\r\n")
+    assert _nano().env_keys(str(f)) == {"GROQ_API_KEY": "gsk_1", "GOVEE_API_KEY": "g2"}

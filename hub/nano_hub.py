@@ -1,6 +1,6 @@
 """Hikari room hub: runs on the Jetson Nano (or a Pi) with a USB speakerphone.
 
-  1. Listens for "Hey Hikari" (openWakeWord, on the Nano).
+  1. Listens for "Hikari" or "Nour" said on its own (short word, checked by Whisper) or "Hey Jarvis" (openWakeWord).
   2. Records what you say and turns it into text (Groq's free Whisper; the
      small local Whisper when the internet is down, if it's installed).
   3. Answers:
@@ -376,9 +376,10 @@ def env_keys(path=None):
     """Keys in ~/.jarvis-hub/keys.env (GROQ_API_KEY=gsk_...): a copy of the PC's .env works as-is."""
     out = {}
     try:
-        with open(path or KEYS_FILE) as f:
+        with open(path or KEYS_FILE, encoding="utf-8-sig") as f:  # a .env saved on Windows may start with a BOM
             for line in f:
                 k, _, v = line.strip().partition("=")
+                k = re.sub(r"^export\s+", "", k)
                 v = v.strip().strip('"').strip("'")
                 if k.strip() and v and not k.startswith("#"):
                     out[k.strip()] = v
@@ -599,6 +600,52 @@ def transcribe(samples, keys):
         return ""
 
 
+# Calling him by name: "Hikari" / "Nour" (and "Jarvis") said on its own, like on the PC.
+_EN = (r"(?:jarvis|jervis|javis|hikari|hikary|hikkari|hekari|hikaru|hikori|hakari|ikari|hi kari|hey kari|"
+       r"hi cari|hi carrie|hey carrie|he kari|he carry|hecari|hickory)")
+_AR = r"(?:nour|noor|nur|nuur|noure|noura|noir|\u0646\u0648\u0631)"
+NAME = re.compile(r"^(?:(?:hey|hi|ok|okay|yo|ya)\s+)?(" + _EN + "|" + _AR + r")$")
+
+
+def is_name(text):
+    t = re.sub(r"[^a-z\u0620-\u064a ]", " ", (text or "").lower())
+    return bool(NAME.match(re.sub(r"\s+", " ", t).strip()))
+
+
+class NameSpotter:
+    """Finds a short word said on its own (a pause, 0.25-1.6 s of speech, a pause): the
+    shape of someone calling "Hikari". feed() returns that word's audio when it ends."""
+    PAUSE = 5        # chunks of quiet (0.4 s) before and after
+    MIN, MAX = 3, 20  # 0.24 s to 1.6 s of speech
+
+    def __init__(self):
+        self.speech, self.quiet, self.after, self.too_long = [], self.PAUSE, 0, False
+        self.before = None
+
+    def feed(self, chunk, speaking):
+        if speaking:
+            if not self.speech:
+                self.too_long = self.quiet < self.PAUSE  # no pause before: part of a sentence
+            self.speech.append(chunk)
+            self.after = 0
+            if len(self.speech) > self.MAX:
+                self.too_long = True
+            return None
+        self.quiet += 1
+        if not self.speech:
+            self.before = chunk
+            return None
+        self.after += 1
+        if self.after < self.PAUSE:
+            self.speech.append(chunk)
+            return None
+        word = None
+        if not self.too_long and len(self.speech) - self.after + 1 >= self.MIN:
+            word = np.concatenate(([self.before] if self.before is not None else []) + self.speech)
+        self.speech, self.quiet, self.after, self.too_long = [], self.after, 0, False
+        return word
+
+
 class Voice:
     def __init__(self, device):
         self.device = device
@@ -781,9 +828,10 @@ class Hub:
                   for p in (os.path.join(HUB_DIR, name), os.path.join(here, "wakewords", name)) if os.path.exists(p)]
         model = Model(wakeword_models=["hey_jarvis"] + custom, inference_framework="onnx")
         threshold = float(os.getenv("HUB_WAKE_THRESHOLD", "0.5"))
+        spotter = NameSpotter()
         threading.Thread(target=self.pc.up, daemon=True).start()  # find and pair with the PC early
         threading.Thread(target=self.voice.prepare_replies, daemon=True).start()
-        log("listening for 'Hey Hikari'")
+        log("listening for 'Hikari', 'Nour' or 'Hey Jarvis'")
         self.voice.say("Room hub online, sir.")
         note = updater.pop_note(UPDATE_STATE)
         if note:
@@ -793,7 +841,15 @@ class Hub:
             chunk = self.mic.read()
             self.noise = 0.995 * self.noise + 0.005 * loudness(chunk)
             scores = model.predict(chunk)
-            if max(scores.values() or [0]) >= threshold:
+            woken = max(scores.values() or [0]) >= threshold
+            word = spotter.feed(chunk, loudness(chunk) > max(400.0, self.noise * 3))
+            if word is not None and not woken:
+                heard = transcribe(word, self.brain.keys())
+                if heard:
+                    log("short word heard:", repr(heard))
+                woken = is_name(heard)
+            if woken:
+                spotter = NameSpotter()
                 log("woken")
                 try:
                     self.converse()
