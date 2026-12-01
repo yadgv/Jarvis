@@ -148,11 +148,24 @@ class PC:
         return False
 
     def up(self) -> bool:
-        if time.time() < getattr(self, "down_until", 0):
-            return False  # it was off a moment ago: don't wait for it again on every request
+        """Is PC Hikari there? Answered from the last check (watch() keeps it fresh), so a request
+        never waits 2-3 s to find out the PC is off."""
+        if time.time() - getattr(self, "checked_at", 0) < 20:
+            return getattr(self, "is_up", False)
+        return self.check()
+
+    def check(self) -> bool:
         ok = self._up()
-        self.down_until = 0 if ok else time.time() + 20
+        self.is_up, self.checked_at = ok, time.time()
         return ok
+
+    def watch(self):
+        while True:
+            try:
+                self.check()
+            except Exception as e:
+                log("PC check failed: {}".format(e))
+            time.sleep(10)
 
     def _up(self) -> bool:
         if self.addr:
@@ -692,7 +705,7 @@ def record(mic, noise, start_wait=5.0, max_seconds=15.0):
         if heard:
             chunks.append(c)
             quiet = 0.0 if loud else quiet + step
-            if quiet > 0.9 or len(chunks) * step > max_seconds:
+            if quiet > 0.65 or len(chunks) * step > max_seconds:
                 break
         elif loud:
             heard = True
@@ -840,15 +853,9 @@ class Voice:
         log("Hikari:", text)
         if self.key and time.time() - self.fish_failed_at > 300:
             try:
-                r = requests.post(FISH_URL, timeout=(4, 30), headers={"Authorization": "Bearer " + self.key,
-                                                                      "model": self.model},
-                                  json={"text": text, "reference_id": self.voice, "format": "pcm",
-                                        "sample_rate": 44100, "latency": "balanced"})
-                if r.ok and r.content:
-                    self._play(r.content, 44100)
+                if self._fish_stream(text):
                     return
-                log("Fish Audio:", r.status_code, r.text[:100])
-            except requests.RequestException as e:
+            except (requests.RequestException, OSError, subprocess.SubprocessError) as e:
                 log("Fish Audio failed:", e)
             self.fish_failed_at = time.time()
         try:
@@ -857,6 +864,40 @@ class Voice:
             subprocess.run(["aplay", "-q", "-D", self.device], input=out, timeout=120)
         except (OSError, subprocess.SubprocessError) as e:
             log("couldn't speak:", e)
+
+    def _fish_stream(self, text):
+        """Speak while Fish is still making the audio (starts ~1 s sooner than waiting for all of it)."""
+        with requests.post(FISH_URL, timeout=(4, 30), stream=True,
+                           headers={"Authorization": "Bearer " + self.key, "model": self.model},
+                           json={"text": text, "reference_id": self.voice, "format": "pcm",
+                                 "sample_rate": 44100, "latency": "balanced"}) as r:
+            if not r.ok:
+                log("Fish Audio:", r.status_code, r.text[:100])
+                return False
+            player, buf = None, b""
+            try:
+                for chunk in r.iter_content(4096):
+                    if player is None:
+                        buf += chunk
+                        if len(buf) < 44100:  # half a second banked so it doesn't stutter
+                            continue
+                        player = subprocess.Popen(["aplay", "-q", "-D", self.device, "-f", "S16_LE", "-r", "44100",
+                                                   "-c", "1", "-t", "raw"], stdin=subprocess.PIPE)
+                        chunk, buf = buf, b""
+                    player.stdin.write(chunk)
+                if player is None:
+                    if not buf:
+                        return False
+                    self._play(buf, 44100)
+                    return True
+            finally:
+                if player is not None:
+                    try:
+                        player.stdin.close()
+                    except OSError:
+                        pass
+                    player.wait(timeout=300)
+            return True
 
     def _play(self, pcm, rate):
         subprocess.run(["aplay", "-q", "-D", self.device, "-f", "S16_LE", "-r", str(rate), "-c", "1", "-t", "raw"],
@@ -1065,8 +1106,9 @@ class Hub:
                     if not keys.get("GROQ_API_KEY"):
                         log("no Groq key yet: start PC Hikari so the hub can pair, or put GROQ_API_KEY=gsk_... in "
                             + KEYS_FILE)
+                t0 = time.time()
                 text = transcribe(samples, keys)
-                log("You:", text)
+                log("You:", text, "({:.1f}s to hear)".format(time.time() - t0))
             if not addressed(text, getattr(self, "last_reply", "")):
                 log("(not for me)")
                 return
@@ -1083,7 +1125,9 @@ class Hub:
             if re.fullmatch(r"(that's all|thanks?( you)?|never mind|stop|cancel|goodbye)\W*", text.lower().strip()):
                 self.voice.say("Very good, sir.")
                 return
+            t0 = time.time()
             reply = self.answer(text)
+            log("(answered in {:.1f}s)".format(time.time() - t0))
             self.last_reply = reply
             self.voice.say(reply)
             self.mic.drain(0.8)  # skip the tail of his own voice from the speaker
@@ -1106,7 +1150,7 @@ class Hub:
         model = Model(wakeword_models=["hey_jarvis"] + custom, inference_framework="onnx")
         threshold = float(os.getenv("HUB_WAKE_THRESHOLD", "0.5"))
         spotter = NameSpotter()
-        threading.Thread(target=self.pc.up, daemon=True).start()  # find and pair with the PC early
+        threading.Thread(target=self.pc.watch, daemon=True).start()  # find/pair with the PC, keep checking
         threading.Thread(target=self.voice.prepare_replies, daemon=True).start()
         log("listening for 'Hikari', 'Nour' or 'Hey Jarvis'")
         self.voice.say("Room hub online, sir.")

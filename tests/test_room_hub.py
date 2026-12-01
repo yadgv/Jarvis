@@ -355,3 +355,13 @@ def test_hub_routines(monkeypatch):
         assert nano.which_macro(said) == name
     assert nano.request_then_name("Good morning, Hikari.") == "good morning"
     assert nano.request_then_name("hey Hikari") is None
+
+
+def test_pc_status_is_cached(monkeypatch):
+    """A request never waits for the PC check: the answer comes from the last check."""
+    nano = _nano()
+    pc = nano.PC.__new__(nano.PC)
+    calls = []
+    monkeypatch.setattr(pc, "_up", lambda: calls.append(1) or False)
+    assert pc.up() is False and pc.up() is False and pc.up() is False
+    assert len(calls) == 1
