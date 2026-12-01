@@ -12,6 +12,10 @@ WorkingDirectory=__DIR__/hub
 ExecStart=__VENV__/bin/python -u __DIR__/hub/nano_hub.py
 Restart=always
 RestartSec=5
+# After a power cut the hub can start before PulseAudio: wait up to 2 minutes for it,
+# otherwise PulseAudio grabs the EMEET later and the hub goes silent.
+TimeoutStartSec=180
+ExecStartPre=/bin/sh -c 'for i in $(seq 120); do [ -S /run/user/__UID__/pulse/native ] && exit 0; sleep 1; done; exit 0'
 Environment=PYTHONUNBUFFERED=1
 # Reach the desktop's PulseAudio, which holds the EMEET while you're logged in.
 Environment=XDG_RUNTIME_DIR=/run/user/__UID__

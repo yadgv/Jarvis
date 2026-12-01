@@ -57,6 +57,9 @@ echo "   Sound card: ${CARD:-none found, using default}"
 "$VENV/bin/python" "$DIR/hub/nano_hub.py" --say "Hello sir. The room hub is installed." || true
 
 echo "== 5/5 Start on boot"
+# Start his PulseAudio at boot even before anyone logs in (the hub talks through it).
+sudo loginctl enable-linger "$USER" || true
+systemctl --user enable pulseaudio.socket pulseaudio.service >/dev/null 2>&1 || true
 sed -e "s|__USER__|$USER|g" -e "s|__DIR__|$DIR|g" -e "s|__VENV__|$VENV|g" -e "s|__UID__|$(id -u)|g" \
   "$DIR/hub/jarvis-hub.service" | sudo tee /etc/systemd/system/jarvis-hub.service >/dev/null
 sudo systemctl daemon-reload
