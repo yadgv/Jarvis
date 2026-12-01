@@ -117,19 +117,31 @@ class Screen:
         return img
 
     def loop(self, song=lambda: ""):
-        dim = None
+        """Redraw only when something on screen changes (about once a minute when idle), at low
+        priority: the Nano's CPU is needed for hearing the wake word."""
+        try:
+            os.setpriority(os.PRIO_PROCESS, threading.get_native_id(), 15)
+        except (AttributeError, OSError):
+            pass
+        dim, shown = None, None
         while True:
             try:
                 self.song = song() or ""
-                night = not 7 <= datetime.now().hour < 23
+                now = datetime.now()
+                night = not 7 <= now.hour < 23
                 if night != dim:
                     self._cmd(0x81, 0x08 if night else 0xCF)  # dimmer at night
                     dim = night
-                self.show_image(self.draw())
+                if self.state != "idle" and time.time() - self.changed_at > 60:
+                    self.state = "idle"
+                key = (self.state, self.text, self.song, now.strftime("%H:%M"))
+                if key != shown:
+                    self.show_image(self.draw(now))
+                    shown = key
             except Exception as e:
                 print("[oled] {}".format(e), flush=True)
                 time.sleep(10)
-            time.sleep(0.5)
+            time.sleep(0.3)
 
 
 _screen = None

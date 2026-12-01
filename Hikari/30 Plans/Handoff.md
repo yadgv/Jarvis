@@ -9,8 +9,8 @@ updated: 2026-12-01
 Overwrite this when you stop working. Keep it short.
 
 - **Agent:** Claude
-- **Task:** Hub stopped answering (ziad suspects Fish Audio)
+- **Task:** Hub silent and not hearing (log: only "short word heard: 'you'")
 - **Branch / PR:** claude/project-thread-mkfyo6
-- **Done:** hub speaks with espeak-ng when Fish fails, 30 min backoff on key/credit errors, 8 s read timeout
-- **Next:** read ziad's hub log; if Fish credits are out he needs to top up or keep espeak
-- **Watch out:** cached "Sir?" clips still play in the Fish voice even when Fish is down
+- **Done:** hub unmutes the EMEET sink/source and sets 100% at start; OLED redraws only on change, low priority; short-word log shows length and level
+- **Next:** confirm with ziad; if still silent check the EMEET's own mute button and `pactl list sinks`
+- **Watch out:** Whisper returns "you" for silent audio

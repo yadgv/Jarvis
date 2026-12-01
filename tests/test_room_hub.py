@@ -143,13 +143,19 @@ def test_uses_pulseaudio_when_it_holds_the_emeet(monkeypatch):
     out = {"sinks": "0\talsa_output.platform-hda\tmodule\n1\talsa_output.usb-EMEET_M0-00.analog-stereo\tmodule\n",
            "sources": "1\talsa_output.usb-EMEET_M0-00.analog-stereo.monitor\tm\n2\talsa_input.usb-EMEET_M0-00.mono\tm\n"}
 
+    calls = []
+
     class R:
         def __init__(self, cmd, **k):
-            self.stdout = out[cmd[-1]].encode()
+            calls.append(cmd[1:])
+            self.stdout = out.get(cmd[-1], "").encode()
     monkeypatch.setattr(nano.subprocess, "run", R)
     monkeypatch.delenv("HUB_MIC", raising=False)
     monkeypatch.delenv("HUB_SPEAKER", raising=False)
     assert nano.devices() == ("pulse", "pulse")
+    # a muted / 0% speakerphone left by the desktop is turned back on
+    assert ["set-sink-mute", "alsa_output.usb-EMEET_M0-00.analog-stereo", "0"] in calls
+    assert ["set-source-volume", "alsa_input.usb-EMEET_M0-00.mono", "100%"] in calls
     assert os.environ["PULSE_SINK"] == "alsa_output.usb-EMEET_M0-00.analog-stereo"
     assert os.environ["PULSE_SOURCE"] == "alsa_input.usb-EMEET_M0-00.mono"
     monkeypatch.delenv("PULSE_SINK")

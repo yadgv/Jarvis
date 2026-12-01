@@ -656,6 +656,15 @@ def pulse_devices():
         os.environ["PULSE_SINK"] = sink
     if source:
         os.environ["PULSE_SOURCE"] = source
+    # The desktop can leave the speakerphone muted or at 0% (then he's silent and hears only
+    # silence, which Whisper turns into "you"): unmute both and turn them up.
+    for kind, name in (("sink", sink), ("source", source)):
+        if name:
+            for args in (["set-{}-mute".format(kind), name, "0"], ["set-{}-volume".format(kind), name, "100%"]):
+                try:
+                    subprocess.run(["pactl"] + args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+                except (OSError, subprocess.SubprocessError):
+                    pass
     log("using PulseAudio: speaker {} | mic {}".format(sink or "default", source or "default"))
     return "pulse", "pulse"
 
@@ -1250,7 +1259,8 @@ class Hub:
             if word is not None and not woken:
                 heard = transcribe(word, self.brain.keys())
                 if heard:
-                    log("short word heard:", repr(heard))
+                    log("short word heard: {!r} ({:.1f}s, level {:.0f})".format(
+                        heard, len(word) / RATE, float(np.abs(word).max())))
                 rest = name_then_request(heard)
                 if rest is None:
                     rest = request_then_name(heard)  # "Good morning, Hikari"
