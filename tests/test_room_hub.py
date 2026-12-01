@@ -332,3 +332,26 @@ def test_music_commands(monkeypatch, tmp_path):
     assert m.handle("what song is this") == "This is Song A, sir."
     assert m.handle("what is the weather") is None
     assert m.handle("stop") and ["pkill", "-f", "chromium"] in calls
+
+
+def test_hub_routines(monkeypatch):
+    nano = _nano()
+    lights, songs = [], []
+    monkeypatch.setattr(nano.govee, "control", lambda a, v=None, k=None: lights.append((a, v)))
+    monkeypatch.setattr(nano.music, "play", lambda q: songs.append(q))
+    monkeypatch.setattr(nano.music, "stop_music", lambda: None)
+    monkeypatch.setattr(nano, "online", lambda: False)
+    hub = nano.Hub.__new__(nano.Hub)
+    hub.pc = type("P", (), {"up": lambda self: False})()
+    hub.brain = type("B", (), {"keys": lambda self: {}})()
+    assert hub.answer("set the mood") == "Setting the mood, sir."
+    assert ("colour", "red") in lights and ("brightness", 15) in lights and songs
+    lights.clear()
+    assert hub.answer("I'm going to sleep now").startswith("Good night")
+    assert lights == [("off", None)] and songs[-1] == nano.SLEEP_VIDEO
+    assert hub.answer("Good morning") == "Good morning, sir."
+    for said, name in (("focus mode", "focus"), ("I'm home", "home"), ("what time is it", None),
+                       ("turn off the lights", None)):
+        assert nano.which_macro(said) == name
+    assert nano.request_then_name("Good morning, Hikari.") == "good morning"
+    assert nano.request_then_name("hey Hikari") is None

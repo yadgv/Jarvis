@@ -65,7 +65,7 @@ def find(query):
         return None, "I don't have yt-dlp yet, sir. Run the hub installer again."
     try:
         out = subprocess.run([tool, "--no-playlist", "-f", "bestaudio/best", "--get-title", "-g",
-                              "ytsearch1:" + query], capture_output=True, text=True, timeout=40)
+                              query if query.startswith("http") else "ytsearch1:" + query], capture_output=True, text=True, timeout=40)
     except (OSError, subprocess.TimeoutExpired):
         return None, "YouTube didn't answer, sir."
     lines = [x for x in out.stdout.splitlines() if x.strip()]
@@ -125,6 +125,13 @@ def stop():
     for name in ("chromium", "chromium-browser"):
         subprocess.run(["pkill", "-f", name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return "Music off, sir." if was else "Done, sir. Chromium's closed."
+
+
+def stop_music():
+    """Just the music (routines like movie time), leaving Chromium alone."""
+    global _title
+    _kill_mpv()
+    _title = ""
 
 
 def set_volume(v):

@@ -507,6 +507,29 @@ def env_keys(path=None):
     return out
 
 
+# Routines: one phrase sets the lights and the music together (Hub.macro).
+SLEEP_VIDEO = "https://www.youtube.com/watch?v=LPpYmqb8ug4"
+MACROS = (
+    ("sleep", r"\b(?:i'?m|i am|im)?\s*(?:going|gonna|off|heading) (?:to )?(?:sleep|bed)\b|\bgood ?night\b|"
+              r"\bbed ?time\b|\btime for bed\b"),
+    ("morning", r"^(?:good )?morning(?: sir)?$|\bgood morning\b"),
+    ("mood", r"\bset the mood\b|\bmood (?:lighting|mode)\b|\bromantic mode\b"),
+    ("focus", r"\b(?:focus|study|homework|work) (?:mode|time)\b|\btime to (?:study|focus|work)\b"),
+    ("party", r"\bparty (?:mode|time)\b|\blet'?s party\b"),
+    ("movie", r"\bmovie (?:mode|time|night)\b"),
+    ("leaving", r"\b(?:i'?m|i am|im) (?:leaving|heading out|going out|off now)\b"),
+    ("home", r"\b(?:i'?m|i am|im) (?:home|back)\b"),
+)
+
+
+def which_macro(text):
+    t = _clean(text)
+    for name, pat in MACROS:
+        if re.search(pat, t):
+            return name
+    return None
+
+
 class FreeBrain:
     """The free cloud brains, for when the PC is off. Keeps a short conversation."""
 
@@ -739,6 +762,16 @@ def name_then_request(text):
     return t[m.end():].strip()
 
 
+def request_then_name(text):
+    """("good morning") for "Good morning, Hikari": a short request that ends with his name. Else None."""
+    t = re.sub(r"[^a-z\u0620-\u064a\u0430-\u044f0-9%' ]", " ", (text or "").lower())
+    t = re.sub(r"\s+", " ", t).strip()
+    m = re.search(r"\b(?:" + _EN + "|" + _AR + r")$", t)
+    if not m or not t[:m.start()].strip():
+        return None
+    return re.sub(r"\b(?:hey|hi|ok|okay)$", "", t[:m.start()].strip()).strip() or None
+
+
 def is_name(text):
     t = re.sub(r"[^a-z\u0620-\u064a\u0430-\u044f ]", " ", (text or "").lower())
     return bool(NAME.match(re.sub(r"\s+", " ", t).strip()))
@@ -924,6 +957,9 @@ class Hub:
     def answer(self, text):
         if UPDATE_ASK.search(_clean(text)):
             return self.update_now(restart_in=6) or "I'm already up to date, sir."
+        routine = self.macro(text)
+        if routine:
+            return routine
         tune = music.handle(text)  # played here, in the room, even when the PC is on
         if tune:
             return tune
@@ -940,6 +976,66 @@ class Hub:
                 return reply
             return quick or "Sorry sir, the free brains are all busy. Try me again in a minute."
         return quick or OFFLINE
+
+    def macro(self, text):
+        """A routine ("set the mood", "I'm going to sleep now"...): the reply, or None."""
+        name = which_macro(text)
+        if not name:
+            return None
+        key = self.brain.keys().get("GOVEE_API_KEY")
+
+        def light(*steps):
+            for action, value in steps:
+                try:
+                    govee.control(action, value, key)
+                except Exception as e:
+                    log("light: {}".format(e))
+        log("routine:", name)
+        if name == "sleep":
+            light(("off", None))
+            music.play(SLEEP_VIDEO)
+            return "Good night, sir. Sleep well."
+        if name == "mood":
+            light(("colour", "red"), ("brightness", 15))
+            music.play("slow jams r&b playlist")
+            return "Setting the mood, sir."
+        if name == "focus":
+            light(("kelvin", 6500), ("brightness", 100))
+            music.play("lofi hip hop study mix")
+            return "Focus mode, sir. Good luck."
+        if name == "party":
+            light(("colour", "purple"), ("brightness", 100))
+            music.play("party hits mix")
+            return "Party mode, sir!"
+        if name == "movie":
+            music.stop_music()
+            light(("colour", "blue"), ("brightness", 5))
+            return "Enjoy the movie, sir."
+        if name == "leaving":
+            music.stop_music()
+            light(("off", None))
+            return self._brief("I'm heading out. In one or two short sentences: the weather now and whether I need "
+                               "a jacket or umbrella.", "See you later, sir.")
+        if name == "home":
+            light(("on", None), ("kelvin", 2700), ("brightness", 70))
+            return self._brief("I just got home. Welcome me back in one short sentence and mention anything on my "
+                               "calendar for the rest of today.", "Welcome home, sir.")
+        # morning
+        light(("on", None), ("kelvin", 4000), ("brightness", 100))
+        return self._brief("Good morning! Give me a short morning briefing: today's weather, my calendar events "
+                           "today and my unread emails. Three or four sentences.", "Good morning, sir.")
+
+    def _brief(self, ask, fallback):
+        try:
+            if self.pc.up():
+                reply = self.pc.ask(ask)
+                if reply:
+                    return reply
+            if online():
+                return self.brain.think(ask) or fallback
+        except Exception as e:
+            log("briefing: {}".format(e))
+        return fallback
 
     def converse(self, first=None):
         """After his name: one request; keep listening only if the reply asked him something.
@@ -1030,6 +1126,8 @@ class Hub:
                 if heard:
                     log("short word heard:", repr(heard))
                 rest = name_then_request(heard)
+                if rest is None:
+                    rest = request_then_name(heard)  # "Good morning, Hikari"
                 woken = is_name(heard) or rest is not None
             if woken:
                 spotter = NameSpotter()
