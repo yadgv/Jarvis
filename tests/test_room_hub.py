@@ -216,3 +216,7 @@ def test_keys_file_saved_on_windows(tmp_path):
     f = tmp_path / "keys.env"
     f.write_bytes(b"\xef\xbb\xbfGROQ_API_KEY=gsk_1\r\nGOVEE_API_KEY=\"g2\"\r\n")
     assert _nano().env_keys(str(f)) == {"GROQ_API_KEY": "gsk_1", "GOVEE_API_KEY": "g2"}
+
+
+def test_hub_falls_back_to_the_calendar_links_in_config():
+    assert _nano().config_calendar_urls() == list(config.CALENDAR_ICS_URLS)

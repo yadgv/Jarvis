@@ -299,9 +299,20 @@ CAL_WORDS = re.compile(r"\b(calendar|schedule|agenda|events?|plans?|busy|free|me
 MAIL_WORDS = re.compile(r"\b(e-?mails?|inbox|gmail|mail)\b")
 
 
+def config_calendar_urls():
+    """The calendar links built into config.py (used when keys.env / the PC don't give any)."""
+    try:
+        with open(os.path.join(REPO, "config.py"), encoding="utf-8") as f:
+            m = re.search(r'CALENDAR_ICS_URLS\s*=\s*os\.getenv\(\s*"CALENDAR_ICS_URLS",\s*"([^"]*)"', f.read())
+        return m.group(1).split() if m else []
+    except OSError:
+        return []
+
+
 def calendar_note(text, keys, now=None):
     """His events for the next week, read from his calendar links (only when he asks about them)."""
-    urls = (keys.get("CALENDAR_ICS_URLS") or "").split() + (keys.get("CANVAS_CALENDAR_FEED") or "").split()
+    urls = ((keys.get("CALENDAR_ICS_URLS") or "").split() or config_calendar_urls()) \
+        + (keys.get("CANVAS_CALENDAR_FEED") or "").split()
     if not urls or not CAL_WORDS.search(text.lower()):
         return ""
     try:
