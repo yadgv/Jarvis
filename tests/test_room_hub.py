@@ -365,3 +365,23 @@ def test_pc_status_is_cached(monkeypatch):
     monkeypatch.setattr(pc, "_up", lambda: calls.append(1) or False)
     assert pc.up() is False and pc.up() is False and pc.up() is False
     assert len(calls) == 1
+
+
+def test_hub_answers_telegram_only_from_allowed_ids(monkeypatch):
+    import importlib
+    import sys
+    sys.path.insert(0, os.path.join(ROOT, "hub"))
+    tg = importlib.import_module("hub_telegram")
+    sent = []
+    monkeypatch.setattr(tg, "call", lambda token, method, http_timeout=15, **p: sent.append((method, p)))
+    keys = {"TELEGRAM_BOT_TOKEN": "t", "TELEGRAM_ALLOWED_IDS": "42, 7"}
+    msg = {"message": {"chat": {"id": 42}, "from": {"id": 42}, "text": "set the mood"}}
+    assert tg.handle(msg, keys, lambda t: "Setting the mood, sir.", lambda *a: None) == "Setting the mood, sir."
+    assert ("sendMessage", {"chat_id": 42, "text": "Setting the mood, sir."}) in sent
+    stranger = {"message": {"chat": {"id": 9}, "from": {"id": 9}, "text": "lights off"}}
+    assert tg.handle(stranger, keys, lambda t: "x", lambda *a: None) is None
+
+
+def test_hub_gets_the_telegram_bot_when_pairing():
+    assert "TELEGRAM_BOT_TOKEN" in room_hub.FREE_KEYS and "TELEGRAM_ALLOWED_IDS" in room_hub.FREE_KEYS
+    assert "ANTHROPIC_API_KEY" not in room_hub.FREE_KEYS

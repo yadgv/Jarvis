@@ -39,6 +39,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import govee  # noqa: E402  (the Govee light; shared with PC Hikari)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import room_music as music  # noqa: E402  (YouTube audio through the speaker)
+import hub_telegram  # noqa: E402  (answers Telegram while the PC is off)
 import updater  # noqa: E402  (new releases from GitHub, rollback; shared with PC Hikari)
 
 RATE = 16000
@@ -1158,6 +1159,8 @@ class Hub:
         if note:
             self.voice.say(note)
         threading.Thread(target=self.nightly_updates, daemon=True).start()
+        threading.Thread(target=hub_telegram.loop, daemon=True,
+                         args=(self.brain.keys, self.pc.up, self.answer, log, GROQ_STT)).start()
         while True:
             chunk = self.mic.read()
             self.noise = 0.995 * self.noise + 0.005 * loudness(chunk)
