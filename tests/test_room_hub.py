@@ -220,3 +220,28 @@ def test_keys_file_saved_on_windows(tmp_path):
 
 def test_hub_falls_back_to_the_calendar_links_in_config():
     assert _nano().config_calendar_urls() == list(config.CALENDAR_ICS_URLS)
+
+
+def test_more_ways_his_name_is_heard():
+    nano = _nano()
+    for said in ("Kari", "Ykorri?", "Ikori?", "nor", "Нор.", "Noor."):
+        assert nano.is_name(said), said
+
+
+def test_prayer_questions_get_prayer_times_not_the_clock(monkeypatch):
+    nano = _nano()
+    days = {"30-11-2026": {"Fajr": "05:59", "Dhuhr": "11:58", "Asr": "14:16", "Maghrib": "16:40", "Isha": "18:10"},
+            "01-12-2026": {"Fajr": "06:00", "Dhuhr": "11:58", "Asr": "14:16", "Maghrib": "16:40", "Isha": "18:10"}}
+    monkeypatch.setattr(nano, "prayer_times", lambda day: days[day.strftime("%d-%m-%Y")])
+    now = datetime(2026, 11, 30, 20, 49)
+    assert nano.fixed_command("What time is Fajr?", now=now) == "Fajr is at 6:00 AM tomorrow, sir."
+    assert nano.fixed_command("What time is the next prayer?", now=now) == \
+        "The next prayer is Fajr at 6:00 AM tomorrow, sir."
+    assert nano.fixed_command("when is asr", now=datetime(2026, 11, 30, 9)) == "Asr is at 2:16 PM, sir."
+    assert nano.fixed_command("next prayer", now=datetime(2026, 11, 30, 12)) == \
+        "The next prayer is Asr at 2:16 PM, sir."
+
+
+def test_can_you_turn_my_lights_off():
+    import govee
+    assert govee.parse("Can you turn my lights off?") == ("off", None)

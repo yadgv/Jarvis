@@ -29,7 +29,7 @@ HUB_EXCLUDE = ("shut_down",)  # "turn off" in the room shouldn't switch the PC H
 # What the hub needs when the PC is off (brains, Govee light, calendar, Gmail): never the paid Claude key.
 FREE_KEYS = ("GROQ_API_KEY", "CEREBRAS_API_KEY", "GEMINI_API_KEY", "MISTRAL_API_KEY", "GITHUB_MODELS_TOKEN",
              "OPENROUTER_API_KEY", "GOVEE_API_KEY", "GMAIL_ADDRESS", "GMAIL_APP_PASSWORD", "CALENDAR_ICS_URLS",
-             "CANVAS_CALENDAR_FEED")
+             "CANVAS_CALENDAR_FEED", "ICLOUD_USERNAME", "ICLOUD_APP_PASSWORD")
 MAX_BODY = 20_000
 _server = None
 _lock = threading.Lock()

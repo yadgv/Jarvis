@@ -241,6 +241,8 @@ def fixed_command(text, speak=None, now=None, keys=None):
     if light:
         return light
     now = now or datetime.now()
+    if PRAYER_WORDS.search(t):
+        return prayer_answer(t, now)
     if re.search(r"\b(what time|the time|time is it)\b", t):
         return "It's {}, sir.".format(now.strftime("%I:%M %p").lstrip("0"))
     if re.search(r"\b(what day|the date|today's date|what's the date)\b", t):
@@ -261,6 +263,52 @@ def fixed_command(text, speak=None, now=None, keys=None):
     if re.fullmatch(r"(are you there|you there|hello|hi|testing)", t):
         return "At your service, sir."
     return None
+
+
+PRAYER_WORDS = re.compile(r"\b(prayers?|salah|salat|adhan|azan|fajr|fajer|dhuhr|duhr|zuhr|thuhr|asr|maghrib|"
+                          r"magrib|isha|ishaa)\b")
+PRAYERS = ("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha")
+_SPOKEN = {"Fajr": r"fajr|fajer", "Dhuhr": r"dhuhr|duhr|zuhr|thuhr", "Asr": r"asr", "Maghrib": r"maghrib|magrib",
+           "Isha": r"isha|ishaa"}
+_prayer_days = {}  # "DD-MM-YYYY" -> {"Fajr": "05:59", ...}
+
+
+def prayer_times(day):
+    """Today's prayer times for home (aladhan.com, ISNA like the PC). None if it can't be reached."""
+    key = day.strftime("%d-%m-%Y")
+    if key not in _prayer_days:
+        try:
+            r = requests.get("https://api.aladhan.com/v1/timings/" + key, timeout=6,
+                             params={"latitude": HOME[0], "longitude": HOME[1], "method": 2, "school": 0})
+            timings = r.json()["data"]["timings"]
+            _prayer_days[key] = {p: timings[p][:5] for p in PRAYERS}
+        except Exception as e:
+            log("prayer times failed: {}: {}".format(type(e).__name__, e))
+            return None
+    return _prayer_days[key]
+
+
+def prayer_answer(t, now):
+    def clock(day, hhmm):
+        at = datetime.combine(day.date(), datetime.strptime(hhmm, "%H:%M").time())
+        return at, at.strftime("%I:%M %p").lstrip("0")
+    today = prayer_times(now)
+    if not today:
+        return "I can't reach the prayer times right now, sir."
+    for name, pattern in _SPOKEN.items():
+        if re.search(r"\b(?:" + pattern + r")\b", t):
+            at, said = clock(now, today[name])
+            if at < now and not re.search(r"\btoday\b", t):
+                tomorrow = prayer_times(now + timedelta(days=1))
+                if tomorrow:
+                    return "{} is at {} tomorrow, sir.".format(name, clock(now, tomorrow[name])[1])
+            return "{} is at {}, sir.".format(name, said)
+    for name in PRAYERS:
+        at, said = clock(now, today[name])
+        if at > now:
+            return "The next prayer is {} at {}, sir.".format(name, said)
+    tomorrow = prayer_times(now + timedelta(days=1)) or today
+    return "The next prayer is Fajr at {} tomorrow, sir.".format(clock(now, tomorrow["Fajr"])[1])
 
 
 def _say_duration(secs):
@@ -309,6 +357,50 @@ def config_calendar_urls():
         return []
 
 
+def icloud_events(keys, start, end):
+    """Every iCloud calendar's events (ics texts) via CalDAV, when ICLOUD_USERNAME/ICLOUD_APP_PASSWORD are set.
+    Same as the PC, so every calendar is seen, not just the shared link."""
+    import xml.etree.ElementTree as ET
+    try:
+        from urllib.parse import urljoin
+    except ImportError:  # pragma: no cover
+        return []
+    auth = (keys["ICLOUD_USERNAME"], keys["ICLOUD_APP_PASSWORD"])
+    ns = {"d": "DAV:", "c": "urn:ietf:params:xml:ns:caldav"}
+    hdr = {"Content-Type": "application/xml; charset=utf-8"}
+
+    def dav(method, url, body, depth):
+        h = dict(hdr, Depth=depth)
+        r = requests.request(method, url, data=body.encode(), auth=auth, timeout=15, headers=h)
+        r.raise_for_status()
+        return ET.fromstring(r.content)
+    root = "https://caldav.icloud.com/"
+    tree = dav("PROPFIND", root, '<d:propfind xmlns:d="DAV:"><d:prop><d:current-user-principal/></d:prop>'
+                                 '</d:propfind>', "0")
+    principal = urljoin(root, tree.find(".//d:current-user-principal/d:href", ns).text.strip())
+    tree = dav("PROPFIND", principal, '<d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">'
+                                      '<d:prop><c:calendar-home-set/></d:prop></d:propfind>', "0")
+    home = urljoin(principal, tree.find(".//c:calendar-home-set/d:href", ns).text.strip())
+    tree = dav("PROPFIND", home, '<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/></d:prop></d:propfind>', "1")
+    query = ('<c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop><c:calendar-data/>'
+             '</d:prop><c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT">'
+             '<c:time-range start="{:%Y%m%dT%H%M%SZ}" end="{:%Y%m%dT%H%M%SZ}"/></c:comp-filter></c:comp-filter>'
+             '</c:filter></c:calendar-query>').format(start, end)
+    out = []
+    for resp in tree.findall("d:response", ns):
+        if resp.find(".//d:resourcetype/c:calendar", ns) is None:
+            continue
+        url = urljoin(home, resp.findtext("d:href", "", ns).strip())
+        try:
+            for item in dav("REPORT", url, query, "1").findall("d:response", ns):
+                ics = item.findtext(".//c:calendar-data", "", ns)
+                if ics.strip():
+                    out.append(ics)
+        except Exception as e:  # a reminders list and the like
+            log("iCloud calendar skipped: {}".format(e))
+    return out
+
+
 def calendar_note(text, keys, now=None):
     """His events for the next week, read from his calendar links (only when he asks about them)."""
     urls = ((keys.get("CALENDAR_ICS_URLS") or "").split() or config_calendar_urls()) \
@@ -324,12 +416,25 @@ def calendar_note(text, keys, now=None):
     now = now or datetime.now()
     start = now.replace(hour=0, minute=0, second=0, microsecond=0)
     end = start + timedelta(days=8)
-    events = []
+    events, texts = [], []
+    if keys.get("ICLOUD_USERNAME") and keys.get("ICLOUD_APP_PASSWORD"):
+        try:
+            from datetime import timezone
+            texts = icloud_events(keys, start.astimezone(timezone.utc) - timedelta(days=1),
+                                  end.astimezone(timezone.utc) + timedelta(days=1))
+            urls = (keys.get("CANVAS_CALENDAR_FEED") or "").split()  # iCloud already has the rest
+        except Exception as e:
+            log("iCloud sign-in failed ({}: {}); using the calendar links".format(type(e).__name__, e))
     for url in urls:
         try:
             r = requests.get(re.sub(r"^webcal://", "https://", url), timeout=10)
             r.raise_for_status()
-            cal = icalendar.Calendar.from_ical(r.content)
+            texts.append(r.content)
+        except Exception as e:
+            log("calendar link failed: {}: {}".format(type(e).__name__, e))
+    for text_ics in texts:
+        try:
+            cal = icalendar.Calendar.from_ical(text_ics)
             for ev in recurring_ical_events.of(cal).between(start, end):
                 when = ev.get("DTSTART").dt
                 if not isinstance(when, datetime):
@@ -341,6 +446,7 @@ def calendar_note(text, keys, now=None):
                 events.append((key, "{}: {}".format(label, str(ev.get("SUMMARY", "(no title)")))))
         except Exception as e:
             log("calendar link failed: {}: {}".format(type(e).__name__, e))
+    log("calendar: {} events in the next 7 days from {} calendars".format(len(events), len(texts)))
     if not events:
         return " His calendar has nothing in the next 7 days."
     events.sort()
@@ -612,15 +718,18 @@ def transcribe(samples, keys):
 
 
 # Calling him by name: "Hikari" / "Nour" (and "Jarvis") said on its own, like on the PC.
-_EN = (r"(?:jarvis|jervis|javis|hikari|hikary|hikkari|hekari|hikaru|hikori|hakari|ikari|hi kari|hey kari|"
-       r"hi cari|hi carrie|hey carrie|he kari|he carry|hecari|hickory)")
-_AR = r"(?:nour|noor|nur|nuur|noure|noura|noir|\u0646\u0648\u0631)"
+_EN = (r"(?:jarvis|jervis|javis|hikari|hikary|hikkari|hekari|hikaru|hikori|hakari|ikari|ikkari|ikori|ykori|"
+       r"ykorri|hikorri|kari|hi kari|hey kari|hi cari|hi carrie|hey carrie|he kari|he carry|hecari|hickory)")
+_AR = r"(?:nour|noor|nur|nuur|noure|noura|noir|nor|\u0646\u0648\u0631|\u043d\u043e\u0440|\u043d\u0443\u0440)"
 NAME = re.compile(r"^(?:(?:hey|hi|ok|okay|yo|ya)\s+)?(" + _EN + "|" + _AR + r")$")
 
 
 def is_name(text):
-    t = re.sub(r"[^a-z\u0620-\u064a ]", " ", (text or "").lower())
+    t = re.sub(r"[^a-z\u0620-\u064a\u0430-\u044f ]", " ", (text or "").lower())
     return bool(NAME.match(re.sub(r"\s+", " ", t).strip()))
+
+
+FOLLOWUP_GRACE = 10  # seconds after a chat ends when a short request still counts without his name
 
 
 class NameSpotter:
@@ -799,11 +908,24 @@ class Hub:
             return quick or "Sorry sir, the free brains are all busy. Try me again in a minute."
         return quick or OFFLINE
 
-    def converse(self):
-        """After the wake word: listen, answer, and keep listening a few seconds for a follow-up."""
-        self.voice.reply()
-        wait = 5.0
+    def converse(self, first=None):
+        """After the wake word: listen, answer, and keep listening a few seconds for a follow-up.
+        first: something he already said (a short request just after the last answer)."""
+        if first is None:
+            self.voice.reply()
+        wait = 7.0
+        try:
+            self._converse(first, wait)
+        finally:
+            self.last_talk = time.time()
+
+    def _converse(self, first, wait):
         while True:
+            if first:
+                self.voice.say(self.answer(first))
+                self.mic.drain(0.3)
+                first, wait = None, 5.0
+                continue
             samples = record(self.mic, self.noise, start_wait=wait)
             if samples is None:
                 return
@@ -823,7 +945,7 @@ class Hub:
                 return
             self.voice.say(self.answer(text))
             self.mic.drain(0.3)  # skip the tail of his own voice
-            wait = 4.0
+            wait = 5.0
 
     def run(self):
         from openwakeword.model import Model
@@ -853,17 +975,22 @@ class Hub:
             self.noise = 0.995 * self.noise + 0.005 * loudness(chunk)
             scores = model.predict(chunk)
             woken = max(scores.values() or [0]) >= threshold
+            follow = None
             word = spotter.feed(chunk, loudness(chunk) > max(400.0, self.noise * 3))
             if word is not None and not woken:
                 heard = transcribe(word, self.brain.keys())
                 if heard:
                     log("short word heard:", repr(heard))
                 woken = is_name(heard)
-            if woken:
+                # A short request said just after he finished ("Make the lights red."): answer it.
+                if (not woken and heard and len(heard.split()) >= 2
+                        and time.time() - getattr(self, "last_talk", 0) < FOLLOWUP_GRACE):
+                    follow = heard
+            if woken or follow:
                 spotter = NameSpotter()
-                log("woken")
+                log("woken" if woken else "follow-up: " + follow)
                 try:
-                    self.converse()
+                    self.converse(first=follow)
                 except Exception as e:
                     log("error: {}: {}".format(type(e).__name__, e))
                     self.voice.say("Sorry sir, something went wrong.")

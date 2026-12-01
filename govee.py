@@ -203,6 +203,7 @@ def parse(text):
     t = re.sub(r"\s+", " ", t).strip()
     t = re.sub(r"\s*(?:please|for me|jarvis|actually|now|again)$", "", t).strip()
     t = re.sub(r"^(?:actually|now|ok|okay|and) ", "", t)
+    t = re.sub(r"^(?:(?:can|could|would|will) you (?:please )?|please )", "", t)
     t = re.sub(r"\b(?:back|again) (on|off)\b", r"\1", t)        # "turn my light back on"
     t = re.sub(r"\b(on|off) (?:back|again)\b", r"\1", t)
     t = re.sub(r" (?:down|up) to ", " to ", t)                      # "turn them down to 50%"
