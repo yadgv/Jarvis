@@ -39,3 +39,5 @@ the next one waits its turn. The others run side by side.
 205
 
 Part of [[Skills]]
+
+`spoken_result(task)` turns a finished job's result into a plain line (file names, not paths; stops at notes for the model). If it can, `_announce` queues it with the `SAY` prefix and `main.tell_task_result` speaks it with no model call; failures and questions still go to the model.

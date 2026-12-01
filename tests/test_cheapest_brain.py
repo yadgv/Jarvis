@@ -219,9 +219,8 @@ def test_background_job_is_not_started_again_by_the_next_brain(brain, monkeypatc
                       Resp(status=429, error="Rate limit reached"),
                       says("Designing it now, sir.")]
     out = list(brain.llm.think_stream("make me a 3D model of a case for the Arduino"))
-    assert out == ["Designing it now, sir."] and len(runs) == 1
-    names = {t["function"]["name"] for t in brain.sent[-1][1].get("tools", [])}
-    assert "make_3d_model" not in names
+    # Only a background start: no second model call at all (Dec 1: those calls hit the rate limit).
+    assert out == [brain.llm.STARTED_LINE] and len(runs) == 1 and len(brain.sent) == 1
 
 
 def test_promise_without_a_tool_is_not_spoken(brain, monkeypatch):
@@ -241,8 +240,7 @@ def test_done_claim_after_only_a_background_start_is_held(brain, monkeypatch):
                       says("I've opened the Canvas sign-in window."),
                       says("On it, sir; I'll tell you when the sign-in window is up.")]
     out = list(brain.llm.think_stream("open the canvas sign in"))
-    assert out == ["On it, sir; I'll tell you when the sign-in window is up."]
-    assert "only started in the background" in json.dumps(brain.sent[-1][1]["messages"])
+    assert out == [brain.llm.STARTED_LINE]          # the model never gets to claim it's done
 
 
 def test_yes_after_canvas_offer_gets_canvas_sign_in(brain):

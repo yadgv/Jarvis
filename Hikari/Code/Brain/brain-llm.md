@@ -27,3 +27,5 @@ The brain: Claude, conversation memory, and tools (see skills/).
 982
 
 Part of [[Brain MOC]]
+
+When every tool in a round only started a background job, the free-model turn stops there and says `STARTED_LINE` ("On it, sir...") with no second model call (Dec 1: Groq 429s).

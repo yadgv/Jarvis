@@ -231,6 +231,16 @@ def pending_task_result():
     return found
 
 
+def tell_task_result(note, stream) -> bool:
+    """A finished background job: spoken word for word when it's already a plain line (no model call),
+    otherwise the model words it. Returns True if he interrupted."""
+    from skills import background
+    if note.startswith(background.SAY):
+        say(note[len(background.SAY):])
+        return False
+    return respond(note, None, stream)
+
+
 def respond(text: str, t_heard: float = None, stream=None, followup: bool = False, note: str = "") -> bool:
     """Think and speak at the same time: while one sentence plays, the next
     is already being written by Claude and turned into audio.
@@ -446,7 +456,7 @@ def main():
                     # A background job finished: tell him now, while it's quiet.
                     stream.stop()
                     ducking.duck()
-                    was_interrupted = respond(typed, None, stream)
+                    was_interrupted = tell_task_result(typed, stream)
                     stream.start()
                     need_wake = was_interrupted or config.FOLLOWUP_SECONDS <= 0
                     already_woken = was_interrupted
@@ -464,7 +474,7 @@ def main():
                 if note:
                     # A job he started finished while we were talking: tell him now.
                     stream.stop()
-                    was_interrupted = respond(note, None, stream)
+                    was_interrupted = tell_task_result(note, stream)
                     stream.start()
                     conv_until = time.time() + conversation_seconds()
                     if was_interrupted:

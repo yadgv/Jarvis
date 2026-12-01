@@ -175,6 +175,9 @@ BACKGROUND_NOTE = ("[Note from Hikari's system: that job has only started in the
                    "may still fail. Say you're on it and will tell him when it's done; don't say it's done.]")
 
 
+STARTED_LINE = "On it, sir. I'll tell you when it's done."
+
+
 def _only_started(tools_used) -> bool:
     return bool(tools_used) and all(" -> Started in the background" in t for t in tools_used)
 
@@ -412,11 +415,22 @@ def _openai_turn(user_text, system, said, tools_used, exclude=(), history=None, 
         if not tool_calls:
             break
         messages.append({"role": "assistant", "content": text or None, "tool_calls": tool_calls})
+        outs = []
         for call in tool_calls:
             name = call["function"]["name"]
             out = skills.run(name, backup.parse_args(call))
+            outs.append(str(out))
             tools_used.append(f"{name} -> {str(out)[:80]}")
             messages.append({"role": "tool", "tool_call_id": call["id"], "content": out})
+        if outs and all(o.startswith("Started in the background") for o in outs):
+            # Everything it asked for runs in the background: the reply is always "on it", so don't spend
+            # another free-model call (and rate limit) just to word that. The result is told when it's done.
+            if not said:
+                line = STARTED_LINE
+                said.append(line)
+                yield line
+            print("[brain] background job started: no second model call")
+            break
     if not said and tools_used:
         # The tools ran but it said nothing after them: say what they reported.
         line = _tool_result_line(tools_used)

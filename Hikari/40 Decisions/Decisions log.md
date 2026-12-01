@@ -23,4 +23,5 @@ updated: 2026-12-01
 | 2026-12-01 | Phone app = Siri Shortcut + web app via hub API (no native app) |
 | 2026-12-01 | 3D edits overwrite the part's file (no "(2)" copies) |
 | 2026-12-01 | PC owns the Telegram bot; hub backs off exponentially on Conflict |
+| 2026-12-01 | Background jobs: no model call to say "on it" or to announce a plain result (saves free-tier calls) |
 | Standing | PRs auto-merge once checks pass; replies to ziad brief |

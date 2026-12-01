@@ -11,6 +11,7 @@ the next one waits its turn. The others run side by side.
 
 "What are you working on?" lists them; "cancel that" stops one.
 """
+import re
 import itertools
 import threading
 import time
@@ -114,6 +115,33 @@ def start(name: str, args: dict, run, label: str = "") -> str:
             "he can ask you other things meanwhile; you'll tell him when it's done. Don't say it's done yet.")
 
 
+SAY = "[say] "        # a task_result that starts with this is spoken word for word (main.tell_task_result)
+_PATH = re.compile(r"(?:[A-Za-z]:\\|/|~[\\/]|Documents[\\/])[^;,:\n]*?[\\/]([^\\/;,\n]+?\.\w{2,5})\b")
+_FOR_THE_MODEL = re.compile(r"\b(?:he|him|his|tell|ask|say|offer|mention|suggest|explain)\b|\[|\]|<<<|>>>", re.I)
+
+
+def spoken_result(task) -> str:
+    """The job's result as a short spoken line with no model ("Sir, the 3D part is done: saved
+    raspberry pi case.scad..."), or "" when it needs the model (it failed, asks something, or is long)."""
+    if task.state != "done":
+        return ""
+    text = _PATH.sub(lambda m: m.group(1).replace("_", " "), str(task.result or ""))
+    parts = [p.strip() for p in re.split(r"(?<=[.!?;])\s+", text) if p.strip()]
+    keep = []
+    for p in parts:
+        if _FOR_THE_MODEL.search(p) or "?" in p:
+            break
+        p = p.rstrip(";")
+        keep.append(p[0].upper() + p[1:] + ("" if p.endswith((".", "!")) else "."))
+        if len(" ".join(keep)) > 160 or len(keep) == 2:
+            break
+    line = " ".join(keep)
+    if not line or len(line) > 240:
+        return ""
+    label = task.label[0].lower() + task.label[1:]
+    return f"Sir, {label} is done. {line}"
+
+
 def _announce(task):
     """Tell him at the next quiet moment: the main loop picks this up while
     waiting for "Hey Hikari" (or the next typed message). If he's away from
@@ -124,6 +152,12 @@ def _announce(task):
             print(f"[task {task.id}] sent to his phone")
     except Exception as e:
         print(f"[task {task.id}] phone message failed: {e}")
+    spoken = spoken_result(task)
+    if spoken and (config.MODE == "wake" or ui_events.gui_active):
+        # Said as it is, with no model call: free models were rate limited (429) wording these, and
+        # once dropped the real sentence and said only "Let me know if you'd like any tweaks" (Dec 1).
+        ui_events.inbox.put(("task_result", SAY + spoken))
+        return
     note = (f"[A background job you started earlier has finished: {task.label}. Its result: {task.result}]\n"
             "Tell him the outcome now in one or two short sentences, starting with something like "
             f"\"Sir, about {task.label[0].lower() + task.label[1:]}:\". If it needs his answer, ask.")
