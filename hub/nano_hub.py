@@ -729,7 +729,22 @@ def is_name(text):
     return bool(NAME.match(re.sub(r"\s+", " ", t).strip()))
 
 
-FOLLOWUP_GRACE = 10  # seconds after a chat ends when a short request still counts without his name
+# What Whisper "hears" in silence or noise: never a request.
+NOISE_TEXT = re.compile(r"^(?:thank you|thanks for watching|you|bye|oh|uh|um|hmm|okay|ok|so|yeah|"
+                        r"subtitles by.*|\.+)$")
+
+
+def addressed(text, last_reply=""):
+    """False for noise, Whisper's silence phrases, and his own reply heard back from the speaker."""
+    t = re.sub(r"[^\w\s']", " ", (text or "").lower())
+    t = re.sub(r"\s+", " ", t).strip()
+    if len(t.replace(" ", "")) < 2 or NOISE_TEXT.match(t):
+        return False
+    said = set(re.sub(r"[^\w\s']", " ", (last_reply or "").lower()).split())
+    words = t.split()
+    if said and len(words) >= 3 and sum(w in said for w in words) / len(words) > 0.7:
+        return False  # it's his own voice coming back
+    return True
 
 
 class NameSpotter:
@@ -909,7 +924,7 @@ class Hub:
         return quick or OFFLINE
 
     def converse(self, first=None):
-        """After the wake word: listen, answer, and keep listening a few seconds for a follow-up.
+        """After his name: one request; keep listening only if the reply asked him something.
         first: something he already said (a short request just after the last answer)."""
         if first is None:
             self.voice.reply()
@@ -920,32 +935,37 @@ class Hub:
             self.last_talk = time.time()
 
     def _converse(self, first, wait):
+        """One request, then more only if he's still talking to us: after a reply that asks him
+        something, or "Hikari" again. Everything else in the room is ignored."""
         while True:
             if first:
-                self.voice.say(self.answer(first))
-                self.mic.drain(0.3)
-                first, wait = None, 5.0
-                continue
-            samples = record(self.mic, self.noise, start_wait=wait)
-            if samples is None:
-                return
-            keys = self.brain.keys()
-            if not keys.get("GROQ_API_KEY"):
-                self.pc.up()  # not paired yet: pairing brings the Groq key used to hear him
+                text, first = first, None
+            else:
+                samples = record(self.mic, self.noise, start_wait=wait)
+                if samples is None:
+                    return
                 keys = self.brain.keys()
                 if not keys.get("GROQ_API_KEY"):
-                    log("no Groq key yet: start PC Hikari so the hub can pair, or put GROQ_API_KEY=gsk_... in "
-                        + KEYS_FILE)
-            text = transcribe(samples, keys)
-            log("You:", text)
-            if not text or len(re.sub(r"\W", "", text)) < 2:
+                    self.pc.up()  # not paired yet: pairing brings the Groq key used to hear him
+                    keys = self.brain.keys()
+                    if not keys.get("GROQ_API_KEY"):
+                        log("no Groq key yet: start PC Hikari so the hub can pair, or put GROQ_API_KEY=gsk_... in "
+                            + KEYS_FILE)
+                text = transcribe(samples, keys)
+                log("You:", text)
+            if not addressed(text, getattr(self, "last_reply", "")):
+                log("(not for me)")
                 return
             if re.fullmatch(r"(that's all|thanks?( you)?|never mind|stop|cancel|goodbye)\W*", text.lower().strip()):
                 self.voice.say("Very good, sir.")
                 return
-            self.voice.say(self.answer(text))
-            self.mic.drain(0.3)  # skip the tail of his own voice
-            wait = 5.0
+            reply = self.answer(text)
+            self.last_reply = reply
+            self.voice.say(reply)
+            self.mic.drain(0.8)  # skip the tail of his own voice from the speaker
+            if not reply.rstrip().endswith("?"):
+                return  # done: next time he says "Hikari" again
+            wait = 6.0
 
     def run(self):
         from openwakeword.model import Model
@@ -975,22 +995,17 @@ class Hub:
             self.noise = 0.995 * self.noise + 0.005 * loudness(chunk)
             scores = model.predict(chunk)
             woken = max(scores.values() or [0]) >= threshold
-            follow = None
             word = spotter.feed(chunk, loudness(chunk) > max(400.0, self.noise * 3))
             if word is not None and not woken:
                 heard = transcribe(word, self.brain.keys())
                 if heard:
                     log("short word heard:", repr(heard))
                 woken = is_name(heard)
-                # A short request said just after he finished ("Make the lights red."): answer it.
-                if (not woken and heard and len(heard.split()) >= 2
-                        and time.time() - getattr(self, "last_talk", 0) < FOLLOWUP_GRACE):
-                    follow = heard
-            if woken or follow:
+            if woken:
                 spotter = NameSpotter()
-                log("woken" if woken else "follow-up: " + follow)
+                log("woken")
                 try:
-                    self.converse(first=follow)
+                    self.converse()
                 except Exception as e:
                     log("error: {}: {}".format(type(e).__name__, e))
                     self.voice.say("Sorry sir, something went wrong.")

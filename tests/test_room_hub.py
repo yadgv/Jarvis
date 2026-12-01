@@ -245,3 +245,26 @@ def test_prayer_questions_get_prayer_times_not_the_clock(monkeypatch):
 def test_can_you_turn_my_lights_off():
     import govee
     assert govee.parse("Can you turn my lights off?") == ("off", None)
+
+
+def test_ignores_noise_and_its_own_voice():
+    nano = _nano()
+    assert not nano.addressed("Thank you.")
+    assert not nano.addressed("you")
+    assert not nano.addressed("Light off, sir. Anything else?", "Light off, sir. Anything else I can do?")
+    assert nano.addressed("Turn the lights red")
+
+
+def test_stops_listening_after_an_answer_unless_it_asked_something(monkeypatch):
+    nano = _nano()
+    hub = nano.Hub.__new__(nano.Hub)
+    said, heard = [], ["what time is it", "and the date"]
+    hub.voice = type("V", (), {"say": lambda self, t: said.append(t), "reply": lambda self: None})()
+    hub.mic = type("M", (), {"drain": lambda self, s: None})()
+    hub.noise, hub.brain = 300.0, type("B", (), {"keys": lambda self: {"GROQ_API_KEY": "k"}})()
+    monkeypatch.setattr(nano, "record", lambda *a, **k: object() if heard else None)
+    monkeypatch.setattr(nano, "transcribe", lambda s, k: heard.pop(0))
+    replies = iter(["It's 9 PM, sir.", "Anything else, sir?"])
+    hub.answer = lambda text: next(replies)
+    hub.converse()
+    assert said == ["It's 9 PM, sir."] and heard == ["and the date"]
