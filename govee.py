@@ -201,9 +201,28 @@ def parse(text):
     t = re.sub(r"[^\w\s%]", " ", (text or "").lower())
     t = re.sub(r"^\s*(?:hey\s+)?jarvis\s+", "", t)
     t = re.sub(r"\s+", " ", t).strip()
-    t = re.sub(r"\s*(?:please|for me|jarvis)$", "", t).strip()
+    t = re.sub(r"\s*(?:please|for me|jarvis|actually|now|again)$", "", t).strip()
+    t = re.sub(r"^(?:actually|now|ok|okay|and) ", "", t)
+    t = re.sub(r"\b(?:back|again) (on|off)\b", r"\1", t)        # "turn my light back on"
+    t = re.sub(r"\b(on|off) (?:back|again)\b", r"\1", t)
+    t = re.sub(r" (?:down|up) to ", " to ", t)                      # "turn them down to 50%"
     if not re.search(r"\b(?:lights?|bulb|govee)\b", t):
-        return None
+        # "Turn it back on" / "turn them down to 50%" straight after a light command means the light.
+        if time.time() - _last["at"] > FOLLOW_SECONDS or not re.fullmatch(
+                r"(?:turn|switch|shut|put|set|dim) (?:it|them)(?: (?:on|off)| to \d{1,3} ?(?:%|percent)?)?", t):
+            return None
+        t = re.sub(r"\b(?:it|them)\b", "the lights", t)
+    found = _parse(t)
+    if found:
+        _last["at"] = time.time()
+    return found
+
+
+FOLLOW_SECONDS = 180     # "turn it back on" counts as the light for this long after a light command
+_last = {"at": 0.0}
+
+
+def _parse(t):
     m = re.fullmatch(r"(?:turn|switch|shut|put) (on|off) " + _LIGHT + "|(?:turn|switch|shut|put) " + _LIGHT
                      + r" (on|off)|" + _LIGHT + r" (on|off)", t)
     if m:

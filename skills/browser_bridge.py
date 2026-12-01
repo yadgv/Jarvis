@@ -107,6 +107,15 @@ def not_connected_hint() -> str:
             "when it reaches Hikari")
 
 
+class _Server(http.server.ThreadingHTTPServer):
+    def handle_error(self, request, client_address):
+        """The extension closing a long poll early (WinError 10053/10054) is normal: no traceback in the log."""
+        import sys
+        if isinstance(sys.exc_info()[1], (ConnectionAbortedError, ConnectionResetError, BrokenPipeError)):
+            return
+        super().handle_error(request, client_address)
+
+
 class _Handler(http.server.BaseHTTPRequestHandler):
     def _allowed(self) -> bool:
         origin = self.headers.get("Origin", "")
@@ -202,7 +211,7 @@ def start():
     if _server is not None or not getattr(config, "BROWSER_BRIDGE", True):
         return
     try:
-        _server = http.server.ThreadingHTTPServer(("127.0.0.1", port()), _Handler)
+        _server = _Server(("127.0.0.1", port()), _Handler)
     except OSError as e:
         print(f"[browser] couldn't listen on port {port()} for the browser extension: {e}")
         return
