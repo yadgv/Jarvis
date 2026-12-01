@@ -1,0 +1,47 @@
+---
+type: code
+area: root
+path: room_hub.py
+summary: "The PC side of the room hub (the Jetson Nano speaker, hub/nano_hub.py)"
+aliases: [room_hub.py]
+tags: [code, root]
+updated: 2026-12-01
+---
+# room_hub.py
+
+The PC side of the room hub (the Jetson Nano speaker, hub/nano_hub.py).
+
+## Docstring (more)
+The hub hears "Hey Hikari", turns speech into text and asks the PC Hikari
+here when the PC is on. When the PC is off it answers on its own with the
+free brains.
+
+  UDP  HUB_PORT+1  the hub broadcasts "JARVIS_HUB?" and we answer "JARVIS_PC <port>"
+  HTTP HUB_PORT    POST /pair   first hub to ask gets a token (and the free API
+                                keys, so it can answer while the PC is off)
+                   GET  /ping   is the PC up?
+                   POST /ask    {"text": "..."} -> {"reply": "..."}   (needs the token)
+
+Only addresses on the home network are answered. The paired hub is saved in
+memory/room_hub.json; delete that file to pair a new one. Windows asks once
+whether Python may use the network: choose Allow (private networks).
+
+## Public names
+- `port`
+- `is_home_address`
+- `free_keys`
+- `pair`
+- `token_ok`
+- `ask`
+- `start`
+
+## Uses
+`brain`
+
+## Tests
+`tests/test_room_hub.py`
+
+## Lines
+202
+
+Part of [[PC Hikari]]

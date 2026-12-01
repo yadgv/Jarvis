@@ -1,0 +1,18 @@
+---
+type: reference
+tags: [config, secrets]
+summary: ".env names Hikari reads (values never stored here)"
+updated: 2026-12-01
+---
+# Env keys
+
+`.env` in the repo root (git-ignored), template `.env.example`, checked by `tests/test_env_example.py`. The hub reads a copy at `~/.jarvis-hub/keys.env`.
+
+- Free brains: `GROQ_API_KEY` `CEREBRAS_API_KEY` `GEMINI_API_KEY` `MISTRAL_API_KEY` `GITHUB_MODELS_TOKEN` `OPENROUTER_API_KEY`
+- Paid (last resort): `ANTHROPIC_API_KEY`
+- Calendar/school/mail: `ICLOUD_USERNAME` `ICLOUD_APP_PASSWORD` `ICLOUD_CALENDAR` `CANVAS_URL` `CANVAS_CALENDAR_FEED` `SCHOOL_FOLDER` `GMAIL_ADDRESS` `GMAIL_APP_PASSWORD`
+- Phone: `TELEGRAM_BOT_TOKEN` `TELEGRAM_ALLOWED_IDS` `CALLMEBOT_USER`
+- Other: `JARVIS_BROWSER` `JARVIS_PLAYLISTS` `GOVEE_API_KEY`
+- Fish Audio key is hard-coded in `config.py` on purpose (see [[Decisions log]]).
+
+Never paste key values into this vault.

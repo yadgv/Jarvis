@@ -1,0 +1,24 @@
+---
+type: decision
+tags: [decision, log]
+summary: "Dated list of product decisions ziad made; check before changing behaviour"
+updated: 2026-12-01
+---
+# Decisions log
+
+| Date | Decision |
+|---|---|
+| 2026-11-25 | Keep the hard-coded Fish Audio key in config.py; don't flag it |
+| 2026-11-25 | Claude is the LAST resort; free models first ([[Cost first]]) |
+| 2026-11-26 | Ask before every paid Claude call |
+| 2026-11-26 | Keep iCloud calendar link in the repo |
+| 2026-11-26 | Canvas via own browser sign-in (no API tokens allowed at school) |
+| 2026-11-27 | Port to Jetson Nano room hub; Pi 4 = LEDs, Pi 3 = watchdog |
+| 2026-11-27 | Whiteboard animations dropped; don't revisit |
+| 2026-11-30 | Game mode only when asked or confirmed |
+| 2026-11-30 | Wake reply "Yes, sir?" instead of a ding |
+| 2026-11-30 | Rename to Hikari (EN) / Nour (AR), auto language switch |
+| 2026-11-30 | PC auto-updates on start; Nano nightly 3 AM + "update yourself" |
+| 2026-11-30 | "Shut off music" on hub also kills Chromium |
+| 2026-12-01 | Phone app = Siri Shortcut + web app via hub API (no native app) |
+| Standing | PRs auto-merge once checks pass; replies to ziad brief |

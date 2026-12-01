@@ -8,3 +8,8 @@ voices/
 mcp_servers.json
 jarvis.ico
 testbench/reports/
+
+# Obsidian vault: keep personal UI state and third-party plugins out
+Hikari/.obsidian/workspace*.json
+Hikari/.obsidian/plugins/
+Hikari/.obsidian/themes/

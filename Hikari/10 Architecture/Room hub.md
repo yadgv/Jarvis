@@ -1,0 +1,19 @@
+---
+type: note
+tags: [architecture, hub]
+summary: "Jetson Nano room speaker: what it does, install, logs"
+updated: 2026-12-01
+---
+# Room hub
+
+Code: [[Hub code MOC]] ([[hub-nano_hub]], [[hub-room_music]], [[hub-hub_telegram]], [[hub-oled]]). PC side: [[room_hub]].
+
+Runs `hub/nano_hub.py` on the [[Jetson Nano]] (Python 3.8, venv `~/.jarvis-hub/venv`, service `jarvis-hub`).
+- Wake word, STT, local TTS; hands requests to [[PC Hikari]] when the PC is on, else lite mode on free cloud APIs; offline = fixed commands
+- Music: `hub/room_music.py` (yt-dlp + mpv)
+- Routines: good morning, set the mood, good night, focus, party, movie, leaving, home
+- Telegram while PC is off: `hub/hub_telegram.py`
+- OLED screen: `hub/oled.py`
+- Phone API: see [[Phone app]]
+- Install/update: `wget -qO- https://raw.githubusercontent.com/yadgv/Jarvis/main/hub/install_nano.sh | bash`
+- Logs: `journalctl -u jarvis-hub -n 30 --no-pager`

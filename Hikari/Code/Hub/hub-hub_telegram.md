@@ -1,0 +1,31 @@
+---
+type: code
+area: hub
+path: hub/hub_telegram.py
+summary: "Text Hikari on Telegram while the PC is off: the room hub answers instead"
+aliases: [hub_telegram.py]
+tags: [code, hub]
+updated: 2026-12-01
+---
+# hub/hub_telegram.py
+
+Text Hikari on Telegram while the PC is off: the room hub answers instead.
+
+## Docstring (more)
+Uses the same bot as the PC (TELEGRAM_BOT_TOKEN and TELEGRAM_ALLOWED_IDS, from keys.env or pairing).
+While PC Hikari is up, the PC's bot answers and the hub stays quiet. Telegram lets only one
+reader at a time, so if the hub gets "Conflict" it backs off and leaves it to the PC.
+Text and voice notes (heard with Groq Whisper). Runs on Python 3.8 (the Nano).
+
+## Public names
+- `allowed_ids`
+- `call`
+- `send`
+- `voice_text`
+- `handle`
+- `loop`
+
+## Lines
+101
+
+Part of [[Room hub]]

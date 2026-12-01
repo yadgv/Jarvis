@@ -1,0 +1,42 @@
+---
+type: index
+tags: [index, ai]
+summary: "Read first: rules, where to look for any task, vault conventions"
+updated: 2026-12-01
+---
+# AI Start Here
+
+For Claude (or any agent) working on Hikari. Read this, then open only the notes you need.
+
+## Rules (from ziad)
+- Be brief; ziad is token-limited.
+- Free models first, Claude last, and ask before any paid call. [[Cost first]]
+- Keep the hard-coded Fish key and iCloud link in the repo; don't flag them.
+- PRs: auto-merge once CI is green. CI must pass on Windows + Ubuntu + hub py3.8.
+- Check [[Decisions log]] before changing behaviour; don't revisit dropped ideas.
+- Hub code must stay Python 3.8 compatible and stdlib-light.
+
+## Where to look
+| Task | Start at |
+|---|---|
+| Add/fix a skill | [[Skills]] → the skill note → [[skills-registry]] |
+| Model choice, cost, prompts | [[Brain MOC]], [[LLM routing]], [[brain-llm]] |
+| Wake word, mic, voice | [[Audio MOC]] |
+| Room hub / Nano | [[Room hub]], [[Hub code MOC]], [[Jetson Nano]] |
+| Phone | [[Phone app]], [[telegram_bot]], [[skills-phone]] |
+| GUI / orb / settings window | [[gui]], [[settings_window]], [[brain-settings]] |
+| Settings & keys | [[Config keys]], [[Env keys]] |
+| Saved state | [[Memory files]] |
+| Tests / CI / releases | [[Testing]], [[CI and updates]] |
+| What's broken | [[Known issues]] |
+| What changed when | [[Change history]] |
+
+## Vault conventions
+- Every note has frontmatter: `type` (index, moc, code, note, reference, decision, issue, plan, log), `tags`, `summary` (one line), `updated`. Code notes also have `path` and `area`.
+- Code notes are named `<folder>-<module>` (e.g. `skills-weather`); root files use the module name (e.g. `main`). Alias = `<module>.py`.
+- Code notes under `Code/` are generated from docstrings; the source file wins if they disagree.
+- Folders: `00 Inbox`, `10 Architecture`, `20 Hardware`, `30 Plans`, `40 Decisions`, `50 Reference`, `Code/`, `90 Templates`.
+- The vault is `Hikari/` in the repo root, committed (UI state, plugins and themes are git-ignored).
+
+## Keeping it current
+After a change: update the touched code note's summary if it changed, add a row to [[Decisions log]] for any new decision, tick/add [[Known issues]], and bump `updated`.
