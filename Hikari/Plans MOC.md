@@ -9,4 +9,5 @@ updated: 2026-12-01
 - [[Arabic and Nour]]
 - [[Phone app]]
 - [[CI and updates]]
+- [[Claude and Gemini]] / [[Handoff]]
 - Ideas: drop them in [[Inbox]], then move here

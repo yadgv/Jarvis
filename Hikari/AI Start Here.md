@@ -6,7 +6,7 @@ updated: 2026-12-01
 ---
 # AI Start Here
 
-For Claude (or any agent) working on Hikari. Read this, then open only the notes you need.
+For Claude, Gemini (or any agent) working on Hikari. Read this and [[Handoff]], then open only the notes you need.
 
 ## Rules (from ziad)
 - Be brief; ziad is token-limited.
@@ -30,6 +30,7 @@ For Claude (or any agent) working on Hikari. Read this, then open only the notes
 | Tests / CI / releases | [[Testing]], [[CI and updates]] |
 | What's broken | [[Known issues]] |
 | What changed when | [[Change history]] |
+| Who does what (Claude vs Gemini) | [[Claude and Gemini]], [[Handoff]] |
 
 ## Vault conventions
 - Every note has frontmatter: `type` (index, moc, code, note, reference, decision, issue, plan, log), `tags`, `summary` (one line), `updated`. Code notes also have `path` and `area`.
@@ -39,4 +40,4 @@ For Claude (or any agent) working on Hikari. Read this, then open only the notes
 - The vault is `Hikari/` in the repo root, committed (UI state, plugins and themes are git-ignored).
 
 ## Keeping it current
-After a change: update the touched code note's summary if it changed, add a row to [[Decisions log]] for any new decision, tick/add [[Known issues]], and bump `updated`.
+After a change: update the touched code note's summary if it changed, add a row to [[Decisions log]] for any new decision, tick/add [[Known issues]], and bump `updated`, and rewrite [[Handoff]].
