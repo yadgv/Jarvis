@@ -9,8 +9,8 @@ updated: 2026-12-01
 Overwrite this when you stop working. Keep it short.
 
 - **Agent:** Claude
-- **Task:** Short wake replies; hub runs "<command> Hikari" (name at the end)
+- **Task:** Hub stopped answering (ziad suspects Fish Audio)
 - **Branch / PR:** claude/project-thread-mkfyo6
-- **Done:** wake replies cut to "Sir?"/"Yes, sir?"; hub name spotter takes phrases up to 4 s
-- **Next:** pick any open item from [[Known issues]] or [[Plans MOC]]
-- **Watch out:** the longer spotter sends more short clips to Groq Whisper (free limit 2000/day)
+- **Done:** hub speaks with espeak-ng when Fish fails, 30 min backoff on key/credit errors, 8 s read timeout
+- **Next:** read ziad's hub log; if Fish credits are out he needs to top up or keep espeak
+- **Watch out:** cached "Sir?" clips still play in the Fish voice even when Fish is down

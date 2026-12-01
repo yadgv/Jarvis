@@ -23,7 +23,8 @@ Hikari room hub: runs on the Jetson Nano (or a Pi) with a USB speakerphone.
        no internet       -> fixed commands only (time, date, timers, the Govee light)
      "Lights on/off", "dim the light to 30", "make the light blue" are always done right
      here (govee.py), with no brain, whether the PC is on or not.
-  4. Speaks the reply (Fish Audio, the same Hikari voice; espeak-ng if that fails).
+  4. Speaks the reply (Fish Audio, the same Hikari voice; espeak-ng if that fails; after a key/credits
+     error from Fish, espeak-ng for 30 min).
 
 Kept to Python 3.8 (Ubuntu 18.04 on the Nano). Settings: ~/.jarvis-hub/hub.json
 and these environment variables (all optional):

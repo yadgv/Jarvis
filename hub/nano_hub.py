@@ -895,13 +895,15 @@ class Voice:
     def say(self, text):
         log("Hikari:", text)
         oled.show("speaking", text)
-        if self.key and time.time() - self.fish_failed_at > 300:
+        if self.key and time.time() < self.fish_failed_at:
+            pass  # Fish failed a moment ago: local voice until it's time to try again
+        elif self.key:
             try:
                 if self._fish_stream(text):
                     return
             except (requests.RequestException, OSError, subprocess.SubprocessError) as e:
                 log("Fish Audio failed:", e)
-            self.fish_failed_at = time.time()
+            self.fish_failed_at = time.time() + getattr(self, "fish_backoff", 300)
         try:
             out = subprocess.run(["espeak-ng", "-v", "en-gb", "-s", "165", "--stdout", text],
                                  stdout=subprocess.PIPE, timeout=60).stdout
@@ -911,12 +913,18 @@ class Voice:
 
     def _fish_stream(self, text):
         """Speak while Fish is still making the audio (starts ~1 s sooner than waiting for all of it)."""
-        with requests.post(FISH_URL, timeout=(4, 30), stream=True,
+        with requests.post(FISH_URL, timeout=(4, 8), stream=True,
                            headers={"Authorization": "Bearer " + self.key, "model": self.model},
                            json={"text": text, "reference_id": self.voice, "format": "pcm",
                                  "sample_rate": 44100, "latency": "balanced"}) as r:
-            if not r.ok:
-                log("Fish Audio:", r.status_code, r.text[:100])
+            if not r.ok or "json" in r.headers.get("content-type", ""):
+                if r.status_code in (401, 402, 403):  # key or credits: no point trying every reply
+                    log("Fish Audio said {} (key or credits used up?): using the local voice for 30 min. {}".format(
+                        r.status_code, r.text[:120]))
+                    self.fish_backoff = 1800
+                else:
+                    log("Fish Audio:", r.status_code, r.text[:100])
+                    self.fish_backoff = 300
                 return False
             player, buf = None, b""
             try:

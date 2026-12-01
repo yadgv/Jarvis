@@ -491,3 +491,28 @@ def test_short_command_before_his_name_is_caught():
     assert got is not None
     assert nano.request_then_name("Good morning, Hikari.") == "good morning"
     assert nano.WAKE_REPLIES == ("Sir?", "Yes, sir?")
+
+
+def test_hub_still_talks_when_fish_audio_fails(monkeypatch):
+    """Fish out of credits (402): he speaks with the local voice and stops asking Fish for a while."""
+    nano = _nano()
+
+    class R:
+        ok, status_code, text = False, 402, "Insufficient balance"
+        headers = {"content-type": "application/json"}
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+    posts, ran = [], []
+    monkeypatch.setattr(nano.requests, "post", lambda *a, **k: posts.append(1) or R())
+    monkeypatch.setattr(nano.subprocess, "run", lambda args, **k: ran.append(args[0])
+                        or type("C", (), {"stdout": b"wav"})())
+    v = nano.Voice.__new__(nano.Voice)
+    v.device, v.key, v.voice, v.model, v.fish_failed_at = "pulse", "k", "v", "s1", 0
+    v.say("Sir?")
+    v.say("Done, sir.")
+    assert posts == [1]                      # Fish asked once, then left alone
+    assert ran == ["espeak-ng", "aplay", "espeak-ng", "aplay"]
