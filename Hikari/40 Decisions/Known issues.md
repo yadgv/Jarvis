@@ -17,3 +17,4 @@ updated: 2026-12-02
 - [ ] OneDrive Documents refuses Python writes on ziad's PC (Errno 2); 3D parts fall back to `~/Jarvis 3D`. Likely Windows Controlled Folder Access: allow python.exe there to keep them in Documents. [[skills-cad]]
 
 Daily log review runs at 9 PM in its own thread.
+- [ ] Dec 2: hub follow-up window + talking-to-me check untested on the Nano; ziad to try a back-and-forth and someone talking nearby. [[hub-nano_hub]]

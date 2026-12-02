@@ -261,19 +261,45 @@ def test_ignores_noise_and_its_own_voice():
     assert nano.addressed("Turn the lights red")
 
 
-def test_stops_listening_after_an_answer_unless_it_asked_something(monkeypatch):
-    nano = _nano()
+def _talking_hub(nano, monkeypatch, heard, replies):
     hub = nano.Hub.__new__(nano.Hub)
-    said, heard = [], ["what time is it", "and the date"]
+    said = []
     hub.voice = type("V", (), {"say": lambda self, t: said.append(t), "reply": lambda self: None})()
     hub.mic = type("M", (), {"drain": lambda self, s: None})()
     hub.noise, hub.brain = 300.0, type("B", (), {"keys": lambda self: {"GROQ_API_KEY": "k"}})()
     monkeypatch.setattr(nano, "record", lambda *a, **k: object() if heard else None)
     monkeypatch.setattr(nano, "transcribe", lambda s, k: heard.pop(0))
-    replies = iter(["It's 9 PM, sir.", "Anything else, sir?"])
+    replies = iter(replies)
     hub.answer = lambda text: next(replies)
+    return hub, said
+
+
+def test_keeps_talking_after_an_answer(monkeypatch):
+    nano = _nano()
+    heard = ["what time is it", "and the date", "thanks"]
+    hub, said = _talking_hub(nano, monkeypatch, heard, ["It's 9 PM, sir.", "The 2nd, sir."])
     hub.converse()
-    assert said == ["It's 9 PM, sir."] and heard == ["and the date"]
+    assert said == ["It's 9 PM, sir.", "The 2nd, sir.", "Very good, sir."] and heard == []
+
+
+def test_skips_chatter_to_someone_else(monkeypatch):
+    nano = _nano()
+    monkeypatch.setattr(nano, "_judge", lambda text, last, keys: "dinner" not in text)
+    heard = ["what time is it", "mom what's for dinner tonight", "set a timer for ten minutes"]
+    hub, said = _talking_hub(nano, monkeypatch, heard, ["It's 9 PM, sir.", "Timer set, sir."])
+    hub.converse()
+    assert said == ["It's 9 PM, sir.", "Timer set, sir."]
+
+
+def test_talking_to_me_rules():
+    nano = _nano()
+    no = lambda *a: False
+    assert nano.talking_to_me("Hikari, lights off", "Done, sir.", ask=no)
+    assert nano.talking_to_me("yes please", "Shall I play some music?", ask=no)
+    assert nano.talking_to_me("and tomorrow?", "It's sunny, sir.", ask=no)
+    assert not nano.talking_to_me("you", "Done, sir.", ask=lambda *a: True)
+    assert not nano.talking_to_me("I'll be down in a minute", "Done, sir.", ask=no)
+    assert nano.talking_to_me("turn it up", "Done, sir.", ask=lambda *a: None)  # no key: short = for him
 
 
 def test_name_at_the_start_of_a_sentence():

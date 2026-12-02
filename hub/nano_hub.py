@@ -74,6 +74,11 @@ SYSTEM = ("You are HIKARI, a British AI butler for Ziad, answering from the spea
           "emails are given below when he asks about them; if they aren't, say you couldn't read them. "
           "If he speaks Arabic, you are Nour: reply in Arabic. "
           "Never make things up. Now: {now}.{extra}")
+FOLLOW_UP = float(os.getenv("HUB_FOLLOW_UP", "8"))  # seconds he keeps listening after each reply
+JUDGE = ("https://api.groq.com/openai/v1/chat/completions", "llama-3.1-8b-instant")  # free yes/no check
+JUDGE_PROMPT = ("You decide if a sentence heard in Ziad's room was said TO Hikari, his voice assistant, or to "
+                "someone else (a person in the room, a phone call, the TV). Hikari just said: \"{last}\". "
+                "Answer with one word: yes or no.")
 OFFLINE = "I'm offline at the moment, sir. I can still tell you the time, set timers and switch the light."
 
 
@@ -560,6 +565,7 @@ class FreeBrain:
         self.state = state
         self.history = []
         self.rest = {}
+        self.last_used = 0.0
 
     def keys(self):
         keys = dict(self.state.get("keys") or {})
@@ -573,8 +579,11 @@ class FreeBrain:
         keys = self.keys()
         now = datetime.now().strftime("%A %d %B %Y, %I:%M %p")
         extra = _weather_note(text) + calendar_note(text, keys) + email_note(text, keys)
+        if time.time() - self.last_used > 300:  # a new conversation: forget the old one
+            self.history = []
+        self.last_used = time.time()
         messages = [{"role": "system", "content": SYSTEM.format(now=now, extra=extra)}]
-        messages += self.history[-6:] + [{"role": "user", "content": text}]
+        messages += self.history[-10:] + [{"role": "user", "content": text}]
         for key_name, url, models in FREE:
             if not keys.get(key_name):
                 continue
@@ -857,6 +866,44 @@ def addressed(text, last_reply=""):
     if said and len(words) >= 3 and sum(w in said for w in words) / len(words) > 0.7:
         return False  # it's his own voice coming back
     return True
+
+
+CARRY_ON = re.compile(r"^(?:and|also|then|what about|how about|ok(?:ay)? and|actually|wait|oh and|one more)\b")
+
+
+def talking_to_me(text, last_reply="", keys=None, ask=None):
+    """During the follow-up window: was this said to Hikari, or to someone else in the room?
+    Free rules first; only when they can't tell, a one-word yes/no from Groq's small free model."""
+    if not addressed(text, last_reply):
+        return False
+    t = _clean(text)
+    if name_then_request(text) is not None or request_then_name(text) is not None:
+        return True  # used his name
+    if (last_reply or "").rstrip().endswith("?"):
+        return True  # answering his question
+    if CARRY_ON.match(t):
+        return True  # "and the weather?"
+    verdict = (ask or _judge)(text, last_reply, keys or {})
+    if verdict is None:  # no key or no internet: short follow-ups are usually for him
+        return len(t.split()) <= 8
+    return verdict
+
+
+def _judge(text, last_reply, keys):
+    key = keys.get("GROQ_API_KEY")
+    if not key:
+        return None
+    body = {"model": JUDGE[1], "max_tokens": 2, "temperature": 0,
+            "messages": [{"role": "system", "content": JUDGE_PROMPT.format(last=(last_reply or "")[:200])},
+                         {"role": "user", "content": text[:300]}]}
+    try:
+        r = requests.post(JUDGE[0], json=body, timeout=(3, 4), headers={"Authorization": "Bearer " + key})
+        word = r.json()["choices"][0]["message"]["content"].strip().lower()
+    except Exception as e:
+        log("talking-to-me check failed:", e)
+        return None
+    log("talking to me? {} ({!r})".format(word, text))
+    return word.startswith("y")
 
 
 class NameSpotter:
@@ -1158,7 +1205,8 @@ class Hub:
         return fallback
 
     def converse(self, first=None):
-        """After his name: one request; keep listening only if the reply asked him something.
+        """After his name: a real conversation. He keeps listening FOLLOW_UP seconds after each reply,
+        and answers whatever in that window was said to him (talking_to_me) until it goes quiet.
         first: something he already said (a short request just after the last answer)."""
         oled.show("listening")
         if first is None:
@@ -1172,13 +1220,18 @@ class Hub:
             oled.show("idle")
 
     def _converse(self, first, wait):
-        """One request, then more only if he's still talking to us: after a reply that asks him
-        something, or "Hikari" again. Everything else in the room is ignored."""
+        """The first request (he said our name), then follow-ups while he keeps talking to us.
+        Chatter to someone else is skipped without stretching the window."""
+        following = False  # True after our first reply: from then on, check who he's talking to
+        deadline = time.time() + wait
         while True:
             if first:
                 text, first = first, None
             else:
-                samples = record(self.mic, self.noise, start_wait=wait)
+                left = deadline - time.time()
+                if left < 0.5:
+                    return
+                samples = record(self.mic, self.noise, start_wait=left)
                 if samples is None:
                     return
                 keys = self.brain.keys()
@@ -1193,13 +1246,17 @@ class Hub:
                 text = transcribe(samples, keys)
                 oled.show("thinking", text)
                 log("You:", text, "({:.1f}s to hear)".format(time.time() - t0))
-            if not addressed(text, getattr(self, "last_reply", "")):
+            last = getattr(self, "last_reply", "")
+            if following and not talking_to_me(text, last, self.brain.keys()):
+                log("(not for me, still listening)")
+                continue
+            if not following and not addressed(text, last):
                 log("(not for me)")
                 return
             rest = name_then_request(text)
             if rest == "":  # just his name again: he's still there, greet and listen
                 self.voice.reply()
-                wait = 6.0
+                deadline = time.time() + 6.0
                 continue
             if rest:
                 text = rest
@@ -1215,9 +1272,9 @@ class Hub:
             self.last_reply = reply
             self.voice.say(reply)
             self.mic.drain(0.8)  # skip the tail of his own voice from the speaker
-            if not reply.rstrip().endswith("?"):
-                return  # done: next time he says "Hikari" again
-            wait = 6.0
+            following = True
+            oled.show("listening")
+            deadline = time.time() + FOLLOW_UP
 
     def run(self):
         from openwakeword.model import Model

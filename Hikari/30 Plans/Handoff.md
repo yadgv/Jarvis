@@ -9,8 +9,8 @@ updated: 2026-12-02
 Overwrite this when you stop working. Keep it short.
 
 - **Agent:** Claude
-- **Task:** Phone app step 2 (home-screen web app), written by Gemini as a trial
-- **Branch / PR:** gemini/phone-web-app, PR #181 (merged)
-- **Done:** `hub/phone_web/` (index.html, manifest.json, icon.svg) served at `/` by [[hub-phone_api]]; PHONE.md "Web app" section; tests. Vault updated.
-- **Next:** ziad tries it on the iPhone (`sudo tailscale serve --bg 47332`, open https://<nano>.<tailnet>.ts.net, Add to Home Screen); add a PNG apple-touch-icon; then Approve/Deny + notifications. Still open: confirm hub audio fix from PR #180.
-- **Watch out:** iOS ignores SVG touch icons; Safari mic needs HTTPS.
+- **Task:** [[Smarter Hikari]] step 1: hub conversations + talking-to-me check
+- **Branch / PR:** claude/project-thread-ucbv45 (PR #184, plan + code)
+- **Done:** follow-up window, `talking_to_me()` + Groq judge, longer brain history, tests, vault.
+- **Next:** ziad tests on the Nano; then personality + memory (3, 4), stats dashboard (5); OLED (6) is a Gemini task.
+- **Watch out:** phone web app still needs a PNG touch icon; hub audio fix from PR #180 still unconfirmed.

@@ -8,7 +8,7 @@ updated: 2026-12-02
 
 Asked by ziad on 2026-12-02. Planning only; nothing built yet. Order is a recommendation, ziad picks.
 
-## 1. Real conversations on the hub
+## 1. Real conversations on the hub (built Dec 2, with layers A+B of 2)
 Now: [[hub-nano_hub]] `_converse` answers one request and keeps listening only if the reply ends in "?".
 - Keep listening ~8 s after every reply (follow-up window), reset on each turn; end on silence or "that's all".
 - Every follow-up goes through check 2 first, so room chatter doesn't trigger him.
