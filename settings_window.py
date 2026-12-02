@@ -10,12 +10,13 @@ import tkinter as tk
 from tkinter import colorchooser, ttk
 
 import config
+import theme
 from brain import settings
 
 IS_WINDOWS = sys.platform == "win32"
-BG, CARD, EDGE = "#0f141a", "#151c24", "#24303c"
-FG, MUTED, ACCENT = "#f2f6fa", "#9fb0c0", "#78c3ff"
-SANS = "Segoe UI" if IS_WINDOWS else "DejaVu Sans"
+BG, CARD, EDGE = theme.BG, theme.PANEL, theme.EDGE   # theme.py: black and amber HUD look
+FG, MUTED, ACCENT = theme.TEXT, theme.MUTED, theme.AMBER
+SANS, MONO = theme.SANS, theme.MONO
 DEFAULT_MIC = "Default microphone"
 
 COLOUR_LABELS = (("orb_color", "Standing by"), ("listening_color", "Listening"),
@@ -73,7 +74,7 @@ class SettingsWindow:
     def _card(self, parent, title):
         frame = tk.Frame(parent, bg=CARD, highlightthickness=1, highlightbackground=EDGE)
         frame.pack(fill="x", pady=(0, 10))
-        tk.Label(frame, text=title.upper(), bg=CARD, fg=ACCENT, font=(SANS, 9, "bold")).grid(
+        tk.Label(frame, text="// " + title.upper(), bg=CARD, fg=ACCENT, font=(MONO, 9, "bold")).grid(
             row=0, column=0, columnspan=3, sticky="w", padx=12, pady=(10, 4))
         frame.columnconfigure(1, weight=1)
         frame.next_row = 1
@@ -94,9 +95,9 @@ class SettingsWindow:
 
     def _button(self, parent, text, command, primary=False):
         return tk.Button(parent, text=text, command=command, relief="flat", bd=0, padx=12, pady=4,
-                         bg=ACCENT if primary else EDGE, fg="#0b0f14" if primary else FG,
-                         activebackground="#a6d6ff" if primary else "#33414f",
-                         activeforeground="#0b0f14" if primary else FG, font=(SANS, 10, "bold" if primary else ""),
+                         bg=ACCENT if primary else EDGE, fg=theme.BG if primary else FG,
+                         activebackground=theme.GOLD if primary else theme.FAINT,
+                         activeforeground=theme.BG if primary else FG, font=(SANS, 10, "bold" if primary else ""),
                          cursor="hand2")
 
     def _combo(self, key, options, width=16):
@@ -240,7 +241,7 @@ class SettingsWindow:
 
     def _paint(self, button, colour):
         r, g, b = (int(colour[i:i + 2], 16) for i in (1, 3, 5))
-        button.configure(bg=colour, activebackground=colour, fg="#0b0f14" if r * .3 + g * .59 + b * .11 > 140 else FG)
+        button.configure(bg=colour, activebackground=colour, fg=theme.BG if r * .3 + g * .59 + b * .11 > 140 else FG)
 
     def pick_colour(self, key, button):
         _, chosen = colorchooser.askcolor(color=self.vars[key].get(), parent=self.win,

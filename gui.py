@@ -14,8 +14,10 @@ other windows in the top-right corner of the screen.
 - From any app: Ctrl+Alt+J types to him (again puts the box away), Ctrl+Alt+H
   shows or hides the whole text panel. Change them in Settings > Look.
 
-The orb is silver while standing by, green while listening, amber while
-thinking and blue while speaking, and it moves with the voice.
+The orb is an Ultron-style shell of glowing dots and line fragments around a
+bright swirling core, inside thin HUD rings: dim amber standing by, pale gold
+listening, ember orange (fast swirl, glitches) thinking and bright amber
+speaking, pulsing with the voice. Colours live in theme.py.
 
 Uses tkinter, which comes with Python on Windows and is one apt package on a
 Pi (sudo apt install python3-tk). If it can't open, the reason is printed in
@@ -44,42 +46,48 @@ except ImportError:  # pragma: no cover - depends on the Python install
     raise
 
 import config
+import theme
 import ui_events
 from orb_motion import Roamer
 
 IS_WINDOWS = sys.platform == "win32"
 # On Windows this colour is see-through, so the orb's dots float straight on
 # the desktop with nothing behind them. Elsewhere it shows as a dark background.
-KEY = "#010203" if IS_WINDOWS else "#0b0f14"
-PANEL, PANEL_EDGE = "#0f141a", "#1c2631"
-TEXT, MUTED = "#f2f6fa", "#b4c0cc"
-YOU_TEXT = "#cfd9e3"
-ACCENT = "#78c3ff"   # the task chip's progress bar
+KEY = "#010203" if IS_WINDOWS else theme.BG
+PANEL, PANEL_EDGE = theme.PANEL, theme.EDGE
+TEXT, MUTED = theme.TEXT, theme.MUTED
+YOU_TEXT = theme.GOLD
+ACCENT = theme.AMBER   # the task chip's progress bar
 SHADOW = "#000000"   # behind the text; not the see-through KEY colour
 # On Windows the window stays one size and the panel area is see-through;
 # elsewhere (no see-through colour) it shrinks to the orb when collapsed.
 FIXED_SIZE = IS_WINDOWS
-SANS = "Segoe UI" if IS_WINDOWS else "DejaVu Sans"
+SANS = theme.SANS
+MONO = theme.MONO
 
 ORB = 128            # size of the round orb, in pixels
 PANEL_W = 330        # width of the panel that slides out
 PANEL_H = 190
 MARGIN = (24, 24)    # distance from the right and top of the screen
 COLLAPSE_AFTER = 7   # seconds of quiet before the panel tucks away
-PARTICLES = 220
+SHELL_DOTS = 120     # glowing dots on the shell
+FRAGMENTS = 44       # short line fragments on the shell (the "glitchy" bits)
+RIM_ARCS = 24        # short glowing arcs around the edge
 FPS = 60             # Settings > Reduce animations: 30, and no slides, fades or ripples
 CALM_FPS = 30
 PANEL_ANIM = 0.24    # seconds for the text panel to slide and fade in or out
 
 # status -> (label, colour, spin, swirl, resting ripple)
-SILVER = (205, 215, 225)
+SILVER = theme.rgb(theme.ORB["idle"])   # resting colour (name kept for older code)
+HOT = theme.rgb(theme.HOT)
+EMBER_DARK = (40, 18, 4)
 STATES = {
-    "starting": ("Starting up", (120, 130, 140), 0.2, 0.0, 0.01),
+    "starting": ("Starting up", theme.rgb(theme.ORB["starting"]), 0.2, 0.0, 0.01),
     "idle": ("Standing by", SILVER, 0.2, 0.0, 0.02),
-    "listening": ("Listening", (120, 235, 170), 0.4, 0.0, 0.04),
-    "thinking": ("Thinking", (240, 185, 90), 1.4, 1.0, 0.05),
-    "speaking": ("Speaking", (120, 195, 255), 0.45, 0.0, 0.04),
-    "off": ("Off", (230, 95, 110), 0.03, 0.0, 0.0),
+    "listening": ("Listening", theme.rgb(theme.ORB["listening"]), 0.4, 0.0, 0.04),
+    "thinking": ("Thinking", theme.rgb(theme.ORB["thinking"]), 1.4, 1.0, 0.05),
+    "speaking": ("Speaking", theme.rgb(theme.ORB["speaking"]), 0.45, 0.0, 0.04),
+    "off": ("Off", theme.rgb(theme.ORB["off"]), 0.03, 0.0, 0.0),
 }
 ACTIVE = ("listening", "thinking", "speaking")
 
@@ -99,7 +107,10 @@ def _smooth(t):
 
 
 class Orb:
-    """A small sphere of particles with one thin ring, on a Canvas."""
+    """Ultron-style orb on a Canvas: a shell of glowing dots and short line
+    fragments around a bright swirling core (three gyro rings and a hot
+    centre), framed by thin broken HUD rings. About 200 plain Canvas items
+    moved each frame, the same work as the old dot orb, so it stays light."""
 
     def __init__(self, canvas, cx, cy, radius):
         self.c, self.cx, self.cy, self.r = canvas, cx, cy, radius
@@ -107,24 +118,66 @@ class Orb:
         self.colours = {}    # status -> colour chosen in Settings
         self.energy = 0.0
         self.angle = 0.0
+        self.surge = 0.0     # the core flares now and then (stronger while thinking)
         self.t0 = self.last = time.perf_counter()
-        # spin, swirl and ripple ease to each state's values instead of jumping
         self.motion = list(STATES["starting"][2:])
-        # Soft glow: two faint rings just outside the dots that swell with his voice.
-        self.glow = [canvas.create_oval(0, 0, 0, 0, outline=_hex(SILVER), width=w) for w in (3, 1)]
-        rr = radius * 1.42
-        self.ring = canvas.create_arc(cx - rr, cy - rr, cx + rr, cy + rr, start=90, extent=300,
-                                      style="arc", outline=_hex(SILVER), width=2)
+        rnd = random.Random(7)   # the same orb every launch
+        # Soft glow: two faint rings just outside the shell that swell with his voice.
+        self.glow = [canvas.create_oval(0, 0, 0, 0, outline=_hex(SILVER), width=1)]
+        # The broken, glowing rim: short arcs scattered around the silhouette.
+        self.rim = []
+        for i in range(RIM_ARCS):
+            f = rnd.uniform(0.93, 1.08)
+            self.rim.append((rnd.uniform(0, 360), rnd.uniform(5, 24), f, rnd.choice((1, 1, -1)),
+                             rnd.uniform(0, math.tau), rnd.uniform(1.0, 3.5),
+                             canvas.create_arc(0, 0, 0, 0, start=0, extent=10, style="arc",
+                                               outline=_hex(SILVER), width=rnd.choice((1, 1, 2)))))
+        # HUD frame: three broken arcs turning one way, four short ticks the other.
+        rr, ri = radius * 1.42, radius * 1.27
+        self.hud = [canvas.create_arc(cx - rr, cy - rr, cx + rr, cy + rr, start=0, extent=e, style="arc",
+                                      outline=_hex(SILVER), width=w)
+                    for e, w in ((84, 2), (46, 1), (118, 2))]
+        self.hud_gaps = (0, 112, 186)
+        self.ticks = [canvas.create_arc(cx - ri, cy - ri, cx + ri, cy + ri, start=0, extent=14, style="arc",
+                                        outline=_hex(SILVER), width=1) for _ in range(4)]
+        # The core: three tilted gyro rings (smoothed polylines) and a hot centre.
+        self.core_rings = []
+        for tilt, size, speed in ((0.35, 0.55, 1.0), (1.15, 0.42, -1.6), (2.2, 0.3, 2.4)):
+            self.core_rings.append((canvas.create_line(0, 0, 0, 0, smooth=True, fill=_hex(SILVER), width=1),
+                                    tilt, size, speed))
+        self.halo = canvas.create_oval(0, 0, 0, 0, outline=_hex(SILVER), width=2)
+        self.heart = canvas.create_oval(0, 0, 0, 0, outline="", fill=_hex(HOT))
+        # The shell: dots on a golden spiral plus line fragments, some along the
+        # surface (latitude streaks) and some pointing out (shards).
         self.points, self.dots = [], []
         golden = math.pi * (3 - math.sqrt(5))
-        for i in range(PARTICLES):
-            y = 1 - 2 * (i + 0.5) / PARTICLES
+        for i in range(SHELL_DOTS):
+            y = 1 - 2 * (i + 0.5) / SHELL_DOTS
             ring = math.sqrt(1 - y * y)
             theta = golden * i
             self.points.append((ring * math.cos(theta), y, ring * math.sin(theta),
-                                random.uniform(0, math.tau), random.uniform(0.6, 1.4)))
+                                rnd.uniform(0, math.tau), rnd.uniform(0.6, 1.4)))
             self.dots.append(canvas.create_oval(0, 0, 0, 0, outline="", fill=_hex(SILVER)))
-        self.turns = [0.0] * PARTICLES   # each dot's own angle, so swirling starts and stops smoothly
+        self.frags = []
+        for _ in range(FRAGMENTS):
+            y = rnd.uniform(-0.95, 0.95)
+            ring, theta = math.sqrt(1 - y * y), rnd.uniform(0, math.tau)
+            radial = rnd.random() < 0.3
+            self.frags.append((ring * math.cos(theta), y, ring * math.sin(theta), radial,
+                               rnd.uniform(0.1, 0.22) if radial else rnd.uniform(0.12, 0.35),
+                               rnd.uniform(0, math.tau), rnd.uniform(1.5, 4.0),
+                               canvas.create_line(0, 0, 0, 0, fill=_hex(SILVER), width=1)))
+        self.turns = [0.0] * SHELL_DOTS   # each dot's own angle, so swirling starts and stops smoothly
+
+    def _project(self, x, y, z, a, scale):
+        """Spin a shell point by a around the vertical axis, tip it towards
+        the viewer a little and put it on the canvas: (x, y, depth 0..1)."""
+        ca, sa = math.cos(a), math.sin(a)
+        x2, z2 = x * ca - z * sa, x * sa + z * ca
+        y2, z3 = y * 0.9394 - z2 * 0.3429, y * 0.3429 + z2 * 0.9394   # cos/sin of 0.35
+        depth = (z3 + 1) / 2
+        persp = scale / (1.5 - 0.5 * depth)
+        return self.cx + x2 * persp, self.cy + y2 * persp, depth
 
     def frame(self, status, level=0.0):
         _, target, *goal = STATES.get(status, STATES["idle"])
@@ -140,41 +193,87 @@ class Orb:
         energy = self.energy
         step = spin * dt * (1 + energy)
         self.angle += step
+        # Now and then the core surges (sin^8 bursts); thinking makes it busier.
+        burst = max(0.0, math.sin(t * (0.9 + 1.6 * swirl))) ** 8
+        self.surge += (burst - self.surge) * ease(6.0)
         c, cx, cy, r = self.c, self.cx, self.cy, self.r
         breathe = 1 + 0.02 * math.sin(t * 1.3) + 0.1 * energy
-
+        colour = self.colour
+        hot = _mix(colour, HOT, 0.55 + 0.35 * max(energy, self.surge))
         busy = status in ACTIVE
-        c.itemconfigure(self.ring, start=(90 - math.degrees(self.angle) * 1.5) % 360,
-                        extent=300 if busy else 359,
-                        outline=_hex(_mix((95, 105, 115), self.colour, 0.75 if busy else 0.3)))
-        for i, g in enumerate(self.glow):
-            gr = r * breathe * (1.12 + 0.1 * i + 0.22 * energy + 0.015 * math.sin(t * 2 + i))
-            c.coords(g, cx - gr, cy - gr, cx + gr, cy + gr)
-            c.itemconfigure(g, outline=_hex(_mix((40, 46, 54), self.colour, (0.1 + 0.55 * energy) / (1 + i))))
 
-        cos_t, sin_t = math.cos(0.35), math.sin(0.35)
+        # glow
+        for g in self.glow:
+            gr = r * breathe * (1.2 + 0.22 * energy + 0.015 * math.sin(t * 2))
+            c.coords(g, cx - gr, cy - gr, cx + gr, cy + gr)
+            c.itemconfigure(g, outline=_hex(_mix(EMBER_DARK, colour, 0.08 + 0.5 * energy)))
+        # rim
+        deg0 = math.degrees(self.angle)
+        rim_hot = _mix(colour, HOT, 0.25 + 0.3 * energy)
+        for start, extent, f, way, phase, rate, arc in self.rim:
+            rr = r * breathe * f * (1 + ripple * 0.6 * math.sin(t * rate + phase))
+            c.coords(arc, cx - rr, cy - rr, cx + rr, cy + rr)
+            flick = 0.5 + 0.5 * math.sin(t * rate * 1.7 + phase)
+            c.itemconfigure(arc, start=(start + way * deg0 * 0.8) % 360, extent=extent * (0.6 + 0.4 * flick),
+                            outline=_hex(_mix(_mix(colour, EMBER_DARK, 0.5), rim_hot, flick)))
+        # HUD frame
+        deg = math.degrees(self.angle)
+        line = _hex(_mix(EMBER_DARK, colour, 0.8 if busy else 0.45))
+        for arc, gap in zip(self.hud, self.hud_gaps):
+            c.itemconfigure(arc, start=(gap - deg * 1.5) % 360, outline=line)
+        tick = _hex(_mix(EMBER_DARK, colour, 0.6 if busy else 0.3))
+        for i, arc in enumerate(self.ticks):
+            c.itemconfigure(arc, start=(i * 90 + deg * 3) % 360, outline=tick)
+        # core: gyro rings and the hot centre
+        for item, tilt, size, speed in self.core_rings:
+            a = t * speed * (0.4 + spin) + tilt
+            ct, st = math.cos(tilt), math.sin(tilt)
+            pts = []
+            for k in range(13):
+                u = k * math.tau / 12
+                x, z = math.cos(u) * size, math.sin(u) * size
+                y, z = -z * st, z * ct                      # tilt the ring
+                px, py, _ = self._project(x, y, z, a, r * breathe * (1 + 0.15 * self.surge))
+                pts += (px, py)
+            c.coords(item, *pts)
+            c.itemconfigure(item, fill=_hex(_mix(colour, hot, 0.6)), width=2 if size > 0.5 else 1)
+        hr = r * (0.2 + 0.05 * energy + 0.06 * self.surge)
+        c.coords(self.halo, cx - hr, cy - hr, cx + hr, cy + hr)
+        c.itemconfigure(self.halo, outline=_hex(_mix(colour, hot, 0.4)))
+        cr = r * (0.07 + 0.05 * energy + 0.05 * self.surge + 0.01 * math.sin(t * 5))
+        c.coords(self.heart, cx - cr, cy - cr, cx + cr, cy + cr)
+        c.itemconfigure(self.heart, fill=_hex(hot))
+
+        # shell dots. No backing disc, so far-side dots are a dimmer ember (not
+        # black) and big dots get a thin dark rim, to show on light windows too.
         amp = ripple + energy * 0.28
-        # No backing disc any more, so the dots must stand out on any wallpaper:
-        # far-side dots are a dimmer shade of the colour (not near-black), and
-        # each dot gets a thin darker rim so it still shows on a white window.
-        dim = _mix(self.colour, (70, 78, 86), 0.55)
+        dim = _mix(colour, EMBER_DARK, 0.55)
+        scale = r * breathe
         turns = self.turns
         for i, ((x, y, z, phase, speed), dot) in enumerate(zip(self.points, self.dots)):
             turns[i] += step * (1 + swirl * (speed - 1))
             a = turns[i] + swirl * y * 1.5 * math.sin(t * 0.7)
-            ca, sa = math.cos(a), math.sin(a)
-            x2, z2 = x * ca - z * sa, x * sa + z * ca
-            y2, z3 = y * cos_t - z2 * sin_t, y * sin_t + z2 * cos_t
             wobble = 1 + amp * math.sin(t * 3 * speed + phase) + amp * 0.5 * math.sin(t * 7 + y * 6)
-            depth = (z3 + 1) / 2
-            persp = 1 / (1.5 - 0.5 * depth)
-            px = cx + x2 * r * breathe * wobble * persp
-            py = cy + y2 * r * breathe * wobble * persp
-            size = 0.5 + 1.2 * depth + 0.6 * energy * depth
-            colour = _mix(dim, _mix(self.colour, (255, 255, 255), 0.25 * depth), 0.2 + 0.8 * depth)
+            px, py, depth = self._project(x, y, z, a, scale * wobble)
+            size = 0.55 + 1.2 * depth + 0.6 * energy * depth
+            col = _mix(dim, _mix(colour, HOT, 0.3 * depth), 0.2 + 0.8 * depth)
             c.coords(dot, px - size, py - size, px + size, py + size)
-            c.itemconfigure(dot, fill=_hex(colour),
-                            outline=_hex(_mix(colour, (10, 14, 18), 0.45)) if size > 1.5 else "")
+            c.itemconfigure(dot, fill=_hex(col),
+                            outline=_hex(_mix(col, (10, 5, 0), 0.45)) if size > 1.5 else "")
+        # shell fragments: flicker, and glitch outwards while he thinks
+        glitch = 0.01 + 0.12 * swirl
+        for x, y, z, radial, length, phase, rate, item in self.frags:
+            a = self.angle * 1.2
+            out = 1 + (random.uniform(0.05, 0.3) if random.random() < glitch else 0)
+            x1, y1, d = self._project(x, y, z, a, scale * out)
+            if radial:
+                x2, y2, _ = self._project(x, y, z, a, scale * out * (1 + length))
+            else:
+                x2, y2, _ = self._project(x, y, z, a + length, scale * out)
+            flick = 0.55 + 0.45 * math.sin(t * rate + phase)
+            c.coords(item, x1, y1, x2, y2)
+            c.itemconfigure(item, fill=_hex(_mix(dim, _mix(colour, HOT, 0.2), d * flick)),
+                            width=2 if d > 0.75 else 1)
 
 
 def _round_rect(canvas, x1, y1, x2, y2, r, **kw):
@@ -336,7 +435,7 @@ class JarvisWidget:
         self.shadows = {}
         self.fills = {}
         self.slid = 0.0
-        self.status_item = self._text(px + 20, py + 18, anchor="w", font=(SANS, 9, "bold"), fill=MUTED)
+        self.status_item = self._text(px + 20, py + 18, anchor="w", font=(MONO, 9, "bold"), fill=MUTED)
         self.you_item = self._text(px + 20, py + 40, anchor="nw", width=PANEL_W - 44, font=(SANS, 9, "bold"),
                                    fill=YOU_TEXT)
         self.jarvis_item = self._text(px + 20, py + 62, anchor="nw", width=PANEL_W - 44, font=(SANS, 10, "bold"),
@@ -344,19 +443,19 @@ class JarvisWidget:
         # On Windows the KEY colour is see-through, so the text box has no fill either.
         self.entry = tk.Entry(self.root, font=(SANS, 10, "bold"), bg=KEY, fg=self.text_colour,
                               insertbackground=self.text_colour, relief="flat", highlightthickness=1,
-                              highlightbackground="#6b7c8d", highlightcolor="#9fb3c6")
+                              highlightbackground=theme.DIM, highlightcolor=theme.AMBER)
         self.entry.bind("<Return>", lambda e: self.send())
         self.entry.bind("<Escape>", lambda e: self.close_typing())
         self.entry_xy = (px + 18, py + PANEL_H - 20)
         self.entry_item = c.create_window(*self.entry_xy, anchor="sw", window=self.entry, width=PANEL_W - 46,
                                           height=28)
-        self.hint_item = self._text(px + 20, py + PANEL_H - 24, anchor="w", text="Click here to type",
-                                    font=(SANS, 8, "bold"), fill=MUTED)
+        self.hint_item = self._text(px + 20, py + PANEL_H - 24, anchor="w", text="> CLICK TO TYPE",
+                                    font=(MONO, 8, "bold"), fill=MUTED)
         # The task chip: a spinner and a progress bar by the status line while a job runs.
         self.spinner = c.create_arc(0, 0, 0, 0, start=0, extent=110, style="arc", width=2, outline=MUTED,
                                     state="hidden")
-        self.tick_mark = self._text(0, py + 18, anchor="w", text="", font=(SANS, 10, "bold"), fill="#78eba9")
-        self.bar_track = c.create_line(px + 20, py + 29, px + PANEL_W - 44, py + 29, fill="#2a3440", width=3,
+        self.tick_mark = self._text(0, py + 18, anchor="w", text="", font=(SANS, 10, "bold"), fill=theme.OK)
+        self.bar_track = c.create_line(px + 20, py + 29, px + PANEL_W - 44, py + 29, fill=theme.FAINT, width=3,
                                        capstyle="round", state="hidden")
         self.bar = c.create_line(px + 20, py + 29, px + 20, py + 29, fill=ACCENT, width=3, capstyle="round",
                                  state="hidden")
@@ -872,7 +971,7 @@ class JarvisWidget:
         if not self.task:
             return
         self.task.update(done=True, ok=bool(ok), at=time.perf_counter())
-        self.set_text(self.tick_mark, text="\u2713" if ok else "\u2715", fill="#78eba9" if ok else "#e65f6e")
+        self.set_text(self.tick_mark, text="\u2713" if ok else "\u2715", fill=theme.OK if ok else theme.ERROR)
         if self.task["total"] and ok:
             self.task["step"] = self.task["total"]
             self.set_text(self.status_item, text=f"{self.task['label'].rstrip('.')}  "

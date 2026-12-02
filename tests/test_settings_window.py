@@ -180,3 +180,13 @@ def test_window_code_compiles():
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     for name in ("gui.py", "settings_window.py"):
         py_compile.compile(os.path.join(here, name), doraise=True)
+
+
+def test_old_default_colours_move_to_the_amber_theme(mem):
+    """A saved copy of the old silver/green/blue defaults follows the new
+    Ultron-style look; a colour he picked himself stays."""
+    import theme
+    settings.save({"orb_color": "#cdd7e1", "speaking_color": "#78c3ff", "thinking_color": "#123456"})
+    s = settings.app()
+    assert s["orb_color"] == theme.ORB["idle"] and s["speaking_color"] == theme.ORB["speaking"]
+    assert s["thinking_color"] == "#123456"

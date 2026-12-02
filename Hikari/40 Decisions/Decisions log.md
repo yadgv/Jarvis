@@ -45,3 +45,4 @@ updated: 2026-12-02
 | 2026-12-02 | Stats page is near-live by polling (/live every 3 s, /stats every 10 s), not SSE: simpler on the py3.8 hub's threaded HTTP server |
 | 2026-12-02 | PC Hikari sends a heartbeat to the hub (outbound, so Windows firewall can't block it); hub trusts a heartbeat for 40 s before falling back to its own pings |
 | 2026-12-02 | Phone app looks like PC Hikari: same dot orb (orb.js port of gui.py Orb) and dark background |
+| 2026-12-02 | Ultron/JARVIS look for all GUIs: black + amber/gold ramp, HUD frame lines, mono labels ([[theme]]). Orb = dot/fragment shell, broken glowing rim, gyro-ring core, HUD arcs. Saved copies of the old default colours migrate to the new ones; custom colours stay |

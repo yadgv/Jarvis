@@ -6,28 +6,32 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Hikari stats</title>
 <style>
-  :root { --bg:#070913; --card:rgba(255,255,255,.06); --line:rgba(255,255,255,.11); --text:#eef3ff;
-          --muted:#8b99b8; --accent:#38bdf8; --claude:#f59e0b; }
+  :root { --bg:#050302; --card:rgba(255,170,48,.05); --line:rgba(255,170,48,.22); --text:#ffe6bf;
+          --muted:#b8884f; --accent:#ffaa30; --claude:#ff4a32; --gold:#ffcc66;
+          --mono:"SF Mono", ui-monospace, Menlo, Consolas, monospace; }   /* theme.py HUD look */
   * { box-sizing:border-box; }
   body { margin:0; padding:max(16px, env(safe-area-inset-top)) 16px 32px; background:var(--bg); color:var(--text);
-         font:15px/1.4 -apple-system, system-ui, sans-serif; }
+         font:15px/1.4 -apple-system, system-ui, sans-serif;
+         background-image:linear-gradient(rgba(255,170,48,.035) 1px, transparent 1px); background-size:100% 28px; }
   header { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
-  h1 { font-size:20px; margin:0; } a { color:var(--accent); text-decoration:none; }
-  select { background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:4px 8px; }
+  h1 { font:700 14px var(--mono); letter-spacing:.3em; text-transform:uppercase; color:var(--gold); margin:0;
+       text-shadow:0 0 8px rgba(255,170,48,.6); } a { color:var(--accent); text-decoration:none; }
+  select { background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:2px; padding:4px 8px; font-family:var(--mono); }
   .tiles { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-bottom:12px; }
-  .tile, .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; }
-  .tile b { display:block; font-size:24px; } .tile span, .muted { color:var(--muted); font-size:13px; }
-  .card { margin-bottom:12px; } .card h2 { font-size:15px; margin:0 0 8px; }
+  .tile, .card { background:var(--card); border:1px solid var(--line); border-radius:2px; padding:12px; border-left:2px solid var(--accent); }
+  .tile b { display:block; font:700 22px var(--mono); color:var(--gold); } .tile span, .muted { color:var(--muted); font-size:13px; }
+  .card { margin-bottom:12px; } .card h2 { font:700 11px var(--mono); letter-spacing:.2em; text-transform:uppercase; color:var(--accent); margin:0 0 8px; }
+  .card h2::before { content:"// "; color:var(--muted); }
   .row { display:flex; align-items:center; gap:8px; margin:5px 0; font-size:13px; }
   .row .name { flex:0 0 42%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .row .bar { flex:1; height:8px; background:rgba(255,255,255,.08); border-radius:4px; overflow:hidden; }
-  .row .bar i { display:block; height:100%; background:var(--accent); border-radius:4px; }
+  .row .bar { flex:1; height:8px; background:rgba(255,170,48,.1); border-radius:1px; overflow:hidden; }
+  .row .bar i { display:block; height:100%; background:var(--accent); border-radius:1px; box-shadow:0 0 6px rgba(255,170,48,.5); }
   .row .n { flex:0 0 52px; text-align:right; color:var(--muted); }
   .cols { display:flex; align-items:flex-end; gap:2px; height:90px; }
   .cols div { flex:1; background:var(--accent); border-radius:2px 2px 0 0; min-height:1px; position:relative; }
   .cols div.claude { background:var(--claude); }
   .axis { display:flex; justify-content:space-between; color:var(--muted); font-size:11px; margin-top:4px; }
-  #err { color:#f87171; }
+  #err { color:#ff9a85; }
 </style>
 </head>
 <body>
@@ -51,7 +55,7 @@
   <div class="tile"><b id="free">-</b><span>answered without AI</span></div>
 </div>
 <div class="card"><h2>Tokens per day</h2><div class="cols" id="daily"></div><div class="axis" id="dailyAxis"></div>
-  <p class="muted">Orange days used Claude.</p></div>
+  <p class="muted">Red days used Claude.</p></div>
 <div class="card"><h2>Models used</h2><div id="models"></div></div>
 <div class="card"><h2>Tokens by model</h2><div id="modelTokens"></div></div>
 <div class="card"><h2>Speed by model</h2><div id="modelSpeed"></div></div>

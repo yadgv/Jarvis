@@ -55,8 +55,12 @@ def _orig(attr, default=None):
     return default if v is None else v
 ORB_SIZES = {"small": 96, "medium": 128, "large": 168}
 CORNERS = ("top-right", "top-left", "bottom-right", "bottom-left")
-COLOURS = {"orb_color": "#cdd7e1", "listening_color": "#78eba9", "thinking_color": "#f0b95a",
-           "speaking_color": "#78c3ff", "text_color": "#f2f6fa"}
+COLOURS = {"orb_color": "#e0902c", "listening_color": "#ffd77a", "thinking_color": "#ff6a1a",
+           "speaking_color": "#ffb43c", "text_color": "#ffe6bf"}   # theme.py's amber look
+# The old silver/green/blue defaults: a saved copy of one of these just means
+# "the default", so it moves to the new look instead of sticking.
+OLD_COLOURS = {"orb_color": "#cdd7e1", "listening_color": "#78eba9", "thinking_color": "#f0b95a",
+               "speaking_color": "#78c3ff", "text_color": "#f2f6fa"}
 
 
 def _sensitivity(threshold) -> int:
@@ -108,6 +112,9 @@ def app() -> dict:
     saved = memory._read(FILE, {})
     if isinstance(saved, dict):
         s.update({k: v for k, v in saved.items() if k in s})
+    for k, old in OLD_COLOURS.items():
+        if str(s.get(k, "")).lower() == old:
+            s[k] = COLOURS[k]
     return s
 
 

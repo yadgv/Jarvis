@@ -7,40 +7,49 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Hikari">
-  <meta name="theme-color" content="#070913">
+  <meta name="theme-color" content="#050302">
   <title>Hikari</title>
   <link rel="manifest" href="/manifest.json">
   <link rel="apple-touch-icon" href="/icon-180.png">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <style>
+    /* Hikari HUD look (same tokens as theme.py on the PC): near-black,
+       an amber/gold glow ramp, thin HUD frame lines, monospace labels. */
     :root {
-      --bg: #070913;
-      --surface: rgba(255, 255, 255, 0.06);
-      --surface-border: rgba(255, 255, 255, 0.11);
-      --text: #eef3ff;
-      --muted: #8b99b8;
-      --accent: #38bdf8;
-      --orb-a: #a6c8ff;
-      --orb-b: #5596ff;
-      --orb-glow: rgba(90, 170, 255, 0.45);
+      --bg: #050302;
+      --panel: rgba(255, 170, 48, 0.05);
+      --edge: rgba(255, 170, 48, 0.22);
+      --line: #dd7700;
+      --amber: #ffaa30;
+      --gold: #ffcc66;
+      --hot: #fff0cc;
+      --text: #ffe6bf;
+      --muted: #b8884f;
+      --error: #ff4a32;
+      --mono: "SF Mono", ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace;
     }
 
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
     html, body {
       margin: 0;
       padding: 0;
       height: 100%;
-      background: #0b0f14;  /* PC Hikari's background */
+      background: var(--bg);
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
       overscroll-behavior: none;
     }
 
+    body {  /* faint HUD grid and a warm glow behind the orb */
+      background:
+        radial-gradient(ellipse at 50% 22%, rgba(255, 120, 20, 0.10), transparent 55%),
+        linear-gradient(rgba(255, 170, 48, 0.035) 1px, transparent 1px) 0 0 / 100% 28px,
+        var(--bg);
+    }
+
     .app {
+      position: relative;
       display: flex;
       flex-direction: column;
       height: 100vh;
@@ -51,39 +60,70 @@
       gap: 12px;
     }
 
+    /* HUD corner brackets around the screen */
+    .app::before, .app::after {
+      content: "";
+      position: absolute;
+      width: 26px;
+      height: 26px;
+      border: 0 solid var(--line);
+      opacity: 0.7;
+      pointer-events: none;
+    }
+    .app::before { top: calc(4px + env(safe-area-inset-top)); left: 6px; border-top-width: 1px; border-left-width: 1px; }
+    .app::after { bottom: calc(4px + env(safe-area-inset-bottom)); right: 6px; border-bottom-width: 1px; border-right-width: 1px; }
+
     header {
       display: flex;
       align-items: center;
       justify-content: space-between;
       flex-shrink: 0;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--edge);
+      position: relative;
+    }
+    header::after {  /* a short bright bar on the frame line */
+      content: "";
+      position: absolute;
+      left: 0;
+      bottom: -1px;
+      width: 64px;
+      height: 2px;
+      background: var(--amber);
+      box-shadow: 0 0 8px var(--amber);
     }
 
     .brand {
       display: flex;
       align-items: center;
       gap: 8px;
-      font-weight: 600;
-      letter-spacing: 0.14em;
+      font-family: var(--mono);
+      font-weight: 700;
+      letter-spacing: 0.3em;
       font-size: 13px;
-      color: #dbeafe;
+      color: var(--gold);
+      text-shadow: 0 0 8px rgba(255, 170, 48, 0.6);
     }
 
-    .logo {  /* the PC orb in miniature */
+    .logo {  /* the orb in miniature: a ring with a hot centre */
       width: 18px;
       height: 18px;
       border-radius: 50%;
-      border: 1.5px solid #cdd7e1;
-      background: radial-gradient(circle, #cdd7e1 0 2px, transparent 2.5px) 0 0 / 5px 5px;
-      box-shadow: 0 0 8px rgba(205, 215, 225, 0.45);
+      border: 1.5px solid var(--amber);
+      background: radial-gradient(circle, var(--hot) 0 2px, var(--amber) 3px, transparent 4px);
+      box-shadow: 0 0 8px rgba(255, 170, 48, 0.7);
     }
 
     .token-btn {
-      background: var(--surface);
-      border: 1px solid var(--surface-border);
-      color: var(--muted);
-      font-size: 12px;
-      padding: 6px 11px;
-      border-radius: 999px;
+      background: transparent;
+      border: 1px solid var(--edge);
+      color: var(--amber);
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 6px 10px;
+      border-radius: 2px;
       cursor: pointer;
     }
 
@@ -113,79 +153,12 @@
       height: calc(100% + 80px);
     }
 
-    .orb-ring {
-      position: absolute;
-      inset: 0;
-      border-radius: 50%;
-      border: 1.5px solid rgba(56, 189, 248, 0.35);
-      opacity: 0.55;
-      transition: transform 0.35s ease, border-color 0.35s ease, opacity 0.35s ease;
-    }
-
-    .orb {
-      width: 112px;
-      height: 112px;
-      border-radius: 50%;
-      background: radial-gradient(circle, #ebf5ff 0%, var(--orb-a) 50%, var(--orb-b) 100%);  /* same orb as PC Hikari */
-      border: 3px solid rgba(200, 230, 255, 0.9);
-      box-shadow:
-        0 0 28px var(--orb-glow),
-        0 0 68px var(--orb-glow),
-        inset 0 0 24px rgba(255, 255, 255, 0.32);
-      transition: background 0.35s ease, box-shadow 0.35s ease, transform 0.3s ease;
-      animation: breathe 4s ease-in-out infinite;
-    }
-
-    .orb-wrap[data-state="listening"] {
-      --orb-a: #22d3ee;
-      --orb-b: #10b981;
-      --orb-glow: rgba(34, 211, 238, 0.62);
-    }
-
-    .orb-wrap[data-state="listening"] .orb {
-      animation: listenPulse 1.05s ease-in-out infinite;
-    }
-
-    .orb-wrap[data-state="listening"] .orb-ring {
-      border-color: rgba(52, 211, 153, 0.72);
-      animation: ripple 1.2s ease-out infinite;
-    }
-
-    .orb-wrap[data-state="thinking"] {
-      --orb-a: #a78bfa;
-      --orb-b: #4f46e5;
-      --orb-glow: rgba(167, 139, 250, 0.55);
-    }
-
-    .orb-wrap[data-state="thinking"] .orb {
-      animation: thinkSpin 1.4s linear infinite;
-    }
-
-    .orb-wrap[data-state="thinking"] .orb-ring {
-      border-color: rgba(167, 139, 250, 0.65);
-      border-style: dashed;
-      animation: spinSlow 3s linear infinite;
-    }
-
-    .orb-wrap[data-state="speaking"] {
-      --orb-a: #60a5fa;
-      --orb-b: #0284c7;
-      --orb-glow: rgba(96, 165, 250, 0.65);
-    }
-
-    .orb-wrap[data-state="speaking"] .orb {
-      animation: speakPulse 0.65s ease-in-out infinite alternate;
-    }
-
-    .orb-wrap[data-state="speaking"] .orb-ring {
-      border-color: rgba(96, 165, 250, 0.75);
-      transform: scale(1.1);
-      opacity: 0.9;
-    }
-
     .status {
-      font-size: 13px;
-      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 12px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--amber);
       min-height: 18px;
       text-align: center;
       max-width: 100%;
@@ -193,6 +166,8 @@
       text-overflow: ellipsis;
       white-space: nowrap;
     }
+    .status::before { content: "[ "; color: var(--muted); }
+    .status::after { content: " ]"; color: var(--muted); }
 
     .chat {
       flex: 1;
@@ -209,41 +184,42 @@
       margin: auto;
       text-align: center;
       color: var(--muted);
-      font-size: 14px;
-      line-height: 1.5;
-      opacity: 0.8;
+      font-family: var(--mono);
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      line-height: 1.6;
       padding: 0 18px;
     }
 
     .msg {
       max-width: 84%;
       padding: 10px 14px;
-      border-radius: 16px;
       font-size: 15px;
       line-height: 1.42;
       white-space: pre-wrap;
       word-break: break-word;
+      /* clipped corner, like a HUD panel */
+      clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
     }
 
     .msg.user {
       align-self: flex-end;
-      background: rgba(56, 189, 248, 0.18);
-      border: 1px solid rgba(56, 189, 248, 0.34);
-      border-bottom-right-radius: 5px;
+      background: rgba(255, 170, 48, 0.14);
+      border-right: 2px solid var(--amber);
+      color: var(--hot);
     }
 
     .msg.hikari {
       align-self: flex-start;
-      background: var(--surface);
-      border: 1px solid var(--surface-border);
-      border-bottom-left-radius: 5px;
+      background: var(--panel);
+      border-left: 2px solid var(--line);
     }
 
     .msg.error {
       align-self: center;
-      background: rgba(248, 113, 113, 0.14);
-      border: 1px solid rgba(248, 113, 113, 0.35);
-      color: #fecaca;
+      background: rgba(255, 74, 50, 0.12);
+      border-left: 2px solid var(--error);
+      color: #ffc2b5;
       font-size: 13px;
     }
 
@@ -263,44 +239,47 @@
     .compose input {
       flex: 1;
       min-width: 0;
-      background: var(--surface);
-      border: 1px solid var(--surface-border);
+      background: rgba(0, 0, 0, 0.6);
+      border: 1px solid var(--edge);
       color: var(--text);
-      border-radius: 14px;
+      border-radius: 2px;
       padding: 12px 14px;
       font-size: 16px;
       outline: none;
     }
-
-    .compose input:focus {
-      border-color: rgba(56, 189, 248, 0.6);
-    }
+    .compose input::placeholder { color: var(--muted); font-family: var(--mono); font-size: 13px; }
+    .compose input:focus { border-color: var(--amber); box-shadow: 0 0 10px rgba(255, 170, 48, 0.25); }
 
     .send-btn {
-      background: linear-gradient(135deg, #38bdf8, #2563eb);
-      color: #ffffff;
+      background: var(--amber);
+      color: var(--bg);
       border: none;
-      border-radius: 14px;
+      border-radius: 2px;
       padding: 12px 16px;
-      font-size: 15px;
-      font-weight: 600;
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
       cursor: pointer;
       flex-shrink: 0;
+      box-shadow: 0 0 12px rgba(255, 170, 48, 0.35);
     }
 
-    .send-btn:disabled {
-      opacity: 0.45;
-    }
+    .send-btn:disabled { opacity: 0.45; }
 
     .mic-btn {
       width: 100%;
       padding: 15px 18px;
-      border-radius: 18px;
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      background: rgba(56, 189, 248, 0.12);
-      color: #e0f2fe;
-      font-size: 16px;
-      font-weight: 600;
+      border-radius: 2px;
+      border: 1px solid var(--line);
+      background: rgba(255, 170, 48, 0.08);
+      color: var(--gold);
+      font-family: var(--mono);
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -315,17 +294,17 @@
 
     .mic-btn.active {
       transform: scale(0.98);
-      background: rgba(34, 211, 238, 0.28);
-      border-color: rgba(52, 211, 153, 0.8);
-      box-shadow: 0 0 24px rgba(34, 211, 238, 0.3);
+      background: rgba(255, 204, 102, 0.24);
+      border-color: var(--gold);
+      color: var(--hot);
     }
 
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(4, 6, 14, 0.84);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
+      background: rgba(5, 3, 2, 0.88);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
       display: none;
       align-items: center;
       justify-content: center;
@@ -333,93 +312,56 @@
       z-index: 20;
     }
 
-    .modal-backdrop.open {
-      display: flex;
-    }
+    .modal-backdrop.open { display: flex; }
 
     .modal {
       width: 100%;
       max-width: 380px;
-      background: #0f162b;
-      border: 1px solid var(--surface-border);
-      border-radius: 20px;
+      background: #0d0905;
+      border: 1px solid var(--line);
+      border-radius: 2px;
       padding: 22px;
       display: flex;
       flex-direction: column;
       gap: 12px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+      box-shadow: 0 0 40px rgba(255, 120, 20, 0.15);
     }
 
     .modal h2 {
       margin: 0;
-      font-size: 18px;
-      font-weight: 600;
+      font-family: var(--mono);
+      font-size: 14px;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--gold);
     }
 
-    .modal p {
-      margin: 0;
-      font-size: 13px;
-      line-height: 1.45;
-      color: var(--muted);
-    }
-
-    .modal .modal-err {
-      color: #fca5a5;
-      font-size: 13px;
-      min-height: 16px;
-    }
+    .modal p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
+    .modal .modal-err { color: #ff9a85; font-size: 13px; min-height: 16px; }
 
     .modal input {
       width: 100%;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid var(--surface-border);
+      background: rgba(0, 0, 0, 0.6);
+      border: 1px solid var(--edge);
       color: var(--text);
-      border-radius: 12px;
+      border-radius: 2px;
       padding: 12px 14px;
       font-size: 16px;
       outline: none;
     }
 
     .modal button {
-      background: linear-gradient(135deg, #38bdf8, #2563eb);
-      color: #fff;
+      background: var(--amber);
+      color: var(--bg);
       border: none;
-      border-radius: 12px;
+      border-radius: 2px;
       padding: 12px;
-      font-size: 15px;
-      font-weight: 600;
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
       cursor: pointer;
-    }
-
-    @keyframes breathe {
-      0%, 100% { transform: scale(0.97); }
-      50% { transform: scale(1.03); }
-    }
-
-    @keyframes listenPulse {
-      0%, 100% { transform: scale(1); }
-      50% { transform: scale(1.11); }
-    }
-
-    @keyframes speakPulse {
-      0% { transform: scale(0.98); }
-      100% { transform: scale(1.09); }
-    }
-
-    @keyframes thinkSpin {
-      0% { transform: scale(1) rotate(0deg); }
-      50% { transform: scale(1.05) rotate(180deg); }
-      100% { transform: scale(1) rotate(360deg); }
-    }
-
-    @keyframes spinSlow {
-      from { transform: rotate(0deg) scale(1.06); }
-      to { transform: rotate(360deg) scale(1.06); }
-    }
-
-    @keyframes ripple {
-      0% { transform: scale(0.92); opacity: 0.85; }
-      100% { transform: scale(1.28); opacity: 0; }
     }
   </style>
 </head>

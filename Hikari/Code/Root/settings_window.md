@@ -5,7 +5,7 @@ path: settings_window.py
 summary: "The Settings window: right-click the orb > Settings"
 aliases: [settings_window.py]
 tags: [code, root]
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 # settings_window.py
 
@@ -29,3 +29,5 @@ the microphone, which is picked when Hikari starts listening.
 314
 
 Part of [[PC Hikari]]
+
+Colours come from [[theme]] (black/amber, `// SECTION` mono headers).

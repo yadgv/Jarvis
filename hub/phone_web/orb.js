@@ -1,26 +1,41 @@
-// The PC Hikari orb (gui.py Orb.frame), drawn on a canvas: a sphere of dots that
-// spins, swirls and ripples, silver standing by, green listening, amber thinking,
-// blue speaking. Reads the state from data-state on #orbWrap.
+// The PC Hikari orb (gui.py Orb.frame), drawn on a canvas: an Ultron-style
+// shell of glowing dots and line fragments around a bright swirling core,
+// inside thin broken HUD rings. Dim amber standing by, pale gold listening,
+// ember orange thinking (fast swirl, glitches), bright amber speaking.
+// Reads the state from data-state on #orbWrap. Colours match theme.py.
 (function () {
   var wrap = document.getElementById("orbWrap"), canvas = document.getElementById("orbCanvas");
   if (!wrap || !canvas) return;
   var ctx = canvas.getContext("2d");
-  var SILVER = [205, 215, 225], N = 220;
+  function hex(h) { return [parseInt(h.substr(1, 2), 16), parseInt(h.substr(3, 2), 16), parseInt(h.substr(5, 2), 16)]; }
+  var IDLE = hex("#e0902c"), HOT = hex("#fff0cc"), EMBER = [40, 18, 4];
+  var DOTS = 120, FRAGS = 44, RIM = 24;
   var STATES = {  // colour, spin, swirl, ripple (same numbers as gui.py)
-    idle: [SILVER, 0.2, 0.0, 0.02], listening: [[120, 235, 170], 0.4, 0.0, 0.04],
-    thinking: [[240, 185, 90], 1.4, 1.0, 0.05], speaking: [[120, 195, 255], 0.45, 0.0, 0.04],
-    off: [[230, 95, 110], 0.03, 0.0, 0.0]
+    idle: [IDLE, 0.2, 0.0, 0.02], listening: [hex("#ffd77a"), 0.4, 0.0, 0.04],
+    thinking: [hex("#ff6a1a"), 1.4, 1.0, 0.05], speaking: [hex("#ffb43c"), 0.45, 0.0, 0.04],
+    off: [hex("#a8321e"), 0.03, 0.0, 0.0]
   };
   function mix(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
   function css(c, a) { return "rgba(" + (c[0] | 0) + "," + (c[1] | 0) + "," + (c[2] | 0) + "," + (a == null ? 1 : a) + ")"; }
-  var pts = [], turns = [], golden = Math.PI * (3 - Math.sqrt(5));
-  for (var i = 0; i < N; i++) {
-    var y = 1 - 2 * (i + 0.5) / N, ring = Math.sqrt(1 - y * y), th = golden * i;
-    pts.push([ring * Math.cos(th), y, ring * Math.sin(th), Math.random() * Math.PI * 2, 0.6 + Math.random() * 0.8]);
+  var seed = 7;
+  function rnd(a, b) { seed = (seed * 16807) % 2147483647; return a + (b - a) * (seed / 2147483647); }
+  var pts = [], turns = [], golden = Math.PI * (3 - Math.sqrt(5)), i;
+  for (i = 0; i < DOTS; i++) {
+    var y = 1 - 2 * (i + 0.5) / DOTS, ring = Math.sqrt(1 - y * y), th = golden * i;
+    pts.push([ring * Math.cos(th), y, ring * Math.sin(th), rnd(0, 6.283), rnd(0.6, 1.4)]);
     turns.push(0);
   }
-  var colour = SILVER, motion = [0.2, 0, 0.02], energy = 0, angle = 0, t0 = performance.now(), last = t0;
-  var size = 0, dpr = 1;
+  var frags = [];
+  for (i = 0; i < FRAGS; i++) {
+    var fy = rnd(-0.95, 0.95), fr = Math.sqrt(1 - fy * fy), ft = rnd(0, 6.283), radial = rnd(0, 1) < 0.3;
+    frags.push([fr * Math.cos(ft), fy, fr * Math.sin(ft), radial, radial ? rnd(0.1, 0.22) : rnd(0.12, 0.35), rnd(0, 6.283), rnd(1.5, 4)]);
+  }
+  var rim = [];
+  for (i = 0; i < RIM; i++) rim.push([rnd(0, 360), rnd(5, 24), rnd(0.93, 1.08), rnd(0, 1) < 0.66 ? 1 : -1, rnd(0, 6.283), rnd(1, 3.5), rnd(0, 1) < 0.66 ? 1 : 2]);
+  var CORE = [[0.35, 0.55, 1.0], [1.15, 0.42, -1.6], [2.2, 0.3, 2.4]];
+  var HUD = [[0, 84, 2], [112, 46, 1], [186, 118, 2]];
+  var colour = IDLE, motion = [0.2, 0, 0.02], energy = 0, angle = 0, surge = 0, t0 = performance.now(), last = t0;
+  var size = 0, dpr = 1, cx = 0, cy = 0;
   function fit() {
     dpr = window.devicePixelRatio || 1;
     size = canvas.clientWidth;
@@ -28,10 +43,21 @@
   }
   window.addEventListener("resize", fit);
   fit();
+  var CT = Math.cos(0.35), ST = Math.sin(0.35);
+  function project(x, y, z, a, scale) {  // spin around the vertical axis, tip towards the viewer
+    var ca = Math.cos(a), sa = Math.sin(a), x2 = x * ca - z * sa, z2 = x * sa + z * ca;
+    var y2 = y * CT - z2 * ST, z3 = y * ST + z2 * CT, depth = (z3 + 1) / 2, p = scale / (1.5 - 0.5 * depth);
+    return [cx + x2 * p, cy + y2 * p, depth];
+  }
+  function arc(r, startDeg, extentDeg) {  // Tk-style arc: degrees, counter-clockwise from 3 o'clock
+    var s = -startDeg * Math.PI / 180;
+    ctx.beginPath(); ctx.arc(cx, cy, r, s - extentDeg * Math.PI / 180, s);
+  }
   function frame(now) {
     requestAnimationFrame(frame);
     if (document.hidden) return;
-    var st = STATES[wrap.getAttribute("data-state")] || STATES.idle;
+    var state = wrap.getAttribute("data-state");
+    var st = STATES[state] || STATES.idle;
     var dt = Math.min(0.1, Math.max(0.001, (now - last) / 1000)); last = now;
     var t = (now - t0) / 1000;
     function ease(rate) { return 1 - Math.exp(-rate * dt); }
@@ -39,43 +65,73 @@
     for (var k = 0; k < 3; k++) motion[k] += (st[k + 1] - motion[k]) * ease(3);
     var spin = motion[0], swirl = motion[1], ripple = motion[2];
     // No live mic level on the phone: a soft pulse while listening or speaking stands in for his voice.
-    var state = wrap.getAttribute("data-state");
     var level = state === "speaking" ? 0.35 + 0.25 * Math.sin(t * 9) * Math.sin(t * 2.3)
       : state === "listening" ? 0.2 + 0.15 * Math.sin(t * 6) : 0;
     energy += (level - energy) * ease(level > energy ? 18 : 5);
     var step = spin * dt * (1 + energy);
     angle += step;
-    var w = canvas.width, cx = w / 2, cy = w / 2, r = w * 0.26;
-    var breathe = 1 + 0.02 * Math.sin(t * 1.3) + 0.1 * energy;
+    surge += (Math.pow(Math.max(0, Math.sin(t * (0.9 + 1.6 * swirl))), 8) - surge) * ease(6);
+    var w = canvas.width, r = w * 0.28, busy = state === "listening" || state === "thinking" || state === "speaking";
+    cx = cy = w / 2;
+    var breathe = 1 + 0.02 * Math.sin(t * 1.3) + 0.1 * energy, hot = mix(colour, HOT, 0.55 + 0.35 * Math.max(energy, surge));
+    var deg = angle * 180 / Math.PI, j;
     ctx.clearRect(0, 0, w, w);
-    var busy = state === "listening" || state === "thinking" || state === "speaking";
-    // glow rings
-    for (var g = 0; g < 2; g++) {
-      var gr = r * breathe * (1.12 + 0.1 * g + 0.22 * energy + 0.015 * Math.sin(t * 2 + g));
-      ctx.beginPath(); ctx.arc(cx, cy, gr, 0, Math.PI * 2);
-      ctx.strokeStyle = css(mix([40, 46, 54], colour, (0.1 + 0.55 * energy) / (1 + g)));
-      ctx.lineWidth = (g ? 1 : 2) * dpr; ctx.stroke();
+    ctx.globalCompositeOperation = "lighter";   // overlaps add up and glow
+    ctx.lineCap = "round";
+    // soft glow behind everything
+    var grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * 1.3);
+    grad.addColorStop(0, css(hot, 0.35 + 0.3 * surge)); grad.addColorStop(0.25, css(colour, 0.12));
+    grad.addColorStop(1, css(colour, 0));
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, w, w);
+    // HUD frame: three broken arcs one way, four ticks the other
+    ctx.strokeStyle = css(mix(EMBER, colour, busy ? 0.8 : 0.45));
+    for (j = 0; j < 3; j++) { arc(r * 1.42, (HUD[j][0] - deg * 1.5) % 360, HUD[j][1]); ctx.lineWidth = HUD[j][2] * dpr; ctx.stroke(); }
+    ctx.strokeStyle = css(mix(EMBER, colour, busy ? 0.6 : 0.3)); ctx.lineWidth = dpr;
+    for (j = 0; j < 4; j++) { arc(r * 1.27, (j * 90 + deg * 3) % 360, 14); ctx.stroke(); }
+    // the broken glowing rim
+    var rimHot = mix(colour, HOT, 0.25 + 0.3 * energy), base = mix(colour, EMBER, 0.5);
+    for (j = 0; j < RIM; j++) {
+      var m = rim[j], flick = 0.5 + 0.5 * Math.sin(t * m[5] * 1.7 + m[4]);
+      arc(r * breathe * m[2] * (1 + ripple * 0.6 * Math.sin(t * m[5] + m[4])), (m[0] + m[3] * deg * 0.8) % 360, m[1] * (0.6 + 0.4 * flick));
+      ctx.strokeStyle = css(mix(base, rimHot, flick)); ctx.lineWidth = m[6] * dpr; ctx.stroke();
     }
-    // the thin ring: a 300 degree arc that turns while busy, closed when standing by
-    var rr = r * 1.42, start = -(90 - angle * 180 / Math.PI * 1.5) * Math.PI / 180;
-    ctx.beginPath(); ctx.arc(cx, cy, rr, start, start + (busy ? 300 : 359) * Math.PI / 180);
-    ctx.strokeStyle = css(mix([95, 105, 115], colour, busy ? 0.75 : 0.3)); ctx.lineWidth = 1.5 * dpr; ctx.stroke();
-    var ct = Math.cos(0.35), stl = Math.sin(0.35), amp = ripple + energy * 0.28;
-    var dim = mix(colour, [70, 78, 86], 0.55), white = mix(colour, [255, 255, 255], 0.25);
-    var scale = w / 128 / 2.2;  // dot size relative to the PC's 128 px orb
-    for (var i2 = 0; i2 < N; i2++) {
-      var p = pts[i2];
-      turns[i2] += step * (1 + swirl * (p[4] - 1));
-      var a = turns[i2] + swirl * p[1] * 1.5 * Math.sin(t * 0.7), ca = Math.cos(a), sa = Math.sin(a);
-      var x2 = p[0] * ca - p[2] * sa, z2 = p[0] * sa + p[2] * ca;
-      var y2 = p[1] * ct - z2 * stl, z3 = p[1] * stl + z2 * ct;
-      var wob = 1 + amp * Math.sin(t * 3 * p[4] + p[3]) + amp * 0.5 * Math.sin(t * 7 + p[1] * 6);
-      var depth = (z3 + 1) / 2, persp = 1 / (1.5 - 0.5 * depth);
-      var px = cx + x2 * r * breathe * wob * persp, py = cy + y2 * r * breathe * wob * persp;
-      var s = (0.5 + 1.2 * depth + 0.6 * energy * depth) * scale * dpr;
-      ctx.beginPath(); ctx.arc(px, py, s, 0, Math.PI * 2);
-      ctx.fillStyle = css(mix(dim, mix(colour, white, depth), 0.2 + 0.8 * depth)); ctx.fill();
+    // core: gyro rings and the hot centre
+    for (j = 0; j < 3; j++) {
+      var tilt = CORE[j][0], sz = CORE[j][1], a0 = t * CORE[j][2] * (0.4 + spin) + tilt, ct = Math.cos(tilt), stt = Math.sin(tilt);
+      ctx.beginPath();
+      for (k = 0; k <= 24; k++) {
+        var u = k * Math.PI / 12, x = Math.cos(u) * sz, z = Math.sin(u) * sz;
+        var p = project(x, -z * stt, z * ct, a0, r * breathe * (1 + 0.15 * surge));
+        if (k) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]);
+      }
+      ctx.strokeStyle = css(mix(colour, hot, 0.6), 0.9); ctx.lineWidth = (sz > 0.5 ? 2 : 1.2) * dpr; ctx.stroke();
     }
+    var hr = r * (0.2 + 0.05 * energy + 0.06 * surge);
+    ctx.beginPath(); ctx.arc(cx, cy, hr, 0, Math.PI * 2); ctx.strokeStyle = css(mix(colour, hot, 0.4), 0.8); ctx.lineWidth = 2 * dpr; ctx.stroke();
+    var cr = r * (0.07 + 0.05 * energy + 0.05 * surge + 0.01 * Math.sin(t * 5));
+    ctx.beginPath(); ctx.arc(cx, cy, cr, 0, Math.PI * 2); ctx.fillStyle = css(hot); ctx.fill();
+    // shell dots
+    var amp = ripple + energy * 0.28, dim = mix(colour, EMBER, 0.55), scale = r * breathe, dotScale = w / 128 / 1.6;
+    for (i = 0; i < DOTS; i++) {
+      var q = pts[i];
+      turns[i] += step * (1 + swirl * (q[4] - 1));
+      var a = turns[i] + swirl * q[1] * 1.5 * Math.sin(t * 0.7);
+      var wob = 1 + amp * Math.sin(t * 3 * q[4] + q[3]) + amp * 0.5 * Math.sin(t * 7 + q[1] * 6);
+      var pp = project(q[0], q[1], q[2], a, scale * wob), d = pp[2];
+      ctx.beginPath(); ctx.arc(pp[0], pp[1], (0.55 + 1.2 * d + 0.6 * energy * d) * dotScale, 0, Math.PI * 2);
+      ctx.fillStyle = css(mix(dim, mix(colour, HOT, 0.3 * d), 0.2 + 0.8 * d)); ctx.fill();
+    }
+    // shell fragments: flicker, and glitch outwards while he thinks
+    var glitch = 0.01 + 0.12 * swirl, fa = angle * 1.2, fhot = mix(colour, HOT, 0.2);
+    for (i = 0; i < FRAGS; i++) {
+      var f = frags[i], out = 1 + (Math.random() < glitch ? 0.05 + Math.random() * 0.25 : 0);
+      var p1 = project(f[0], f[1], f[2], fa, scale * out);
+      var p2 = f[3] ? project(f[0], f[1], f[2], fa, scale * out * (1 + f[4])) : project(f[0], f[1], f[2], fa + f[4], scale * out);
+      var fl = 0.55 + 0.45 * Math.sin(t * f[6] + f[5]);
+      ctx.beginPath(); ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]);
+      ctx.strokeStyle = css(mix(dim, fhot, p1[2] * fl)); ctx.lineWidth = (p1[2] > 0.75 ? 2 : 1) * dpr; ctx.stroke();
+    }
+    ctx.globalCompositeOperation = "source-over";
   }
   requestAnimationFrame(frame);
 })();
