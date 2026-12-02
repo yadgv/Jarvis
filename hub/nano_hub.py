@@ -45,6 +45,7 @@ import phone_api  # noqa: E402  (the iPhone: Siri Shortcut / web app)
 import oled  # noqa: E402  (the little screen, if there is one)
 import updater  # noqa: E402  (new releases from GitHub, rollback; shared with PC Hikari)
 import stats_log  # noqa: E402  (one line per request, for the Stats page; shared with PC Hikari)
+import hub_tasks  # noqa: E402  (what it does on its own: activity log, email watcher)
 
 RATE = 16000
 CHUNK = 1280                      # 80 ms: what openWakeWord wants
@@ -1132,6 +1133,21 @@ class Hub:
         self.voice = Voice(spk_dev)
         self.mic = Mic(mic_dev)
         self.noise = 300.0
+        self.activity = hub_tasks.ActivityLog(HUB_DIR)
+
+    def ping(self, text):
+        """A Telegram message to him (important email and the like)."""
+        keys = self.brain.keys()
+        token = keys.get("TELEGRAM_BOT_TOKEN")
+        for chat in hub_telegram.allowed_ids(keys) if token else ():
+            try:
+                hub_telegram.send(token, chat, text)
+            except Exception as e:
+                log("telegram ping failed: {}".format(e))
+
+    def report(self):
+        """What it did on its own since he last asked."""
+        return hub_tasks.report(self.activity, self.brain.keys())
 
     def update_now(self, restart_in=0):
         """Install the newest release (no pip: re-run install_nano.sh for new packages), then restart.
@@ -1178,6 +1194,8 @@ class Hub:
     def _answer(self, text):
         if UPDATE_ASK.search(_clean(text)):
             return self.update_now(restart_in=6) or "I'm already up to date, sir."
+        if hub_tasks.REPORT_ASK.search(_clean(text)):
+            return self.report()
         whole = self.macro(text) or (music.handle(text) if music.PLAY.match(music._words(text)) else None)
         if whole:  # "play rock and roll" is one song, not two commands
             return whole
@@ -1258,8 +1276,10 @@ class Hub:
                                "a jacket or umbrella.", "See you later, sir.")
         if name == "home":
             light(("on", None), ("kelvin", 2700), ("brightness", 70))
-            return self._brief("I just got home. Welcome me back in one short sentence and mention anything on my "
-                               "calendar for the rest of today.", "Welcome home, sir.")
+            welcome = self._brief("I just got home. Welcome me back in one short sentence and mention anything on "
+                                  "my calendar for the rest of today.", "Welcome home, sir.")
+            news = self.report()
+            return welcome if news.startswith("Nothing new") else welcome + " " + news
         # morning
         light(("on", None), ("kelvin", 4000), ("brightness", 100))
         return self._brief("Good morning! Give me a short morning briefing: today's weather, my calendar events "
@@ -1379,6 +1399,8 @@ class Hub:
         oled.start(song=music.now_playing, log=log)
         threading.Thread(target=hub_telegram.loop, daemon=True,
                          args=(self.brain.keys, self.pc.up, self.answer, log, GROQ_STT)).start()
+        watcher = hub_tasks.EmailWatcher(HUB_DIR, self.activity, self.brain.keys, self.ping, log)
+        threading.Thread(target=watcher.loop, daemon=True, name="email-watch").start()
         phone_api.start(self.brain.keys(), os.path.join(HUB_DIR, "phone_token"), self.answer, log, stats=self.stats)
         while True:
             chunk = self.mic.read()

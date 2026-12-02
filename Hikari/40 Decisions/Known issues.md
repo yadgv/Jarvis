@@ -7,6 +7,7 @@ updated: 2026-12-02
 # Known issues
 
 - [ ] PC ↔ hub pairing discovery fails ("not paired yet"). Workaround: copy PC `.env` to Nano `~/.jarvis-hub/keys.env`. [[room_hub]], [[hub-nano_hub]]
+- [ ] Hub can't read Gmail: needs `GMAIL_ADDRESS` + a real 16-letter `GMAIL_APP_PASSWORD` in Nano `~/.jarvis-hub/keys.env` (pairing never copied them). Email watcher logs "email check failed" until then. [[hub-hub_tasks]]
 - [ ] Govee H6004 doesn't answer LAN scan; needs `GOVEE_API_KEY` (cloud). [[Govee bulb]]
 - [ ] Nano Bluetooth hci0 up but can't scan. [[Jetson Nano]]
 - [ ] Screen tasks need Claude, so they stall until ziad approves the paid call (seen in log Dec 1). [[skills-computer]], [[brain-paid]]

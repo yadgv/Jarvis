@@ -24,3 +24,5 @@ updated: 2026-12-02
 | update_state.json | updater state | [[updater]] |
 | reminders.json, macros, habits | per-skill saves | [[skills-reminders]], [[skills-macros]], [[skills-habits]] |
 | smart-turn-*.onnx, voice_clips, wake_replies | models and audio | [[audio-smart_turn]], [[audio-wake_reply]] |
+
+On the Nano (`~/.jarvis-hub/`): `activity.jsonl` + `activity_seen.json` (what it did on its own, when he last asked) and `mail_seen.json` (email already seen): [[hub-hub_tasks]].

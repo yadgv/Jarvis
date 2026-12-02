@@ -9,8 +9,8 @@ updated: 2026-12-02
 Overwrite this when you stop working. Keep it short.
 
 - **Agent:** Claude
-- **Task:** Human-like persona for Hikari/Nour (thread "Give Hikari a human-like personality")
-- **Branch / PR:** claude/project-thread-dwb93z
-- **Done:** `config.PERSONA`, hub `PERSONA`, `llm._canned` stock-line filter, varied fillers, offline prompt, tests, vault.
-- **Next:** ziad tries it by voice and says what feels off. Then memory sync (4), stats dashboard (5). OLED leftovers: weather icon, song progress bar.
-- **Watch out:** 7 tests fail in the cloud container on main too (calendar/canvas/pdf deps), not from this change.
+- **Task:** Hub runs tasks on its own (thread "Plan autonomous hub tasks and briefings")
+- **Branch / PR:** claude/project-thread-l8rkkv
+- **Done:** `hub/hub_tasks.py`: activity log, "update me" / "I'm home" report, 15-min email watcher (Groq triage, Telegram ping). Tests + vault.
+- **Next:** ziad puts GMAIL keys (real app password) in Nano keys.env, updates hub. Then calendar suggest-then-confirm (needs ICLOUD_APP_PASSWORD on hub), then iMessage via iPhone Shortcut -> phone API.
+- **Watch out:** 7 tests fail in the cloud container on main too (calendar/canvas/pdf deps).

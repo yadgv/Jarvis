@@ -32,3 +32,4 @@ updated: 2026-12-02
 | 2026-12-02 | Personality: one-line pushback then obey; hub gets PC facts; Stats page lives in the phone web app (hub merges hub + PC logs) |
 | 2026-12-02 | Human-like persona (config.PERSONA + hub PERSONA): friend not assistant, reacts first, opinions, light teasing, banned stock lines (also filtered in llm._canned), kind when he's upset, honest it's an AI. Fillers vary at random after 2.5 s. Wake replies unchanged ("Sir?", "Yes, sir?") |
 | 2026-12-02 | After a suggestion he asks which Ziad wants and keeps listening (2x follow-up window); echo check needs 5+ words in a row from his reply |
+| 2026-12-02 | Hub runs tasks on its own (plan: activity log + email watcher first, then calendar suggest-then-confirm, then iMessage via iPhone Shortcut). Free Groq only; email sorted from sender/subject/first lines; log keeps one-line summaries; never sends or deletes mail |

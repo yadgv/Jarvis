@@ -8,6 +8,7 @@ updated: 2026-12-02
 
 Code that runs on the Jetson Nano room hub. See [[Room hub]].
 
+- [[hub-hub_tasks]]: What the hub does on its own: activity log, 'update me' / 'I'm home' report, email watcher
 - [[hub-hub_telegram]]: Text Hikari on Telegram while the PC is off: the room hub answers instead
 - [[hub-nano_hub]]: Hikari room hub: runs on the Jetson Nano (or a Pi) with a USB speakerphone
 - [[hub-oled]]: The little 128x64 OLED on the room hub (SSD1306 or SH1106 over I2C)
