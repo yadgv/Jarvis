@@ -34,7 +34,7 @@
       margin: 0;
       padding: 0;
       height: 100%;
-      background: radial-gradient(circle at 50% 18%, #101935 0%, #070913 58%, #04050b 100%);
+      background: #0b0f14;  /* PC Hikari's background */
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
       overscroll-behavior: none;
@@ -72,9 +72,9 @@
       width: 18px;
       height: 18px;
       border-radius: 50%;
-      background: radial-gradient(circle, #ebf5ff 0%, #a6c8ff 50%, #5596ff 100%);
-      border: 1.5px solid #c8e6ff;
-      box-shadow: 0 0 10px rgba(90, 170, 255, 0.7);
+      border: 1.5px solid #cdd7e1;
+      background: radial-gradient(circle, #cdd7e1 0 2px, transparent 2.5px) 0 0 / 5px 5px;
+      box-shadow: 0 0 8px rgba(205, 215, 225, 0.45);
     }
 
     .token-btn {
@@ -93,8 +93,8 @@
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
-      padding: 8px 0 4px;
-      gap: 12px;
+      padding: 34px 0 4px;
+      gap: 40px;
     }
 
     .orb-wrap {
@@ -104,6 +104,13 @@
       display: grid;
       place-items: center;
       cursor: pointer;
+    }
+
+    .orb-canvas {  /* the PC orb, drawn by orb.js */
+      position: absolute;
+      inset: -40px;
+      width: calc(100% + 80px);
+      height: calc(100% + 80px);
     }
 
     .orb-ring {
@@ -426,8 +433,7 @@
 
     <section class="orb-stage">
       <div class="orb-wrap" id="orbWrap" data-state="idle" title="Tap while speaking to stop">
-        <div class="orb-ring"></div>
-        <div class="orb"></div>
+        <canvas id="orbCanvas" class="orb-canvas"></canvas>
       </div>
       <div class="status" id="statusText">Ready</div>
     </section>
@@ -775,5 +781,6 @@
       }
     })();
   </script>
+  <script src="/orb.js"></script>
 </body>
 </html>

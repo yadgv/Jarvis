@@ -10,6 +10,7 @@ else to the free brains: the same path as talking to it in the room.
   GET  /ping              {"hikari": true}
   POST /ask {"text": ..}  {"reply": ..}   header: Authorization: Bearer <PHONE_TOKEN>
   GET /stats              usage numbers for /stats.html (same header)
+  POST /pc-alive          PC Hikari's heartbeat every 15 s (header X-Hub-Token: the pairing token)
   GET /live               right-now hub status for /stats.html (same header; cheap, polled every 3 s)
 
 Only home-network and Tailscale (100.64.0.0/10) addresses get in, and every /ask needs
@@ -36,6 +37,7 @@ _STATIC = {
     "/icon-180.png": ("icon-180.png", "image/png"),
     "/icon-512.png": ("icon-512.png", "image/png"),
     "/stats.html": ("stats.html", "text/html; charset=utf-8"),
+    "/orb.js": ("orb.js", "text/javascript; charset=utf-8"),
 }
 
 
@@ -69,7 +71,7 @@ def load_token(keys, path):
     return tok
 
 
-def make_handler(token, answer, log, stats=None, live=None):
+def make_handler(token, answer, log, stats=None, live=None, pc_alive=None):
     class Handler(http.server.BaseHTTPRequestHandler):
         def _send(self, obj, code=200):
             data = json.dumps(obj).encode()
@@ -136,6 +138,12 @@ def make_handler(token, answer, log, stats=None, live=None):
         def do_POST(self):
             if not self._ok():
                 return
+            if self.path.partition("?")[0] == "/pc-alive":  # PC Hikari reporting in (its pairing token)
+                n = int(self.headers.get("Content-Length") or 0)
+                if n:
+                    self.rfile.read(min(n, MAX_BODY))
+                ok = bool(pc_alive) and pc_alive(self.headers.get("X-Hub-Token", ""), self.client_address[0])
+                return self._send({"ok": True}) if ok else self._send({"error": "not paired"}, 401)
             if self.path.partition("?")[0] != "/ask":
                 return self.send_error(404)
             if not self._authorized():
@@ -172,12 +180,12 @@ class _Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
     allow_reuse_address = True
 
 
-def start(keys, token_path, answer, log, port=None, stats=None, live=None):
+def start(keys, token_path, answer, log, port=None, stats=None, live=None, pc_alive=None):
     """Serve in the background. The server, or None if the port is taken."""
     token = load_token(keys, token_path)
     port = int(port if port is not None else keys.get("PHONE_PORT") or PORT)
     try:
-        srv = _Server(("0.0.0.0", port), make_handler(token, answer, log, stats, live))
+        srv = _Server(("0.0.0.0", port), make_handler(token, answer, log, stats, live, pc_alive))
     except OSError as e:
         log("phone API: couldn't open port {}: {}".format(port, e))
         return None

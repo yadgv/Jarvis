@@ -178,3 +178,52 @@ def test_phone_app_has_png_icons(tmp_path):
             assert b'apple-touch-icon" href="/icon-180.png"' in r.read()
     finally:
         srv.shutdown()
+
+
+def test_pc_heartbeat_marks_pc_on(tmp_path, monkeypatch):
+    nano = _load("nano_hub", ("hub", "nano_hub.py"))
+    monkeypatch.setattr(nano, "save_state", lambda s: None)
+    pc = nano.PC.__new__(nano.PC)
+    pc.state, pc.addr, pc.port = {"token": "pair-tok"}, "10.0.0.5", 47330
+    pc._up = lambda: False  # pings blocked (Windows firewall)
+    assert pc.heard_from("wrong", "10.0.0.9") is False and pc.addr == "10.0.0.5"
+    assert pc.heard_from("pair-tok", "10.0.0.9") is True
+    assert pc.addr == "10.0.0.9" and pc.up() is True and pc.check() is True
+    pc.heartbeat_at = 0
+    pc.check(); pc.check()
+    assert pc.up() is False
+
+
+def test_phone_api_pc_alive_route(tmp_path):
+    m = _load("phone_api", ("hub", "phone_api.py"))
+    heard = []
+    srv = m.start({"PHONE_TOKEN": "tok"}, str(tmp_path / "t"), lambda t: "ok", lambda *a: None, port=0,
+                  pc_alive=lambda tok, ip: heard.append((tok, ip)) or tok == "pair")
+    url = "http://127.0.0.1:{}/pc-alive".format(srv.server_address[1])
+    try:
+        req = urllib.request.Request(url, data=b"{}", headers={"X-Hub-Token": "pair"})
+        with urllib.request.urlopen(req, timeout=5) as r:
+            assert json.loads(r.read()) == {"ok": True}
+        with pytest.raises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(urllib.request.Request(url, data=b"{}", headers={"X-Hub-Token": "x"}), timeout=5)
+        assert e.value.code == 401 and heard[0] == ("pair", "127.0.0.1")
+    finally:
+        srv.shutdown()
+
+
+def test_pc_sends_heartbeat_to_hub(tmp_path, monkeypatch):
+    import config
+    import room_hub
+    monkeypatch.setattr(config, "MEMORY_DIR", str(tmp_path))
+    assert room_hub.heartbeat_once() is False  # not paired, no hub address
+    room_hub._save({"id": "h", "token": "pair"})
+    room_hub.remember_hub("127.0.0.1")
+    assert room_hub.hub_address() == "127.0.0.1"
+    m = _load("phone_api", ("hub", "phone_api.py"))
+    srv = m.start({"PHONE_TOKEN": "tok"}, str(tmp_path / "t"), lambda t: "ok", lambda *a: None, port=0,
+                  pc_alive=lambda tok, ip: tok == "pair")
+    monkeypatch.setattr(room_hub, "HUB_PHONE_PORT", srv.server_address[1])
+    try:
+        assert room_hub.heartbeat_once() is True
+    finally:
+        srv.shutdown()

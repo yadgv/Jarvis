@@ -47,3 +47,4 @@ whether Python may use the network: choose Allow (private networks).
 Part of [[PC Hikari]]
 
 Dec 2: `/pair` and `/keys` also send `facts` (last 300 saved facts) so the hub knows about ziad; `POST /stats` returns the PC request log for the phone Stats page.
+Dec 2 (heartbeat): every 15 s POSTs `/pc-alive` to the hub's phone API (47332) with the pairing token. Hub address learned from its requests or UDP broadcast (`remember_hub`, saved in room_hub.json as `hub`), or `HUB_ADDRESS`.

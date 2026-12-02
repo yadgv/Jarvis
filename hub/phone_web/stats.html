@@ -38,7 +38,7 @@
 </header>
 <p id="err"></p>
 <div class="card" id="liveCard"><h2>Right now</h2><div class="tiles" id="live" style="margin:0"></div>
-  <div id="timers"></div></div>
+  <p class="muted" id="pcWhy"></p><div id="timers"></div></div>
 <div class="tiles">
   <div class="tile"><b id="reqs">-</b><span>requests</span></div>
   <div class="tile"><b id="today">-</b><span>today</span></div>
@@ -102,6 +102,7 @@
     $("live").innerHTML = t.map(function (x) {
       return '<div class="tile"><b style="font-size:18px">' + esc(x[1]) + "</b><span>" + esc(x[0]) + "</span></div>";
     }).join("");
+    $("pcWhy").textContent = !l.pc_online && l.pc_reason ? "PC Hikari: " + l.pc_reason + "." : "";
     $("timers").innerHTML = (l.timers || []).length ? '<p class="muted">Timers</p>' +
       l.timers.map(function (x) { return '<div class="row"><span class="name">' + esc(x[0]) +
         '</span><span class="n" style="flex:1">' + dur(x[1]) + " left</span></div>"; }).join("") : "";

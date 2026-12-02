@@ -10,6 +10,11 @@ free brains.
                    GET  /ping   is the PC up?
                    POST /ask    {"text": "..."} -> {"reply": "..."}   (needs the token)
 
+Heartbeat: every 15 s we POST /pc-alive to the hub's phone API (port 47332) with the
+token, so the hub knows the PC is on even if Windows' firewall drops its pings, and
+follows the PC to a new address. The hub's address is learned from its requests (or
+set HUB_ADDRESS in keys/env).
+
 Only addresses on the home network are answered. The paired hub is saved in
 memory/room_hub.json; delete that file to pair a new one. Windows asks once
 whether Python may use the network: choose Allow (private networks)."""
@@ -20,6 +25,8 @@ import secrets
 import socket
 import threading
 import http.server
+import time
+import urllib.request
 
 import config
 
@@ -32,6 +39,8 @@ FREE_KEYS = ("GROQ_API_KEY", "CEREBRAS_API_KEY", "GEMINI_API_KEY", "MISTRAL_API_
              "CANVAS_CALENDAR_FEED", "ICLOUD_USERNAME", "ICLOUD_APP_PASSWORD",
              "TELEGRAM_BOT_TOKEN", "TELEGRAM_ALLOWED_IDS")
 MAX_BODY = 20_000
+HEARTBEAT_EVERY = 15
+HUB_PHONE_PORT = 47332
 _server = None
 _lock = threading.Lock()
 
@@ -100,6 +109,43 @@ def pair(hub_id: str, name: str = "") -> dict:
     return {"token": saved["token"], "keys": free_keys(), "facts": facts()}
 
 
+def remember_hub(ip: str):
+    """Keep the paired hub's address (from its requests) so the heartbeat knows where to go."""
+    with _lock:
+        saved = _load()
+        if saved.get("token") and ip and saved.get("hub") != ip:
+            saved["hub"] = ip
+            _save(saved)
+
+
+def hub_address() -> str:
+    return os.getenv("HUB_ADDRESS") or str(getattr(config, "HUB_ADDRESS", "") or "") or _load().get("hub", "")
+
+
+def heartbeat_once() -> bool:
+    """Tell the hub we're on. True if it heard us."""
+    saved, hub = _load(), hub_address()
+    if not (saved.get("token") and hub):
+        return False
+    req = urllib.request.Request(f"http://{hub}:{HUB_PHONE_PORT}/pc-alive", data=json.dumps({"port": port()}).encode(),
+                                 headers={"X-Hub-Token": saved["token"], "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=3) as r:
+            return r.status == 200
+    except (OSError, ValueError):
+        return False
+
+
+def _heartbeat():
+    was = None
+    while True:
+        ok = heartbeat_once()
+        if ok != was and hub_address():
+            print(f"[hub] heartbeat to the room hub at {hub_address()}: " + ("ok" if ok else "no answer"))
+            was = ok
+        time.sleep(HEARTBEAT_EVERY)
+
+
 def token_ok(token: str) -> bool:
     saved = _load().get("token")
     return bool(saved and token and secrets.compare_digest(str(saved), str(token)))
@@ -158,9 +204,12 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         path = self.path.partition("?")[0]
         if path == "/pair":
             got = pair(data.get("id"), data.get("name", ""))
+            if got:
+                remember_hub(self.client_address[0])
             return self._send(got) if got else self._send({"error": "another hub is paired"}, 403)
         if not token_ok(self.headers.get("X-Hub-Token", "")):
             return self._send({"error": "not paired"}, 401)
+        remember_hub(self.client_address[0])
         if path == "/keys":
             return self._send({"keys": free_keys(), "facts": facts()})
         if path == "/stats":  # the hub's Stats page shows PC requests too
@@ -195,6 +244,7 @@ def _discovery():
             data, addr = s.recvfrom(256)
             if data.strip() == b"JARVIS_HUB?" and is_home_address(addr[0]):
                 s.sendto(f"JARVIS_PC {port()}".encode(), addr)
+                remember_hub(addr[0])  # the hub looking for us: now the heartbeat knows where it is
         except OSError:
             pass
 
@@ -211,5 +261,6 @@ def start():
         return
     threading.Thread(target=_server.serve_forever, daemon=True, name="room-hub").start()
     threading.Thread(target=_discovery, daemon=True, name="room-hub-find").start()
+    threading.Thread(target=_heartbeat, daemon=True, name="room-hub-heartbeat").start()
     print(f"[hub] listening for the room hub on port {port()}"
           + (" (paired)" if _load().get("token") else " (not paired yet)"))

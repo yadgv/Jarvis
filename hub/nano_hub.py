@@ -20,6 +20,7 @@ and these environment variables (all optional):
 import difflib
 import hashlib
 import io
+import hmac
 import json
 import os
 import random
@@ -169,16 +170,39 @@ class PC:
             s.close()
         return False
 
+    HEARTBEAT_OK = 40  # seconds: PC Hikari reports in every 15 s
+
+    def heard_from(self, token, ip):
+        """PC Hikari's heartbeat (POST /pc-alive on the phone API). It works even when the PC's
+        firewall blocks the hub's pings, and it moves the hub to the PC's new address."""
+        mine = self.state.get("token") or ""
+        if not (mine and token) or not hmac.compare_digest(str(token), str(mine)):
+            return False
+        now = time.time()
+        if ip and ip != self.addr:
+            log("PC Hikari is now at", ip)
+            self.addr = ip
+            self.state["pc"] = ip
+            save_state(self.state)
+        self.heartbeat_at = self.seen_at = self.checked_at = now
+        self.is_up, self.misses, self.reason = True, 0, "reported in"
+        return True
+
+    def _heartbeat_recent(self):
+        return time.time() - getattr(self, "heartbeat_at", 0) < self.HEARTBEAT_OK
+
     def up(self) -> bool:
         """Is PC Hikari there? Answered from the last check (watch() keeps it fresh), so a request
         never waits 2-3 s to find out the PC is off."""
+        if self._heartbeat_recent():
+            return True
         if time.time() - getattr(self, "checked_at", 0) < 20:
             return getattr(self, "is_up", False)
         return self.check()
 
     def check(self) -> bool:
         """One missed ping over Wi-Fi isn't the PC being off: it's marked off after 2 misses in a row."""
-        ok = self._up()
+        ok = self._heartbeat_recent() or self._up()
         now = time.time()
         if ok:
             self.misses, self.seen_at = 0, now
@@ -201,10 +225,18 @@ class PC:
         if self.addr:
             try:
                 if requests.get(self._url("/ping"), timeout=2.5).ok:
+                    self.reason = "answered ping"
                     return self.paired()
-            except requests.RequestException:
-                pass
-        return self.find() and self.paired()
+                self.reason = "ping to {} failed".format(self.addr)
+            except requests.RequestException as e:
+                self.reason = "no answer from {}:{} ({})".format(self.addr, self.port, type(e).__name__)
+        else:
+            self.reason = "PC address unknown"
+        if self.find():
+            return self.paired()
+        if not self.addr:
+            self.reason = "PC not found on the network (no reply to the broadcast)"
+        return False
 
     def paired(self) -> bool:
         if self.state.get("token"):
@@ -1315,6 +1347,7 @@ class Hub:
         seen = getattr(pc, "seen_at", 0)
         out = {"hub_up_s": int(now - getattr(self, "started", now)),
                "pc_online": self._pc_up(), "pc_seen_s": int(now - seen) if seen else None,
+               "pc_reason": getattr(pc, "reason", "") if pc else "", "pc_addr": getattr(pc, "addr", None) if pc else None,
                "version": _version(),
                "timers": [[label, int(w - now)] for w, label in timers[:5]],
                "playing": music.now_playing() or ""}
@@ -1323,7 +1356,8 @@ class Hub:
 
     def _pc_up(self):
         pc = getattr(self, "pc", None)
-        return bool(pc and getattr(pc, "is_up", False))
+        recent = getattr(pc, "_heartbeat_recent", None)
+        return bool(pc and ((recent and recent()) or getattr(pc, "is_up", False)))
 
     def _answer(self, text):
         if UPDATE_ASK.search(_clean(text)):
@@ -1545,7 +1579,8 @@ class Hub:
         watcher = hub_tasks.EmailWatcher(HUB_DIR, self.activity, self.brain.keys, self.ping, log)
         threading.Thread(target=watcher.loop, daemon=True, name="email-watch").start()
         threading.Thread(target=self.calendar.loop, daemon=True, name="calendar").start()
-        phone_api.start(self.brain.keys(), os.path.join(HUB_DIR, "phone_token"), self.answer, log, stats=self.stats, live=self.live)
+        phone_api.start(self.brain.keys(), os.path.join(HUB_DIR, "phone_token"), self.answer, log,
+                        stats=self.stats, live=self.live, pc_alive=self.pc.heard_from)
         while True:
             chunk = self.mic.read()
             self.noise = 0.995 * self.noise + 0.005 * loudness(chunk)
