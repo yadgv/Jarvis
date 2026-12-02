@@ -1,4 +1,4 @@
----
+﻿---
 type: plan
 tags: [plan, hub, brain]
 summary: "Plan (Dec 2): real conversations on the hub, talking-to-me check, personality, memory, stats dashboard, OLED, phone app"
@@ -37,8 +37,8 @@ PC has [[brain-memory]] facts + [[brain-auto_memory]]; the hub has none.
 - Page "Stats" in the phone web app ([[hub-phone_api]] `/stats`): tokens and cost per day, model mix, uses per device/hour, top questions (FAQ = most repeated normalized questions), slowest answers, failures.
 - PC sends its log to the hub; one dashboard for everything.
 
-## 6. Nicer OLED (128x64 mono)
-[[hub-oled]]. Animated face/eyes per state (idle blink, listening, thinking, speaking), big clock + weather icon when idle, song title scroll + progress bar, follow-up countdown. Good Gemini task.
+## 6. Nicer OLED (128x64 mono) (built Dec 2: eyes, clock, song scroll)
+[[hub-oled]]. Animated face/eyes per state (idle blink, listening, thinking, speaking), big clock + weather icon when idle, song title scroll + progress bar, follow-up countdown. Built: per-state eyes, clock/date, song scroll ([[hub-oled]]). Not yet: weather icon, progress bar, follow-up countdown.
 
 ## 7. Phone app update
 [[Phone app]]: chat history, Stats tab (5), PNG touch icon, Approve/Deny. Waiting on ziad for what he wants changed.
