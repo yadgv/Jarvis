@@ -17,12 +17,16 @@ State in memory/self_suggest.json: {"last": unix time of the last run}.
 import json
 import os
 import re
+import sys
 import threading
 import time
 from datetime import datetime, timedelta
 
-import config
-from brain import memory
+if __name__ == "__main__":  # run straight from the file (VS Code's Run button): find config.py etc.
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+import config  # noqa: E402
+from brain import memory  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VAULT = os.path.join(ROOT, "Hikari")
@@ -148,7 +152,7 @@ def usage(now=None):
     """Lines about his last week: repeated asks, and how many needed no model."""
     import stats_log
     from brain import usage as usage_log
-    s = stats_log.summarize(stats_log.load(usage_log.requests_path(), days=7, now=now))
+    s = stats_log.summarize(stats_log.load(usage_log.requests_path(), days=7, now=now.timestamp() if now else None))
     out = [f"{s['requests']} requests this week"]
     out += [f"asked {n}x: {q}" for q, n in s["faq"]]
     out += [f"slow ({ms} ms): {q}" for q, ms in s["slowest"][:3]]

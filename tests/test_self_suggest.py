@@ -109,3 +109,9 @@ def test_telegram_yes_reply_skips_the_brain(monkeypatch, note):
     ss.write_rows([{"id": 2, "date": "d", "idea": "Tides", "why": "w", "effort": "S", "status": "new"}], note)
     msg = {"chat": {"id": 42, "type": "private"}, "from": {"id": 42}, "text": "yes 2"}
     assert "Marked #2" in telegram_bot.handle({"message": msg})
+
+
+def test_usage_takes_a_datetime(tmp_path, monkeypatch):
+    from brain import usage as usage_log
+    monkeypatch.setattr(usage_log, "requests_path", lambda: str(tmp_path / "r.jsonl"))
+    assert ss.usage(datetime(2026, 12, 6, 20))[0] == "0 requests this week"
