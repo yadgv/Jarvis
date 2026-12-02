@@ -1,8 +1,8 @@
 ---
 type: issue
 tags: [issue]
-summary: "Open problems as of Dec 1 2026; update when fixed"
-updated: 2026-12-01
+summary: "Open problems as of Dec 2 2026; update when fixed"
+updated: 2026-12-02
 ---
 # Known issues
 
@@ -11,7 +11,8 @@ updated: 2026-12-01
 - [ ] Nano Bluetooth hci0 up but can't scan. [[Jetson Nano]]
 - [ ] Screen tasks need Claude, so they stall until ziad approves the paid call (seen in log Dec 1). [[skills-computer]], [[brain-paid]]
 - [ ] Dec 1: hub went silent and deaf (Whisper heard only "you"/"."): speakerphone likely muted or at 0% in PulseAudio. Hub now unmutes + sets 100% at start; OLED redraws only on change at low priority. Waiting on ziad to confirm. [[hub-nano_hub]], [[hub-oled]]
-- [ ] Phone app step 2 (web app) not built. [[Phone app]]
+- [x] Phone app step 2 (web app) built, PR #181. [[Phone app]]
+- [ ] Phone web app icon is SVG; iOS needs a PNG apple-touch-icon for Add to Home Screen. [[hub-phone_api]]
 
 - [ ] OneDrive Documents refuses Python writes on ziad's PC (Errno 2); 3D parts fall back to `~/Jarvis 3D`. Likely Windows Controlled Folder Access: allow python.exe there to keep them in Documents. [[skills-cad]]
 

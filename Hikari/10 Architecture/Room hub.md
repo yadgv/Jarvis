@@ -2,7 +2,7 @@
 type: note
 tags: [architecture, hub]
 summary: "Jetson Nano room speaker: what it does, install, logs"
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 # Room hub
 
@@ -14,6 +14,6 @@ Runs `hub/nano_hub.py` on the [[Jetson Nano]] (Python 3.8, venv `~/.jarvis-hub/v
 - Routines: good morning, set the mood, good night, focus, party, movie, leaving, home
 - Telegram while PC is off: `hub/hub_telegram.py`
 - OLED screen: `hub/oled.py`
-- Phone API: see [[Phone app]]
+- Phone API + web app: see [[Phone app]], [[hub-phone_api]]
 - Install/update: `wget -qO- https://raw.githubusercontent.com/yadgv/Jarvis/main/hub/install_nano.sh | bash`
 - Logs: `journalctl -u jarvis-hub -n 30 --no-pager`

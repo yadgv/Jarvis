@@ -2,7 +2,7 @@
 type: decision
 tags: [decision, log]
 summary: "Dated list of product decisions ziad made; check before changing behaviour"
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 # Decisions log
 
@@ -26,4 +26,5 @@ updated: 2026-12-01
 | 2026-12-01 | Background jobs: no model call to say "on it" or to announce a plain result (saves free-tier calls) |
 | 2026-12-01 | Claude and Gemini share the repo: GEMINI.md/AGENTS.md mirror CLAUDE.md; [[Handoff]] note passes work ([[Claude and Gemini]]) |
 | 2026-12-01 | Wake replies only "Sir?" / "Yes, sir?" (PC and hub); hub runs a short command said before his name ("good morning, Hikari") |
+| 2026-12-02 | Dec 1-2: iPhone app = Siri Shortcut + home-screen web app via hub phone API (PR #174, #181; #181 written by Gemini) |
 | Standing | PRs auto-merge once checks pass; replies to ziad brief |

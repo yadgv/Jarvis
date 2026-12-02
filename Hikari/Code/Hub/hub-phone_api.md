@@ -1,0 +1,30 @@
+---
+type: code
+area: hub
+path: hub/phone_api.py
+summary: "Talk to Hikari from the iPhone: Siri Shortcut + home-screen web app, served by the hub on port 47332"
+aliases: [phone_api.py]
+tags: [code, hub, phone]
+updated: 2026-12-02
+---
+# hub/phone_api.py
+
+Talk to Hikari from the iPhone (Siri Shortcut or home-screen web app). The hub answers what it can and hands the rest to PC Hikari or the free brains.
+
+## Routes (port 47332, `PHONE_PORT` overrides)
+- `GET /` web app (`hub/phone_web/index.html`), `GET /manifest.json`, `GET /icon.svg`: no token
+- `GET /ping` → `{"hikari": true}`
+- `POST /ask {"text": ..}` → `{"reply": ..}`, header `Authorization: Bearer <PHONE_TOKEN>`
+
+Only private/loopback and Tailscale (100.64.0.0/10) addresses. Token: `PHONE_TOKEN` in keys.env, else made once and saved in `~/.jarvis-hub/phone_token` (printed in the log). Python 3.8, stdlib only.
+
+## Web app (`hub/phone_web/`)
+Orb (idle/listening/thinking/speaking), text box, hold-to-talk (webkitSpeechRecognition), speechSynthesis replies, chat history, token in localStorage (re-asks on 401). Safari needs HTTPS for the mic: `sudo tailscale serve --bg 47332`, then open `https://<nano>.<tailnet>.ts.net`. Guide: `hub/PHONE.md`.
+
+## Public names
+- `allowed_address`
+- `load_token`
+- `make_handler`
+- `start`
+
+Tests: `tests/test_phone_api.py`. Part of [[Room hub]], [[Phone app]]
