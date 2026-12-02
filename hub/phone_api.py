@@ -10,6 +10,7 @@ else to the free brains: the same path as talking to it in the room.
   GET  /ping              {"hikari": true}
   POST /ask {"text": ..}  {"reply": ..}   header: Authorization: Bearer <PHONE_TOKEN>
   GET /stats              usage numbers for /stats.html (same header)
+  GET /live               right-now hub status for /stats.html (same header; cheap, polled every 3 s)
 
 Only home-network and Tailscale (100.64.0.0/10) addresses get in, and every /ask needs
 the token. The token is PHONE_TOKEN in keys.env, or one made on first start and saved
@@ -66,12 +67,13 @@ def load_token(keys, path):
     return tok
 
 
-def make_handler(token, answer, log, stats=None):
+def make_handler(token, answer, log, stats=None, live=None):
     class Handler(http.server.BaseHTTPRequestHandler):
         def _send(self, obj, code=200):
             data = json.dumps(obj).encode()
             self.send_response(code)
             self.send_header("Content-Type", "application/json")
+            self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)
@@ -105,6 +107,14 @@ def make_handler(token, answer, log, stats=None):
             path = self.path.partition("?")[0]
             if path == "/ping":
                 return self._send({"hikari": True})
+            if path == "/live":  # right-now status for stats.html, polled every few seconds
+                if not self._authorized():
+                    return self._send({"error": "wrong token"}, 401)
+                try:
+                    return self._send(live() if live else {})
+                except Exception as e:
+                    log("live failed: {}: {}".format(type(e).__name__, e))
+                    return self._send({"error": "live failed"}, 500)
             if path == "/stats":  # numbers for stats.html (same token as /ask)
                 if not self._authorized():
                     return self._send({"error": "wrong token"}, 401)
@@ -160,12 +170,12 @@ class _Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
     allow_reuse_address = True
 
 
-def start(keys, token_path, answer, log, port=None, stats=None):
+def start(keys, token_path, answer, log, port=None, stats=None, live=None):
     """Serve in the background. The server, or None if the port is taken."""
     token = load_token(keys, token_path)
     port = int(port if port is not None else keys.get("PHONE_PORT") or PORT)
     try:
-        srv = _Server(("0.0.0.0", port), make_handler(token, answer, log, stats))
+        srv = _Server(("0.0.0.0", port), make_handler(token, answer, log, stats, live))
     except OSError as e:
         log("phone API: couldn't open port {}: {}".format(port, e))
         return None

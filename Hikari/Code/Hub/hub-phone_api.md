@@ -31,3 +31,4 @@ Tests: `tests/test_phone_api.py`. Part of [[Room hub]], [[Phone app]]
 
 Dec 2: `GET /stats?days=N` (same Bearer token) and `/stats.html` (Stats page, linked from the web app header).
 Dec 2 (more stats): stats.html shows a Right now card (PC, uptime, temp, memory, disk, load, timers), more tiles (today, % free, avg/median speed, streak, tokens per request), tokens and speed by model, day of week, busiest day; refreshes every 60 s.
+Dec 2 (live): `GET /live` (same token) returns `Hub.live()`; JSON replies send `Cache-Control: no-store`. stats.html polls /live every 3 s and /stats every 10 s, and reloads on pageshow/visibilitychange (iOS resumes home-screen apps without reloading). Shows 'Updated hh:mm:ss'.

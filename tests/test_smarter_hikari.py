@@ -127,3 +127,30 @@ def test_hub_stats_has_live_status(tmp_path, monkeypatch):
     live = hub.stats(7)["live"]
     assert live["pc_online"] is True and 120 <= live["hub_up_s"] <= 130
     assert live["timers"][0][0] == "pasta" and 80 <= live["timers"][0][1] <= 90
+
+
+def test_live_endpoint_is_fresh(tmp_path):
+    m = _load("phone_api", ("hub", "phone_api.py"))
+    srv = m.start({"PHONE_TOKEN": "tok"}, str(tmp_path / "t"), lambda t: "ok", lambda *a: None, port=0,
+                  live=lambda: {"pc_online": True})
+    url = "http://127.0.0.1:{}/live".format(srv.server_address[1])
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers={"Authorization": "Bearer tok"}), timeout=5) as r:
+            assert json.loads(r.read()) == {"pc_online": True}
+            assert r.headers["Cache-Control"] == "no-store"
+        with pytest.raises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(url, timeout=5)
+        assert e.value.code == 401
+    finally:
+        srv.shutdown()
+
+
+def test_hub_caches_pc_log(tmp_path, monkeypatch):
+    nano = _load("nano_hub", ("hub", "nano_hub.py"))
+    monkeypatch.setattr(nano, "STATS_FILE", str(tmp_path / "r.jsonl"))
+    calls = []
+    hub = nano.Hub.__new__(nano.Hub)
+    hub.pc = type("P", (), {"is_up": False, "stats": lambda self: calls.append(1) or []})()
+    hub.stats(7)
+    hub.stats(7)
+    assert len(calls) == 1

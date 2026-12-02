@@ -1274,10 +1274,17 @@ class Hub:
     def stats(self, days=7):
         """For the phone's Stats page: the hub's requests plus the PC's (when it's on)."""
         since = time.time() - days * 86400
-        pc = [e for e in self.pc.stats() if isinstance(e, dict) and e.get("t", 0) >= since]
+        pc = [e for e in self._pc_entries() if isinstance(e, dict) and e.get("t", 0) >= since]
         s = stats_log.summarize(stats_log.merge(stats_log.load(STATS_FILE, days), pc))
         s["live"] = self.live()
         return s
+
+    def _pc_entries(self):
+        """The PC's request log, fetched at most every 15 s (the page refreshes often)."""
+        got = getattr(self, "_pc_cache", None)
+        if not got or time.time() - got[0] > 15:
+            got = self._pc_cache = (time.time(), self.pc.stats())
+        return got[1]
 
     def live(self):
         """Right-now status for the Stats page: cheap reads only (no network calls)."""
@@ -1514,7 +1521,7 @@ class Hub:
         watcher = hub_tasks.EmailWatcher(HUB_DIR, self.activity, self.brain.keys, self.ping, log)
         threading.Thread(target=watcher.loop, daemon=True, name="email-watch").start()
         threading.Thread(target=self.calendar.loop, daemon=True, name="calendar").start()
-        phone_api.start(self.brain.keys(), os.path.join(HUB_DIR, "phone_token"), self.answer, log, stats=self.stats)
+        phone_api.start(self.brain.keys(), os.path.join(HUB_DIR, "phone_token"), self.answer, log, stats=self.stats, live=self.live)
         while True:
             chunk = self.mic.read()
             self.noise = 0.995 * self.noise + 0.005 * loudness(chunk)

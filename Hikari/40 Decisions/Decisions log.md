@@ -42,3 +42,4 @@ updated: 2026-12-02
 | 2026-12-02 | Only one thing waits for his yes (newest wins; new requests drop it). 'Ask Claude to build/make X' goes to Claude Code (plan_new_app), never think_hard; cut-off requests are asked about, not sent |
 | 2026-12-02 | Hikari (English) Fish voice changed to 536d3a5e000945adb7038665781a4aca (old one sounded robotic); old id kept as VOICES["old"]. Nour Arabic voice unchanged. FISH_MODEL already s2.1-pro-free |
 | 2026-12-02 | Stats page live status uses only cheap local reads (no network calls); no new data collection beyond the existing request log |
+| 2026-12-02 | Stats page is near-live by polling (/live every 3 s, /stats every 10 s), not SSE: simpler on the py3.8 hub's threaded HTTP server |

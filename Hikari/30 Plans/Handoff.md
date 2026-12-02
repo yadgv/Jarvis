@@ -9,7 +9,7 @@ updated: 2026-12-02
 Overwrite this when you stop working. Keep it short.
 
 - **Agent:** Claude
-- **Task:** Show more stats in the phone app (stats.html)
+- **Task:** Stats page updates live (polling /live 3 s, /stats 10 s, no-store)
 - **Branch / PR:** claude/project-thread-x5av7q
 - **Done:** stats_log.summarize has more numbers; Hub.stats adds `live` (PC online, uptime, timers, temp/mem/disk/load, song); stats.html shows them, refreshes every 60 s.
 - **Next:** ziad pulls on Nano + PC, restarts hub, opens Stats in the phone app.
