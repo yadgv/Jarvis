@@ -265,14 +265,11 @@ def _ask_think(question):
         return None, (out.stderr or text or "No output.").strip()[:300]
 
 
-<<<<<<< HEAD
 def think_waiting() -> bool:
     """A think-hard question is waiting for his yes."""
     return bool(_think) and time.monotonic() - _think[2] < DRAFT_MINUTES * 60
 
 
-=======
->>>>>>> bdcc626b3eed59087c247e43ce19134630d75fb2
 def think_hard(a):
     """A hard question for Claude (his subscription, through Claude Code). Asks first."""
     global _think
