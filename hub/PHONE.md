@@ -35,3 +35,14 @@ In the Shortcuts app, new shortcut named **Hikari**:
 
 Say **"Hey Siri, Hikari"**, then talk. Add it to the Action Button or Back Tap
 (Settings > Accessibility > Touch > Back Tap) for one press.
+
+## 4. Web app
+
+The hub also serves a home-screen web app with an animated orb, voice hold-to-talk,
+spoken replies, and chat history. Safari needs HTTPS for the microphone, so turn on
+Tailscale Serve once on the Nano:
+
+    sudo tailscale serve --bg 47332
+
+Then on the iPhone, open `https://<nano-name>.<tailnet>.ts.net` in Safari, enter your
+phone token when asked, and tap **Share > Add to Home Screen**.

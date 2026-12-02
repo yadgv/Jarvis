@@ -1,13 +1,16 @@
-"""Talk to Hikari from the iPhone (Siri Shortcut now, home-screen web app later).
+"""Talk to Hikari from the iPhone (Siri Shortcut or home-screen web app).
 
 The room hub is always on, so the phone talks to it. The hub answers what it can
 (lights, music, routines, timers) and hands the rest to PC Hikari when the PC is up,
 else to the free brains: the same path as talking to it in the room.
 
+  GET  /                  home-screen web app (index.html)
+  GET  /manifest.json     web app manifest
+  GET  /icon.svg          home-screen icon
   GET  /ping              {"hikari": true}
   POST /ask {"text": ..}  {"reply": ..}   header: Authorization: Bearer <PHONE_TOKEN>
 
-Only home-network and Tailscale (100.64.0.0/10) addresses get in, and every ask needs
+Only home-network and Tailscale (100.64.0.0/10) addresses get in, and every /ask needs
 the token. The token is PHONE_TOKEN in keys.env, or one made on first start and saved
 in ~/.jarvis-hub/phone_token (printed in the log). Runs on Python 3.8 (the Nano)."""
 import hmac
@@ -22,6 +25,12 @@ import threading
 PORT = 47332
 MAX_BODY = 16 * 1024
 TAILSCALE = ipaddress.ip_network("100.64.0.0/10")
+WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "phone_web")
+_STATIC = {
+    "/": ("index.html", "text/html; charset=utf-8"),
+    "/manifest.json": ("manifest.json", "application/manifest+json; charset=utf-8"),
+    "/icon.svg": ("icon.svg", "image/svg+xml"),
+}
 
 
 def allowed_address(ip):
@@ -64,6 +73,19 @@ def make_handler(token, answer, log):
             self.end_headers()
             self.wfile.write(data)
 
+        def _send_file(self, filename, content_type):
+            try:
+                with open(os.path.join(WEB_DIR, filename), "rb") as f:
+                    data = f.read()
+            except OSError:
+                return self.send_error(404)
+            self.send_response(200)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-cache")
+            self.end_headers()
+            self.wfile.write(data)
+
         def _ok(self):
             if not allowed_address(self.client_address[0]):
                 self.send_error(403)
@@ -73,8 +95,12 @@ def make_handler(token, answer, log):
         def do_GET(self):
             if not self._ok():
                 return
-            if self.path.partition("?")[0] == "/ping":
+            path = self.path.partition("?")[0]
+            if path == "/ping":
                 return self._send({"hikari": True})
+            static = _STATIC.get(path)
+            if static is not None:
+                return self._send_file(static[0], static[1])
             self.send_error(404)
 
         def do_POST(self):

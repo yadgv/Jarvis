@@ -1,0 +1,776 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Hikari">
+  <meta name="theme-color" content="#070913">
+  <title>Hikari</title>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="apple-touch-icon" href="/icon.svg">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <style>
+    :root {
+      --bg: #070913;
+      --surface: rgba(255, 255, 255, 0.06);
+      --surface-border: rgba(255, 255, 255, 0.11);
+      --text: #eef3ff;
+      --muted: #8b99b8;
+      --accent: #38bdf8;
+      --orb-a: #38bdf8;
+      --orb-b: #2563eb;
+      --orb-glow: rgba(56, 189, 248, 0.42);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: radial-gradient(circle at 50% 18%, #101935 0%, #070913 58%, #04050b 100%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      overscroll-behavior: none;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      height: 100dvh;
+      max-width: 640px;
+      margin: 0 auto;
+      padding: calc(12px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+      gap: 12px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      font-size: 13px;
+      color: #dbeafe;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--orb-a);
+      box-shadow: 0 0 10px var(--orb-a);
+    }
+
+    .token-btn {
+      background: var(--surface);
+      border: 1px solid var(--surface-border);
+      color: var(--muted);
+      font-size: 12px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .orb-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      padding: 8px 0 4px;
+      gap: 12px;
+    }
+
+    .orb-wrap {
+      position: relative;
+      width: 148px;
+      height: 148px;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+
+    .orb-ring {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border: 1.5px solid rgba(56, 189, 248, 0.35);
+      opacity: 0.55;
+      transition: transform 0.35s ease, border-color 0.35s ease, opacity 0.35s ease;
+    }
+
+    .orb {
+      width: 112px;
+      height: 112px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 32% 30%, #e0f2fe 0%, var(--orb-a) 36%, var(--orb-b) 76%, #0f172a 100%);
+      box-shadow:
+        0 0 28px var(--orb-glow),
+        0 0 68px var(--orb-glow),
+        inset 0 0 24px rgba(255, 255, 255, 0.32);
+      transition: background 0.35s ease, box-shadow 0.35s ease, transform 0.3s ease;
+      animation: breathe 4s ease-in-out infinite;
+    }
+
+    .orb-wrap[data-state="listening"] {
+      --orb-a: #22d3ee;
+      --orb-b: #10b981;
+      --orb-glow: rgba(34, 211, 238, 0.62);
+    }
+
+    .orb-wrap[data-state="listening"] .orb {
+      animation: listenPulse 1.05s ease-in-out infinite;
+    }
+
+    .orb-wrap[data-state="listening"] .orb-ring {
+      border-color: rgba(52, 211, 153, 0.72);
+      animation: ripple 1.2s ease-out infinite;
+    }
+
+    .orb-wrap[data-state="thinking"] {
+      --orb-a: #a78bfa;
+      --orb-b: #4f46e5;
+      --orb-glow: rgba(167, 139, 250, 0.55);
+    }
+
+    .orb-wrap[data-state="thinking"] .orb {
+      animation: thinkSpin 1.4s linear infinite;
+    }
+
+    .orb-wrap[data-state="thinking"] .orb-ring {
+      border-color: rgba(167, 139, 250, 0.65);
+      border-style: dashed;
+      animation: spinSlow 3s linear infinite;
+    }
+
+    .orb-wrap[data-state="speaking"] {
+      --orb-a: #60a5fa;
+      --orb-b: #0284c7;
+      --orb-glow: rgba(96, 165, 250, 0.65);
+    }
+
+    .orb-wrap[data-state="speaking"] .orb {
+      animation: speakPulse 0.65s ease-in-out infinite alternate;
+    }
+
+    .orb-wrap[data-state="speaking"] .orb-ring {
+      border-color: rgba(96, 165, 250, 0.75);
+      transform: scale(1.1);
+      opacity: 0.9;
+    }
+
+    .status {
+      font-size: 13px;
+      color: var(--muted);
+      min-height: 18px;
+      text-align: center;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .chat {
+      flex: 1;
+      min-height: 80px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 6px 2px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .empty-hint {
+      margin: auto;
+      text-align: center;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.5;
+      opacity: 0.8;
+      padding: 0 18px;
+    }
+
+    .msg {
+      max-width: 84%;
+      padding: 10px 14px;
+      border-radius: 16px;
+      font-size: 15px;
+      line-height: 1.42;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .msg.user {
+      align-self: flex-end;
+      background: rgba(56, 189, 248, 0.18);
+      border: 1px solid rgba(56, 189, 248, 0.34);
+      border-bottom-right-radius: 5px;
+    }
+
+    .msg.hikari {
+      align-self: flex-start;
+      background: var(--surface);
+      border: 1px solid var(--surface-border);
+      border-bottom-left-radius: 5px;
+    }
+
+    .msg.error {
+      align-self: center;
+      background: rgba(248, 113, 113, 0.14);
+      border: 1px solid rgba(248, 113, 113, 0.35);
+      color: #fecaca;
+      font-size: 13px;
+    }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .compose {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .compose input {
+      flex: 1;
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--surface-border);
+      color: var(--text);
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 16px;
+      outline: none;
+    }
+
+    .compose input:focus {
+      border-color: rgba(56, 189, 248, 0.6);
+    }
+
+    .send-btn {
+      background: linear-gradient(135deg, #38bdf8, #2563eb);
+      color: #ffffff;
+      border: none;
+      border-radius: 14px;
+      padding: 12px 16px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .send-btn:disabled {
+      opacity: 0.45;
+    }
+
+    .mic-btn {
+      width: 100%;
+      padding: 15px 18px;
+      border-radius: 18px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(56, 189, 248, 0.12);
+      color: #e0f2fe;
+      font-size: 16px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: none;
+      transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .mic-btn.active {
+      transform: scale(0.98);
+      background: rgba(34, 211, 238, 0.28);
+      border-color: rgba(52, 211, 153, 0.8);
+      box-shadow: 0 0 24px rgba(34, 211, 238, 0.3);
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 6, 14, 0.84);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 20;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 380px;
+      background: #0f162b;
+      border: 1px solid var(--surface-border);
+      border-radius: 20px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+
+    .modal h2 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    .modal p {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--muted);
+    }
+
+    .modal .modal-err {
+      color: #fca5a5;
+      font-size: 13px;
+      min-height: 16px;
+    }
+
+    .modal input {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--surface-border);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 16px;
+      outline: none;
+    }
+
+    .modal button {
+      background: linear-gradient(135deg, #38bdf8, #2563eb);
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    @keyframes breathe {
+      0%, 100% { transform: scale(0.97); }
+      50% { transform: scale(1.03); }
+    }
+
+    @keyframes listenPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.11); }
+    }
+
+    @keyframes speakPulse {
+      0% { transform: scale(0.98); }
+      100% { transform: scale(1.09); }
+    }
+
+    @keyframes thinkSpin {
+      0% { transform: scale(1) rotate(0deg); }
+      50% { transform: scale(1.05) rotate(180deg); }
+      100% { transform: scale(1) rotate(360deg); }
+    }
+
+    @keyframes spinSlow {
+      from { transform: rotate(0deg) scale(1.06); }
+      to { transform: rotate(360deg) scale(1.06); }
+    }
+
+    @keyframes ripple {
+      0% { transform: scale(0.92); opacity: 0.85; }
+      100% { transform: scale(1.28); opacity: 0; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <div class="brand"><span class="dot"></span>HIKARI</div>
+      <button type="button" class="token-btn" id="tokenBtn">Token</button>
+    </header>
+
+    <section class="orb-stage">
+      <div class="orb-wrap" id="orbWrap" data-state="idle" title="Tap while speaking to stop">
+        <div class="orb-ring"></div>
+        <div class="orb"></div>
+      </div>
+      <div class="status" id="statusText">Ready</div>
+    </section>
+
+    <section class="chat" id="chatLog" aria-live="polite">
+      <div class="empty-hint" id="emptyHint">
+        Hold the mic button to speak, or type a message below.
+      </div>
+    </section>
+
+    <section class="controls">
+      <form class="compose" id="composeForm">
+        <input type="text" id="textInput" placeholder="Ask Hikari..." autocomplete="off" enterkeyhint="send">
+        <button type="submit" class="send-btn" id="sendBtn">Send</button>
+      </form>
+      <button type="button" class="mic-btn" id="micBtn">
+        <span aria-hidden="true">&#127908;</span>
+        <span id="micLabel">Hold to talk</span>
+      </button>
+    </section>
+  </main>
+
+  <div class="modal-backdrop" id="tokenModal" role="dialog" aria-modal="true" aria-labelledby="tokenTitle">
+    <form class="modal" id="tokenForm">
+      <h2 id="tokenTitle">Connect to Hikari</h2>
+      <p>Enter your phone token from the hub log or <code>keys.env</code>. It is saved only on this device.</p>
+      <div class="modal-err" id="tokenErr"></div>
+      <input type="password" id="tokenInput" placeholder="Bearer token" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+      <button type="submit">Save token</button>
+    </form>
+  </div>
+
+  <script>
+    (function () {
+      var TOKEN_KEY = "hikari_phone_token";
+      var orbWrap = document.getElementById("orbWrap");
+      var statusText = document.getElementById("statusText");
+      var chatLog = document.getElementById("chatLog");
+      var emptyHint = document.getElementById("emptyHint");
+      var composeForm = document.getElementById("composeForm");
+      var textInput = document.getElementById("textInput");
+      var sendBtn = document.getElementById("sendBtn");
+      var micBtn = document.getElementById("micBtn");
+      var micLabel = document.getElementById("micLabel");
+      var tokenBtn = document.getElementById("tokenBtn");
+      var tokenModal = document.getElementById("tokenModal");
+      var tokenForm = document.getElementById("tokenForm");
+      var tokenInput = document.getElementById("tokenInput");
+      var tokenErr = document.getElementById("tokenErr");
+
+      var stateLabels = {
+        idle: "Ready",
+        listening: "Listening...",
+        thinking: "Thinking...",
+        speaking: "Speaking..."
+      };
+
+      var currentState = "idle";
+      var busy = false;
+      var activePointerId = null;
+      var recognition = null;
+      var isHolding = false;
+      var finalTranscript = "";
+      var interimTranscript = "";
+      var pendingText = "";
+
+      function getToken() {
+        try {
+          return localStorage.getItem(TOKEN_KEY) || "";
+        } catch (e) {
+          return "";
+        }
+      }
+
+      function setToken(tok) {
+        try {
+          if (tok) {
+            localStorage.setItem(TOKEN_KEY, tok);
+          } else {
+            localStorage.removeItem(TOKEN_KEY);
+          }
+        } catch (e) {}
+      }
+
+      function setState(state, customStatus) {
+        currentState = state;
+        orbWrap.setAttribute("data-state", state);
+        statusText.textContent = customStatus || stateLabels[state] || "Ready";
+      }
+
+      function openTokenModal(errMsg) {
+        tokenErr.textContent = errMsg || "";
+        tokenInput.value = getToken();
+        tokenModal.classList.add("open");
+        setTimeout(function () { tokenInput.focus(); }, 60);
+      }
+
+      function closeTokenModal() {
+        tokenModal.classList.remove("open");
+        tokenErr.textContent = "";
+      }
+
+      function appendMessage(kind, text) {
+        if (emptyHint && emptyHint.parentNode) {
+          emptyHint.parentNode.removeChild(emptyHint);
+        }
+        var el = document.createElement("div");
+        el.className = "msg " + kind;
+        el.textContent = text;
+        chatLog.appendChild(el);
+        chatLog.scrollTop = chatLog.scrollHeight;
+      }
+
+      function stopSpeaking() {
+        if ("speechSynthesis" in window) {
+          try { window.speechSynthesis.cancel(); } catch (e) {}
+        }
+        if (currentState === "speaking") {
+          setState("idle");
+        }
+      }
+
+      function speakReply(text) {
+        if (!text || !("speechSynthesis" in window)) {
+          setState("idle");
+          return;
+        }
+        try {
+          window.speechSynthesis.cancel();
+          var utter = new SpeechSynthesisUtterance(text);
+          utter.lang = "en-US";
+          utter.onstart = function () { setState("speaking"); };
+          utter.onend = function () {
+            if (currentState === "speaking") setState("idle");
+          };
+          utter.onerror = function () {
+            if (currentState === "speaking") setState("idle");
+          };
+          setState("speaking");
+          window.speechSynthesis.speak(utter);
+        } catch (e) {
+          setState("idle");
+        }
+      }
+
+      function askHikari(text) {
+        var clean = String(text || "").trim();
+        if (!clean || busy) return;
+
+        var token = getToken();
+        if (!token) {
+          pendingText = clean;
+          openTokenModal("Enter your token to continue.");
+          return;
+        }
+
+        stopSpeaking();
+        busy = true;
+        sendBtn.disabled = true;
+        appendMessage("user", clean);
+        setState("thinking");
+
+        fetch("/ask", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + token
+          },
+          body: JSON.stringify({ text: clean })
+        })
+          .then(function (res) {
+            if (res.status === 401) {
+              setToken("");
+              pendingText = clean;
+              setState("idle");
+              openTokenModal("Wrong token. Please enter it again.");
+              return null;
+            }
+            if (!res.ok) {
+              throw new Error("HTTP " + res.status);
+            }
+            return res.json();
+          })
+          .then(function (data) {
+            if (!data) return;
+            var reply = (data.reply !== undefined && data.reply !== null) ? String(data.reply) : "Done, sir.";
+            appendMessage("hikari", reply);
+            speakReply(reply);
+          })
+          .catch(function (err) {
+            appendMessage("error", "Could not reach Hikari (" + err.message + ").");
+            setState("idle");
+          })
+          .finally(function () {
+            busy = false;
+            sendBtn.disabled = false;
+          });
+      }
+
+      orbWrap.addEventListener("click", function () {
+        if (currentState === "speaking") {
+          stopSpeaking();
+        }
+      });
+
+      tokenBtn.addEventListener("click", function () {
+        openTokenModal("");
+      });
+
+      tokenForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var val = tokenInput.value.trim();
+        if (!val) {
+          tokenErr.textContent = "Token cannot be empty.";
+          return;
+        }
+        setToken(val);
+        closeTokenModal();
+        if (pendingText) {
+          var retry = pendingText;
+          pendingText = "";
+          askHikari(retry);
+        }
+      });
+
+      composeForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var text = textInput.value.trim();
+        if (!text) return;
+        textInput.value = "";
+        askHikari(text);
+      });
+
+      var SpeechRec = window.webkitSpeechRecognition || window.SpeechRecognition;
+
+      function resetMicUI() {
+        micBtn.classList.remove("active");
+        micLabel.textContent = "Hold to talk";
+      }
+
+      function startListening() {
+        if (!SpeechRec) {
+          appendMessage("error", "Speech recognition requires Safari over HTTPS (Tailscale Serve).");
+          return;
+        }
+        if (busy) return;
+
+        stopSpeaking();
+        finalTranscript = "";
+        interimTranscript = "";
+
+        var rec = new SpeechRec();
+        rec.lang = "en-US";
+        rec.interimResults = true;
+        rec.continuous = false;
+        recognition = rec;
+
+        micBtn.classList.add("active");
+        micLabel.textContent = "Listening... release to send";
+        setState("listening");
+
+        rec.onresult = function (event) {
+          var fin = "";
+          var inter = "";
+          for (var i = 0; i < event.results.length; i++) {
+            var res = event.results[i];
+            if (res.isFinal) {
+              fin += res[0].transcript;
+            } else {
+              inter += res[0].transcript;
+            }
+          }
+          finalTranscript = fin;
+          interimTranscript = inter;
+          var preview = (fin + " " + inter).trim();
+          if (preview) {
+            statusText.textContent = preview;
+          }
+        };
+
+        rec.onerror = function (event) {
+          if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+            appendMessage("error", "Microphone permission denied. Open via HTTPS and allow microphone access.");
+          } else if (event.error !== "no-speech" && event.error !== "aborted") {
+            appendMessage("error", "Voice error: " + event.error);
+          }
+        };
+
+        rec.onend = function () {
+          recognition = null;
+          isHolding = false;
+          resetMicUI();
+          var spoken = (finalTranscript || interimTranscript).trim();
+          if (spoken) {
+            askHikari(spoken);
+          } else if (!busy) {
+            setState("idle");
+          }
+        };
+
+        try {
+          rec.start();
+        } catch (err) {
+          recognition = null;
+          isHolding = false;
+          resetMicUI();
+          setState("idle");
+        }
+      }
+
+      function stopListening() {
+        isHolding = false;
+        resetMicUI();
+        if (recognition) {
+          try { recognition.stop(); } catch (e) {}
+        }
+      }
+
+      micBtn.addEventListener("contextmenu", function (e) {
+        e.preventDefault();
+      });
+
+      micBtn.addEventListener("pointerdown", function (e) {
+        if (activePointerId !== null || isHolding) return;
+        e.preventDefault();
+        activePointerId = e.pointerId;
+        isHolding = true;
+        try { micBtn.setPointerCapture(e.pointerId); } catch (err) {}
+        startListening();
+      });
+
+      function onPointerDone(e) {
+        if (activePointerId !== e.pointerId) return;
+        activePointerId = null;
+        if (isHolding) {
+          stopListening();
+        }
+      }
+
+      micBtn.addEventListener("pointerup", onPointerDone);
+      micBtn.addEventListener("pointercancel", onPointerDone);
+
+      if (!getToken()) {
+        openTokenModal("");
+      }
+    })();
+  </script>
+</body>
+</html>

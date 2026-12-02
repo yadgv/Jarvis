@@ -19,8 +19,9 @@ def _mod():
 
 
 def test_is_python_38():
-    with open(os.path.join(ROOT, "hub", "phone_api.py")) as f:
-        ast.parse(f.read(), feature_version=(3, 8))
+    for rel in (os.path.join("hub", "phone_api.py"), os.path.join("tests", "test_phone_api.py")):
+        with open(os.path.join(ROOT, rel)) as f:
+            ast.parse(f.read(), feature_version=(3, 8))
 
 
 def test_addresses():
@@ -59,6 +60,40 @@ def test_ask_needs_the_token_and_answers(tmp_path):
         assert e.value.code == 401 and heard == ["lights on"]
         with urllib.request.urlopen("http://127.0.0.1:{}/ping".format(port), timeout=5) as r:
             assert json.loads(r.read()) == {"hikari": True}
+    finally:
+        srv.shutdown()
+
+
+def test_web_app_static_routes_and_404(tmp_path):
+    m = _mod()
+    srv = m.start({"PHONE_TOKEN": "tok"}, str(tmp_path / "t"), lambda t: "ok", lambda *a: None, port=0)
+    port = srv.server_address[1]
+    base = "http://127.0.0.1:{}".format(port)
+    try:
+        with urllib.request.urlopen(base + "/", timeout=5) as r:
+            assert r.status == 200
+            assert "text/html" in r.headers.get("Content-Type", "")
+            body = r.read().decode("utf-8")
+            assert "<html" in body.lower() and "/ask" in body
+
+        with urllib.request.urlopen(base + "/manifest.json", timeout=5) as r:
+            assert r.status == 200
+            manifest = json.loads(r.read())
+            assert isinstance(manifest, dict) and manifest.get("name") == "Hikari"
+
+        with urllib.request.urlopen(base + "/icon.svg", timeout=5) as r:
+            assert r.status == 200
+            assert "image/svg+xml" in r.headers.get("Content-Type", "")
+            assert b"<svg" in r.read().lower()
+
+        with pytest.raises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(base + "/does-not-exist", timeout=5)
+        assert e.value.code == 404
+
+        req = urllib.request.Request(base + "/does-not-exist", data=b"{}", method="POST")
+        with pytest.raises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(req, timeout=5)
+        assert e.value.code == 404
     finally:
         srv.shutdown()
 
