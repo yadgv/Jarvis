@@ -5,11 +5,13 @@ path: brain/llm.py
 summary: "The brain: Claude, conversation memory, and tools (see skills/)"
 aliases: [llm.py]
 tags: [code, brain]
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 # brain/llm.py
 
 The brain: Claude, conversation memory, and tools (see skills/).
+
+Drops stock assistant closers ("Anything else?", "Hope this helps") after a real answer: `_CANNED` / `_canned()`.
 
 ## Public names
 - `fragment`

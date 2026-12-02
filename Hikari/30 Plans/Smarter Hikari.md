@@ -25,6 +25,8 @@ Nano is 2 GB shared RAM, so a 3B model won't fit next to Whisper/TTS.
 ## 3. Personality that pushes back (built Dec 2)
 Prompt-only, cheap. One shared persona file used by PC and hub: dry British butler, opinions allowed; if a request has a clearly better option, say it in one line, then do what ziad decides (no nagging, once per request). Occasional proactive tips tied to memory (e.g. calendar clash, weather before plans).
 
+Dec 2 later: human-like persona added on top (config.PERSONA, hub PERSONA, llm._canned drops stock closers, varied fillers). Sources: LiveKit voice-prompting guide, langgptai/awesome-voice-prompts, Mike-stone12/ai-companion PR #110, protoVoice fillers.
+
 ## 4. Cross-referencing info about ziad (built Dec 2: PC already matched facts; hub now gets them)
 PC has [[brain-memory]] facts + [[brain-auto_memory]]; the hub has none.
 - Sync PC facts to the hub on pairing / nightly.

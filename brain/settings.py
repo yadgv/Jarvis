@@ -8,7 +8,7 @@ FILE = "settings.json"
 
 # How each style sounds; added to the system prompt.
 STYLES = {
-    "butler": "Speak like a witty, dry British butler: polite, understated, the odd bit of humour.",
+    "butler": "Keep the dry British wit: understated, the odd bit of humour, like a friend who's also a great butler.",
     "casual": "Speak casually and warmly, like a friend: relaxed wording, contractions, light humour.",
     "brief": "Be as brief as possible: answer in one short sentence, no small talk, no humour.",
     "formal": "Speak formally and precisely, like a professional assistant. No jokes.",

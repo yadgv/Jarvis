@@ -16,4 +16,4 @@ All settings in one place. Change these when porting to the Raspberry Pi.
 
 Part of [[PC Hikari]]
 
-Dec 2: `SYSTEM_PROMPT` has the personality: own opinions, one-line pushback with a better idea, then does what ziad decides; joins up facts/calendar.
+Dec 2: `SYSTEM_PROMPT` has the personality: own opinions, one-line pushback with a better idea, then does what ziad decides; joins up facts/calendar. `PERSONA` (first part of `SYSTEM_PROMPT`) makes him sound like a friend, not an assistant (~110 words, kept short for free models).

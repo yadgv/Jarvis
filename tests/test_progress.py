@@ -19,7 +19,12 @@ def test_slow_tool_gets_a_filler_and_tool_can_narrate(monkeypatch):
         assert skills.run("slow_test_tool", {}) == "done"
     finally:
         skills.set_progress_handler(None)
-    assert lines == ["Opening Chrome now.", "One moment, sir."]
+    assert lines[0] == "Opening Chrome now." and lines[1] in skills.DEFAULT_FILLERS and len(lines) == 2
+
+
+def test_fillers_never_repeat_back_to_back():
+    picks = [skills._pick(skills.DEFAULT_FILLERS) for _ in range(30)]
+    assert all(a != b for a, b in zip(picks, picks[1:]))
 
 
 def test_quick_tool_and_other_threads_stay_quiet(monkeypatch):

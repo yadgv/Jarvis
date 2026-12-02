@@ -224,6 +224,15 @@ def _repeat_label(sentence: str, said) -> bool:
     return False
 
 
+# Stock assistant lines that make him sound like a call centre, not a person.
+# Idea and list from ai-companion PR #110 (ban the generic reassurance/closing
+# lines by name) and awesome-voice-prompts; dropped even if the prompt didn't stop them.
+_CANNED = re.compile(
+    r"^\W*(is there anything else|anything else (i can|you'?d like|you need)|let me know if (you|there)|"
+    r"feel free to (ask|let me know|reach out)|(i )?hope (that|this) helps|i understand how you feel|"
+    r"great question|what a great question|i'?m (always )?here (to help|if you need)|happy to help)\b", re.I)
+
+
 def _speakable(sentence: str) -> bool:
     if re.match(r"\s*\[[a-z][^\]]* ", sentence, re.I) or re.search(r"\bwithout calling a tool\b", sentence, re.I):
         print(f"[brain] not spoken (a bracketed note): {sentence[:120]}")
@@ -238,6 +247,14 @@ def _speakable(sentence: str) -> bool:
         print(f"[brain] not spoken (model talking to itself): {sentence[:120]}")
         return False
     return True
+
+
+def _canned(sentence: str, said) -> bool:
+    """A stock closer after a real answer (never the whole reply: "Happy to help" to a thanks stays)."""
+    if said and _CANNED.match(sentence):
+        print(f"[brain] not spoken (stock assistant line): {sentence[:120]}")
+        return True
+    return False
 
 
 def _sentences(pieces, said, tail=None):
@@ -266,11 +283,11 @@ def _sentences(pieces, said, tail=None):
                 print(f"[brain] dropped a copied tool note from the reply: {sentence[:100]}")
                 muted, buf = True, ""
                 break
-            if sentence and _speakable(sentence) and not _repeat_label(sentence, said):
+            if sentence and _speakable(sentence) and not _repeat_label(sentence, said) and not _canned(sentence, said):
                 said.append(sentence)
                 yield sentence
     buf = _strip_ignore(buf.strip())
-    if buf and not muted and _speakable(buf) and not _repeat_label(buf, said):
+    if buf and not muted and _speakable(buf) and not _repeat_label(buf, said) and not _canned(buf, said):
         if tail is not None:
             tail.append(buf.strip())
             return

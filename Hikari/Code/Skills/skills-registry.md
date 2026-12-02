@@ -5,7 +5,7 @@ path: skills/__init__.py
 summary: "Hikari's skills (tools the language model can call)"
 aliases: [__init__.py]
 tags: [code, skills]
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 # skills/__init__.py
 
@@ -40,6 +40,7 @@ format Claude or an OpenAI-style API (Groq, OpenAI, Ollama...) expects.
 - `pick_tools`
 - `set_progress_handler`
 - `progress`
+- Fillers (`FILLERS`, `DEFAULT_FILLERS`, `STILL_WORKING`) vary at random, never the same line twice; first after `PROGRESS_AFTER` = 2.5 s
 - `task_label`
 - `run`
 

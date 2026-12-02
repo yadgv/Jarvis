@@ -14,7 +14,7 @@ def tmp_memory(tmp_path, monkeypatch):
 
 def test_defaults_sound_like_the_butler():
     text = settings.prompt_lines()
-    assert "butler" in text and "1-3 sentences" in text and "never 'sir'" not in text
+    assert "British wit" in text and "1-3 sentences" in text and "never 'sir'" not in text
     assert settings.speed() == 1.0 and settings.voice_id() == "id-1"
 
 
@@ -48,3 +48,18 @@ def test_fish_request_uses_speed_and_voice(monkeypatch):
     monkeypatch.setattr(tts._http, "post", lambda url, **k: seen.update(k["json"]))
     tts._fish_request("hello", stream=False)
     assert seen["prosody"]["speed"] == 0.8 and seen["reference_id"] == "id-1"
+
+
+def test_persona_sounds_human_and_stays_short():
+    assert "not an assistant" in config.PERSONA and "honest that you're an AI" in config.PERSONA
+    assert config.SYSTEM_PROMPT.startswith(config.PERSONA)
+    assert len(config.PERSONA.split()) < 130  # free models: keep it short
+
+
+def test_stock_assistant_closers_are_dropped():
+    from brain import llm
+    said = []
+    out = list(llm._sentences(["Rain at four, sir. ", "Is there anything else I can help with? ",
+                               "Hope this helps!"], said))
+    assert out == ["Rain at four, sir."]
+    assert list(llm._sentences(["Happy to help, sir."], [])) == ["Happy to help, sir."]

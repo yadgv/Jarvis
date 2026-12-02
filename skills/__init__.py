@@ -5,6 +5,7 @@ Each skill module exposes SKILLS: a list of dicts with
 That's provider-neutral: anthropic_tools() and openai_tools() turn it into the
 format Claude or an OpenAI-style API (Groq, OpenAI, Ollama...) expects.
 """
+import random
 import re
 import threading
 
@@ -612,25 +613,39 @@ def pick_tools(text, limit=12, exclude=()):
 # progress). main.py sets a handler for the thread running a spoken turn; a
 # tool that runs longer than PROGRESS_AFTER gets a short filler line, and any
 # tool can narrate its own steps with skills.progress("Opening Chrome now.").
-PROGRESS_AFTER = 4.0
+PROGRESS_AFTER = 2.5
 PROGRESS_EVERY = 25.0
+# Several ways to say each, picked at random (never the same line twice running) so he
+# doesn't sound like a recording. Short, no facts: just an acknowledgement.
 FILLERS = {
-    "use_computer": "Working on it, sir.",
-    "look_at_screen": "Having a look, sir.",
-    "read_screen": "Having a look, sir.",
-    "explain_screen": "Let me take a look, sir.",
-    "whats_the_buzz": "Seeing what people are saying, sir.",
-    "web_search": "Searching now, sir.",
-    "find_files": "Looking through your files, sir.",
-    "organize_folder": "Going through the folder, sir.",
-    "make_document": "Writing it up now, sir.",
-    "check_email": "Checking your email, sir.",
-    "daily_briefing": "Pulling that together, sir.",
-    "show_diagram": "Drawing that up for you, sir.",
-    "canvas_download": "Fetching your class files from Canvas, sir.",
-    "brief_document": "Reading it now, sir.",
-    "edit_brief": "Changing that now, sir.",
+    "use_computer": ("On it, sir.", "Right, working on it.", "Give me a moment with that."),
+    "look_at_screen": ("Having a look, sir.", "Let's see.", "Hmm, let me look."),
+    "read_screen": ("Having a look, sir.", "Let's see what it says.", "Reading it now."),
+    "explain_screen": ("Let me take a look, sir.", "Hmm, one sec.", "Right, let's see."),
+    "whats_the_buzz": ("Seeing what people are saying, sir.", "Let's see what the internet thinks."),
+    "web_search": ("Searching now, sir.", "Let me look that up.", "One sec, checking."),
+    "find_files": ("Looking through your files, sir.", "Digging through your files."),
+    "organize_folder": ("Going through the folder, sir.", "Right, tidying up."),
+    "make_document": ("Writing it up now, sir.", "On it, give me a minute."),
+    "check_email": ("Checking your email, sir.", "Let's see what's come in."),
+    "daily_briefing": ("Pulling that together, sir.", "Right, let me gather that."),
+    "show_diagram": ("Drawing that up for you, sir.", "Sketching it now."),
+    "canvas_download": ("Fetching your class files from Canvas, sir.", "Grabbing your class files."),
+    "brief_document": ("Reading it now, sir.", "Let me read through it."),
+    "edit_brief": ("Changing that now, sir.", "Right, fixing that."),
 }
+DEFAULT_FILLERS = ("One moment, sir.", "One sec, sir.", "Hmm, just a moment.", "Bear with me.")
+STILL_WORKING = ("Still working on it, sir.", "Nearly there.", "Still on it, bear with me.")
+_last_filler = [""]
+
+
+def _pick(lines) -> str:
+    """A random line, not the one said last time."""
+    choices = [x for x in lines if x != _last_filler[0]] or list(lines)
+    _last_filler[0] = random.choice(choices)
+    return _last_filler[0]
+
+
 _local = threading.local()
 
 
@@ -652,9 +667,9 @@ def progress(text: str):
 def _watch_progress(name, done, handler):
     if done.wait(PROGRESS_AFTER):
         return
-    handler(FILLERS.get(name, "One moment, sir."))
+    handler(_pick(FILLERS.get(name, DEFAULT_FILLERS)))
     while not done.wait(PROGRESS_EVERY):
-        handler("Still working on it, sir.")
+        handler(_pick(STILL_WORKING))
 
 
 # Tools whose results are our own words, not outside content (skip the injection scan).
