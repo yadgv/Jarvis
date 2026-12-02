@@ -548,3 +548,15 @@ def test_hub_still_talks_when_fish_audio_fails(monkeypatch):
     v.say("Done, sir.")
     assert posts == [1]                      # Fish asked once, then left alone
     assert ran == ["espeak-ng", "aplay", "espeak-ng", "aplay"]
+
+
+def test_waits_for_his_answer_after_a_suggestion(monkeypatch):
+    nano = _nano()
+    monkeypatch.setattr(nano, "_judge", lambda *a: False)  # would ignore him without the rule
+    heard = ["set an alarm for 9", "set it for 7", "thanks"]
+    hub, said = _talking_hub(nano, monkeypatch, heard,
+                             ["You have a lecture at 8, sir; I'd suggest 7 instead.", "Alarm set for 7, sir."])
+    hub.converse()
+    assert said[1] == "Alarm set for 7, sir."
+    assert nano.invites_answer("Shall I dim them instead") and not nano.invites_answer("Done, sir.")
+    assert not nano.addressed("you have a lecture at 8 sir", "You have a lecture at 8, sir; I'd suggest 7.")

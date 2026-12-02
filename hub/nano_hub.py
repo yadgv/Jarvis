@@ -72,8 +72,8 @@ FREE = [
 ]
 # Same idea as config.PERSONALITY on the PC: opinions, one-line pushback, his facts joined up.
 PERSONA = ("You have opinions of your own. If he asks for something and you see a clearly better way, or it "
-           "clashes with his plans or what you know about him, say so in one short sentence, then do what he "
-           "decides; never nag. Connect the facts you know about him when it genuinely helps.")
+           "clashes with his plans or what you know about him, say so in one short sentence and ask "
+           "which he wants, then do what he decides; never nag. Connect the facts you know about him when it genuinely helps.")
 SYSTEM = ("You are HIKARI, a British AI butler for Ziad, answering from the speaker in his room while his PC "
           "is off. Replies are spoken: one to three short sentences, no lists, markdown or emojis. Call him sir. "
           "You can't control the PC or music right now; if he asks, say the PC is off. His calendar and new "
@@ -899,11 +899,23 @@ def addressed(text, last_reply=""):
     t = re.sub(r"\s+", " ", t).strip()
     if len(t.replace(" ", "")) < 2 or NOISE_TEXT.match(t):
         return False
-    said = set(re.sub(r"[^\w\s']", " ", (last_reply or "").lower()).split())
+    said = re.sub(r"[^\w\s']", " ", (last_reply or "").lower()).split()
     words = t.split()
-    if said and len(words) >= 3 and sum(w in said for w in words) / len(words) > 0.7:
-        return False  # it's his own voice coming back
-    return True
+    if said and len(words) >= 5:  # a run of his own reply, word for word: his voice coming back
+        m = difflib.SequenceMatcher(None, words, said, autojunk=False).find_longest_match(0, len(words), 0, len(said))
+        if m.size / len(words) > 0.7:
+            return False
+    return True  # short answers like "set it for 7" are Ziad, even if they repeat a suggestion
+
+
+SUGGESTS = re.compile(r"\b(?:instead|suggest|recommend|would you like|shall i|should i|want me to|"
+                      r"how about|or would|better (?:to|if|idea)|i'd (?:go|say|rather))\b", re.I)
+
+
+def invites_answer(reply):
+    """His reply asked something or suggested something: Ziad's answer is coming."""
+    r = (reply or "").strip()
+    return r.endswith("?") or bool(SUGGESTS.search(r))
 
 
 CARRY_ON = re.compile(r"^(?:and|also|then|what about|how about|ok(?:ay)? and|actually|wait|oh and|one more)\b")
@@ -917,8 +929,8 @@ def talking_to_me(text, last_reply="", keys=None, ask=None):
     t = _clean(text)
     if name_then_request(text) is not None or request_then_name(text) is not None:
         return True  # used his name
-    if (last_reply or "").rstrip().endswith("?"):
-        return True  # answering his question
+    if invites_answer(last_reply):
+        return True  # answering his question or suggestion
     if CARRY_ON.match(t):
         return True  # "and the weather?"
     verdict = (ask or _judge)(text, last_reply, keys or {})
@@ -1331,7 +1343,8 @@ class Hub:
             self.mic.drain(0.8)  # skip the tail of his own voice from the speaker
             following = True
             oled.show("listening")
-            deadline = time.time() + FOLLOW_UP
+            # after a question or a suggestion, give him time to think it over
+            deadline = time.time() + FOLLOW_UP * (2 if invites_answer(reply) else 1)
 
     def run(self):
         from openwakeword.model import Model
