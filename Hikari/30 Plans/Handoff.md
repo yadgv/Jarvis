@@ -9,8 +9,8 @@ updated: 2026-12-02
 Overwrite this when you stop working. Keep it short.
 
 - **Agent:** Claude
-- **Task:** Fix hub "yes" running think-hard instead of app build
-- **Branch / PR:** claude/project-thread-nvjn3n
-- **Done:** one pending yes at a time (think vs app draft), route starts the app on yes, "ask Claude to build X" never goes to think_hard, cut-off requests asked about. Tests in tests/test_claude_code.py.
-- **Next:** ziad tries "ask Claude to make a notes app" then "yes" on the hub with the PC on.
+- **Task:** Switch Hikari's English Fish voice to 536d3a5e000945adb7038665781a4aca
+- **Branch / PR:** claude/project-thread-4zm7du
+- **Done:** config.py VOICES["jarvis"] + FISH_VOICE_ID set to the new id; old id kept as VOICES["old"]. Hub reads FISH_VOICE_ID from config.py, so it follows after git pull + restart.
+- **Next:** ziad pulls on PC and Nano, restarts both, listens.
 - **Watch out:** 7 tests fail in the cloud container on main too (calendar/canvas/pdf deps).

@@ -158,7 +158,8 @@ VOICE_SPEED = 1.0                        # 0.7 (slower) to 1.5 (faster)
 VOICE = "jarvis"                         # a name from VOICES below
 # Fish Audio voices by name: copy a voice's ID from its page on fish.audio to add one.
 VOICES = {
-    "jarvis": "e13fa398a7f445a685316a3de6089ce7",
+    "jarvis": "536d3a5e000945adb7038665781a4aca",   # Hikari (English), Dec 2
+    "old": "e13fa398a7f445a685316a3de6089ce7",      # previous Hikari voice
     "nour": "f634d7248e37421baa1494d46baa6f5d",   # Arabic
 }
 # Two names: Hikari speaks English, Nour speaks Arabic (brain/language.py).
@@ -377,7 +378,7 @@ WHISPER_COMPUTE = "int8"
 # --- Text-to-speech ---
 # Main voice: Fish Audio (fish.audio -> API Keys)
 FISH_API_KEY = os.getenv("FISH_API_KEY", "sk-fish-ynKspRFZMWh1irg4OTYwmm56XBqiouacct7WuzzNwTs")
-FISH_VOICE_ID = "e13fa398a7f445a685316a3de6089ce7"
+FISH_VOICE_ID = "536d3a5e000945adb7038665781a4aca"
 FISH_MODEL = "s2.1-pro-free"             # free tier
 
 # Fallback voice: Piper voice files (.onnx + .onnx.json) go in ./voices
