@@ -278,6 +278,9 @@ APPS = {
 CLAUDE_CODE_PROJECTS = {"jarvis": os.path.dirname(os.path.abspath(__file__))}
 CLAUDE_CODE_PERMISSION_MODE = "acceptEdits"   # may edit files; asks (so skips) anything riskier
 CLAUDE_CODE_TIMEOUT_MINUTES = 30
+# "Think hard": one hard question to Claude through Claude Code, on his Claude plan (asks first).
+CLAUDE_THINK_MODEL = ""        # "" = Claude Code's default; e.g. "opus" or "sonnet"
+CLAUDE_THINK_TIMEOUT = 100     # seconds; the room hub waits 120 s for the PC
 
 # The "Hikari eyes" browser extension (browser_extension/, Load unpacked once) tells
 # Hikari what page you're on, its text and, when asked, its code. Must match background.js.

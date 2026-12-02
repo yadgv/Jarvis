@@ -65,7 +65,7 @@ Tools the model can call. Registered in [[skills-registry]] (`skills/__init__.py
 ## Make & build
 - [[skills-cad]]: 3D printable parts: 'Hikari, make me a phone stand' writes an OpenSCAD file
 - [[skills-viewer3d]]: Hikari's own 3D viewer: shows the parts he designs in a holographic window
-- [[skills-claude_code]]: Hand coding jobs to Claude Code by voice: 'Hikari, ask Claude Code to fix the timer bug'
+- [[skills-claude_code]]: Claude Code by voice: coding jobs, new apps, and 'think hard' (hard question on his Claude plan, asks first)
 - [[skills-arduino]]: Talking to an Arduino over USB (works the same on Windows and the Pi)
 - [[skills-background]]: Long jobs run in the background, so he can talk to Hikari meanwhile
 - [[skills-files]]: His files: make them, find and read them, and tidy his folders

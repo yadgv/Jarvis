@@ -91,6 +91,7 @@ JUDGE = ("https://api.groq.com/openai/v1/chat/completions", "llama-3.1-8b-instan
 JUDGE_PROMPT = ("You decide if a sentence heard in Ziad's room was said TO Hikari, his voice assistant, or to "
                 "someone else (a person in the room, a phone call, the TV). Hikari just said: \"{last}\". "
                 "Answer with one word: yes or no.")
+THINK_HARD = re.compile(r"\b(think (?:really |very )?hard|ask claude|use claude)\b", re.I)
 OFFLINE = "I'm offline at the moment, sir. I can still tell you the time, set timers and switch the light."
 
 
@@ -1286,7 +1287,10 @@ class Hub:
                 self.via_pc = True
                 return reply
         if online():
-            return self.brain.think(text) or "Sorry sir, the free brains are all busy. Try me again in a minute."
+            reply = self.brain.think(text) or "Sorry sir, the free brains are all busy. Try me again in a minute."
+            if THINK_HARD.search(text):  # Claude Code lives on the PC
+                reply = "Your PC is off, so I can't think hard with Claude. My best with the free brain: " + reply
+            return reply
         return OFFLINE
 
     def macro(self, text):

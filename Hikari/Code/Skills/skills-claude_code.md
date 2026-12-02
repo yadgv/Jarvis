@@ -2,10 +2,10 @@
 type: code
 area: skills
 path: skills/claude_code.py
-summary: "Hand coding jobs to Claude Code by voice: 'Hikari, ask Claude Code to fix the timer bug'"
+summary: "Claude Code by voice: coding jobs, new apps, and think_hard (one hard question on his Claude plan, asks first)"
 aliases: [claude_code.py]
 tags: [code, skills]
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 # skills/claude_code.py
 
@@ -27,6 +27,13 @@ and has Claude Code build a small app or web page there (one index.html when
 it can, so it just opens in the browser). When it's done Hikari opens it, and
 the folder becomes a project, so "add a dark mode to my pomodoro app" works
 later.
+
+"Think hard about ..." (think_hard) sends one question to `claude -p` in an empty
+memory/think folder (no tools, max 3 turns, CLAUDE_THINK_TIMEOUT 100 s). Asks first
+(paid.ask_first), runs on a yes in a later turn; FOLLOW_UPS keeps the tool for that
+turn. ANTHROPIC_API_KEY is stripped from the child env so it bills his Claude plan,
+not the API (code tasks too). Hub: forwards to the PC as usual; when the PC is off it
+answers with the free brain and says it couldn't use Claude.
 
 ## Public names
 - `plan_task`

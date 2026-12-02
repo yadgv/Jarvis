@@ -93,3 +93,41 @@ def test_app_requests_get_the_app_tools_and_yes_starts_it():
                 "add a dark mode to my pomodoro app", "code a simple snake game"):
         assert "plan_new_app" in skills.pick_tools(ask), ask
     assert skills.FOLLOW_UPS["plan_new_app"] == ("start_claude_code_task",)
+
+
+def test_think_hard_asks_first_then_uses_subscription(monkeypatch, tmp_path):
+    setup(monkeypatch, tmp_path)
+    from brain import paid
+    import config
+    monkeypatch.setattr(claude_code, "_think", None)
+    monkeypatch.setattr(paid, "ask_first", lambda: True)
+    monkeypatch.setattr(config, "MEMORY_DIR", str(tmp_path))
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-paid")
+    calls = []
+
+    def fake_run(cmd, cwd, env=None, **k):
+        calls.append((cmd, env))
+        return subprocess.CompletedProcess(cmd, 0, json.dumps({"result": "42, because maths."}), "")
+
+    monkeypatch.setattr(claude_code.subprocess, "run", fake_run)
+    assert "Not sent yet" in claude_code.think_hard({"question": "Why 42?"})
+    assert "Wait for him" in claude_code.think_hard({"question": "Why 42?"})
+    assert not calls
+    monkeypatch.setattr(skills, "turn", skills.turn + 1)
+    out = claude_code.think_hard({})
+    assert "42, because maths." in out
+    cmd, env = calls[0]
+    assert cmd[1] == "-p" and "Why 42?" in cmd[2]
+    assert "ANTHROPIC_API_KEY" not in env       # his plan, not the paid API key
+
+
+def test_think_hard_tool_is_picked_and_followed_up():
+    assert "think_hard" in skills.pick_tools("think hard about this proof")
+    assert skills.FOLLOW_UPS["think_hard"] == ("think_hard",)
+
+
+def test_hub_says_pc_is_off_when_asked_to_think_hard():
+    import importlib, sys, os
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hub"))
+    nano_hub = importlib.import_module("nano_hub")
+    assert nano_hub.THINK_HARD.search("hikari think hard about my essay")

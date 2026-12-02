@@ -200,9 +200,11 @@ CAD_TOOLS = ("make_3d_model", "show_3d_model", "open_in_openscad")
 _APPS = _re.compile(r"\b(claude code|(?:build|make|code|write|create) (?:me )?(?:a |an )?(?:little |small |simple |quick )?"
                     r"[\w -]{0,25}?\b(?:app|application|website|web ?page|web ?site|game|tool|program|widget|tracker|"
                     r"calculator|timer app)|my [\w -]{1,25} app)\b", _re.I)
+THINK = _re.compile(r"\b(think (?:really |very |long and )?hard|think (?:it |this |that )?(?:through|properly|deeply)|"
+                    r"ask claude|use claude|big brain)\b", _re.I)
 APP_TOOLS = ("plan_new_app", "plan_claude_code_task", "start_claude_code_task", "claude_code_status")
 # A tool used last turn that needs another one when he says yes.
-FOLLOW_UPS = {"plan_new_app": ("start_claude_code_task",), "plan_claude_code_task": ("start_claude_code_task",),
+FOLLOW_UPS = {"think_hard": ("think_hard",), "plan_new_app": ("start_claude_code_task",), "plan_claude_code_task": ("start_claude_code_task",),
               "canvas_download": ("canvas_sign_in",), "canvas_courses": ("canvas_sign_in",),
               "canvas_due": ("canvas_sign_in",),
               "quiz_me": ("quiz_next",), "quiz_next": ("quiz_next",)}   # his answer needs quiz_next
@@ -540,6 +542,8 @@ def pick_tools(text, limit=12, exclude=()):
         keep |= set(FILE_TOOLS)
     if _APPS.search(text or ""):
         keep |= set(APP_TOOLS)
+    if THINK.search(text or ""):
+        keep.add("think_hard")
     if _CAD.search(text or ""):
         keep |= set(CAD_TOOLS)
     if _DOCS.search(text or ""):
@@ -707,6 +711,7 @@ TASK_LABELS = {
     "show_diagram": "Drawing on the whiteboard", "make_document": "Making the document",
     "make_3d_model": "Designing the 3D part", "organize_folder": "Sorting {folder}", "play_music": "Starting the music", "daily_briefing": "Getting your briefing",
     "plan_new_app": "Planning the app", "start_claude_code_task": "Starting Claude Code",
+    "think_hard": "Thinking hard",
     "brief_document": "Writing the brief", "edit_brief": "Editing the brief",
 }
 

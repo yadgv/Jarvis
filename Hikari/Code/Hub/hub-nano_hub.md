@@ -20,6 +20,7 @@ Hikari room hub: runs on the Jetson Nano (or a Pi) with a USB speakerphone.
   3. Answers:
        PC Hikari is on   -> the PC answers (all its tools, memory and music)
        PC is off         -> the free cloud brains (keys copied from the PC when they paired; never Claude)
+       "think hard"       -> PC on: Claude Code on the PC (asks first); PC off: free brain, says it can't use Claude
        no internet       -> fixed commands only (time, date, timers, the Govee light)
      "Lights on/off", "dim the light to 30", "make the light blue" are always done right
      here (govee.py), with no brain, whether the PC is on or not.

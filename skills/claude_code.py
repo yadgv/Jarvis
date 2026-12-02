@@ -14,7 +14,13 @@ said yes in a later turn. Needs Claude Code installed and signed in
 and has Claude Code build a small app or web page there (one index.html when
 it can, so it just opens in the browser). When it's done Hikari opens it, and
 the folder becomes a project, so "add a dark mode to my pomodoro app" works
-later."""
+later.
+
+"Think hard about ..." sends one hard question to Claude Code too (think_hard):
+no files, no tools, just his Claude plan's brain instead of the free ones. Same
+rule as everything paid: Hikari asks first and only runs it on a yes in a later
+turn (unless he turned "Ask before using paid AI" off). The room hub gets it
+for free: when the PC is on, the hub hands his words to the PC anyway."""
 import json
 import os
 import re
@@ -44,9 +50,23 @@ APP_TASK = (
 PERMISSION_MODE = getattr(config, "CLAUDE_CODE_PERMISSION_MODE", "acceptEdits")
 TIMEOUT_MINUTES = getattr(config, "CLAUDE_CODE_TIMEOUT_MINUTES", 30)
 DRAFT_MINUTES = 10
+THINK_MODEL = getattr(config, "CLAUDE_THINK_MODEL", "")      # "" = his Claude Code default
+THINK_TIMEOUT = getattr(config, "CLAUDE_THINK_TIMEOUT", 100)  # the hub waits 120 s for the PC
+THINK_TASK = ("Think this through carefully, then answer for a voice assistant that will read your reply aloud: "
+              "plain sentences, no markdown, no lists, under 150 words unless it truly needs more. "
+              "Don't use tools or files.\n\nQuestion: {q}")
 
 _draft = None  # (project, folder, task, continue, turn made in, time made)
 _running = {}  # project -> start time
+_think = None  # (question, turn asked in, time asked)
+
+
+def _env():
+    """His environment without ANTHROPIC_API_KEY, so Claude Code uses his
+    subscription login instead of billing the API key."""
+    env = dict(os.environ)
+    env.pop("ANTHROPIC_API_KEY", None)
+    return env
 
 
 def _apps_path():
@@ -121,7 +141,7 @@ def _run(project, folder, task, cont, new_app=False):
     t0 = time.monotonic()
     try:
         out = subprocess.run(cmd, cwd=folder, capture_output=True, text=True, encoding="utf-8",
-                             timeout=TIMEOUT_MINUTES * 60)
+                             timeout=TIMEOUT_MINUTES * 60, env=_env())
         try:
             data = json.loads(out.stdout)
             result = data.get("result") or out.stderr or "It finished without a reply."
@@ -218,6 +238,60 @@ def start_task(a):
     return f"Started Claude Code on {project}. Tell him you'll let him know when it's done."
 
 
+def _ask_think(question):
+    exe = shutil.which("claude") or "claude"
+    cmd = [exe, "-p", THINK_TASK.format(q=question), "--output-format", "json",
+           "--permission-mode", "default", "--max-turns", "3"]
+    if THINK_MODEL:
+        cmd += ["--model", THINK_MODEL]
+    folder = os.path.join(config.MEMORY_DIR, "think")   # empty: no repo or CLAUDE.md to wander into
+    os.makedirs(folder, exist_ok=True)
+    try:
+        out = subprocess.run(cmd, cwd=folder, capture_output=True, text=True, encoding="utf-8",
+                             timeout=THINK_TIMEOUT, env=_env())
+    except subprocess.TimeoutExpired:
+        return None, f"Claude took over {THINK_TIMEOUT} seconds, so I stopped it."
+    except Exception as e:
+        return None, f"Couldn't run Claude Code: {e}"
+    try:
+        data = json.loads(out.stdout)
+        if data.get("is_error"):
+            return None, str(data.get("result") or "Claude Code returned an error.")[:300]
+        return (data.get("result") or "").strip() or None, "It gave no answer."
+    except ValueError:
+        text = (out.stdout or "").strip()
+        if out.returncode == 0 and text:
+            return text, ""
+        return None, (out.stderr or text or "No output.").strip()[:300]
+
+
+def think_hard(a):
+    """A hard question for Claude (his subscription, through Claude Code). Asks first."""
+    global _think
+    if not shutil.which("claude"):
+        return INSTALL
+    question = (a.get("question") or "").strip()
+    from brain import paid
+    if not question and _think:
+        question = _think[0]
+    if not question:
+        return "Say what to think hard about."
+    if paid.ask_first():
+        fresh = _think and _think[0] == question and time.monotonic() - _think[2] < DRAFT_MINUTES * 60
+        if not fresh:
+            _think = (question, skills.turn, time.monotonic())
+            return ("Not sent yet. Ask him in one short sentence whether to think hard on this with Claude "
+                    "(it uses his Claude plan, takes up to a minute). Only call think_hard again after he says yes.")
+        if skills.turn <= _think[1]:
+            return "Wait for him to say yes first."
+    _think = None
+    print(f"[think hard] {question[:120]}")
+    answer, why = _ask_think(question)
+    if not answer:
+        return f"Thinking hard failed: {why} Tell him briefly, then give your own best answer."
+    return "Claude's answer (say it in your own words, keep the substance): " + answer
+
+
 def status(a):
     if not _running:
         return "Claude Code isn't working on anything."
@@ -225,6 +299,20 @@ def status(a):
 
 
 SKILLS = [
+    {
+        "name": "think_hard",
+        "description": (
+            "Send a HARD question to Claude, a much stronger brain, through Claude Code on his PC (uses his Claude "
+            "plan). Use when he says 'think hard', 'think about this properly', 'ask Claude', or for tough maths, "
+            "proofs, tricky planning or deep explanations the free models get wrong. Asks him first; after his "
+            "yes, run it again (question can be left out)."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {"question": {"type": "string", "description": "the full question with any context he gave"}},
+        },
+        "run": think_hard,
+    },
     {
         "name": "plan_claude_code_task",
         "description": (
