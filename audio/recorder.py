@@ -28,6 +28,44 @@ except Exception as e:  # not installed / failed to load
 _threshold = config.MIN_SPEECH_LEVEL if _vad else config.SILENCE_THRESHOLD
 
 
+def _level(device, seconds=0.4) -> float:
+    """Loudest sample from a microphone over a short moment (0 = it sends pure silence)."""
+    frames = max(CHUNK, int(seconds * config.SAMPLE_RATE))
+    data = sd.rec(frames, samplerate=config.SAMPLE_RATE, channels=1, dtype="int16", device=device)
+    sd.wait()
+    return float(np.abs(data).max())
+
+
+def check_mic() -> bool:
+    """If the chosen mic sends nothing but zeros (muted, blocked in Windows privacy settings, or the default
+    input switched to a device that isn't there), try the other microphones and use the first one that
+    hears anything. Dec 1: every reading was 0 and Hikari couldn't hear him. False if none can."""
+    try:
+        if _level(config.MIC_DEVICE) > 0:
+            return True
+    except Exception as e:
+        print(f"[mic] the chosen microphone didn't open: {e}")
+    print("[mic] the microphone sends only silence; trying the others...")
+    try:
+        devices = sd.query_devices()
+    except Exception as e:
+        print(f"[mic] couldn't list microphones: {e}")
+        return False
+    for i, d in enumerate(devices):
+        if d.get("max_input_channels", 0) < 1 or i == config.MIC_DEVICE:
+            continue
+        try:
+            if _level(i) > 0:
+                print(f"[mic] using '{d.get('name')}' (device {i}) instead: it can hear")
+                config.MIC_DEVICE = i
+                return True
+        except Exception:
+            continue
+    print("[mic] every microphone is silent. Check the mic isn't muted, and Windows Settings > Privacy & "
+          "security > Microphone > 'Let desktop apps access your microphone' is on.")
+    return False
+
+
 def open_stream():
     return sd.InputStream(
         samplerate=config.SAMPLE_RATE,

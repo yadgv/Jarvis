@@ -5,7 +5,7 @@ path: audio/recorder.py
 summary: "Records from the mic until you stop talking"
 aliases: [recorder.py]
 tags: [code, audio]
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 # audio/recorder.py
 
@@ -28,3 +28,5 @@ Records from the mic until you stop talking.
 171
 
 Part of [[Audio MOC]]
+
+`check_mic()` runs before the stream opens: if the chosen mic sends only zeros (muted, Windows privacy block, default input switched), it tries the other input devices and uses the first that hears anything; if none can, Hikari says so and he can still type (Dec 2).

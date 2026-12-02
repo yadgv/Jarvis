@@ -434,6 +434,15 @@ def main():
     if note:
         say(note)
 
+    mic_ok = True
+    try:
+        from audio import recorder
+        mic_ok = recorder.check_mic()
+    except Exception as e:
+        print(f"[mic] check failed: {e}")
+    if not mic_ok:
+        say("Sir, I can't hear anything from your microphone. It may be muted, or blocked in Windows privacy "
+            "settings. You can still type to me.")
     with open_stream() as stream:
         if config.AUTO_CALIBRATE:
             calibrate(stream)
