@@ -6,38 +6,35 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Hikari stats</title>
 <style>
-  :root { --bg:#06020a; --card:rgba(180,77,255,.05); --line:rgba(180,77,255,.22); --text:#efe2ff;
-          --muted:#9a7bb8; --accent:#b44dff; --claude:#ff3d6e; --gold:#ffc94d;
-          --mono:"SF Mono", ui-monospace, Menlo, Consolas, monospace; }   /* theme.py HUD look */
+  /* theme.py tokens: violet lines, gold only for Claude (paid) */
+  :root { --bg:#06020a; --line:#2e0f45; --text:#efe2ff; --muted:#8d72a8; --accent:#b44dff; --claude:#ffc94d;
+          --mono:"SF Mono", ui-monospace, Menlo, Consolas, monospace; }
   * { box-sizing:border-box; }
-  body { margin:0; padding:max(16px, env(safe-area-inset-top)) 16px 32px; background:var(--bg); color:var(--text);
-         font:15px/1.4 -apple-system, system-ui, sans-serif;
-         background-image:linear-gradient(rgba(180,77,255,.035) 1px, transparent 1px); background-size:100% 28px; }
-  header { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
-  h1 { font:700 14px var(--mono); letter-spacing:.3em; text-transform:uppercase; color:var(--gold); margin:0;
-       text-shadow:0 0 8px rgba(180,77,255,.6); } a { color:var(--accent); text-decoration:none; }
-  select { background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:2px; padding:4px 8px; font-family:var(--mono); }
-  .tiles { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-bottom:12px; }
-  .tile, .card { background:var(--card); border:1px solid var(--line); border-radius:2px; padding:12px; border-left:2px solid var(--accent); }
-  .tile b { display:block; font:700 22px var(--mono); color:var(--gold); } .tile span, .muted { color:var(--muted); font-size:13px; }
-  .card { margin-bottom:12px; } .card h2 { font:700 11px var(--mono); letter-spacing:.2em; text-transform:uppercase; color:var(--accent); margin:0 0 8px; }
-  .card h2::before { content:"// "; color:var(--muted); }
-  .row { display:flex; align-items:center; gap:8px; margin:5px 0; font-size:13px; }
+  body { margin:0 auto; max-width:640px; padding:max(14px, env(safe-area-inset-top)) 16px 32px; background:var(--bg); color:var(--text);
+         font:15px/1.4 -apple-system, system-ui, sans-serif; }
+  header { display:flex; align-items:center; justify-content:space-between; padding-bottom:8px; border-bottom:1px solid var(--line); }
+  h1 { font:600 13px var(--mono); letter-spacing:.2em; margin:0; } a { color:var(--muted); text-decoration:none; font:13px var(--mono); }
+  select { background:transparent; color:var(--muted); border:0; font:13px var(--mono); }
+  .tiles { display:grid; grid-template-columns:repeat(3,1fr); gap:16px 10px; margin:16px 0; }
+  .tile b { display:block; font:600 20px var(--mono); } .tile span, .muted { color:var(--muted); font-size:12px; }
+  .card { padding:14px 0 6px; border-top:1px solid var(--line); }
+  .card h2 { font:12px var(--mono); letter-spacing:.08em; color:var(--muted); margin:0 0 10px; text-transform:lowercase; }
+  .row { display:flex; align-items:center; gap:8px; margin:6px 0; font-size:13px; }
   .row .name { flex:0 0 42%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .row .bar { flex:1; height:8px; background:rgba(180,77,255,.1); border-radius:1px; overflow:hidden; }
-  .row .bar i { display:block; height:100%; background:var(--accent); border-radius:1px; box-shadow:0 0 6px rgba(180,77,255,.5); }
-  .row .n { flex:0 0 52px; text-align:right; color:var(--muted); }
-  .cols { display:flex; align-items:flex-end; gap:2px; height:90px; }
-  .cols div { flex:1; background:var(--accent); border-radius:2px 2px 0 0; min-height:1px; position:relative; }
+  .row .bar { flex:1; height:4px; background:var(--line); }
+  .row .bar i { display:block; height:100%; background:var(--accent); }
+  .row .n { flex:0 0 52px; text-align:right; color:var(--muted); font-family:var(--mono); }
+  .cols { display:flex; align-items:flex-end; gap:2px; height:80px; }
+  .cols div { flex:1; background:var(--accent); min-height:1px; position:relative; }
   .cols div.claude { background:var(--claude); }
-  .axis { display:flex; justify-content:space-between; color:var(--muted); font-size:11px; margin-top:4px; }
-  #err { color:#ff8aa8; }
+  .axis { display:flex; justify-content:space-between; color:var(--muted); font:11px var(--mono); margin-top:4px; }
+  #err { color:#ff3d6e; }
 </style>
 </head>
 <body>
 <header>
-  <a href="/">&larr; Hikari</a>
-  <h1>Stats</h1>
+  <a href="/">&larr; back</a>
+  <h1>STATS</h1>
   <select id="days"><option value="1">Today</option><option value="7" selected>7 days</option><option value="30">30 days</option></select>
 </header>
 <p id="err"></p>
@@ -55,7 +52,7 @@
   <div class="tile"><b id="free">-</b><span>answered without AI</span></div>
 </div>
 <div class="card"><h2>Tokens per day</h2><div class="cols" id="daily"></div><div class="axis" id="dailyAxis"></div>
-  <p class="muted">Red days used Claude.</p></div>
+  <p class="muted">Gold days used Claude (paid).</p></div>
 <div class="card"><h2>Models used</h2><div id="models"></div></div>
 <div class="card"><h2>Tokens by model</h2><div id="modelTokens"></div></div>
 <div class="card"><h2>Speed by model</h2><div id="modelSpeed"></div></div>
@@ -104,7 +101,7 @@
     if (l.load != null) t.push(["CPU load", l.load]);
     if (l.playing) t.push(["Playing", l.playing]);
     $("live").innerHTML = t.map(function (x) {
-      return '<div class="tile"><b style="font-size:18px">' + esc(x[1]) + "</b><span>" + esc(x[0]) + "</span></div>";
+      return '<div class="tile"><b style="font-size:16px">' + esc(x[1]) + "</b><span>" + esc(x[0]) + "</span></div>";
     }).join("");
     $("pcWhy").textContent = !l.pc_online && l.pc_reason ? "PC Hikari: " + l.pc_reason + "." : "";
     $("timers").innerHTML = (l.timers || []).length ? '<p class="muted">Timers</p>' +
@@ -133,7 +130,7 @@
     rows($("slow"), s.slowest, function (ms) { return (ms / 1000).toFixed(1) + "s"; });
   }
   function get(path, done) {
-    if (!token) { $("err").textContent = "Set your token on the main page first."; return; }
+    if (!token) { $("err").textContent = "Add your token on the main page first."; return; }
     fetch(path + (path.indexOf("?") < 0 ? "?" : "&") + "_=" + Date.now(),
           { cache: "no-store", headers: { Authorization: "Bearer " + token } })
       .then(function (r) { if (!r.ok) throw new Error(r.status === 401 ? "Wrong token." : "Hub error " + r.status); return r.json(); })

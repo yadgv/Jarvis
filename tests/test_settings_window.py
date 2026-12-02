@@ -190,3 +190,8 @@ def test_old_default_colours_move_to_the_new_theme(mem):
     s = settings.app()
     assert s["orb_color"] == theme.ORB["idle"] and s["speaking_color"] == theme.ORB["speaking"]
     assert s["thinking_color"] == "#123456"
+
+
+def test_all_gold_listening_default_moves_to_violet(mem):
+    settings.save({"listening_color": "#ffc94d"})
+    assert settings.app()["listening_color"] == settings.COLOURS["listening_color"]

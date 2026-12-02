@@ -13,65 +13,39 @@
   <link rel="apple-touch-icon" href="/icon-180.png">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <style>
-    /* Hikari HUD look (same tokens as theme.py on the PC): near-black,
-       a violet glow ramp (#9400d3) with gold as the accent, thin HUD frame lines, monospace labels. */
+    /* Same tokens as theme.py: violet #9400d3 ramp, gold accent used sparingly. */
     :root {
       --bg: #06020a;
-      --panel: rgba(180, 77, 255, 0.05);
-      --edge: rgba(180, 77, 255, 0.22);
-      --line: #9400d3;
+      --line: #2e0f45;
       --glow: #b44dff;
       --gold: #ffc94d;
-      --hot: #f5e6ff;
       --text: #efe2ff;
-      --muted: #9a7bb8;
+      --muted: #8d72a8;
       --error: #ff3d6e;
-      --mono: "SF Mono", ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace;
+      --mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
     }
 
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
     html, body {
       margin: 0;
-      padding: 0;
       height: 100%;
       background: var(--bg);
       color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      font: 16px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
       overscroll-behavior: none;
     }
 
-    body {  /* faint HUD grid and a warm glow behind the orb */
-      background:
-        radial-gradient(ellipse at 50% 22%, rgba(148, 0, 211, 0.10), transparent 55%),
-        linear-gradient(rgba(180, 77, 255, 0.035) 1px, transparent 1px) 0 0 / 100% 28px,
-        var(--bg);
-    }
-
     .app {
-      position: relative;
       display: flex;
       flex-direction: column;
       height: 100vh;
       height: 100dvh;
       max-width: 640px;
       margin: 0 auto;
-      padding: calc(12px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
-      gap: 12px;
+      padding: calc(10px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+      gap: 10px;
     }
-
-    /* HUD corner brackets around the screen */
-    .app::before, .app::after {
-      content: "";
-      position: absolute;
-      width: 26px;
-      height: 26px;
-      border: 0 solid var(--line);
-      opacity: 0.7;
-      pointer-events: none;
-    }
-    .app::before { top: calc(4px + env(safe-area-inset-top)); left: 6px; border-top-width: 1px; border-left-width: 1px; }
-    .app::after { bottom: calc(4px + env(safe-area-inset-bottom)); right: 6px; border-bottom-width: 1px; border-right-width: 1px; }
 
     header {
       display: flex;
@@ -79,51 +53,25 @@
       justify-content: space-between;
       flex-shrink: 0;
       padding-bottom: 8px;
-      border-bottom: 1px solid var(--edge);
-      position: relative;
-    }
-    header::after {  /* a short bright bar on the frame line */
-      content: "";
-      position: absolute;
-      left: 0;
-      bottom: -1px;
-      width: 64px;
-      height: 2px;
-      background: var(--glow);
-      box-shadow: 0 0 8px var(--glow);
+      border-bottom: 1px solid var(--line);
     }
 
     .brand {
-      display: flex;
-      align-items: center;
-      gap: 8px;
       font-family: var(--mono);
-      font-weight: 700;
-      letter-spacing: 0.3em;
       font-size: 13px;
-      color: var(--gold);
-      text-shadow: 0 0 8px rgba(180, 77, 255, 0.6);
+      font-weight: 600;
+      letter-spacing: 0.2em;
+      color: var(--text);
     }
 
-    .logo {  /* the orb in miniature: a ring with a hot centre */
-      width: 18px;
-      height: 18px;
-      border-radius: 50%;
-      border: 1.5px solid var(--glow);
-      background: radial-gradient(circle, var(--hot) 0 2px, var(--glow) 3px, transparent 4px);
-      box-shadow: 0 0 8px rgba(180, 77, 255, 0.7);
-    }
-
-    .token-btn {
-      background: transparent;
-      border: 1px solid var(--edge);
-      color: var(--glow);
-      font-family: var(--mono);
-      font-size: 11px;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      padding: 6px 10px;
-      border-radius: 2px;
+    nav { display: flex; gap: 16px; }
+    nav a, nav button {
+      background: none;
+      border: 0;
+      padding: 4px 0;
+      color: var(--muted);
+      font: 13px var(--mono);
+      text-decoration: none;
       cursor: pointer;
     }
 
@@ -131,22 +79,19 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
       flex-shrink: 0;
-      padding: 34px 0 4px;
-      gap: 40px;
+      padding-top: 30px;
+      gap: 34px;
     }
 
     .orb-wrap {
       position: relative;
       width: 148px;
       height: 148px;
-      display: grid;
-      place-items: center;
       cursor: pointer;
     }
 
-    .orb-canvas {  /* the PC orb, drawn by orb.js */
+    .orb-canvas {  /* drawn by orb.js, same as the PC orb */
       position: absolute;
       inset: -40px;
       width: calc(100% + 80px);
@@ -154,20 +99,16 @@
     }
 
     .status {
-      font-family: var(--mono);
-      font-size: 12px;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      color: var(--glow);
+      font: 12px var(--mono);
+      letter-spacing: 0.12em;
+      text-transform: lowercase;
+      color: var(--muted);
       min-height: 18px;
-      text-align: center;
       max-width: 100%;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    .status::before { content: "[ "; color: var(--muted); }
-    .status::after { content: " ]"; color: var(--muted); }
 
     .chat {
       flex: 1;
@@ -175,192 +116,140 @@
       overflow-y: auto;
       display: flex;
       flex-direction: column;
-      gap: 10px;
-      padding: 6px 2px;
+      gap: 14px;
+      padding: 8px 0;
       -webkit-overflow-scrolling: touch;
     }
 
     .empty-hint {
       margin: auto;
-      text-align: center;
       color: var(--muted);
-      font-family: var(--mono);
-      font-size: 12px;
-      letter-spacing: 0.08em;
-      line-height: 1.6;
-      padding: 0 18px;
+      font-size: 14px;
     }
 
     .msg {
-      max-width: 84%;
-      padding: 10px 14px;
+      max-width: 88%;
       font-size: 15px;
-      line-height: 1.42;
       white-space: pre-wrap;
       word-break: break-word;
-      /* clipped corner, like a HUD panel */
-      clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
     }
 
     .msg.user {
       align-self: flex-end;
-      background: rgba(255, 201, 77, 0.10);
-      border-right: 2px solid var(--gold);
-      color: var(--hot);
+      text-align: right;
+      color: var(--muted);
     }
 
     .msg.hikari {
       align-self: flex-start;
-      background: var(--panel);
-      border-left: 2px solid var(--line);
+      padding-left: 10px;
+      border-left: 1px solid var(--glow);
     }
 
     .msg.error {
-      align-self: center;
-      background: rgba(255, 61, 110, 0.12);
-      border-left: 2px solid var(--error);
-      color: #ffc2d2;
+      align-self: flex-start;
+      color: var(--error);
       font-size: 13px;
     }
 
     .controls {
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 8px;
       flex-shrink: 0;
     }
 
-    .compose {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-    }
+    .compose { display: flex; gap: 8px; }
 
     .compose input {
       flex: 1;
       min-width: 0;
-      background: rgba(0, 0, 0, 0.6);
-      border: 1px solid var(--edge);
+      background: transparent;
+      border: 0;
+      border-bottom: 1px solid var(--line);
       color: var(--text);
-      border-radius: 2px;
-      padding: 12px 14px;
+      padding: 10px 2px;
       font-size: 16px;
       outline: none;
     }
-    .compose input::placeholder { color: var(--muted); font-family: var(--mono); font-size: 13px; }
-    .compose input:focus { border-color: var(--glow); box-shadow: 0 0 10px rgba(180, 77, 255, 0.25); }
+    .compose input::placeholder { color: var(--muted); }
+    .compose input:focus { border-bottom-color: var(--glow); }
 
     .send-btn {
-      background: var(--gold);
-      color: var(--bg);
-      border: none;
-      border-radius: 2px;
-      padding: 12px 16px;
-      font-family: var(--mono);
-      font-size: 13px;
-      font-weight: 700;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
+      background: none;
+      border: 0;
+      color: var(--glow);
+      padding: 10px 4px;
+      font: 600 15px var(--mono);
       cursor: pointer;
-      flex-shrink: 0;
-      box-shadow: 0 0 12px rgba(255, 201, 77, 0.35);
     }
-
-    .send-btn:disabled { opacity: 0.45; }
+    .send-btn:disabled { color: var(--muted); }
 
     .mic-btn {
       width: 100%;
-      padding: 15px 18px;
-      border-radius: 2px;
+      padding: 14px;
       border: 1px solid var(--line);
-      background: rgba(180, 77, 255, 0.08);
-      color: var(--gold);
-      font-family: var(--mono);
-      font-size: 14px;
-      font-weight: 700;
-      letter-spacing: 0.16em;
-      text-transform: uppercase;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
+      border-radius: 4px;
+      background: transparent;
+      color: var(--text);
+      font: 600 15px var(--mono);
       cursor: pointer;
       user-select: none;
       -webkit-user-select: none;
       -webkit-touch-callout: none;
       touch-action: none;
-      transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+      transition: border-color 0.15s ease, color 0.15s ease;
     }
 
-    .mic-btn.active {
-      transform: scale(0.98);
-      background: rgba(255, 201, 77, 0.24);
+    .mic-btn.active {  /* the one place gold fills a control: the mic is open */
       border-color: var(--gold);
-      color: var(--hot);
+      color: var(--gold);
     }
 
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(6, 2, 10, 0.88);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
+      background: rgba(6, 2, 10, 0.92);
       display: none;
       align-items: center;
       justify-content: center;
       padding: 20px;
       z-index: 20;
     }
-
     .modal-backdrop.open { display: flex; }
 
     .modal {
       width: 100%;
-      max-width: 380px;
-      background: #0e0616;
-      border: 1px solid var(--line);
-      border-radius: 2px;
-      padding: 22px;
+      max-width: 360px;
       display: flex;
       flex-direction: column;
       gap: 12px;
-      box-shadow: 0 0 40px rgba(148, 0, 211, 0.15);
     }
 
-    .modal h2 {
-      margin: 0;
-      font-family: var(--mono);
-      font-size: 14px;
-      letter-spacing: 0.2em;
-      text-transform: uppercase;
-      color: var(--gold);
-    }
-
-    .modal p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
-    .modal .modal-err { color: #ff8aa8; font-size: 13px; min-height: 16px; }
+    .modal h2 { margin: 0; font: 600 14px var(--mono); letter-spacing: 0.1em; }
+    .modal p { margin: 0; font-size: 14px; color: var(--muted); }
+    .modal .modal-err { color: var(--error); font-size: 13px; min-height: 16px; }
 
     .modal input {
       width: 100%;
-      background: rgba(0, 0, 0, 0.6);
-      border: 1px solid var(--edge);
+      background: transparent;
+      border: 0;
+      border-bottom: 1px solid var(--line);
       color: var(--text);
-      border-radius: 2px;
-      padding: 12px 14px;
+      padding: 10px 2px;
       font-size: 16px;
       outline: none;
     }
+    .modal input:focus { border-bottom-color: var(--glow); }
 
     .modal button {
-      background: var(--glow);
-      color: var(--bg);
-      border: none;
-      border-radius: 2px;
-      padding: 12px;
-      font-family: var(--mono);
-      font-size: 13px;
-      font-weight: 700;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
+      align-self: flex-start;
+      background: none;
+      border: 1px solid var(--glow);
+      border-radius: 4px;
+      color: var(--text);
+      padding: 10px 18px;
+      font: 600 14px var(--mono);
       cursor: pointer;
     }
   </style>
@@ -368,31 +257,29 @@
 <body>
   <main class="app">
     <header>
-      <div class="brand"><span class="logo"></span>HIKARI</div>
-      <div><a class="token-btn" href="/stats.html" style="text-decoration:none">Stats</a>
-      <button type="button" class="token-btn" id="tokenBtn">Token</button></div>
+      <div class="brand">HIKARI</div>
+      <nav><a href="/stats.html">stats</a><button type="button" id="tokenBtn">token</button></nav>
     </header>
 
     <section class="orb-stage">
       <div class="orb-wrap" id="orbWrap" data-state="idle" title="Tap while speaking to stop">
         <canvas id="orbCanvas" class="orb-canvas"></canvas>
       </div>
-      <div class="status" id="statusText">Ready</div>
+      <div class="status" id="statusText">standing by</div>
     </section>
 
     <section class="chat" id="chatLog" aria-live="polite">
       <div class="empty-hint" id="emptyHint">
-        Hold the mic and talk, or type below.
+        Hold the button to talk, or type.
       </div>
     </section>
 
     <section class="controls">
       <form class="compose" id="composeForm">
-        <input type="text" id="textInput" placeholder="Ask Hikari..." autocomplete="off" enterkeyhint="send">
+        <input type="text" id="textInput" placeholder="Message" autocomplete="off" enterkeyhint="send">
         <button type="submit" class="send-btn" id="sendBtn">Send</button>
       </form>
       <button type="button" class="mic-btn" id="micBtn">
-        <span aria-hidden="true">&#127908;</span>
         <span id="micLabel">Hold to talk</span>
       </button>
     </section>
@@ -400,11 +287,11 @@
 
   <div class="modal-backdrop" id="tokenModal" role="dialog" aria-modal="true" aria-labelledby="tokenTitle">
     <form class="modal" id="tokenForm">
-      <h2 id="tokenTitle">Connect to Hikari</h2>
-      <p>Enter your phone token from the hub log or <code>keys.env</code>. It is saved only on this device.</p>
+      <h2 id="tokenTitle">Phone token</h2>
+      <p>It's in the hub log and in <code>keys.env</code>. Stored on this phone only.</p>
       <div class="modal-err" id="tokenErr"></div>
-      <input type="password" id="tokenInput" placeholder="Bearer token" autocomplete="off" autocapitalize="none" spellcheck="false" required>
-      <button type="submit">Save token</button>
+      <input type="password" id="tokenInput" placeholder="Token" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+      <button type="submit">Save</button>
     </form>
   </div>
 
@@ -427,10 +314,10 @@
       var tokenErr = document.getElementById("tokenErr");
 
       var stateLabels = {
-        idle: "Ready",
-        listening: "Listening...",
-        thinking: "Thinking...",
-        speaking: "Speaking..."
+        idle: "standing by",
+        listening: "listening",
+        thinking: "thinking",
+        speaking: "speaking"
       };
 
       var currentState = "idle";
@@ -463,7 +350,7 @@
       function setState(state, customStatus) {
         currentState = state;
         orbWrap.setAttribute("data-state", state);
-        statusText.textContent = customStatus || stateLabels[state] || "Ready";
+        statusText.textContent = customStatus || stateLabels[state] || "standing by";
       }
 
       function openTokenModal(errMsg) {
@@ -528,7 +415,7 @@
         var token = getToken();
         if (!token) {
           pendingText = clean;
-          openTokenModal("Enter your token to continue.");
+          openTokenModal("Add your token first.");
           return;
         }
 
@@ -551,7 +438,7 @@
               setToken("");
               pendingText = clean;
               setState("idle");
-              openTokenModal("Wrong token. Please enter it again.");
+              openTokenModal("That token was rejected.");
               return null;
             }
             if (!res.ok) {
@@ -566,7 +453,7 @@
             speakReply(reply);
           })
           .catch(function (err) {
-            appendMessage("error", "Could not reach Hikari (" + err.message + ").");
+            appendMessage("error", "No answer from the hub (" + err.message + ").");
             setState("idle");
           })
           .finally(function () {
@@ -589,7 +476,7 @@
         e.preventDefault();
         var val = tokenInput.value.trim();
         if (!val) {
-          tokenErr.textContent = "Token cannot be empty.";
+          tokenErr.textContent = "Paste the token first.";
           return;
         }
         setToken(val);
@@ -634,7 +521,7 @@
         recognition = rec;
 
         micBtn.classList.add("active");
-        micLabel.textContent = "Listening... release to send";
+        micLabel.textContent = "Release to send";
         setState("listening");
 
         rec.onresult = function (event) {

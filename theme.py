@@ -32,9 +32,9 @@ ERROR = "#ff3d6e"     # something went wrong
 ORB = {
     "starting": "#4a2a63",
     "idle": "#9400d3",       # ziad's violet, slow drift
-    "listening": "#ffc94d",  # gold, ears open
+    "listening": "#b44dff",  # brighter violet with gold sparks (gui.py SPARK), ears open
     "thinking": "#ff3df0",   # magenta, fast swirl and glitches
-    "speaking": "#c56bff",   # bright lavender, pulses with the voice
+    "speaking": "#e0b0ff",   # bright lavender, pulses with the voice
     "off": "#a8203f",
 }
 

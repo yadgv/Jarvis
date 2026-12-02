@@ -55,8 +55,8 @@ def _orig(attr, default=None):
     return default if v is None else v
 ORB_SIZES = {"small": 96, "medium": 128, "large": 168}
 CORNERS = ("top-right", "top-left", "bottom-right", "bottom-left")
-COLOURS = {"orb_color": "#9400d3", "listening_color": "#ffc94d", "thinking_color": "#ff3df0",
-           "speaking_color": "#c56bff", "text_color": "#efe2ff"}   # theme.py's violet + gold look
+COLOURS = {"orb_color": "#9400d3", "listening_color": "#b44dff", "thinking_color": "#ff3df0",
+           "speaking_color": "#e0b0ff", "text_color": "#efe2ff"}   # theme.py's violet + gold look
 # Earlier default looks (silver/green/blue, then amber): a saved copy of one of
 # these just means "the default", so it moves to the new look instead of sticking.
 OLD_DEFAULTS = (
@@ -64,6 +64,7 @@ OLD_DEFAULTS = (
      "speaking_color": "#78c3ff", "text_color": "#f2f6fa"},
     {"orb_color": "#e0902c", "listening_color": "#ffd77a", "thinking_color": "#ff6a1a",
      "speaking_color": "#ffb43c", "text_color": "#ffe6bf"},
+    {"listening_color": "#ffc94d", "speaking_color": "#c56bff"},   # the all-gold listening orb (too loud)
 )
 
 

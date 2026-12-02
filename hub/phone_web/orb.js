@@ -1,6 +1,6 @@
 // The PC Hikari orb (gui.py Orb.frame), drawn on a canvas: an Ultron-style
 // shell of glowing dots and line fragments around a bright swirling core,
-// inside thin broken HUD rings. Deep violet standing by, gold listening,
+// inside thin broken HUD rings. Deep violet standing by, violet with gold sparks listening,
 // magenta thinking (fast swirl, glitches), bright lavender speaking.
 // Reads the state from data-state on #orbWrap. Colours match theme.py.
 (function () {
@@ -8,11 +8,11 @@
   if (!wrap || !canvas) return;
   var ctx = canvas.getContext("2d");
   function hex(h) { return [parseInt(h.substr(1, 2), 16), parseInt(h.substr(3, 2), 16), parseInt(h.substr(5, 2), 16)]; }
-  var IDLE = hex("#9400d3"), HOT = hex("#f5e6ff"), EMBER = [24, 4, 40];
+  var IDLE = hex("#9400d3"), HOT = hex("#f5e6ff"), GOLD = hex("#ffc94d"), EMBER = [24, 4, 40];
   var DOTS = 120, FRAGS = 44, RIM = 24;
   var STATES = {  // colour, spin, swirl, ripple (same numbers as gui.py)
-    idle: [IDLE, 0.2, 0.0, 0.02], listening: [hex("#ffc94d"), 0.4, 0.0, 0.04],
-    thinking: [hex("#ff3df0"), 1.4, 1.0, 0.05], speaking: [hex("#c56bff"), 0.45, 0.0, 0.04],
+    idle: [IDLE, 0.2, 0.0, 0.02], listening: [hex("#b44dff"), 0.4, 0.0, 0.04],
+    thinking: [hex("#ff3df0"), 1.4, 1.0, 0.05], speaking: [hex("#e0b0ff"), 0.45, 0.0, 0.04],
     off: [hex("#a8203f"), 0.03, 0.0, 0.0]
   };
   function mix(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
@@ -34,7 +34,7 @@
   for (i = 0; i < RIM; i++) rim.push([rnd(0, 360), rnd(5, 24), rnd(0.93, 1.08), rnd(0, 1) < 0.66 ? 1 : -1, rnd(0, 6.283), rnd(1, 3.5), rnd(0, 1) < 0.66 ? 1 : 2]);
   var CORE = [[0.35, 0.55, 1.0], [1.15, 0.42, -1.6], [2.2, 0.3, 2.4]];
   var HUD = [[0, 84, 2], [112, 46, 1], [186, 118, 2]];
-  var colour = IDLE, motion = [0.2, 0, 0.02], energy = 0, angle = 0, surge = 0, t0 = performance.now(), last = t0;
+  var colour = IDLE, motion = [0.2, 0, 0.02], energy = 0, angle = 0, surge = 0, spark = 0, t0 = performance.now(), last = t0;
   var size = 0, dpr = 1, cx = 0, cy = 0;
   function fit() {
     dpr = window.devicePixelRatio || 1;
@@ -71,6 +71,7 @@
     var step = spin * dt * (1 + energy);
     angle += step;
     surge += (Math.pow(Math.max(0, Math.sin(t * (0.9 + 1.6 * swirl))), 8) - surge) * ease(6);
+    spark += ((state === "listening" ? 1 : 0) - spark) * ease(4);  // gold sparks while listening
     var w = canvas.width, r = w * 0.28, busy = state === "listening" || state === "thinking" || state === "speaking";
     cx = cy = w / 2;
     var breathe = 1 + 0.02 * Math.sin(t * 1.3) + 0.1 * energy, hot = mix(colour, HOT, 0.55 + 0.35 * Math.max(energy, surge));
@@ -109,7 +110,7 @@
     var hr = r * (0.2 + 0.05 * energy + 0.06 * surge);
     ctx.beginPath(); ctx.arc(cx, cy, hr, 0, Math.PI * 2); ctx.strokeStyle = css(mix(colour, hot, 0.4), 0.8); ctx.lineWidth = 2 * dpr; ctx.stroke();
     var cr = r * (0.07 + 0.05 * energy + 0.05 * surge + 0.01 * Math.sin(t * 5));
-    ctx.beginPath(); ctx.arc(cx, cy, cr, 0, Math.PI * 2); ctx.fillStyle = css(hot); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx, cy, cr, 0, Math.PI * 2); ctx.fillStyle = css(mix(hot, GOLD, spark * (0.35 + 0.35 * Math.sin(t * 4)))); ctx.fill();
     // shell dots
     var amp = ripple + energy * 0.28, dim = mix(colour, EMBER, 0.55), scale = r * breathe, dotScale = w / 128 / 1.6;
     for (i = 0; i < DOTS; i++) {
@@ -119,7 +120,9 @@
       var wob = 1 + amp * Math.sin(t * 3 * q[4] + q[3]) + amp * 0.5 * Math.sin(t * 7 + q[1] * 6);
       var pp = project(q[0], q[1], q[2], a, scale * wob), d = pp[2];
       ctx.beginPath(); ctx.arc(pp[0], pp[1], (0.55 + 1.2 * d + 0.6 * energy * d) * dotScale, 0, Math.PI * 2);
-      ctx.fillStyle = css(mix(dim, mix(colour, HOT, 0.3 * d), 0.2 + 0.8 * d)); ctx.fill();
+      var dc = mix(dim, mix(colour, HOT, 0.3 * d), 0.2 + 0.8 * d);
+      if (spark && i % 7 === 0) dc = mix(dc, GOLD, spark * d * (0.55 + 0.45 * Math.sin(t * 5 + q[3])));
+      ctx.fillStyle = css(dc); ctx.fill();
     }
     // shell fragments: flicker, and glitch outwards while he thinks
     var glitch = 0.01 + 0.12 * swirl, fa = angle * 1.2, fhot = mix(colour, HOT, 0.2);
@@ -129,7 +132,9 @@
       var p2 = f[3] ? project(f[0], f[1], f[2], fa, scale * out * (1 + f[4])) : project(f[0], f[1], f[2], fa + f[4], scale * out);
       var fl = 0.55 + 0.45 * Math.sin(t * f[6] + f[5]);
       ctx.beginPath(); ctx.moveTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]);
-      ctx.strokeStyle = css(mix(dim, fhot, p1[2] * fl)); ctx.lineWidth = (p1[2] > 0.75 ? 2 : 1) * dpr; ctx.stroke();
+      var fc = mix(dim, fhot, p1[2] * fl);
+      if (spark && i % 5 === 0) fc = mix(fc, GOLD, spark * p1[2] * fl);
+      ctx.strokeStyle = css(fc); ctx.lineWidth = (p1[2] > 0.75 ? 2 : 1) * dpr; ctx.stroke();
     }
     ctx.globalCompositeOperation = "source-over";
   }

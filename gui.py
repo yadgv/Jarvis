@@ -15,8 +15,8 @@ other windows in the top-right corner of the screen.
   shows or hides the whole text panel. Change them in Settings > Look.
 
 The orb is an Ultron-style shell of glowing dots and line fragments around a
-bright swirling core, inside thin HUD rings: deep violet standing by, gold
-listening, magenta (fast swirl, glitches) thinking and bright lavender
+bright swirling core, inside thin HUD rings: deep violet standing by, brighter violet
+with a few gold sparks listening, magenta (fast swirl, glitches) thinking and bright lavender
 speaking, pulsing with the voice. Colours live in theme.py.
 
 Uses tkinter, which comes with Python on Windows and is one apt package on a
@@ -80,6 +80,10 @@ PANEL_ANIM = 0.24    # seconds for the text panel to slide and fade in or out
 # status -> (label, colour, spin, swirl, resting ripple)
 SILVER = theme.rgb(theme.ORB["idle"])   # resting colour (name kept for older code)
 HOT = theme.rgb(theme.HOT)
+GOLD = theme.rgb(theme.GOLD)
+# Gold sparks: while listening a few dots, fragments and the core flicker gold;
+# the rest of the orb keeps its violet.
+SPARK = {"listening": 1.0}
 EMBER_DARK = (24, 4, 40)   # the darkest shade the orb fades to
 STATES = {
     "starting": ("Starting up", theme.rgb(theme.ORB["starting"]), 0.2, 0.0, 0.01),
@@ -119,6 +123,7 @@ class Orb:
         self.energy = 0.0
         self.angle = 0.0
         self.surge = 0.0     # the core flares now and then (stronger while thinking)
+        self.spark = 0.0     # 0..1: how much of the gold sparks show (listening)
         self.t0 = self.last = time.perf_counter()
         self.motion = list(STATES["starting"][2:])
         rnd = random.Random(7)   # the same orb every launch
@@ -196,6 +201,8 @@ class Orb:
         # Now and then the core surges (sin^8 bursts); thinking makes it busier.
         burst = max(0.0, math.sin(t * (0.9 + 1.6 * swirl))) ** 8
         self.surge += (burst - self.surge) * ease(6.0)
+        self.spark += (SPARK.get(status, 0.0) - self.spark) * ease(4.0)
+        spark = self.spark
         c, cx, cy, r = self.c, self.cx, self.cy, self.r
         breathe = 1 + 0.02 * math.sin(t * 1.3) + 0.1 * energy
         colour = self.colour
@@ -242,7 +249,7 @@ class Orb:
         c.itemconfigure(self.halo, outline=_hex(_mix(colour, hot, 0.4)))
         cr = r * (0.07 + 0.05 * energy + 0.05 * self.surge + 0.01 * math.sin(t * 5))
         c.coords(self.heart, cx - cr, cy - cr, cx + cr, cy + cr)
-        c.itemconfigure(self.heart, fill=_hex(hot))
+        c.itemconfigure(self.heart, fill=_hex(_mix(hot, GOLD, spark * (0.35 + 0.35 * math.sin(t * 4)))))
 
         # shell dots. No backing disc, so far-side dots are a dimmer ember (not
         # black) and big dots get a thin dark rim, to show on light windows too.
@@ -257,12 +264,14 @@ class Orb:
             px, py, depth = self._project(x, y, z, a, scale * wobble)
             size = 0.55 + 1.2 * depth + 0.6 * energy * depth
             col = _mix(dim, _mix(colour, HOT, 0.3 * depth), 0.2 + 0.8 * depth)
+            if spark and i % 7 == 0:   # one dot in seven sparkles gold
+                col = _mix(col, GOLD, spark * depth * (0.55 + 0.45 * math.sin(t * 5 + phase)))
             c.coords(dot, px - size, py - size, px + size, py + size)
             c.itemconfigure(dot, fill=_hex(col),
                             outline=_hex(_mix(col, (6, 0, 12), 0.45)) if size > 1.5 else "")
         # shell fragments: flicker, and glitch outwards while he thinks
         glitch = 0.01 + 0.12 * swirl
-        for x, y, z, radial, length, phase, rate, item in self.frags:
+        for n, (x, y, z, radial, length, phase, rate, item) in enumerate(self.frags):
             a = self.angle * 1.2
             out = 1 + (random.uniform(0.05, 0.3) if random.random() < glitch else 0)
             x1, y1, d = self._project(x, y, z, a, scale * out)
@@ -272,7 +281,10 @@ class Orb:
                 x2, y2, _ = self._project(x, y, z, a + length, scale * out)
             flick = 0.55 + 0.45 * math.sin(t * rate + phase)
             c.coords(item, x1, y1, x2, y2)
-            c.itemconfigure(item, fill=_hex(_mix(dim, _mix(colour, HOT, 0.2), d * flick)),
+            fcol = _mix(dim, _mix(colour, HOT, 0.2), d * flick)
+            if spark and n % 5 == 0:   # and one fragment in five
+                fcol = _mix(fcol, GOLD, spark * d * flick)
+            c.itemconfigure(item, fill=_hex(fcol),
                             width=2 if d > 0.75 else 1)
 
 
