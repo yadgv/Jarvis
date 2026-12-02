@@ -39,3 +39,4 @@ updated: 2026-12-02
 | 2026-12-02 | 'Think hard' mode: hard questions go to Claude Code (`claude -p`) on his Claude subscription, never the API key; asks first like all paid calls; hub gets it by forwarding to the PC, PC off = free brain + says so |
 | 2026-12-02 | 'Think hard' is routed in code (skills.route), not left to the model: Groq answered it directly on the hub |
 | 2026-12-02 | Think-hard yes is handled in code, never by the model: Groq rewrote the question every retry and looped; Claude's answer is spoken directly |
+| 2026-12-02 | Only one thing waits for his yes (newest wins; new requests drop it). 'Ask Claude to build/make X' goes to Claude Code (plan_new_app), never think_hard; cut-off requests are asked about, not sent |

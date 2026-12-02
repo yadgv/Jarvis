@@ -176,6 +176,17 @@ def _run(project, folder, task, cont, new_app=False):
 _load_apps()
 
 
+def draft_waiting() -> bool:
+    """A Claude Code job was read back in an earlier turn and is waiting for his yes."""
+    return (_draft is not None and skills.turn > _draft[4]
+            and time.monotonic() - _draft[5] <= DRAFT_MINUTES * 60)
+
+
+def drop_draft():
+    global _draft
+    _draft = None
+
+
 def plan_task(a):
     global _draft
     if not PROJECTS:
@@ -192,6 +203,7 @@ def plan_task(a):
     if not task:
         return "No task given."
     _draft = (project, folder, task, bool(a.get("continue_last")), skills.turn, time.monotonic(), False)
+    drop_think()   # the newest thing he was asked about is what his yes means
     return (f"Ready to ask Claude Code, in {project}: \"{task}\". Read the task back to him in a few "
             "words and ask whether to start. Only call start_claude_code_task after he says yes.")
 
@@ -214,6 +226,7 @@ def plan_app(a):
     folder = files._unique(os.path.join(files._folder("documents") or os.path.expanduser("~"), APPS_FOLDER, name))
     task = APP_TASK.format(what=what + (f". {a['details']}" if a.get("details") else ""))
     _draft = (name, folder, task, False, skills.turn, time.monotonic(), True)
+    drop_think()
     return (f"Ready to have Claude Code build \"{name}\" ({what}) in Documents/{APPS_FOLDER}. It takes a few "
             "minutes and uses his Claude plan. Read that back in a few words and ask whether to start. Only call "
             "start_claude_code_task after he says yes.")
@@ -322,10 +335,14 @@ def think_hard(a):
         question = (a.get("question") or "").strip()
         if not question:
             return "Say what to think hard about."
+        if skills.BUILD.search(question) or skills._APPS.search(question):
+            return ("That's something to build, and think_hard can only reply, not write files. Use plan_new_app "
+                    "for a new app (or plan_claude_code_task to change one); Claude Code builds it on his PC.")
         if paid.ask_first():
             if pending and _think == skills.turn:
                 return "You already asked him this turn. Don't call think_hard again; wait for his answer."
             _set_pending(question)
+            drop_draft()   # a newer question replaces a waiting app build
             return ("Not sent yet. Ask him in one short sentence whether to think hard on this with Claude "
                     "(it uses his Claude plan, takes up to a minute). His yes is handled for you: don't call "
                     "think_hard again this turn.")
@@ -349,8 +366,9 @@ SKILLS = [
         "description": (
             "Send a HARD question to Claude, a much stronger brain, through Claude Code on his PC (uses his Claude "
             "plan). Use when he says 'think hard', 'think about this properly', 'ask Claude', or for tough maths, "
-            "proofs, tricky planning or deep explanations the free models get wrong. Asks him first; after his "
-            "yes, run it again (question can be left out)."
+            "proofs, tricky planning or deep explanations the free models get wrong. It can only REPLY: never use it "
+            "to build or change an app or code (use plan_new_app / plan_claude_code_task). Asks him first; his yes "
+            "is handled for you."
         ),
         "parameters": {
             "type": "object",

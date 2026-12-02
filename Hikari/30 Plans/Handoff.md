@@ -9,8 +9,8 @@ updated: 2026-12-02
 Overwrite this when you stop working. Keep it short.
 
 - **Agent:** Claude
-- **Task:** "Think hard" mode (thread "Add Claude Code think-hard mode")
-- **Branch / PR:** claude/project-thread-v2q7s4
-- **Done:** skills/claude_code.think_hard (claude -p on his plan, asks first), pick_tools THINK regex + FOLLOW_UPS, hub note when PC is off.
-- **Next:** ziad tries "Hikari, think hard about ..." on the PC and the hub (PC needs `claude` signed in).
+- **Task:** Fix hub "yes" running think-hard instead of app build
+- **Branch / PR:** claude/project-thread-nvjn3n
+- **Done:** one pending yes at a time (think vs app draft), route starts the app on yes, "ask Claude to build X" never goes to think_hard, cut-off requests asked about. Tests in tests/test_claude_code.py.
+- **Next:** ziad tries "ask Claude to make a notes app" then "yes" on the hub with the PC on.
 - **Watch out:** 7 tests fail in the cloud container on main too (calendar/canvas/pdf deps).

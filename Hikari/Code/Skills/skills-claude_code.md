@@ -35,7 +35,18 @@ turn. skills.route runs it directly when THINK matches (his yes/no while one wai
 not the API (code tasks too). Hub: forwards to the PC as usual; when the PC is off it
 answers with the free brain and says it couldn't use Claude.
 
+Only one thing waits for his yes at a time (Dec 2 hub bug: a yes to the notes app ran a stale
+think question): plan_app/plan_task drop a waiting think question and a new think question drops a
+waiting draft; skills.route drops a waiting think question on any new request (not a yes/no/question),
+and a short yes while a draft waits runs start_claude_code_task directly (`draft_waiting`, `drop_draft`).
+"Ask Claude to make/build/create ..." (skills.BUILD or _APPS) never goes to think_hard (it can only
+reply, not write files); think_hard refuses it too and points to plan_new_app. A cut-off request
+("ask Claude to make me a", skills._CUT_OFF) runs nothing: route adds a note telling the model to ask
+him to finish (plan["note"], prepended in brain/llm.py).
+
 ## Public names
+- `draft_waiting`
+- `drop_draft`
 - `plan_task`
 - `plan_app`
 - `start_task`

@@ -205,6 +205,13 @@ THINK = _re.compile(r"\b(think (?:really |very |long and )?hard|think (?:it |thi
 _THINK_YES = _re.compile(r"\b(yes|yeah|yep|yup|sure|ok|okay|go ahead|go for it|do it|please|send it|fire away|"
                          r"alright|all right|of course|why not|definitely|absolutely)\b", _re.I)
 _THINK_NO = _re.compile(r"\b(no|nope|nah|don't|do not|never mind|nevermind|cancel|forget it|not now|skip it)\b", _re.I)
+# "Ask Claude to make me a notes app" is a build for Claude Code (plan_new_app), never a think-hard question:
+# think_hard can only reply, it can't write files.
+BUILD = _re.compile(r"\b(?:ask|tell|get|have|use) (?:claude|him)(?: code)? to (?:make|build|create|code|program|"
+                    r"develop|fix|add|change|update)\b|\bclaude code\b", _re.I)
+# Words a cut-off request ends on ("Can you ask Claude to make me a"): ask him to finish, don't send it.
+_CUT_OFF = _re.compile(r"\b(?:a|an|the|to|my|your|for|of|and|or|with|about|some|like|make|build|create|write|"
+                       r"ask|tell|me a|me an)\W*$", _re.I)
 APP_TOOLS = ("plan_new_app", "plan_claude_code_task", "start_claude_code_task", "claude_code_status")
 # A tool used last turn that needs another one when he says yes.
 FOLLOW_UPS = {"plan_new_app": ("start_claude_code_task",), "plan_claude_code_task": ("start_claude_code_task",),
@@ -424,17 +431,34 @@ def route(text: str) -> dict:
     direct: [(tool, args)] to run straight away; exclude: tools the model mustn't use this turn;
     screen: read his screen first because he said "this article" / "on my screen"."""
     plan = {"direct": [], "exclude": set(), "screen": False, "followup": False}
-    if THINK.search(text or ""):
-        # "Think hard about X": never let a free model just answer it (it did, on the hub)
-        plan["direct"].append(("think_hard", {"question": text or ""}))
+    t = text or ""
+    yes = bool(_THINK_YES.search(t)) and not _THINK_NO.search(t) and "?" not in t and len(t.split()) <= 8
+    build = BUILD.search(t) or _APPS.search(t)
+    if THINK.search(t) or build:
+        # A new request replaces whatever was waiting for his yes (a stale "yes" once ran the old question).
+        claude_code.drop_think()
         plan["exclude"].add("think_hard")
+        if _CUT_OFF.search(t):
+            plan["exclude"] |= set(APP_TOOLS)
+            plan["note"] = ("[His words got cut off mid-sentence. Ask him in one short sentence to finish what he "
+                            "wanted. Don't call a tool and don't send anything to Claude yet.]\n")
+        elif not build:
+            # "Think hard about X": never let a free model just answer it (it did, on the hub)
+            plan["direct"].append(("think_hard", {"question": t}))
     elif claude_code.think_waiting():
         # His answer to "Shall I think hard on that with Claude?" is handled here, never by the model.
-        if _THINK_YES.search(text or "") and not _THINK_NO.search(text or ""):
+        if yes:
             plan["direct"].append(("think_hard", {"confirmed": True}))
-        elif _THINK_NO.search(text or ""):
-            claude_code.drop_think()
+        elif _THINK_NO.search(t) or "?" not in t:
+            claude_code.drop_think()   # a no, or something new: forget it
         plan["exclude"].add("think_hard")
+    elif claude_code.draft_waiting():
+        # His yes to "Want me to start the notes app?" starts the Claude Code job (it can write files).
+        if yes:
+            plan["direct"].append(("start_claude_code_task", {}))
+            plan["exclude"] |= {"start_claude_code_task", "think_hard"}
+        elif _THINK_NO.search(t):
+            claude_code.drop_draft()
     if phone_test_intent(text):
         plan["direct"].append(("test_phone_alerts", {}))
         plan["exclude"].add("test_phone_alerts")

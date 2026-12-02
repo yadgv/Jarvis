@@ -934,7 +934,8 @@ def _think_stream(user_text: str, followup: bool = False, note: str = "", exclud
         if not network.online():
             yield from _offline_turn(user_text, asked, said, tools_used, exclude, followup)
             return
-        hard = skills.THINK.search(request) or skills.claude_code.think_waiting()
+        hard = (skills.THINK.search(request) or skills.claude_code.think_waiting()
+                or skills.claude_code.draft_waiting())
         if not paid.straight_to_claude() and light and not hard:
             # Simple commands (timers, the time, volume, media keys, opening apps, clearing the board)
             # and questions answered before: no model at all.
@@ -954,6 +955,8 @@ def _think_stream(user_text: str, followup: bool = False, note: str = "", exclud
                 local_llm.failed(e)
         plan = skills.route(request)   # the steps that don't depend on the model choosing well
         exclude = tuple(exclude) + tuple(plan["exclude"])
+        if plan.get("note"):
+            asked = plan["note"] + asked
         if plan["screen"]:
             # "Make slides on this article": read the screen first, so it never searches the web for "this".
             note_text = _screen_note(fresh=True)

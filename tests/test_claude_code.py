@@ -173,3 +173,43 @@ def test_think_hard_is_routed_not_left_to_the_model(monkeypatch, tmp_path):
     for words in ("hikari can you ask claude which is better", "think really hard: is P = NP"):
         assert any(n == "think_hard" for n, _ in skills.route(words)["direct"])
     assert not any(n == "think_hard" for n, _ in skills.route("yes")["direct"])   # nothing waiting
+
+
+def test_hub_transcript_yes_starts_the_app_not_an_old_question(monkeypatch, tmp_path, private_files):
+    """Dec 2 hub log: a cut-off "ask Claude to make me a" was sent to think_hard, then his yes to
+    the notes app ran that stale question (reply-only) instead of starting Claude Code."""
+    think_setup(monkeypatch, tmp_path)
+    setup(monkeypatch, tmp_path)
+    plan = skills.route("Can you ask Claude to make me a")
+    assert not plan["direct"] and "think_hard" in plan["exclude"] and "plan_new_app" in plan["exclude"]
+    assert "cut off" in plan["note"]
+    assert not claude_code.think_waiting()
+
+    plan = skills.route("Ask Claude to create a Notes app.")
+    assert not plan["direct"] and "think_hard" in plan["exclude"]     # the model picks plan_new_app
+    assert "build" in claude_code.think_hard({"question": "Ask Claude to create a Notes app."})
+    claude_code._set_pending("an old question")                       # even if one was waiting...
+    assert "Ready" in claude_code.plan_app({"what": "a notes app", "name": "notes"})
+    assert not claude_code.think_waiting()                            # ...the app build replaced it
+    assert not claude_code.draft_waiting()                            # same turn: no yes yet
+    monkeypatch.setattr(skills, "turn", skills.turn + 1)
+    plan = skills.route("Yes.")
+    assert plan["direct"] == [("start_claude_code_task", {})] and "think_hard" in plan["exclude"]
+
+
+def test_new_request_drops_a_waiting_think_question(monkeypatch, tmp_path):
+    think_setup(monkeypatch, tmp_path)
+    claude_code.think_hard({"question": "Why 42?"})
+    monkeypatch.setattr(skills, "turn", skills.turn + 1)
+    assert not skills.route("what's the weather tomorrow")["direct"]
+    assert not claude_code.think_waiting()
+    assert not any(n == "think_hard" for n, _ in skills.route("yes")["direct"])
+
+
+def test_no_drops_a_waiting_app_build(monkeypatch, tmp_path, private_files):
+    setup(monkeypatch, tmp_path)
+    claude_code.plan_app({"what": "a timer", "name": "timer"})
+    monkeypatch.setattr(skills, "turn", skills.turn + 1)
+    assert claude_code.draft_waiting()
+    assert not skills.route("no thanks")["direct"]
+    assert not claude_code.draft_waiting()
