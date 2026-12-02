@@ -5,7 +5,7 @@ path: brain/offline.py
 summary: "The basics with no internet"
 aliases: [offline.py]
 tags: [code, brain]
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 # brain/offline.py
 
@@ -43,3 +43,5 @@ voice (Kokoro/Piper) already run on the PC, so the whole loop works offline.
 303
 
 Part of [[Brain MOC]]
+
+"Update yourself" / "check for updates" is a quick command: `update_hikari` runs and its result ("... Restart me to use it.") is spoken as is (Dec 1: a model claimed it was already running the new version).
