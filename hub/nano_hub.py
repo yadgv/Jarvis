@@ -404,20 +404,15 @@ def config_calendar_urls():
         return []
 
 
-def icloud_events(keys, start, end):
-    """Every iCloud calendar's events (ics texts) via CalDAV, when ICLOUD_USERNAME/ICLOUD_APP_PASSWORD are set.
-    Same as the PC, so every calendar is seen, not just the shared link."""
+def _icloud(keys):
+    """(dav, home url, calendars [(url, name)]) for his iCloud account (CalDAV)."""
     import xml.etree.ElementTree as ET
-    try:
-        from urllib.parse import urljoin
-    except ImportError:  # pragma: no cover
-        return []
+    from urllib.parse import urljoin
     auth = (keys["ICLOUD_USERNAME"], keys["ICLOUD_APP_PASSWORD"])
     ns = {"d": "DAV:", "c": "urn:ietf:params:xml:ns:caldav"}
-    hdr = {"Content-Type": "application/xml; charset=utf-8"}
 
     def dav(method, url, body, depth):
-        h = dict(hdr, Depth=depth)
+        h = {"Content-Type": "application/xml; charset=utf-8", "Depth": depth}
         r = requests.request(method, url, data=body.encode(), auth=auth, timeout=15, headers=h)
         r.raise_for_status()
         return ET.fromstring(r.content)
@@ -428,16 +423,23 @@ def icloud_events(keys, start, end):
     tree = dav("PROPFIND", principal, '<d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">'
                                       '<d:prop><c:calendar-home-set/></d:prop></d:propfind>', "0")
     home = urljoin(principal, tree.find(".//c:calendar-home-set/d:href", ns).text.strip())
-    tree = dav("PROPFIND", home, '<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/></d:prop></d:propfind>', "1")
+    tree = dav("PROPFIND", home, '<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:displayname/></d:prop>'
+                                 '</d:propfind>', "1")
+    cals = [(urljoin(home, r.findtext("d:href", "", ns).strip()), r.findtext(".//d:displayname", "", ns) or "")
+            for r in tree.findall("d:response", ns) if r.find(".//d:resourcetype/c:calendar", ns) is not None]
+    return dav, ns, cals
+
+
+def icloud_events(keys, start, end):
+    """Every iCloud calendar's events (ics texts) via CalDAV, when ICLOUD_USERNAME/ICLOUD_APP_PASSWORD are set.
+    Same as the PC, so every calendar is seen, not just the shared link."""
+    dav, ns, cals = _icloud(keys)
     query = ('<c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop><c:calendar-data/>'
              '</d:prop><c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT">'
              '<c:time-range start="{:%Y%m%dT%H%M%SZ}" end="{:%Y%m%dT%H%M%SZ}"/></c:comp-filter></c:comp-filter>'
              '</c:filter></c:calendar-query>').format(start, end)
     out = []
-    for resp in tree.findall("d:response", ns):
-        if resp.find(".//d:resourcetype/c:calendar", ns) is None:
-            continue
-        url = urljoin(home, resp.findtext("d:href", "", ns).strip())
+    for url, _ in cals:
         try:
             for item in dav("REPORT", url, query, "1").findall("d:response", ns):
                 ics = item.findtext(".//c:calendar-data", "", ns)
@@ -448,21 +450,46 @@ def icloud_events(keys, start, end):
     return out
 
 
-def calendar_note(text, keys, now=None):
-    """His events for the next week, read from his calendar links (only when he asks about them)."""
+def icloud_add(keys, start, minutes, title):
+    """Add one event to his iCloud calendar (ICLOUD_CALENDAR, else the first). What to say."""
+    if not (keys.get("ICLOUD_USERNAME") and keys.get("ICLOUD_APP_PASSWORD")):
+        raise LookupError("I need ICLOUD_USERNAME and ICLOUD_APP_PASSWORD in the PC's .env to add events")
+    _, _, cals = _icloud(keys)
+    want = (keys.get("ICLOUD_CALENDAR") or "").lower()
+    cals = [c for c in cals if not re.search(r"remind|task|inbox|outbox", c[0] + c[1], re.I)] or cals
+    url, name = next((c for c in cals if want and c[1].lower() == want), cals[0])
+    uid = uuid.uuid4().hex
+    fmt = "%Y%m%dT%H%M%S"
+    end = start + timedelta(minutes=minutes)
+    ics = ("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Hikari//Room hub//EN\r\nBEGIN:VEVENT\r\n"
+           "UID:{uid}@hikari\r\nDTSTAMP:{now}Z\r\nDTSTART:{s}\r\nDTEND:{e}\r\nSUMMARY:{t}\r\n"
+           "DESCRIPTION:Added by Hikari (room hub)\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n").format(
+        uid=uid, now=time.strftime(fmt, time.gmtime()), s=start.strftime(fmt), e=end.strftime(fmt),
+        t=title.replace("\n", " ").replace(",", "\\,").replace(";", "\\;")[:120])
+    r = requests.put(url.rstrip("/") + "/" + uid + ".ics", data=ics.encode(), timeout=15,
+                     auth=(keys["ICLOUD_USERNAME"], keys["ICLOUD_APP_PASSWORD"]),
+                     headers={"Content-Type": "text/calendar; charset=utf-8", "If-None-Match": "*"})
+    r.raise_for_status()
+    return name
+
+
+def week_events(keys, now=None, days=8):
+    """His events from now's midnight for `days` days: [{"start", "end", "title", "all_day"}], sorted
+    (None if no calendar is set up).
+    iCloud (every calendar) when signed in, else the calendar links; Canvas deadlines too."""
     urls = ((keys.get("CALENDAR_ICS_URLS") or "").split() or config_calendar_urls()) \
         + (keys.get("CANVAS_CALENDAR_FEED") or "").split()
-    if not urls or not CAL_WORDS.search(text.lower()):
-        return ""
+    if not urls and not keys.get("ICLOUD_APP_PASSWORD"):
+        return None  # no calendar set up
     try:
         import icalendar
         import recurring_ical_events
     except ImportError:
         log("calendar needs: pip install icalendar recurring-ical-events (run the installer again)")
-        return ""
+        return None
     now = now or datetime.now()
     start = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    end = start + timedelta(days=8)
+    end = start + timedelta(days=days)
     events, texts = [], []
     if keys.get("ICLOUD_USERNAME") and keys.get("ICLOUD_APP_PASSWORD"):
         try:
@@ -479,25 +506,38 @@ def calendar_note(text, keys, now=None):
             texts.append(r.content)
         except Exception as e:
             log("calendar link failed: {}: {}".format(type(e).__name__, e))
+
+    def local(dt):
+        if not isinstance(dt, datetime):
+            return datetime(dt.year, dt.month, dt.day), True
+        return (dt.astimezone().replace(tzinfo=None) if dt.tzinfo else dt), False
     for text_ics in texts:
         try:
             cal = icalendar.Calendar.from_ical(text_ics)
             for ev in recurring_ical_events.of(cal).between(start, end):
-                when = ev.get("DTSTART").dt
-                if not isinstance(when, datetime):
-                    label = when.strftime("%a %d %b") + " (all day)"
-                    key = datetime(when.year, when.month, when.day)
-                else:
-                    when = when.astimezone().replace(tzinfo=None) if when.tzinfo else when
-                    label, key = when.strftime("%a %d %b %I:%M %p"), when
-                events.append((key, "{}: {}".format(label, str(ev.get("SUMMARY", "(no title)")))))
+                s_, all_day = local(ev.get("DTSTART").dt)
+                e_ = local(ev.get("DTEND").dt)[0] if ev.get("DTEND") else s_ + timedelta(hours=0 if all_day else 1)
+                events.append({"start": s_, "end": max(e_, s_), "title": str(ev.get("SUMMARY", "(no title)")),
+                               "all_day": all_day})
         except Exception as e:
             log("calendar link failed: {}: {}".format(type(e).__name__, e))
-    log("calendar: {} events in the next 7 days from {} calendars".format(len(events), len(texts)))
+    log("calendar: {} events in the next {} days from {} calendars".format(len(events), days - 1, len(texts)))
+    return sorted(events, key=lambda e: e["start"])
+
+
+def calendar_note(text, keys, now=None):
+    """His events for the next week, read from his calendar links (only when he asks about them)."""
+    if not CAL_WORDS.search(text.lower()):
+        return ""
+    events = week_events(keys, now)
+    if events is None:
+        return ""
     if not events:
         return " His calendar has nothing in the next 7 days."
-    events.sort()
-    return " His calendar for the next 7 days: " + "; ".join(e for _, e in events[:25]) + "."
+    said = [e["start"].strftime("%a %d %b") + " (all day)" if e["all_day"] else e["start"].strftime("%a %d %b %I:%M %p")
+            for e in events]
+    return " His calendar for the next 7 days: " + "; ".join(
+        "{}: {}".format(w, e["title"]) for w, e in zip(said, events[:25])) + "."
 
 
 def email_note(text, keys):
@@ -1135,6 +1175,8 @@ class Hub:
         self.mic = Mic(mic_dev)
         self.noise = 300.0
         self.activity = hub_tasks.ActivityLog(HUB_DIR)
+        self.calendar = hub_tasks.CalendarHelper(HUB_DIR, self.activity, self.brain.keys, week_events, icloud_add,
+                                                 self.ping)
 
     def ping(self, text):
         """A Telegram message to him (important email and the like)."""
@@ -1148,7 +1190,11 @@ class Hub:
 
     def report(self):
         """What it did on its own since he last asked."""
-        return hub_tasks.report(self.activity, self.brain.keys())
+        said = hub_tasks.report(self.activity, self.brain.keys())
+        ask = self.calendar.question()
+        if ask and said.startswith("Nothing new"):
+            return ask
+        return (said + " " + ask).strip()
 
     def update_now(self, restart_in=0):
         """Install the newest release (no pip: re-run install_nano.sh for new packages), then restart.
@@ -1195,6 +1241,12 @@ class Hub:
     def _answer(self, text):
         if UPDATE_ASK.search(_clean(text)):
             return self.update_now(restart_in=6) or "I'm already up to date, sir."
+        calendar = getattr(self, "calendar", None)
+        reply = calendar and calendar.answer(_clean(text))  # his yes/no to adding study time
+        if reply:
+            return reply
+        if calendar and hub_tasks.PLAN_ASK.search(_clean(text)):
+            return calendar.suggest()
         if hub_tasks.REPORT_ASK.search(_clean(text)):
             return self.report()
         whole = self.macro(text) or (music.handle(text) if music.PLAY.match(music._words(text)) else None)
@@ -1402,6 +1454,7 @@ class Hub:
                          args=(self.brain.keys, self.pc.up, self.answer, log, GROQ_STT)).start()
         watcher = hub_tasks.EmailWatcher(HUB_DIR, self.activity, self.brain.keys, self.ping, log)
         threading.Thread(target=watcher.loop, daemon=True, name="email-watch").start()
+        threading.Thread(target=self.calendar.loop, daemon=True, name="calendar").start()
         phone_api.start(self.brain.keys(), os.path.join(HUB_DIR, "phone_token"), self.answer, log, stats=self.stats)
         while True:
             chunk = self.mic.read()

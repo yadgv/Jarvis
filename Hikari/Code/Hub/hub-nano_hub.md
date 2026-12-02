@@ -43,6 +43,7 @@ and these environment variables (all optional):
 - `prayer_times`
 - `prayer_answer`
 - `config_calendar_urls`
+- `_icloud`, `icloud_add` (add one event via CalDAV), `week_events` (events with start/end, used by calendar_note and the organizer)
 - `icloud_events`
 - `calendar_note`
 - `email_note`

@@ -13,7 +13,7 @@ Runs `hub/nano_hub.py` on the [[Jetson Nano]] (Python 3.8, venv `~/.jarvis-hub/v
 - Music: `hub/room_music.py` (yt-dlp + mpv)
 - Routines: good morning, set the mood, good night, focus, party, movie, leaving, home
 - Telegram while PC is off: `hub/hub_telegram.py`
-- On its own: activity log, "update me" / "I'm home" report, 15-min email watcher with Telegram pings: `hub/hub_tasks.py`. The hub refreshes keys from the PC every 6 h while it's up
+- On its own: activity log, "update me" / "I'm home" report, 15-min email watcher with Telegram pings, nightly calendar organizer (suggests, adds only after a yes): `hub/hub_tasks.py`. The hub refreshes keys from the PC every 6 h while it's up
 - OLED screen: `hub/oled.py`
 - Phone API + web app: see [[Phone app]], [[hub-phone_api]]
 - Install/update: `wget -qO- https://raw.githubusercontent.com/yadgv/Jarvis/main/hub/install_nano.sh | bash`

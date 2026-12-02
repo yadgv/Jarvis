@@ -34,3 +34,4 @@ updated: 2026-12-02
 | 2026-12-02 | After a suggestion he asks which Ziad wants and keeps listening (2x follow-up window); echo check needs 5+ words in a row from his reply |
 | 2026-12-02 | Hub runs tasks on its own (plan: activity log + email watcher first, then calendar suggest-then-confirm, then iMessage via iPhone Shortcut). Free Groq only; email sorted from sender/subject/first lines; log keeps one-line summaries; never sends or deletes mail |
 | 2026-12-02 | Hikari suggests upgrades to himself weekly (Sun 8 PM, PC, free models only, never Claude): max 5 ideas to [[Suggestions]], top 3 to Telegram, 'yes N'/'no N' sets status; 'yes' only marks it, building needs a Claude thread |
+| 2026-12-02 | Hub calendar organizer: rules not a model; flags overlaps and offers study blocks before deadlines; adds only after his yes, never moves or deletes. iPhone Shortcut message forwarding dropped (ziad) |

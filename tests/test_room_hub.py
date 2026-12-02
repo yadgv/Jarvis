@@ -560,3 +560,22 @@ def test_waits_for_his_answer_after_a_suggestion(monkeypatch):
     assert said[1] == "Alarm set for 7, sir."
     assert nano.invites_answer("Shall I dim them instead") and not nano.invites_answer("Done, sir.")
     assert not nano.addressed("you have a lecture at 8 sir", "You have a lecture at 8, sir; I'd suggest 7.")
+
+
+def test_hub_adds_icloud_event(monkeypatch):
+    nano = _nano()
+    monkeypatch.setattr(nano, "_icloud", lambda keys: (None, None, [("https://c/rem/", "Reminders"),
+                                                                    ("https://c/home/", "Home"),
+                                                                    ("https://c/school/", "School")]))
+    put = {}
+
+    class R:
+        def raise_for_status(self):
+            pass
+    monkeypatch.setattr(nano.requests, "put", lambda url, data, **k: put.update(url=url, ics=data.decode()) or R())
+    keys = {"ICLOUD_USERNAME": "z@icloud.com", "ICLOUD_APP_PASSWORD": "x", "ICLOUD_CALENDAR": "school"}
+    assert nano.icloud_add(keys, datetime(2026, 12, 4, 17, 30), 90, "Study: Calc, quiz") == "School"
+    assert put["url"].startswith("https://c/school/") and "DTEND:20261204T190000" in put["ics"]
+    assert "SUMMARY:Study: Calc\\, quiz" in put["ics"]
+    with pytest.raises(LookupError):
+        nano.icloud_add({}, datetime(2026, 12, 4), 60, "x")

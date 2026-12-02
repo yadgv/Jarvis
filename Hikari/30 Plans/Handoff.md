@@ -9,8 +9,8 @@ updated: 2026-12-02
 Overwrite this when you stop working. Keep it short.
 
 - **Agent:** Claude
-- **Task:** Weekly self-suggestions (thread "Plan Hikari self-suggestions feature")
-- **Branch / PR:** claude/project-thread-6ism8v
-- **Done:** `skills/self_suggest.py`, `llm.complete(free_only=)`, Telegram "yes N"/"no N", vault [[Suggestions]].
-- **Next:** ziad runs `python -m skills.self_suggest` once to see a round. Earlier: persona try-out, memory sync (4), stats dashboard (5).
+- **Task:** Hub tasks on its own (thread "Plan autonomous hub tasks and briefings")
+- **Branch / PR:** claude/project-thread-l8rkkv (#190, #191 merged; now calendar organizer)
+- **Done:** activity log + "update me" + email watcher (#190), key refresh (#191), calendar organizer (hub_tasks.CalendarHelper, nano_hub.week_events / icloud_add).
+- **Next:** ziad tries "organize my calendar". iPhone Shortcut message idea is dropped. Self-suggestions live in another thread (#192).
 - **Watch out:** 7 tests fail in the cloud container on main too (calendar/canvas/pdf deps).

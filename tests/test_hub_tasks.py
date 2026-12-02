@@ -84,3 +84,70 @@ def test_watcher_first_run_then_triage_and_ping(tmp_path, monkeypatch):
 def test_watcher_needs_keys(tmp_path):
     w = hub_tasks.EmailWatcher(str(tmp_path), hub_tasks.ActivityLog(str(tmp_path)), dict, print, print)
     assert w.check(FakeImap) is None
+
+
+# ---------- calendar organizer ----------
+from datetime import datetime, timedelta  # noqa: E402
+
+
+def _ev(title, start, hours=1.0, all_day=False):
+    return {"title": title, "start": start, "end": start + timedelta(hours=hours), "all_day": all_day}
+
+
+NOW = datetime(2026, 12, 2, 20, 0)  # Wednesday 8 PM
+
+
+def test_plan_finds_overlaps_and_offers_study_time():
+    events = [_ev("Dentist", datetime(2026, 12, 3, 15)), _ev("Work shift", datetime(2026, 12, 3, 14, 30), 3),
+              _ev("Busy", datetime(2026, 12, 4, 16), 1.25),
+              _ev("Thermo exam", datetime(2026, 12, 5, 9))]
+    notes, adds = hub_tasks.plan(events, NOW)
+    assert notes == ["Work shift and Dentist overlap Thursday at 3 PM"]
+    assert len(adds) == 1 and adds[0]["title"] == "Study: Thermo exam"
+    assert adds[0]["start"] == datetime(2026, 12, 4, 17, 30)  # Friday, after 'Busy' ends at 5:15
+
+
+def test_plan_skips_studied_declined_and_far_away():
+    events = [_ev("Thermo exam", datetime(2026, 12, 5, 9)), _ev("Study thermo exam", datetime(2026, 12, 4, 18)),
+              _ev("Calc quiz", datetime(2026, 12, 6, 9)), _ev("Final project due", datetime(2026, 12, 20, 9))]
+    assert hub_tasks.plan(events, NOW, skip={"Study: Calc quiz"}) == ([], [])
+
+
+def test_calendar_helper_asks_then_adds_on_yes(tmp_path):
+    added, pings = [], []
+    log = hub_tasks.ActivityLog(str(tmp_path))
+    events = [_ev("Calc quiz", datetime(2026, 12, 5, 9))]
+    cal = hub_tasks.CalendarHelper(str(tmp_path), log, dict, lambda k, now: events,
+                                   lambda k, start, mins, title: added.append((start, mins, title)), pings.append)
+    said = cal.suggest(now=NOW)
+    assert said.startswith("Want me to add study time for Calc quiz Friday at 4 PM")
+    assert cal.answer("what's the weather") is None and not added
+    assert cal.answer("yes please").startswith("Done, added it") and added[0][2] == "Study: Calc quiz"
+    assert cal.pending() == [] and cal.answer("yes") is None
+
+
+def test_calendar_helper_no_and_nightly_ping(tmp_path):
+    cal = hub_tasks.CalendarHelper(str(tmp_path), hub_tasks.ActivityLog(str(tmp_path)), dict,
+                                   lambda k, now: [_ev("Lab report due", datetime(2026, 12, 4, 23))],
+                                   None, [].append)
+    pings = []
+    cal.ping = pings.append
+    assert cal.suggest(now=NOW, asked=False) == "" and "Say 'add them'" in pings[0]
+    assert cal.answer("no thanks", now=time_now()) is None  # bare "no" long after: not ours
+    assert cal.answer("skip them").startswith("Okay")
+    assert cal.suggest(now=NOW).startswith("Your week looks fine")  # declined: not offered again
+
+
+def time_now():
+    import time
+    return time.time() + 3600
+
+
+def test_calendar_not_set_up(tmp_path):
+    cal = hub_tasks.CalendarHelper(str(tmp_path), None, dict, lambda k, now: None, None, None)
+    assert "isn't connected" in cal.suggest(now=NOW)
+
+
+def test_plan_asks():
+    for said in ("organize my calendar", "plan my week", "any calendar suggestions"):
+        assert hub_tasks.PLAN_ASK.search(said), said
