@@ -4,32 +4,32 @@
 <meta charset="utf-8">
 <title>Part · Hikari 3D viewer</title>
 <style>
-  :root { --c: #3fe6ff; --c2: #9ff4ff; --amber: #ffb547; --bg: #04121a; }
-  html, body { margin: 0; height: 100%; background: radial-gradient(ellipse at 50% 40%, #0a2a38 0%, #05151e 55%, #020a0f 100%);
+  :root { --c: #ffaa30; --c2: #ffcc66; --amber: #ff6a1a; --bg: #050302; }
+  html, body { margin: 0; height: 100%; background: radial-gradient(ellipse at 50% 40%, #1a0d03 0%, #0a0503 55%, #030201 100%);
     color: var(--c2); font: 13px "Bahnschrift", "Segoe UI", sans-serif; overflow: hidden; user-select: none; }
   canvas { position: fixed; inset: 0; width: 100%; height: 100%; cursor: grab; }
   canvas.drag { cursor: grabbing; }
   .scan { position: fixed; inset: 0; pointer-events: none;
-    background: repeating-linear-gradient(0deg, rgba(63,230,255,.035) 0 1px, transparent 1px 3px); }
+    background: repeating-linear-gradient(0deg, rgba(255,170,48,.035) 0 1px, transparent 1px 3px); }
   .corner { position: fixed; width: 28px; height: 28px; border: 2px solid var(--c); opacity: .7; pointer-events: none; }
   .tl { top: 12px; left: 12px; border-right: 0; border-bottom: 0; } .tr { top: 12px; right: 12px; border-left: 0; border-bottom: 0; }
   .bl { bottom: 12px; left: 12px; border-right: 0; border-top: 0; } .br { bottom: 12px; right: 12px; border-left: 0; border-top: 0; }
-  .hud { position: fixed; pointer-events: none; text-shadow: 0 0 8px rgba(63,230,255,.6); }
+  .hud { position: fixed; pointer-events: none; text-shadow: 0 0 8px rgba(255,170,48,.6); }
   #head { top: 22px; left: 30px; }
   #head .tag { font: 11px Consolas, monospace; letter-spacing: .25em; color: var(--c); opacity: .8; }
-  #head .name { font-size: 24px; letter-spacing: .06em; color: #e8fdff; margin-top: 4px; text-transform: uppercase; }
+  #head .name { font-size: 24px; letter-spacing: .06em; color: #fff0cc; margin-top: 4px; text-transform: uppercase; }
   #clock { top: 24px; right: 32px; font: 12px Consolas, monospace; letter-spacing: .15em; text-align: right; color: var(--c); }
   #stats { bottom: 26px; left: 30px; font: 12px Consolas, monospace; line-height: 1.7; }
-  #stats b { color: #e8fdff; font-weight: normal; }
-  #stats .dim { font-size: 18px; color: #e8fdff; letter-spacing: .04em; font-family: "Bahnschrift", sans-serif; }
+  #stats b { color: #fff0cc; font-weight: normal; }
+  #stats .dim { font-size: 18px; color: #fff0cc; letter-spacing: .04em; font-family: "Bahnschrift", sans-serif; }
   #buttons { position: fixed; bottom: 24px; right: 30px; display: flex; gap: 8px; }
-  button { background: rgba(63,230,255,.08); color: var(--c2); border: 1px solid rgba(63,230,255,.55);
+  button { background: rgba(255,170,48,.08); color: var(--c2); border: 1px solid rgba(255,170,48,.55);
     font: 12px "Bahnschrift", sans-serif; letter-spacing: .08em; padding: 7px 12px; cursor: pointer; text-transform: uppercase;
     clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
-  button:hover { background: rgba(63,230,255,.22); color: #fff; }
-  button.on { background: rgba(63,230,255,.3); color: #fff; }
+  button:hover { background: rgba(255,170,48,.22); color: #fff; }
+  button.on { background: rgba(255,170,48,.3); color: #fff; }
   .label { position: fixed; transform: translate(-50%, -50%); font: 12px Consolas, monospace; color: var(--amber);
-    background: rgba(4,18,26,.75); border: 1px solid rgba(255,181,71,.5); padding: 1px 6px; pointer-events: none;
+    background: rgba(13,9,5,.75); border: 1px solid rgba(255,181,71,.5); padding: 1px 6px; pointer-events: none;
     white-space: nowrap; text-shadow: 0 0 6px rgba(255,181,71,.6); }
   #empty { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column;
     font: 13px Consolas, monospace; letter-spacing: .3em; color: var(--c); opacity: .75; pointer-events: none; }

@@ -5,7 +5,7 @@ path: skills/viewer3d.py
 summary: "Hikari's own 3D viewer: shows the parts he designs in a holographic window"
 aliases: [viewer3d.py]
 tags: [code, skills]
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 # skills/viewer3d.py
 
@@ -37,3 +37,5 @@ is a button on it (and a voice request) for editing the code by hand.
 208
 
 Part of [[Skills]]
+
+Dec 2: amber/black Ultron look from [[theme]] (was cyan).

@@ -177,23 +177,23 @@ def draw(topic: str, change: str = "", source_text: str = "") -> dict:
 PAGE = """<!DOCTYPE html>
 <html><head><meta charset="utf-8"><title>Hikari whiteboard</title>
 <style>
-:root{--c:#5fe1ff;--c2:#3fb6ff;--dim:#8db4c6;--hi:#e4f8ff;--line:rgba(95,225,255,.28);--glass:rgba(8,24,34,.62)}
+:root{--c:#ffaa30;--c2:#dd7700;--dim:#b8884f;--hi:#ffe6bf;--line:rgba(255,170,48,.28);--glass:rgba(20,12,5,.62)}
 html,body{height:100%}
 body{margin:0;color:var(--hi);display:flex;height:100vh;overflow:hidden;gap:14px;padding:14px;box-sizing:border-box;
 font-family:Bahnschrift,"Segoe UI Light","Segoe UI",system-ui,sans-serif;font-weight:300;letter-spacing:.02em;
-background:radial-gradient(ellipse at 50% 40%,#0b2230 0%,#061219 55%,#03080c 100%)}
+background:radial-gradient(ellipse at 50% 40%,#1a0d03 0%,#0a0503 55%,#030201 100%)}
 /* fine grid and scanlines behind everything (static: no motion) */
 body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
-background-image:linear-gradient(rgba(95,225,255,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(95,225,255,.055) 1px,transparent 1px),
-linear-gradient(rgba(95,225,255,.09) 1px,transparent 1px),linear-gradient(90deg,rgba(95,225,255,.09) 1px,transparent 1px);
+background-image:linear-gradient(rgba(255,170,48,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(255,170,48,.055) 1px,transparent 1px),
+linear-gradient(rgba(255,170,48,.09) 1px,transparent 1px),linear-gradient(90deg,rgba(255,170,48,.09) 1px,transparent 1px);
 background-size:24px 24px,24px 24px,120px 120px,120px 120px}
 body:after{content:"";position:fixed;inset:0;pointer-events:none;z-index:5;
 background:repeating-linear-gradient(0deg,rgba(0,0,0,.16) 0 1px,transparent 1px 3px);mix-blend-mode:multiply;opacity:.55}
 .panel{position:relative;z-index:1;background:var(--glass);border:1px solid var(--line);
-box-shadow:0 0 0 1px rgba(95,225,255,.05) inset,0 0 28px rgba(63,182,255,.10),inset 0 0 60px rgba(95,225,255,.05);
+box-shadow:0 0 0 1px rgba(255,170,48,.05) inset,0 0 28px rgba(221,119,0,.10),inset 0 0 60px rgba(255,170,48,.05);
 backdrop-filter:blur(6px)}
 .br{position:absolute;width:18px;height:18px;border:2px solid var(--c);pointer-events:none;z-index:3;
-filter:drop-shadow(0 0 4px rgba(95,225,255,.8))}
+filter:drop-shadow(0 0 4px rgba(255,170,48,.8))}
 .br.tl{left:-1px;top:-1px;border-right:0;border-bottom:0}.br.tr{right:-1px;top:-1px;border-left:0;border-bottom:0}
 .br.bl{left:-1px;bottom:-1px;border-right:0;border-top:0}.br.brr{right:-1px;bottom:-1px;border-left:0;border-top:0}
 .tag{position:absolute;z-index:3;font:11px Consolas,"Cascadia Mono",monospace;letter-spacing:.18em;color:var(--dim);
@@ -208,42 +208,42 @@ text-transform:uppercase;pointer-events:none}
 #side{width:330px;padding:44px 22px 20px;overflow:auto;display:flex;flex-direction:column}
 #side .tag.a{left:16px;top:12px}
 h1{font-size:22px;font-weight:300;margin:0 0 6px;text-transform:uppercase;letter-spacing:.14em;color:var(--hi);
-text-shadow:0 0 12px rgba(95,225,255,.45)}
-.rule{height:1px;margin:0 0 18px;background:linear-gradient(90deg,var(--c),rgba(95,225,255,0))}
+text-shadow:0 0 12px rgba(255,170,48,.45)}
+.rule{height:1px;margin:0 0 18px;background:linear-gradient(90deg,var(--c),rgba(255,170,48,0))}
 ol{list-style:none;padding:0;margin:0;counter-reset:s}
 li{counter-increment:s;position:relative;margin:0 0 10px;padding:8px 10px 8px 46px;line-height:1.4;font-size:16px;color:var(--dim);
 cursor:pointer;border-left:2px solid transparent}
 li:before{content:counter(s,decimal-leading-zero);position:absolute;left:10px;top:9px;font:12px Consolas,monospace;
-letter-spacing:.08em;color:rgba(141,180,198,.7)}
-li:hover{color:var(--hi);background:rgba(95,225,255,.04)}
-li.on{color:var(--hi);font-weight:400;border-left-color:var(--c);background:linear-gradient(90deg,rgba(95,225,255,.14),rgba(95,225,255,0));
-text-shadow:0 0 10px rgba(95,225,255,.35)}
-li.on:before{color:var(--c)}li.done{color:#a9c6d3}li.done:before{content:"\\2713";color:#3ee69a}
+letter-spacing:.08em;color:rgba(184,136,79,.7)}
+li:hover{color:var(--hi);background:rgba(255,170,48,.04)}
+li.on{color:var(--hi);font-weight:400;border-left-color:var(--c);background:linear-gradient(90deg,rgba(255,170,48,.14),rgba(255,170,48,0));
+text-shadow:0 0 10px rgba(255,170,48,.35)}
+li.on:before{color:var(--c)}li.done{color:#d9b98a}li.done:before{content:"\\2713";color:#ffcc66}
 #nav{margin-top:18px;display:flex;gap:8px}
-button{flex:1;background:rgba(95,225,255,.06);color:var(--c);border:1px solid var(--line);border-radius:2px;padding:9px 6px;
+button{flex:1;background:rgba(255,170,48,.06);color:var(--c);border:1px solid var(--line);border-radius:2px;padding:9px 6px;
 font:12px Consolas,"Cascadia Mono",monospace;letter-spacing:.16em;text-transform:uppercase;cursor:pointer}
-button:hover{background:rgba(95,225,255,.16);border-color:var(--c);color:var(--hi);box-shadow:0 0 12px rgba(95,225,255,.25)}
-#next{background:rgba(95,225,255,.18);border-color:var(--c);color:var(--hi)}
+button:hover{background:rgba(255,170,48,.16);border-color:var(--c);color:var(--hi);box-shadow:0 0 12px rgba(255,170,48,.25)}
+#next{background:rgba(255,170,48,.18);border-color:var(--c);color:var(--hi)}
 g[id^="step-"]{transition:opacity .35s}
 #empty{position:absolute;inset:0;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;
 font:13px Consolas,monospace;letter-spacing:.3em;color:var(--dim);pointer-events:none;z-index:2;text-transform:uppercase}
 #empty .ring{width:120px;height:120px;border-radius:50%;border:1px solid var(--line);
-box-shadow:0 0 24px rgba(95,225,255,.15),inset 0 0 24px rgba(95,225,255,.1);position:relative}
-#empty .ring:before{content:"";position:absolute;inset:18px;border-radius:50%;border:1px dashed rgba(95,225,255,.4)}
+box-shadow:0 0 24px rgba(255,170,48,.15),inset 0 0 24px rgba(255,170,48,.1);position:relative}
+#empty .ring:before{content:"";position:absolute;inset:18px;border-radius:50%;border:1px dashed rgba(255,170,48,.4)}
 #empty .ring:after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;
 background:var(--c);box-shadow:0 0 10px var(--c)}
 g[id^="step-"].later{opacity:.08}g[id^="step-"].past{opacity:.45}
 g[id^="step-"].now .wire{stroke-width:9}
-g[id^="step-"].now{filter:drop-shadow(0 0 4px rgba(95,225,255,.9)) drop-shadow(0 0 12px rgba(63,182,255,.6))}
-#base{filter:drop-shadow(0 0 2px rgba(95,225,255,.35))}
-.hint{margin-top:auto;padding-top:18px;font:11px Consolas,monospace;letter-spacing:.06em;color:rgba(141,180,198,.8);line-height:1.6}
+g[id^="step-"].now{filter:drop-shadow(0 0 4px rgba(255,170,48,.9)) drop-shadow(0 0 12px rgba(221,119,0,.6))}
+#base{filter:drop-shadow(0 0 2px rgba(255,170,48,.35))}
+.hint{margin-top:auto;padding-top:18px;font:11px Consolas,monospace;letter-spacing:.06em;color:rgba(184,136,79,.8);line-height:1.6}
 @keyframes enter{from{opacity:0;transform:scale(.985)}to{opacity:1;transform:none}}
 body{animation:enter .32s cubic-bezier(.2,.8,.2,1)}
 #board svg{transition:opacity .28s ease}#board svg.going{opacity:0}
 #empty{transition:opacity .3s}
 li{transition:color .3s,background-color .3s}
 body.calm,body.calm *{animation:none!important;transition:none!important}
-::-webkit-scrollbar{width:6px}::-webkit-scrollbar-thumb{background:rgba(95,225,255,.25)}
+::-webkit-scrollbar{width:6px}::-webkit-scrollbar-thumb{background:rgba(255,170,48,.25)}
 </style></head>
 <body><div id="board" class="panel"><i class="br tl"></i><i class="br tr"></i><i class="br bl"></i><i class="br brr"></i>
 <div class="tag a">HIKARI &middot; VISUAL LINK</div><div class="tag b" id="clock">--:--:--</div><div class="tag c" id="stepTag">STANDBY</div>

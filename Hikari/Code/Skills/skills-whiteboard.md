@@ -5,7 +5,7 @@ path: skills/whiteboard.py
 summary: "The whiteboard: Hikari draws a diagram and talks you through it step by step"
 aliases: [whiteboard.py]
 tags: [code, skills]
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 # skills/whiteboard.py
 
@@ -50,3 +50,5 @@ this PC only (127.0.0.1) and shown in an app window (Edge/Chrome) or the browser
 860
 
 Part of [[Skills]]
+
+Dec 2: amber/black Ultron look from [[theme]] (was cyan).

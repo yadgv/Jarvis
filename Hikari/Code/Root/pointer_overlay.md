@@ -5,7 +5,7 @@ path: pointer_overlay.py
 summary: "Hikari's own pointer: a glowing arrow that glides across the screen to show him things, with a ring around what it points at and a short label"
 aliases: [pointer_overlay.py]
 tags: [code, root]
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 # pointer_overlay.py
 
@@ -43,3 +43,5 @@ Automation and the OCR boxes). Run it alone to see a demo: python pointer_overla
 420
 
 Part of [[PC Hikari]]
+
+Dec 2: amber/black Ultron look from [[theme]] (was cyan).

@@ -2,36 +2,37 @@
 "paper" colours by diagram.py and visuals.py) for a dark glass HUD, so the
 drawing code stays the same and saved/exported pictures keep their colours.
 
-Lines become glowing cyan, cards dark translucent glass, text pale blue-white;
+Lines become glowing amber (theme.py), cards dark warm glass, text warm white;
 the signal colours (wires, series) stay, a little brighter."""
 import re
 
-BG = "#050b10"
-GLASS = "#0a1a24"
-CYAN = "#5fe1ff"
-TEXT_HI = "#e4f8ff"
-TEXT_LO = "#8db4c6"
+BG = "#050302"
+GLASS = "#140c05"
+GLOW = "#ffaa30"   # the line colour (was cyan before the Ultron look)
+CYAN = GLOW
+TEXT_HI = "#ffe6bf"
+TEXT_LO = "#b8884f"
 
 # fill colours of shapes (cards, boards, chips)
 SHAPE_FILL = {
-    "#ffffff": GLASS, "#fff": GLASS, "#f1f3f5": "#0e202b",
-    "#fff3bf": "#2a2108", "#d3f9d8": "#0a2a1c", "#e7f5ff": "#0a2232", "#fff4e6": "#2a1708",
-    "#0b7285": "#063542", "#adb5bd": "#1d3340", "#343a40": "#12242e", "#212529": "#07131a",
-    "#495057": "#1a2c36", "#dee2e6": "#9fd8ea", "#868e96": "#3b5a6a",
+    "#ffffff": GLASS, "#fff": GLASS, "#f1f3f5": "#1a1006",
+    "#fff3bf": "#2a2108", "#d3f9d8": "#0a2a1c", "#e7f5ff": "#1d1206", "#fff4e6": "#2a1708",
+    "#0b7285": "#3a1f05", "#adb5bd": "#33230f", "#343a40": "#1f1509", "#212529": "#0c0703",
+    "#495057": "#2a1c0c", "#dee2e6": "#e8c48a", "#868e96": "#6b4a24",
     "#1d2433": CYAN,  # arrow heads
     "#1c7ed6": "#2f9cff", "#4dabf7": "#3fb4ff", "#74c0fc": "#3fc3ff",
 }
 # outline colours
 STROKE = {
     "#ffffff": BG, "#fff": BG,                 # the dark halo that lifts wires off what's under them
-    "#1d2433": CYAN, "#343a40": CYAN, "#085566": CYAN, "#1971c2": "#3fb6ff", "#1864ab": "#3fb6ff",
-    "#2b8a3e": "#3ee69a", "#e67700": "#ffb84a", "#495057": "#4f7486", "#868e96": "#6d8fa0",
-    "#e9ecef": "#14303d", "#ced4da": "#1e4050", "#111111": "#c9d7de", "#ffd43b": "#ffe066",
+    "#1d2433": CYAN, "#343a40": CYAN, "#085566": CYAN, "#1971c2": "#ffcc66", "#1864ab": "#ffcc66",
+    "#2b8a3e": "#3ee69a", "#e67700": "#ffb84a", "#495057": "#86602f", "#868e96": "#a07a45",
+    "#e9ecef": "#2a1a08", "#ced4da": "#3a2410", "#111111": "#f0dcc0", "#ffd43b": "#ffe066",
     "#5b6678": TEXT_LO,
 }
 # text colours
 TEXT = {
-    "#1d2433": TEXT_HI, "#ffffff": TEXT_HI, "#fff": TEXT_HI, "#343a40": "#bfeeff",
+    "#1d2433": TEXT_HI, "#ffffff": TEXT_HI, "#fff": TEXT_HI, "#343a40": "#ffd9a0",
     "#5b6678": TEXT_LO, "#e03131": "#ff6b7a",
 }
 # the signal colours, a touch brighter on black
@@ -63,7 +64,7 @@ def _mix(a, b, t):
 
 def _fallback(tag, kind, colour):
     """Colours not in the tables, by brightness: pale card fills become dark
-    glass in their own hue, dark text becomes light, dark lines glow cyan."""
+    glass in their own hue, dark text becomes light, dark lines glow amber."""
     rgb = _rgb(colour)
     lum = _lum(rgb)
     if tag == "text":

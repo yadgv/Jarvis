@@ -5,7 +5,7 @@ path: skills/workspace.py
 summary: "Doc workspace: Hikari briefs an article or PDF, and you both edit the brief"
 aliases: [workspace.py]
 tags: [code, skills]
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 # skills/workspace.py
 
@@ -52,3 +52,5 @@ on the left instead. Briefs autosave as Markdown in Documents/Jarvis Docs, and
 784
 
 Part of [[Skills]]
+
+Dec 2: amber/black Ultron look from [[theme]] (was cyan).
