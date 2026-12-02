@@ -98,3 +98,32 @@ def test_hub_logs_its_own_answers_not_the_pcs(tmp_path, monkeypatch):
     hub.answer("open chrome")
     lines = [json.loads(x) for x in open(str(tmp_path / "r.jsonl"))]
     assert [x["q"] for x in lines] == ["how are you"] and lines[0]["dev"] == "hub"
+
+
+def test_stats_extra_numbers(tmp_path):
+    import stats_log
+    now = time.time()
+    day = 86400
+    entries = [{"t": now - 2 * day, "dev": "pc", "q": "a", "models": {"Groq x": [10, 5]}, "ms": 1000},
+               {"t": now - day, "dev": "hub", "q": "b", "models": {"Claude y": [100, 0]}, "ms": 3000},
+               {"t": now, "dev": "hub", "q": "c", "models": {}, "ms": 200, "nomodel": True},
+               {"t": now, "dev": "hub", "q": "d", "models": {"Groq x": [5, 0]}, "ms": 400}]
+    s = stats_log.summarize(entries, now=now)
+    assert s["today"] == 2 and s["streak"] == 3 and s["active_days"] == 3
+    assert s["claude_requests"] == 1 and s["free_pct"] == 75
+    assert s["avg_ms"] == 1150 and s["median_ms"] == 1000 and s["tokens_per_request"] == 30
+    assert s["model_tokens"][0] == ("Claude y", 100) and s["model_speed"][0] == ["Groq x", 700]
+    assert sum(s["weekdays"]) == 4 and s["busiest_day"][1] == 2
+    assert stats_log.summarize([])["free_pct"] == 100
+
+
+def test_hub_stats_has_live_status(tmp_path, monkeypatch):
+    nano = _load("nano_hub", ("hub", "nano_hub.py"))
+    monkeypatch.setattr(nano, "STATS_FILE", str(tmp_path / "r.jsonl"))
+    hub = nano.Hub.__new__(nano.Hub)
+    hub.started = time.time() - 125
+    hub.pc = type("P", (), {"is_up": True, "stats": lambda self: []})()
+    monkeypatch.setattr(nano, "_timers", [(time.time() + 90, "pasta")])
+    live = hub.stats(7)["live"]
+    assert live["pc_online"] is True and 120 <= live["hub_up_s"] <= 130
+    assert live["timers"][0][0] == "pasta" and 80 <= live["timers"][0][1] <= 90

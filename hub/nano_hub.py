@@ -697,6 +697,42 @@ class FreeBrain:
         return None
 
 
+def _device_health():
+    """Nano temperature, memory and disk, from /proc and /sys (missing ones are left out)."""
+    out = {}
+    try:
+        temps = []
+        for name in os.listdir("/sys/class/thermal"):
+            try:
+                with open("/sys/class/thermal/{}/temp".format(name)) as f:
+                    temps.append(int(f.read().strip()) / 1000.0)
+            except (OSError, ValueError):
+                pass
+        if temps:
+            out["temp_c"] = round(max(temps), 1)
+    except OSError:
+        pass
+    try:
+        info = {}
+        with open("/proc/meminfo") as f:
+            for line in f:
+                k, _, v = line.partition(":")
+                info[k] = int(v.split()[0])
+        out["mem_pct"] = round(100 - 100.0 * info["MemAvailable"] / info["MemTotal"])
+    except (OSError, KeyError, ValueError, ZeroDivisionError):
+        pass
+    try:
+        st = os.statvfs(HUB_DIR if os.path.isdir(HUB_DIR) else "/")
+        out["disk_free_gb"] = round(st.f_bavail * st.f_frsize / 1e9, 1)
+    except (OSError, AttributeError):
+        pass
+    try:
+        out["load"] = round(os.getloadavg()[0], 2)
+    except (OSError, AttributeError):
+        pass
+    return out
+
+
 def online() -> bool:
     try:
         socket.create_connection(("1.1.1.1", 53), timeout=2).close()
@@ -1165,6 +1201,7 @@ class Voice:
 
 class Hub:
     def __init__(self):
+        self.started = time.time()
         self.state = load_state()
         if not self.state.get("id"):
             self.state["id"] = uuid.uuid4().hex
@@ -1238,7 +1275,24 @@ class Hub:
         """For the phone's Stats page: the hub's requests plus the PC's (when it's on)."""
         since = time.time() - days * 86400
         pc = [e for e in self.pc.stats() if isinstance(e, dict) and e.get("t", 0) >= since]
-        return stats_log.summarize(stats_log.merge(stats_log.load(STATS_FILE, days), pc))
+        s = stats_log.summarize(stats_log.merge(stats_log.load(STATS_FILE, days), pc))
+        s["live"] = self.live()
+        return s
+
+    def live(self):
+        """Right-now status for the Stats page: cheap reads only (no network calls)."""
+        now = time.time()
+        timers = sorted((w, label) for w, label in _timers if w > now)
+        out = {"hub_up_s": int(now - getattr(self, "started", now)),
+               "pc_online": self._pc_up(),
+               "timers": [[label, int(w - now)] for w, label in timers[:5]],
+               "playing": music.now_playing() or ""}
+        out.update(_device_health())
+        return out
+
+    def _pc_up(self):
+        pc = getattr(self, "pc", None)
+        return bool(pc and getattr(pc, "is_up", False))
 
     def _answer(self, text):
         if UPDATE_ASK.search(_clean(text)):

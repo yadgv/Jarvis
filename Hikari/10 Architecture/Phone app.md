@@ -11,3 +11,4 @@ Chosen path: Siri Shortcut + home-screen web app (free, no Mac needed).
 - Step 2 done (PR #181, written by Gemini): web app in `hub/phone_web/` (orb, hold-to-talk, spoken replies, chat), served at `/` by [[hub-phone_api]]. HTTPS via `tailscale serve`, then Add to Home Screen.
 - Next: Approve/Deny, notifications, PNG icon.
 - Telegram stays as backup.
+- Stats page (`/stats.html`): usage + live hub status; extended Dec 2.

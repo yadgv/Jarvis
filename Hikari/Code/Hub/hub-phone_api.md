@@ -30,3 +30,4 @@ Orb (idle/listening/thinking/speaking), text box, hold-to-talk (webkitSpeechReco
 Tests: `tests/test_phone_api.py`. Part of [[Room hub]], [[Phone app]]
 
 Dec 2: `GET /stats?days=N` (same Bearer token) and `/stats.html` (Stats page, linked from the web app header).
+Dec 2 (more stats): stats.html shows a Right now card (PC, uptime, temp, memory, disk, load, timers), more tiles (today, % free, avg/median speed, streak, tokens per request), tokens and speed by model, day of week, busiest day; refreshes every 60 s.

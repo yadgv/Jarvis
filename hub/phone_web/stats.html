@@ -37,8 +37,15 @@
   <select id="days"><option value="1">Today</option><option value="7" selected>7 days</option><option value="30">30 days</option></select>
 </header>
 <p id="err"></p>
+<div class="card" id="liveCard"><h2>Right now</h2><div class="tiles" id="live" style="margin:0"></div>
+  <div id="timers"></div></div>
 <div class="tiles">
   <div class="tile"><b id="reqs">-</b><span>requests</span></div>
+  <div class="tile"><b id="today">-</b><span>today</span></div>
+  <div class="tile"><b id="freePct">-</b><span>free (no Claude)</span></div>
+  <div class="tile"><b id="avg">-</b><span>avg answer (median <i id="med">-</i>)</span></div>
+  <div class="tile"><b id="streak">-</b><span>day streak</span></div>
+  <div class="tile"><b id="perReq">-</b><span>tokens per request</span></div>
   <div class="tile"><b id="toks">-</b><span>tokens (est.)</span></div>
   <div class="tile"><b id="claude">-</b><span>Claude tokens (paid)</span></div>
   <div class="tile"><b id="free">-</b><span>answered with no model</span></div>
@@ -46,8 +53,12 @@
 <div class="card"><h2>Tokens per day</h2><div class="cols" id="daily"></div><div class="axis" id="dailyAxis"></div>
   <p class="muted">Orange = days Claude was used.</p></div>
 <div class="card"><h2>Models used</h2><div id="models"></div></div>
+<div class="card"><h2>Tokens by model</h2><div id="modelTokens"></div></div>
+<div class="card"><h2>Average speed by model</h2><div id="modelSpeed"></div></div>
 <div class="card"><h2>Where you asked from</h2><div id="devices"></div></div>
 <div class="card"><h2>Time of day</h2><div class="cols" id="hours"></div><div class="axis"><span>12am</span><span>6am</span><span>12pm</span><span>6pm</span><span>11pm</span></div></div>
+<div class="card"><h2>Day of week</h2><div class="cols" id="weekdays"></div><div class="axis"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+  <p class="muted" id="busiest"></p></div>
 <div class="card"><h2>Frequently asked</h2><div id="faq"></div></div>
 <div class="card"><h2>Slowest answers</h2><div id="slow"></div></div>
 <script>
@@ -70,7 +81,37 @@
         '%" title="' + v + '"></div>';
     }).join("");
   }
+  function secs(ms) { return ms ? (ms / 1000).toFixed(1) + "s" : "-"; }
+  function dur(s) {
+    var d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+    return d ? d + "d " + h + "h" : h ? h + "h " + m + "m" : m + "m";
+  }
+  function showLive(l) {
+    if (!l) { $("liveCard").style.display = "none"; return; }
+    var t = [["PC Hikari", l.pc_online ? "online" : "off"], ["Hub up", dur(l.hub_up_s || 0)]];
+    if (l.temp_c != null) t.push(["Hub temp", l.temp_c + "\u00b0C"]);
+    if (l.mem_pct != null) t.push(["Hub memory", l.mem_pct + "%"]);
+    if (l.disk_free_gb != null) t.push(["Disk free", l.disk_free_gb + " GB"]);
+    if (l.load != null) t.push(["CPU load", l.load]);
+    if (l.playing) t.push(["Playing", l.playing]);
+    $("live").innerHTML = t.map(function (x) {
+      return '<div class="tile"><b style="font-size:18px">' + esc(x[1]) + "</b><span>" + esc(x[0]) + "</span></div>";
+    }).join("");
+    $("timers").innerHTML = (l.timers || []).length ? '<p class="muted">Timers</p>' +
+      l.timers.map(function (x) { return '<div class="row"><span class="name">' + esc(x[0]) +
+        '</span><span class="n" style="flex:1">' + dur(x[1]) + " left</span></div>"; }).join("") : "";
+  }
   function show(s) {
+    showLive(s.live);
+    $("today").textContent = s.today || 0;
+    $("freePct").textContent = (s.free_pct == null ? 100 : s.free_pct) + "%";
+    $("avg").textContent = secs(s.avg_ms); $("med").textContent = secs(s.median_ms);
+    $("streak").textContent = s.streak || 0; $("perReq").textContent = k(s.tokens_per_request || 0);
+    rows($("modelTokens"), s.model_tokens || [], k);
+    rows($("modelSpeed"), s.model_speed || [], secs);
+    cols($("weekdays"), s.weekdays || [0, 0, 0, 0, 0, 0, 0]);
+    $("busiest").textContent = s.busiest_day ? "Busiest day: " + s.busiest_day[0] + " (" + s.busiest_day[1] +
+      " requests), active " + s.active_days + " days." : "";
     $("reqs").textContent = s.requests; $("toks").textContent = k(s.tokens);
     $("claude").textContent = k(s.days.reduce(function (a, d) { return a + d.claude; }, 0));
     $("free").textContent = s.no_model;
@@ -89,6 +130,7 @@
       .catch(function (e) { $("err").textContent = e.message || "Couldn't reach the hub."; });
   }
   $("days").addEventListener("change", load);
+  setInterval(function () { if (!document.hidden) load(); }, 60000);
   load();
 })();
 </script>

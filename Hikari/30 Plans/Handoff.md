@@ -9,8 +9,8 @@ updated: 2026-12-02
 Overwrite this when you stop working. Keep it short.
 
 - **Agent:** Claude
-- **Task:** Switch Hikari's English Fish voice to 536d3a5e000945adb7038665781a4aca
-- **Branch / PR:** claude/project-thread-4zm7du
-- **Done:** config.py VOICES["jarvis"] + FISH_VOICE_ID set to the new id; old id kept as VOICES["old"]. Hub reads FISH_VOICE_ID from config.py, so it follows after git pull + restart.
-- **Next:** ziad pulls on PC and Nano, restarts both, listens.
+- **Task:** Show more stats in the phone app (stats.html)
+- **Branch / PR:** claude/project-thread-x5av7q
+- **Done:** stats_log.summarize has more numbers; Hub.stats adds `live` (PC online, uptime, timers, temp/mem/disk/load, song); stats.html shows them, refreshes every 60 s.
+- **Next:** ziad pulls on Nano + PC, restarts hub, opens Stats in the phone app.
 - **Watch out:** 7 tests fail in the cloud container on main too (calendar/canvas/pdf deps).

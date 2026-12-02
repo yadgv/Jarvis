@@ -72,3 +72,4 @@ After every reply he keeps listening `HUB_FOLLOW_UP` seconds (default 8) and ans
 Dec 2 (later): `PERSONA` in the free-brain prompt; facts from the PC (`state["facts"]`) matched by `relevant_facts()` (max 8) go in the prompt; `Hub.answer` logs requests it answered itself to `requests.jsonl`; `Hub.stats()` merges hub + PC logs for the phone.
 
 Dec 2 fix: `invites_answer()` (ends with "?" or suggestion words like "instead", "shall I") keeps the window open 2x and counts the next thing said as for him. Echo check now needs 5+ words in a row from his reply, so "set it for 7" after a suggestion is heard.
+Dec 2 (more stats): `Hub.stats()` adds `live` from `Hub.live()`: hub uptime (`self.started`), PC online (cached `pc.is_up`), running timers, song playing, and `_device_health()` (temp, memory %, disk free, load from /proc and /sys). No network calls.
