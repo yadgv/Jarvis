@@ -184,6 +184,10 @@ COMPUTER_EFFORT = "medium"
 COMPUTER_MAX_STEPS = 40                  # rounds of look-and-act before pausing to ask whether to keep going
 # Morning briefing (weather, calendar, reminders, news) on your first hello of the day.
 MORNING_BRIEFING = True
+SELF_SUGGEST = True                     # weekly ideas for upgrading himself (skills/self_suggest.py), free models only
+SELF_SUGGEST_DAY = 6                    # 0 = Monday ... 6 = Sunday
+SELF_SUGGEST_HOUR = 20                  # 8 PM
+SELF_SUGGEST_MAX = 5                    # new ideas a week at most; the top 3 go to his phone
 HABIT_CHECKINS = True                   # evening "did you do your habits?" + weekly recap
 HABIT_CHECKIN_TIME = "21:00"
 HABIT_RECAP_DAY = "sunday"

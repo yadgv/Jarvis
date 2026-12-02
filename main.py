@@ -44,7 +44,7 @@ from audio.tts import speak
 from audio import ducking, smart_turn, wake_reply
 from brain import language
 from brain.llm import clip_last_reply, reset, think_stream
-from skills import briefing, habits, jobs, mcp_tools, modes, prayer, reminders, system, timers
+from skills import briefing, habits, jobs, mcp_tools, modes, prayer, reminders, self_suggest, system, timers
 import skills  # noqa: E402
 import telegram_bot  # noqa: E402
 import room_hub  # noqa: E402
@@ -424,6 +424,7 @@ def main():
     reminders.start()  # also reads out any that came due while he was off
     habits.start()  # evening habit check-in and weekly recap
     prayer.start()  # weekly prayer-time fetch, reminder before each prayer
+    self_suggest.start()  # weekly ideas for upgrading himself, sent to his phone
     jobs.start()  # standing jobs and watches from memory/jobs.json
     threading.Thread(target=_start_extras, daemon=True, name="startup-extras").start()
     print("HIKARI online.")

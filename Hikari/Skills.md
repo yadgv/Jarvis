@@ -43,6 +43,7 @@ Tools the model can call. Registered in [[skills-registry]] (`skills/__init__.py
 - [[skills-reminders]]: Reminders for any day and time
 - [[skills-timers]]: Timers and alarms
 - [[skills-habits]]: Habits and goals, tracked by voice
+- [[skills-self_suggest]]: Weekly ideas for upgrading himself, to [[Suggestions]] and his phone
 - [[skills-sticky]]: Sticky notes for when he's back: 'remind me to email the prof when I get back to my PC'
 - [[skills-jobs]]: Standing jobs and watchers: 'every weekday at 8, tell me the weather and my first meeting', 'every Monday at 9, sum up my unread email', 'check every 
 - [[skills-macros]]: Voice macros: 'when I say 'study time', open Canvas, Apple Music and Notes'

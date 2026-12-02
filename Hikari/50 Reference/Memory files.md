@@ -17,6 +17,7 @@ updated: 2026-12-02
 | token_use.json | token counts | [[brain-usage]] |
 | requests.jsonl | one line per request (Stats page) | [[stats_log]] |
 | language.json | current language | [[brain-language]] |
+| self_suggest.json | time of the last weekly ideas run | [[skills-self_suggest]] |
 | prayer_times.json | next 8 days of prayers | [[skills-prayer]] |
 | briefing.json | last morning briefing | [[skills-briefing]] |
 | rag.sqlite3 | file search index | [[skills-my_files]] |

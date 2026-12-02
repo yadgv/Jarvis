@@ -9,8 +9,8 @@ updated: 2026-12-02
 Overwrite this when you stop working. Keep it short.
 
 - **Agent:** Claude
-- **Task:** Hub runs tasks on its own (thread "Plan autonomous hub tasks and briefings")
-- **Branch / PR:** claude/project-thread-l8rkkv
-- **Done:** `hub/hub_tasks.py`: activity log, "update me" / "I'm home" report, 15-min email watcher (Groq triage, Telegram ping). Tests + vault.
-- **Next:** ziad puts GMAIL keys (real app password) in Nano keys.env, updates hub. Then calendar suggest-then-confirm (needs ICLOUD_APP_PASSWORD on hub), then iMessage via iPhone Shortcut -> phone API.
+- **Task:** Weekly self-suggestions (thread "Plan Hikari self-suggestions feature")
+- **Branch / PR:** claude/project-thread-6ism8v
+- **Done:** `skills/self_suggest.py`, `llm.complete(free_only=)`, Telegram "yes N"/"no N", vault [[Suggestions]].
+- **Next:** ziad runs `python -m skills.self_suggest` once to see a round. Earlier: persona try-out, memory sync (4), stats dashboard (5).
 - **Watch out:** 7 tests fail in the cloud container on main too (calendar/canvas/pdf deps).

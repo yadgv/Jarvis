@@ -221,6 +221,11 @@ def handle(update):
         reply = "Hikari here. Send me a message or a voice note."
         send(chat, reply)
         return reply
+    from skills import self_suggest
+    reply = self_suggest.handle_reply(text)  # "yes 2" / "no 1" to his weekly upgrade ideas
+    if reply:
+        send(chat, reply)
+        return reply
     print(f"You (phone): {text}")
     import ui_events
     ui_events.emit("you", f"(phone) {text}")

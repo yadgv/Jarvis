@@ -29,6 +29,7 @@ For Claude, Gemini (or any agent) working on Hikari. Read this and [[Handoff]], 
 | Saved state | [[Memory files]] |
 | Tests / CI / releases | [[Testing]], [[CI and updates]] |
 | What's broken | [[Known issues]] |
+| What to build next (his own ideas) | [[Suggestions]] (`yes` rows first) |
 | What changed when | [[Change history]] |
 | Who does what (Claude vs Gemini) | [[Claude and Gemini]], [[Handoff]] |
 

@@ -562,12 +562,14 @@ def _chain(asked, system, said, tools_used, exclude=(), history=None, can_ask=Tr
 _THINK = re.compile(r"<think>.*?(?:</think>|$)", re.S | re.I)
 
 
-def complete(system: str, user: str, max_tokens: int = 400, small: bool = True, models=None, check=None) -> str:
+def complete(system: str, user: str, max_tokens: int = 400, small: bool = True, models=None, check=None,
+             free_only: bool = False) -> str:
     """A one-off text answer with no tools (fact extraction, rewriting text),
     from the cheapest brain that works. Raises if none does.
     models: Groq models to try first (e.g. a bigger one for drawing diagrams).
     check: a function that raises ValueError if an answer isn't usable (say,
     no OpenSCAD in it); the next model is tried then, Claude last of all.
+    free_only: never Claude, not even with his OK (background jobs like weekly suggestions).
     To reuse the answer when the same job comes up again, wrap the call in cache.reuse()."""
     if not network.online():
         raise RuntimeError("offline: no internet for the cloud models")
@@ -604,7 +606,7 @@ def complete(system: str, user: str, max_tokens: int = 400, small: bool = True, 
             except Exception as e:
                 providers.rest(target.get("rest_key") or (target["model"] if name == "groq" else "openrouter"), e)
                 errors.append(e)
-        if name == "claude" and _use_claude():
+        if name == "claude" and _use_claude() and not free_only:
             if not paid.allowed():
                 paid.asked(None)
                 errors.append(paid.PaidNeeded("That job"))
