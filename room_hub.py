@@ -16,7 +16,6 @@ whether Python may use the network: choose Allow (private networks)."""
 import ipaddress
 import json
 import os
-import re
 import secrets
 import socket
 import threading
@@ -101,30 +100,6 @@ def pair(hub_id: str, name: str = "") -> dict:
     return {"token": saved["token"], "keys": free_keys(), "facts": facts()}
 
 
-IDEAS_NOTE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Hikari", "00 Inbox", "Suggestions.md")
-IDEAS_HEAD = ("---\ntype: note\ntags: [inbox, ideas]\nsummary: \"Hikari's own weekly ideas for improving "
-              "itself (from the room hub). Tick what to build; agents read this.\"\n---\n# Suggestions\n\n"
-              "Written by the room hub every Sunday (hub/hub_tasks.py IdeaBox). Tick [x] the ones to build.\n")
-
-
-def save_ideas(text: str, path: str = "") -> bool:
-    """Add the hub's ideas to the vault's Suggestions note."""
-    path = path or IDEAS_NOTE
-    lines = [re.sub(r"^\s*[-*]\s+(?:\[.\]\s*)?", "- [ ] ", ln) for ln in text.strip().splitlines()]
-    if not any(ln.startswith("- [ ]") for ln in lines):
-        return False
-    try:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        new = not os.path.exists(path)
-        with open(path, "a", encoding="utf-8") as f:
-            f.write((IDEAS_HEAD if new else "") + "\n" + "\n".join(lines) + "\n")
-        print("[hub] saved Hikari's ideas for itself to the vault (Suggestions)")
-        return True
-    except OSError as e:
-        print(f"[hub] couldn't save ideas: {e}")
-        return False
-
-
 def token_ok(token: str) -> bool:
     saved = _load().get("token")
     return bool(saved and token and secrets.compare_digest(str(saved), str(token)))
@@ -192,8 +167,6 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             import stats_log
             from brain import usage
             return self._send({"entries": stats_log.load(usage.requests_path(), 30)})
-        if path == "/ideas":  # the hub's weekly ideas for improving Hikari -> the vault
-            return self._send({"ok": save_ideas(str(data.get("text", ""))[:MAX_BODY])})
         if path == "/ask":
             text = str(data.get("text", "")).strip()[:2000]
             if not text:

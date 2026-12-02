@@ -231,17 +231,6 @@ class PC:
             log("PC didn't answer:", e)
         return None
 
-    def send_ideas(self, text):
-        """Weekly ideas for the vault's Suggestions note on the PC. True if the PC took them."""
-        if not self.up():
-            return False
-        try:
-            r = requests.post(self._url("/ideas"), json={"text": text}, timeout=5,
-                              headers={"X-Hub-Token": self.state.get("token", "")})
-            return r.ok
-        except requests.RequestException:
-            return False
-
     def stats(self):
         """The PC's request log (last 30 days) for the Stats page; [] if it's off."""
         try:
@@ -1146,9 +1135,6 @@ class Hub:
         self.mic = Mic(mic_dev)
         self.noise = 300.0
         self.activity = hub_tasks.ActivityLog(HUB_DIR)
-        self.ideas = hub_tasks.IdeaBox(HUB_DIR, self.activity, self.brain.keys, self.ping,
-                                       lambda: stats_log.merge(stats_log.load(STATS_FILE, 7), self.pc.stats()),
-                                       self.pc.send_ideas)
 
     def ping(self, text):
         """A Telegram message to him (important email and the like)."""
@@ -1195,8 +1181,6 @@ class Hub:
         if not self.via_pc:
             entry = {"t": t0, "dev": "hub", "q": (text or "")[:120], "models": dict(self.brain.used),
                      "ms": int((time.time() - t0) * 1000)}
-            if hub_tasks.FAILED.search(reply or ""):
-                entry["failed"] = True  # for the weekly ideas
             if not entry["models"]:
                 entry["nomodel"] = True
             stats_log.record(STATS_FILE, entry)
@@ -1213,8 +1197,6 @@ class Hub:
             return self.update_now(restart_in=6) or "I'm already up to date, sir."
         if hub_tasks.REPORT_ASK.search(_clean(text)):
             return self.report()
-        if hub_tasks.IDEAS_ASK.search(_clean(text)):
-            return self.ideas.run()
         whole = self.macro(text) or (music.handle(text) if music.PLAY.match(music._words(text)) else None)
         if whole:  # "play rock and roll" is one song, not two commands
             return whole
@@ -1420,7 +1402,6 @@ class Hub:
                          args=(self.brain.keys, self.pc.up, self.answer, log, GROQ_STT)).start()
         watcher = hub_tasks.EmailWatcher(HUB_DIR, self.activity, self.brain.keys, self.ping, log)
         threading.Thread(target=watcher.loop, daemon=True, name="email-watch").start()
-        threading.Thread(target=self.ideas.loop, daemon=True, name="ideas").start()
         phone_api.start(self.brain.keys(), os.path.join(HUB_DIR, "phone_token"), self.answer, log, stats=self.stats)
         while True:
             chunk = self.mic.read()
