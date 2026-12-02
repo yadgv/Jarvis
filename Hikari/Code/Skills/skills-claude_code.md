@@ -31,7 +31,7 @@ later.
 "Think hard about ..." (think_hard) sends one question to `claude -p` in an empty
 memory/think folder (no tools, max 3 turns, CLAUDE_THINK_TIMEOUT 100 s). Asks first
 (paid.ask_first), runs on a yes in a later turn; FOLLOW_UPS keeps the tool for that
-turn. ANTHROPIC_API_KEY is stripped from the child env so it bills his Claude plan,
+turn. skills.route runs it directly when THINK matches (and on his yes while one waits), and llm skips the cache and local model for it, so a free model can't just answer (Dec 2 hub bug). ANTHROPIC_API_KEY is stripped from the child env so it bills his Claude plan,
 not the API (code tasks too). Hub: forwards to the PC as usual; when the PC is off it
 answers with the free brain and says it couldn't use Claude.
 

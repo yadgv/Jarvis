@@ -131,3 +131,21 @@ def test_hub_says_pc_is_off_when_asked_to_think_hard():
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hub"))
     nano_hub = importlib.import_module("nano_hub")
     assert nano_hub.THINK_HARD.search("hikari think hard about my essay")
+
+
+def test_think_hard_is_routed_not_left_to_the_model(monkeypatch, tmp_path):
+    setup(monkeypatch, tmp_path)
+    monkeypatch.setattr(claude_code, "_think", None)
+    said = "Think hard about whether I should learn Python or JavaScript first for building robots."
+    plan = skills.route(said)
+    assert ("think_hard", {"question": said}) in plan["direct"]
+    for words in ("hikari can you ask claude which is better", "think really hard: is P = NP"):
+        assert any(n == "think_hard" for n, _ in skills.route(words)["direct"])
+    assert not any(n == "think_hard" for n, _ in skills.route("yes")["direct"])   # nothing waiting
+
+
+def test_yes_runs_the_waiting_think_hard(monkeypatch, tmp_path):
+    setup(monkeypatch, tmp_path)
+    import time as _t
+    monkeypatch.setattr(claude_code, "_think", ("Why 42?", skills.turn, _t.monotonic()))
+    assert ("think_hard", {}) in skills.route("yes please")["direct"]

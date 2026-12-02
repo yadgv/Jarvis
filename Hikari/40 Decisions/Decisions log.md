@@ -37,3 +37,4 @@ updated: 2026-12-02
 | 2026-12-02 | Hikari suggests upgrades to himself weekly (Sun 8 PM, PC, free models only, never Claude): max 5 ideas to [[Suggestions]], top 3 to Telegram, 'yes N'/'no N' sets status; 'yes' only marks it, building needs a Claude thread |
 | 2026-12-02 | Hub calendar organizer: rules not a model; flags overlaps and offers study blocks before deadlines; adds only after his yes, never moves or deletes. iPhone Shortcut message forwarding dropped (ziad) |
 | 2026-12-02 | 'Think hard' mode: hard questions go to Claude Code (`claude -p`) on his Claude subscription, never the API key; asks first like all paid calls; hub gets it by forwarding to the PC, PC off = free brain + says so |
+| 2026-12-02 | 'Think hard' is routed in code (skills.route), not left to the model: Groq answered it directly on the hub |

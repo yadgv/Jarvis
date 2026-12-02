@@ -934,13 +934,14 @@ def _think_stream(user_text: str, followup: bool = False, note: str = "", exclud
         if not network.online():
             yield from _offline_turn(user_text, asked, said, tools_used, exclude, followup)
             return
-        if not paid.straight_to_claude() and light:
+        hard = skills.THINK.search(request) or skills.claude_code.think_waiting()
+        if not paid.straight_to_claude() and light and not hard:
             # Simple commands (timers, the time, volume, media keys, opening apps, clearing the board)
             # and questions answered before: no model at all.
             if (yield from _no_model_turn(request, followup, said, tools_used)):
                 source["kind"] = "no model"
                 return
-        if not paid.straight_to_claude() and local_llm.should_use(request, followup, note):
+        if not paid.straight_to_claude() and not hard and local_llm.should_use(request, followup, note):
             try:
                 yield from _local_turn(request, said)
                 source["kind"] = "local"

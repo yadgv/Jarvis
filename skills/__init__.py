@@ -421,6 +421,14 @@ def route(text: str) -> dict:
     direct: [(tool, args)] to run straight away; exclude: tools the model mustn't use this turn;
     screen: read his screen first because he said "this article" / "on my screen"."""
     plan = {"direct": [], "exclude": set(), "screen": False, "followup": False}
+    if THINK.search(text or ""):
+        # "Think hard about X": never let a free model just answer it (it did, on the hub)
+        plan["direct"].append(("think_hard", {"question": text or ""}))
+        plan["exclude"].add("think_hard")
+    elif claude_code.think_waiting() and _re.search(r"\b(yes|yeah|yep|sure|ok|okay|go ahead|do it|please)\b",
+                                                     text or "", _re.I):
+        plan["direct"].append(("think_hard", {}))      # his yes to "Shall I think hard on that with Claude?"
+        plan["exclude"].add("think_hard")
     if phone_test_intent(text):
         plan["direct"].append(("test_phone_alerts", {}))
         plan["exclude"].add("test_phone_alerts")
