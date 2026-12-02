@@ -28,3 +28,5 @@ Orb (idle/listening/thinking/speaking), text box, hold-to-talk (webkitSpeechReco
 - `start`
 
 Tests: `tests/test_phone_api.py`. Part of [[Room hub]], [[Phone app]]
+
+Dec 2: `GET /stats?days=N` (same Bearer token) and `/stats.html` (Stats page, linked from the web app header).

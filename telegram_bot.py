@@ -180,7 +180,7 @@ def handle_callback(cb):
 
 def _think(text):
     from brain import llm
-    return " ".join(llm.think_stream(text, note=PHONE_NOTE, exclude_tools=PHONE_EXCLUDE)).strip()
+    return " ".join(llm.think_stream(text, note=PHONE_NOTE, exclude_tools=PHONE_EXCLUDE, device="telegram")).strip()
 
 
 def handle(update):

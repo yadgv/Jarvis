@@ -9,13 +9,16 @@ cached answer), with a rough guess of what each would have cost."""
 import json
 import os
 import threading
+import time
 from datetime import date
 
 import config
+import stats_log
 
 _lock = threading.Lock()
 # A chat turn on a free model: prompt + trimmed tools + a few turns of history.
 SAVED_GUESS = 2500
+_current = None  # the request being answered now (for memory/requests.jsonl)
 
 
 def _path():
@@ -60,6 +63,10 @@ def add(who: str, tokens_in: int, tokens_out: int, exact: bool = False):
             by = day.setdefault("by", {}).setdefault(name, [0, 0])
             by[0] += tokens_in
             by[1] += tokens_out
+            if _current is not None:
+                m = _current["models"].setdefault(who or "model", [0, 0])
+                m[0] += tokens_in
+                m[1] += tokens_out
             _save(data)
             total = day["in"] + day["out"]
         mark = "" if exact else "~"
@@ -75,6 +82,8 @@ def saved(why: str):
             data = _load()
             day = data.setdefault(date.today().isoformat(), {"in": 0, "out": 0, "calls": 0, "saved": 0, "by": {}})
             day["saved"] = day.get("saved", 0) + 1
+            if _current is not None:
+                _current["nomodel"] = True
             _save(data)
         print(f"[tokens] no model needed ({why})")
     except Exception:
@@ -94,3 +103,29 @@ def summary() -> str:
         out.append(f"{d}: ~{(x.get('in', 0) + x.get('out', 0)) / 1000:.0f}k tokens in {x.get('calls', 0)} calls, "
                    f"{x.get('saved', 0)} answered with no model")
     return "; ".join(out)
+
+
+def requests_path():
+    return os.path.join(config.MEMORY_DIR, "requests.jsonl")
+
+
+def begin(question: str, device: str = "pc"):
+    """A request starts: models used and tokens are added to it until end()."""
+    global _current
+    _current = {"t": time.time(), "dev": device, "q": (question or "")[:120], "models": {}}
+
+
+def end():
+    """The request is answered: one line in memory/requests.jsonl (the Stats page)."""
+    global _current
+    cur, _current = _current, None
+    if cur is None:
+        return
+    cur["ms"] = int((time.time() - cur["t"]) * 1000)
+    if not cur["models"]:
+        cur["nomodel"] = True
+    stats_log.record(requests_path(), cur)
+
+
+def stats(days: int = 30) -> dict:
+    return stats_log.summarize(stats_log.load(requests_path(), days))

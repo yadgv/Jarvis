@@ -1,0 +1,100 @@
+"""Dec 2: personality, the hub using his facts, and the Stats page (stats_log + /stats)."""
+import importlib.util
+import json
+import os
+import time
+import urllib.error
+import urllib.request
+
+import pytest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _load(name, path):
+    spec = importlib.util.spec_from_file_location(name, os.path.join(ROOT, *path))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_stats_log_summary(tmp_path):
+    import stats_log
+    path = str(tmp_path / "r.jsonl")
+    now = time.time()
+    stats_log.record(path, {"t": now, "dev": "hub", "q": "what's the weather", "models": {"Groq x": [100, 20]}, "ms": 900})
+    stats_log.record(path, {"t": now, "dev": "pc", "q": "What's the weather?", "models": {"Claude y": [1000, 50]}, "ms": 4000})
+    stats_log.record(path, {"t": now, "dev": "pc", "q": "lights off", "models": {}, "ms": 50, "nomodel": True})
+    stats_log.record(path, {"t": now - 40 * 86400, "dev": "pc", "q": "old", "models": {}, "ms": 1})
+    with open(path, "a") as f:
+        f.write("not json\n")
+    s = stats_log.summarize(stats_log.load(path, 30))
+    assert s["requests"] == 3 and s["tokens"] == 1170 and s["no_model"] == 1
+    assert s["days"][-1]["claude"] == 1050
+    assert dict(s["devices"]) == {"pc": 2, "hub": 1}
+    assert s["faq"][0][1] == 2  # both weather questions count as one
+    assert s["slowest"][0] == ["What's the weather?", 4000]
+
+
+def test_pc_usage_logs_each_request(tmp_path, monkeypatch):
+    import config
+    from brain import usage
+    monkeypatch.setattr(config, "MEMORY_DIR", str(tmp_path))
+    usage.begin("plan my week", "telegram")
+    usage.add("Groq openai/gpt-oss-120b", 300, 40)
+    usage.end()
+    usage.begin("lights on")
+    usage.saved("direct command")
+    usage.end()
+    s = usage.stats()
+    assert s["requests"] == 2 and dict(s["models"]) == {"Groq openai/gpt-oss-120b": 1}
+    assert dict(s["devices"]) == {"telegram": 1, "pc": 1} and s["no_model"] == 1
+
+
+def test_personality_in_both_prompts():
+    import config
+    assert "better way" in config.SYSTEM_PROMPT and "never nag" in config.SYSTEM_PROMPT
+    nano = _load("nano_hub", ("hub", "nano_hub.py"))
+    assert nano.PERSONA in nano.SYSTEM
+
+
+def test_hub_picks_matching_facts():
+    nano = _load("nano_hub", ("hub", "nano_hub.py"))
+    facts = ["Ziad's sister is Mariam", "He has a calculus exam on Friday", "He likes slow R&B", "His car is a Civic"]
+    assert nano.relevant_facts(facts, "remind me to study for my exam") == ["He has a calculus exam on Friday"]
+    assert nano.relevant_facts(facts, "what time is it") == []
+
+
+def test_stats_needs_the_token(tmp_path):
+    m = _load("phone_api", ("hub", "phone_api.py"))
+    asked = []
+    srv = m.start({"PHONE_TOKEN": "tok"}, str(tmp_path / "t"), lambda t: "ok", lambda *a: None, port=0,
+                  stats=lambda days: asked.append(days) or {"requests": 3})
+    url = "http://127.0.0.1:{}/stats?days=30".format(srv.server_address[1])
+    try:
+        req = urllib.request.Request(url, headers={"Authorization": "Bearer tok"})
+        with urllib.request.urlopen(req, timeout=5) as r:
+            assert json.loads(r.read()) == {"requests": 3} and asked == [30]
+        with pytest.raises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(urllib.request.Request(url, headers={"Authorization": "Bearer no"}), timeout=5)
+        assert e.value.code == 401
+        with urllib.request.urlopen(url.replace("/stats?days=30", "/stats.html"), timeout=5) as r:
+            assert b"Frequently asked" in r.read()
+    finally:
+        srv.shutdown()
+
+
+def test_hub_logs_its_own_answers_not_the_pcs(tmp_path, monkeypatch):
+    nano = _load("nano_hub", ("hub", "nano_hub.py"))
+    monkeypatch.setattr(nano, "STATS_FILE", str(tmp_path / "r.jsonl"))
+    hub = nano.Hub.__new__(nano.Hub)
+    hub.brain = type("B", (), {"used": {}})()
+    hub._answer = lambda text: "fine"
+    hub.answer("how are you")
+    def via_pc(text):
+        hub.via_pc = True
+        return "from pc"
+    hub._answer = via_pc
+    hub.answer("open chrome")
+    lines = [json.loads(x) for x in open(str(tmp_path / "r.jsonl"))]
+    assert [x["q"] for x in lines] == ["how are you"] and lines[0]["dev"] == "hub"

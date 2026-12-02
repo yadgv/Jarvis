@@ -2,7 +2,7 @@
 type: reference
 tags: [memory, data]
 summary: "What each file in memory/ holds (git-ignored runtime data)"
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 # Memory files
 
@@ -15,6 +15,7 @@ updated: 2026-12-01
 | settings.json | voice/GUI settings | [[brain-settings]] |
 | answer_cache.json | reused answers | [[brain-cache]] |
 | token_use.json | token counts | [[brain-usage]] |
+| requests.jsonl | one line per request (Stats page) | [[stats_log]] |
 | language.json | current language | [[brain-language]] |
 | prayer_times.json | next 8 days of prayers | [[skills-prayer]] |
 | briefing.json | last morning briefing | [[skills-briefing]] |

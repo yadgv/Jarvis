@@ -820,10 +820,15 @@ def clip_last_reply(spoken: str):
             memory.save_history(_history)
 
 
-def think_stream(user_text: str, followup: bool = False, note: str = "", exclude_tools=()):
-    """See _think_stream. Waits if another turn (say, from his phone) is running."""
+def think_stream(user_text: str, followup: bool = False, note: str = "", exclude_tools=(), device: str = "pc"):
+    """See _think_stream. Waits if another turn (say, from his phone) is running.
+    device: who asked ("pc", "hub", "telegram"), for the Stats page."""
     with _turn_lock:
-        yield from _think_stream(user_text, followup, note, exclude_tools)
+        usage.begin(user_text, device)
+        try:
+            yield from _think_stream(user_text, followup, note, exclude_tools)
+        finally:
+            usage.end()
 
 
 def _screen_note(fresh=False) -> str:

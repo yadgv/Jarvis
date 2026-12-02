@@ -49,7 +49,7 @@ def test_ask_over_http(tmp_path, monkeypatch):
     import http.server
     from brain import llm
     monkeypatch.setattr(config, "MEMORY_DIR", str(tmp_path))
-    monkeypatch.setattr(llm, "think_stream", lambda text, note="", exclude_tools=(): iter(["Heard:", text]))
+    monkeypatch.setattr(llm, "think_stream", lambda text, note="", exclude_tools=(), **k: iter(["Heard:", text]))
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), room_hub._Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base = "http://127.0.0.1:{}".format(server.server_address[1])

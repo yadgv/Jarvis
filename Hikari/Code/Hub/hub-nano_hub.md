@@ -66,3 +66,5 @@ Part of [[Room hub]]
 
 ## Conversations (Dec 2)
 After every reply he keeps listening `HUB_FOLLOW_UP` seconds (default 8) and answers follow-ups without his name, until it goes quiet or "that's all". Each follow-up passes `talking_to_me()`: free rules first (his name, answering his question, "and/also/what about..."), else a one-word yes/no from Groq `llama-3.1-8b-instant` (`_judge`); no key/offline: short phrases count. Chatter to others is skipped without stretching the window. Free-brain history: last 10 turns, cleared after 5 min quiet.
+
+Dec 2 (later): `PERSONA` in the free-brain prompt; facts from the PC (`state["facts"]`) matched by `relevant_facts()` (max 8) go in the prompt; `Hub.answer` logs requests it answered itself to `requests.jsonl`; `Hub.stats()` merges hub + PC logs for the phone.

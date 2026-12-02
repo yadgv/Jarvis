@@ -75,6 +75,15 @@ def free_keys() -> dict:
     return out
 
 
+def facts() -> list:
+    """What Hikari knows about Ziad, so the hub can use it while the PC is off."""
+    try:
+        from brain import memory
+        return memory.load_facts()[-300:]
+    except Exception:
+        return []
+
+
 def pair(hub_id: str, name: str = "") -> dict:
     """Pair a hub: the first one is trusted; after that only the same hub gets its token back."""
     hub_id = str(hub_id or "")[:100]
@@ -88,7 +97,7 @@ def pair(hub_id: str, name: str = "") -> dict:
             saved = {"id": hub_id, "name": str(name)[:60], "token": secrets.token_urlsafe(24)}
             _save(saved)
             print(f"[hub] paired with the room hub '{saved['name'] or hub_id}'")
-    return {"token": saved["token"], "keys": free_keys()}
+    return {"token": saved["token"], "keys": free_keys(), "facts": facts()}
 
 
 def token_ok(token: str) -> bool:
@@ -104,7 +113,7 @@ def ask(text: str) -> str:
         ui_events.emit("you", f"(room) {text}")
     except Exception:
         pass
-    reply = " ".join(llm.think_stream(text, note=HUB_NOTE, exclude_tools=HUB_EXCLUDE)).strip()
+    reply = " ".join(llm.think_stream(text, note=HUB_NOTE, exclude_tools=HUB_EXCLUDE, device="hub")).strip()
     print(f"Hikari (room hub): {reply}")
     return reply
 
@@ -153,7 +162,11 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         if not token_ok(self.headers.get("X-Hub-Token", "")):
             return self._send({"error": "not paired"}, 401)
         if path == "/keys":
-            return self._send({"keys": free_keys()})
+            return self._send({"keys": free_keys(), "facts": facts()})
+        if path == "/stats":  # the hub's Stats page shows PC requests too
+            import stats_log
+            from brain import usage
+            return self._send({"entries": stats_log.load(usage.requests_path(), 30)})
         if path == "/ask":
             text = str(data.get("text", "")).strip()[:2000]
             if not text:

@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Hikari stats</title>
+<style>
+  :root { --bg:#070913; --card:rgba(255,255,255,.06); --line:rgba(255,255,255,.11); --text:#eef3ff;
+          --muted:#8b99b8; --accent:#38bdf8; --claude:#f59e0b; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:max(16px, env(safe-area-inset-top)) 16px 32px; background:var(--bg); color:var(--text);
+         font:15px/1.4 -apple-system, system-ui, sans-serif; }
+  header { display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+  h1 { font-size:20px; margin:0; } a { color:var(--accent); text-decoration:none; }
+  select { background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:4px 8px; }
+  .tiles { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-bottom:12px; }
+  .tile, .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; }
+  .tile b { display:block; font-size:24px; } .tile span, .muted { color:var(--muted); font-size:13px; }
+  .card { margin-bottom:12px; } .card h2 { font-size:15px; margin:0 0 8px; }
+  .row { display:flex; align-items:center; gap:8px; margin:5px 0; font-size:13px; }
+  .row .name { flex:0 0 42%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .row .bar { flex:1; height:8px; background:rgba(255,255,255,.08); border-radius:4px; overflow:hidden; }
+  .row .bar i { display:block; height:100%; background:var(--accent); border-radius:4px; }
+  .row .n { flex:0 0 52px; text-align:right; color:var(--muted); }
+  .cols { display:flex; align-items:flex-end; gap:2px; height:90px; }
+  .cols div { flex:1; background:var(--accent); border-radius:2px 2px 0 0; min-height:1px; position:relative; }
+  .cols div.claude { background:var(--claude); }
+  .axis { display:flex; justify-content:space-between; color:var(--muted); font-size:11px; margin-top:4px; }
+  #err { color:#f87171; }
+</style>
+</head>
+<body>
+<header>
+  <a href="/">&larr; Hikari</a>
+  <h1>Stats</h1>
+  <select id="days"><option value="1">Today</option><option value="7" selected>7 days</option><option value="30">30 days</option></select>
+</header>
+<p id="err"></p>
+<div class="tiles">
+  <div class="tile"><b id="reqs">-</b><span>requests</span></div>
+  <div class="tile"><b id="toks">-</b><span>tokens (est.)</span></div>
+  <div class="tile"><b id="claude">-</b><span>Claude tokens (paid)</span></div>
+  <div class="tile"><b id="free">-</b><span>answered with no model</span></div>
+</div>
+<div class="card"><h2>Tokens per day</h2><div class="cols" id="daily"></div><div class="axis" id="dailyAxis"></div>
+  <p class="muted">Orange = days Claude was used.</p></div>
+<div class="card"><h2>Models used</h2><div id="models"></div></div>
+<div class="card"><h2>Where you asked from</h2><div id="devices"></div></div>
+<div class="card"><h2>Time of day</h2><div class="cols" id="hours"></div><div class="axis"><span>12am</span><span>6am</span><span>12pm</span><span>6pm</span><span>11pm</span></div></div>
+<div class="card"><h2>Frequently asked</h2><div id="faq"></div></div>
+<div class="card"><h2>Slowest answers</h2><div id="slow"></div></div>
+<script>
+(function () {
+  var token = localStorage.getItem("hikari_phone_token") || "";
+  function $(id) { return document.getElementById(id); }
+  function k(n) { return n >= 10000 ? Math.round(n / 1000) + "k" : n >= 1000 ? (n / 1000).toFixed(1) + "k" : String(n); }
+  function esc(s) { var d = document.createElement("div"); d.textContent = String(s); return d.innerHTML; }
+  function rows(el, list, fmt) {
+    var max = Math.max.apply(null, list.map(function (r) { return r[1]; }).concat([1]));
+    el.innerHTML = list.length ? list.map(function (r) {
+      return '<div class="row"><span class="name">' + esc(r[0]) + '</span><span class="bar"><i style="width:' +
+        (100 * r[1] / max) + '%"></i></span><span class="n">' + (fmt ? fmt(r[1]) : r[1]) + "</span></div>";
+    }).join("") : '<p class="muted">Nothing yet.</p>';
+  }
+  function cols(el, values, claude) {
+    var max = Math.max.apply(null, values.concat([1]));
+    el.innerHTML = values.map(function (v, i) {
+      return '<div' + (claude && claude[i] ? ' class="claude"' : "") + ' style="height:' + (100 * v / max) +
+        '%" title="' + v + '"></div>';
+    }).join("");
+  }
+  function show(s) {
+    $("reqs").textContent = s.requests; $("toks").textContent = k(s.tokens);
+    $("claude").textContent = k(s.days.reduce(function (a, d) { return a + d.claude; }, 0));
+    $("free").textContent = s.no_model;
+    cols($("daily"), s.days.map(function (d) { return d.tokens; }), s.days.map(function (d) { return d.claude > 0; }));
+    $("dailyAxis").innerHTML = s.days.length ? "<span>" + s.days[0].day.slice(5) + "</span><span>" +
+      s.days[s.days.length - 1].day.slice(5) + "</span>" : "";
+    rows($("models"), s.models); rows($("devices"), s.devices); cols($("hours"), s.hours);
+    rows($("faq"), s.faq);
+    rows($("slow"), s.slowest, function (ms) { return (ms / 1000).toFixed(1) + "s"; });
+  }
+  function load() {
+    if (!token) { $("err").textContent = "Set your token on the main page first."; return; }
+    fetch("/stats?days=" + $("days").value, { headers: { Authorization: "Bearer " + token } })
+      .then(function (r) { if (!r.ok) throw new Error(r.status === 401 ? "Wrong token." : "Hub error " + r.status); return r.json(); })
+      .then(function (s) { $("err").textContent = ""; show(s); })
+      .catch(function (e) { $("err").textContent = e.message || "Couldn't reach the hub."; });
+  }
+  $("days").addEventListener("change", load);
+  load();
+})();
+</script>
+</body>
+</html>

@@ -29,3 +29,4 @@ updated: 2026-12-02
 | 2026-12-02 | Dec 1-2: iPhone app = Siri Shortcut + home-screen web app via hub phone API (PR #174, #181; #181 written by Gemini) |
 | Standing | PRs auto-merge once checks pass; replies to ziad brief |
 | 2026-12-02 | Hub keeps listening 8 s after every reply; follow-ups checked by free rules then Groq 8B yes/no (no local model yet). Plan: [[Smarter Hikari]] |
+| 2026-12-02 | Personality: one-line pushback then obey; hub gets PC facts; Stats page lives in the phone web app (hub merges hub + PC logs) |

@@ -5,7 +5,7 @@ path: brain/usage.py
 summary: "Counts the tokens Hikari sends to the AI models, so savings can be measured"
 aliases: [usage.py]
 tags: [code, brain]
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 # brain/usage.py
 
@@ -30,3 +30,5 @@ cached answer), with a rough guess of what each would have cost.
 96
 
 Part of [[Brain MOC]]
+
+Dec 2: `begin(question, device)` / `end()` (called by `llm.think_stream`, `device` = pc/hub/telegram) write one line per request to `memory/requests.jsonl` via [[stats_log]]; `stats()` summarizes it.

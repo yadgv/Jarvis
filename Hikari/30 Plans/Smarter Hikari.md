@@ -22,16 +22,16 @@ Nano is 2 GB shared RAM, so a 3B model won't fit next to Whisper/TTS.
 - Layer C (offline/experiment): Qwen2.5-0.5B Q4 via llama.cpp on the Nano (~400 MB). Test speed before committing.
 - Later: voice ID (speaker embedding) so other people's voices never count.
 
-## 3. Personality that pushes back
+## 3. Personality that pushes back (built Dec 2)
 Prompt-only, cheap. One shared persona file used by PC and hub: dry British butler, opinions allowed; if a request has a clearly better option, say it in one line, then do what ziad decides (no nagging, once per request). Occasional proactive tips tied to memory (e.g. calendar clash, weather before plans).
 
-## 4. Cross-referencing info about ziad
+## 4. Cross-referencing info about ziad (built Dec 2: PC already matched facts; hub now gets them)
 PC has [[brain-memory]] facts + [[brain-auto_memory]]; the hub has none.
 - Sync PC facts to the hub on pairing / nightly.
 - Before each answer, pick the few facts that match the request (keyword match, `memory.terms`) and add them to the prompt; never the whole file.
 - Optional "about ziad" profile note he can edit.
 
-## 5. Stats dashboard
+## 5. Stats dashboard (built Dec 2: /stats.html; shows Claude tokens, not $ cost yet)
 [[brain-usage]] already keeps daily token totals (`memory/token_use.json`).
 - Log one line per request (JSONL): time, device (PC/hub/phone), model, tokens in/out, est. cost, latency, skill, short question.
 - Page "Stats" in the phone web app ([[hub-phone_api]] `/stats`): tokens and cost per day, model mix, uses per device/hour, top questions (FAQ = most repeated normalized questions), slowest answers, failures.

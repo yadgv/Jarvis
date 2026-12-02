@@ -44,12 +44,14 @@ import hub_telegram  # noqa: E402  (answers Telegram while the PC is off)
 import phone_api  # noqa: E402  (the iPhone: Siri Shortcut / web app)
 import oled  # noqa: E402  (the little screen, if there is one)
 import updater  # noqa: E402  (new releases from GitHub, rollback; shared with PC Hikari)
+import stats_log  # noqa: E402  (one line per request, for the Stats page; shared with PC Hikari)
 
 RATE = 16000
 CHUNK = 1280                      # 80 ms: what openWakeWord wants
 HUB_DIR = os.path.expanduser("~/.jarvis-hub")
 STATE = os.path.join(HUB_DIR, "hub.json")
 UPDATE_STATE = os.path.join(HUB_DIR, "update_state.json")
+STATS_FILE = os.path.join(HUB_DIR, "requests.jsonl")
 UPDATE_HOUR = 3  # nightly update check, 3 AM
 UPDATE_ASK = re.compile(r"\b(update|upgrade) (yourself|the hub|the room hub|hikari)\b|\bcheck for updates?\b")
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -68,12 +70,16 @@ FREE = [
     ("GITHUB_MODELS_TOKEN", "https://models.github.ai/inference/chat/completions", ["openai/gpt-4.1-mini"]),
     ("OPENROUTER_API_KEY", "https://openrouter.ai/api/v1/chat/completions", ["nvidia/nemotron-3.5-super-vl:free"]),
 ]
+# Same idea as config.PERSONALITY on the PC: opinions, one-line pushback, his facts joined up.
+PERSONA = ("You have opinions of your own. If he asks for something and you see a clearly better way, or it "
+           "clashes with his plans or what you know about him, say so in one short sentence, then do what he "
+           "decides; never nag. Connect the facts you know about him when it genuinely helps.")
 SYSTEM = ("You are HIKARI, a British AI butler for Ziad, answering from the speaker in his room while his PC "
           "is off. Replies are spoken: one to three short sentences, no lists, markdown or emojis. Call him sir. "
           "You can't control the PC or music right now; if he asks, say the PC is off. His calendar and new "
           "emails are given below when he asks about them; if they aren't, say you couldn't read them. "
           "If he speaks Arabic, you are Nour: reply in Arabic. "
-          "Never make things up. Now: {now}.{extra}")
+          "Never make things up. " + PERSONA + " Now: {now}.{extra}")
 FOLLOW_UP = float(os.getenv("HUB_FOLLOW_UP", "8"))  # seconds he keeps listening after each reply
 JUDGE = ("https://api.groq.com/openai/v1/chat/completions", "llama-3.1-8b-instant")  # free yes/no check
 JUDGE_PROMPT = ("You decide if a sentence heard in Ziad's room was said TO Hikari, his voice assistant, or to "
@@ -194,6 +200,7 @@ class PC:
             if r.status_code == 200 and r.json().get("token"):
                 self.state["token"] = r.json()["token"]
                 self.state["keys"] = r.json().get("keys") or {}
+                self.state["facts"] = r.json().get("facts") or []
                 save_state(self.state)
                 log("paired with PC Hikari; free brain keys saved for when it's off")
                 return True
@@ -218,6 +225,15 @@ class PC:
             log("PC didn't answer:", e)
         return None
 
+    def stats(self):
+        """The PC's request log (last 30 days) for the Stats page; [] if it's off."""
+        try:
+            r = requests.post(self._url("/stats"), json={}, timeout=4,
+                              headers={"X-Hub-Token": self.state.get("token", "")})
+            return (r.json().get("entries") or []) if r.ok else []
+        except (requests.RequestException, ValueError):
+            return []
+
     def refresh_keys(self):
         if time.time() - self.state.get("keys_at", 0) < 6 * 3600:
             return
@@ -226,6 +242,7 @@ class PC:
                               headers={"X-Hub-Token": self.state.get("token", "")})
             if r.ok:
                 self.state["keys"] = r.json().get("keys") or {}
+                self.state["facts"] = r.json().get("facts") or self.state.get("facts") or []
                 self.state["keys_at"] = time.time()
                 save_state(self.state)
         except (requests.RequestException, ValueError):
@@ -544,6 +561,21 @@ MACROS = (
 )
 
 
+_FACT_STOP = {"the", "a", "an", "and", "or", "to", "of", "in", "on", "is", "it", "my", "me", "i", "you", "for",
+              "what", "what's", "do", "does", "can", "with", "at", "be", "he", "his", "sir", "hikari", "ziad"}
+
+
+def relevant_facts(facts, about, limit=8):
+    """The few saved facts about Ziad that share words with what he said (never the whole list)."""
+    words = set(re.findall(r"[a-z0-9']+", (about or "").lower())) - _FACT_STOP
+    scored = []
+    for i, f in enumerate(facts):
+        hits = len(words & set(re.findall(r"[a-z0-9']+", str(f).lower())))
+        if hits:
+            scored.append((-hits, -i, str(f)))
+    return [f for _, _, f in sorted(scored)[:limit]]
+
+
 def split_commands(text):
     """"Turn the lights on and set them to 50%" -> ["turn the lights on", "set them to 50%"]."""
     parts = re.split(r"\s*(?:,\s*)?\b(?:and then|and also|and|then|also|after that)\b\s*,?\s*", text or "", flags=re.I)
@@ -566,6 +598,7 @@ class FreeBrain:
         self.history = []
         self.rest = {}
         self.last_used = 0.0
+        self.used = {}  # model: [tokens in, out] for the request being answered (estimates)
 
     def keys(self):
         keys = dict(self.state.get("keys") or {})
@@ -579,6 +612,10 @@ class FreeBrain:
         keys = self.keys()
         now = datetime.now().strftime("%A %d %B %Y, %I:%M %p")
         extra = _weather_note(text) + calendar_note(text, keys) + email_note(text, keys)
+        known = relevant_facts(self.state.get("facts") or [], text + " " + " ".join(
+            m["content"] for m in self.history[-2:]))
+        if known:
+            extra += " Things you know about him: " + " | ".join(known)
         if time.time() - self.last_used > 300:  # a new conversation: forget the old one
             self.history = []
         self.last_used = time.time()
@@ -606,6 +643,7 @@ class FreeBrain:
                     self.rest[model] = time.time() + (300 if "429" in str(e) else 60)
                     continue
                 reply = re.sub(r"[*#`_]", "", reply)
+                self.used[model] = [sum(len(m["content"]) for m in messages) // 4, len(reply) // 4]
                 self.history += [{"role": "user", "content": text}, {"role": "assistant", "content": reply}]
                 return reply
         return None
@@ -1104,6 +1142,24 @@ class Hub:
                     log("update failed: {}".format(e))
 
     def answer(self, text):
+        """Answer one request and log it for the Stats page (PC-answered ones are logged on the PC)."""
+        t0, self.brain.used, self.via_pc = time.time(), {}, False
+        reply = self._answer(text)
+        if not self.via_pc:
+            entry = {"t": t0, "dev": "hub", "q": (text or "")[:120], "models": dict(self.brain.used),
+                     "ms": int((time.time() - t0) * 1000)}
+            if not entry["models"]:
+                entry["nomodel"] = True
+            stats_log.record(STATS_FILE, entry)
+        return reply
+
+    def stats(self, days=7):
+        """For the phone's Stats page: the hub's requests plus the PC's (when it's on)."""
+        since = time.time() - days * 86400
+        pc = [e for e in self.pc.stats() if isinstance(e, dict) and e.get("t", 0) >= since]
+        return stats_log.summarize(stats_log.merge(stats_log.load(STATS_FILE, days), pc))
+
+    def _answer(self, text):
         if UPDATE_ASK.search(_clean(text)):
             return self.update_now(restart_in=6) or "I'm already up to date, sir."
         whole = self.macro(text) or (music.handle(text) if music.PLAY.match(music._words(text)) else None)
@@ -1139,6 +1195,7 @@ class Hub:
         if self.pc.up():
             reply = self.pc.ask(text)
             if reply is not None:
+                self.via_pc = True
                 return reply
         if online():
             return self.brain.think(text) or "Sorry sir, the free brains are all busy. Try me again in a minute."
@@ -1305,7 +1362,7 @@ class Hub:
         oled.start(song=music.now_playing, log=log)
         threading.Thread(target=hub_telegram.loop, daemon=True,
                          args=(self.brain.keys, self.pc.up, self.answer, log, GROQ_STT)).start()
-        phone_api.start(self.brain.keys(), os.path.join(HUB_DIR, "phone_token"), self.answer, log)
+        phone_api.start(self.brain.keys(), os.path.join(HUB_DIR, "phone_token"), self.answer, log, stats=self.stats)
         while True:
             chunk = self.mic.read()
             self.noise = 0.995 * self.noise + 0.005 * loudness(chunk)

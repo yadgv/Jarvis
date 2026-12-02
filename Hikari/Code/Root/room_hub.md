@@ -5,7 +5,7 @@ path: room_hub.py
 summary: "The PC side of the room hub (the Jetson Nano speaker, hub/nano_hub.py)"
 aliases: [room_hub.py]
 tags: [code, root]
-updated: 2026-12-01
+updated: 2026-12-02
 ---
 # room_hub.py
 
@@ -45,3 +45,5 @@ whether Python may use the network: choose Allow (private networks).
 202
 
 Part of [[PC Hikari]]
+
+Dec 2: `/pair` and `/keys` also send `facts` (last 300 saved facts) so the hub knows about ziad; `POST /stats` returns the PC request log for the phone Stats page.

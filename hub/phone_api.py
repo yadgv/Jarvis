@@ -9,6 +9,7 @@ else to the free brains: the same path as talking to it in the room.
   GET  /icon.svg          home-screen icon
   GET  /ping              {"hikari": true}
   POST /ask {"text": ..}  {"reply": ..}   header: Authorization: Bearer <PHONE_TOKEN>
+  GET /stats              usage numbers for /stats.html (same header)
 
 Only home-network and Tailscale (100.64.0.0/10) addresses get in, and every /ask needs
 the token. The token is PHONE_TOKEN in keys.env, or one made on first start and saved
@@ -18,6 +19,7 @@ import http.server
 import ipaddress
 import json
 import os
+import re
 import secrets
 import socketserver
 import threading
@@ -30,6 +32,7 @@ _STATIC = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/manifest.json": ("manifest.json", "application/manifest+json; charset=utf-8"),
     "/icon.svg": ("icon.svg", "image/svg+xml"),
+    "/stats.html": ("stats.html", "text/html; charset=utf-8"),
 }
 
 
@@ -63,7 +66,7 @@ def load_token(keys, path):
     return tok
 
 
-def make_handler(token, answer, log):
+def make_handler(token, answer, log, stats=None):
     class Handler(http.server.BaseHTTPRequestHandler):
         def _send(self, obj, code=200):
             data = json.dumps(obj).encode()
@@ -92,12 +95,27 @@ def make_handler(token, answer, log):
                 return False
             return True
 
+        def _authorized(self):
+            got = self.headers.get("Authorization", "").replace("Bearer", "", 1).strip()
+            return bool(got) and hmac.compare_digest(got, token)
+
         def do_GET(self):
             if not self._ok():
                 return
             path = self.path.partition("?")[0]
             if path == "/ping":
                 return self._send({"hikari": True})
+            if path == "/stats":  # numbers for stats.html (same token as /ask)
+                if not self._authorized():
+                    return self._send({"error": "wrong token"}, 401)
+                try:
+                    q = self.path.partition("?")[2]
+                    m = re.search(r"(?:^|&)days=(\d+)", q)
+                    days = min(max(int(m.group(1)), 1), 30) if m else 7
+                    return self._send(stats(days) if stats else {})
+                except Exception as e:
+                    log("stats failed: {}: {}".format(type(e).__name__, e))
+                    return self._send({"error": "stats failed"}, 500)
             static = _STATIC.get(path)
             if static is not None:
                 return self._send_file(static[0], static[1])
@@ -108,8 +126,7 @@ def make_handler(token, answer, log):
                 return
             if self.path.partition("?")[0] != "/ask":
                 return self.send_error(404)
-            got = self.headers.get("Authorization", "").replace("Bearer", "", 1).strip()
-            if not got or not hmac.compare_digest(got, token):
+            if not self._authorized():
                 return self._send({"error": "wrong token"}, 401)
             n = int(self.headers.get("Content-Length") or 0)
             if n > MAX_BODY:
@@ -143,12 +160,12 @@ class _Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
     allow_reuse_address = True
 
 
-def start(keys, token_path, answer, log, port=None):
+def start(keys, token_path, answer, log, port=None, stats=None):
     """Serve in the background. The server, or None if the port is taken."""
     token = load_token(keys, token_path)
     port = int(port if port is not None else keys.get("PHONE_PORT") or PORT)
     try:
-        srv = _Server(("0.0.0.0", port), make_handler(token, answer, log))
+        srv = _Server(("0.0.0.0", port), make_handler(token, answer, log, stats))
     except OSError as e:
         log("phone API: couldn't open port {}: {}".format(port, e))
         return None
