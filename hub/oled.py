@@ -108,7 +108,7 @@ def frame(state="idle", text="", song="", now=None, t=None, fonts=None):
     shift = now.minute % 3  # move a pixel or two so nothing burns in
     if state == "idle":
         if t % (IDLE_EYES + IDLE_CLOCK) >= IDLE_EYES:
-            clock = now.strftime("%H:%M")
+            clock = now.strftime("%I:%M").lstrip("0")  # 12-hour, like before
             d.text(((W - _tw(d, clock, f["big"])) / 2 + shift, 1 + shift), clock, font=f["big"], fill=1)
             date = now.strftime("%a %d %b")
             d.text(((W - _tw(d, date, f["small"])) / 2, 35), date, font=f["small"], fill=1)
