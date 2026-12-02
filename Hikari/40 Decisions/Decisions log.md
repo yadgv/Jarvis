@@ -47,3 +47,4 @@ updated: 2026-12-02
 | 2026-12-02 | Phone app looks like PC Hikari: same dot orb (orb.js port of gui.py Orb) and dark background |
 | 2026-12-02 | Ultron/JARVIS look for all GUIs: black + amber/gold ramp, HUD frame lines, mono labels ([[theme]]). Orb = dot/fragment shell, broken glowing rim, gyro-ring core, HUD arcs. Saved copies of the old default colours migrate to the new ones; custom colours stay |
 | 2026-12-02 | Whiteboard, workspace, 3D viewer, HUD recolour and pointer moved from cyan to the amber theme; diagram signal colours (wires, green start/end) keep their meaning |
+| 2026-12-02 | Theme colour changed from amber to ziad's violet 148,0,211 (#9400d3) with gold #ffc94d as the complementary accent; states: violet idle, gold listening, magenta thinking, lavender speaking. Saved amber defaults migrate too |

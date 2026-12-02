@@ -44,4 +44,4 @@ Automation and the OCR boxes). Run it alone to see a demo: python pointer_overla
 
 Part of [[PC Hikari]]
 
-Dec 2: amber/black Ultron look from [[theme]] (was cyan).
+Dec 2: violet/gold Ultron look from [[theme]] (was cyan, then amber).

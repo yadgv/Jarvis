@@ -30,4 +30,4 @@ the microphone, which is picked when Hikari starts listening.
 
 Part of [[PC Hikari]]
 
-Colours come from [[theme]] (black/amber, `// SECTION` mono headers).
+Colours come from [[theme]] (black/violet/gold, `// SECTION` mono headers).

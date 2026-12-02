@@ -14,7 +14,7 @@ import theme
 from brain import settings
 
 IS_WINDOWS = sys.platform == "win32"
-BG, CARD, EDGE = theme.BG, theme.PANEL, theme.EDGE   # theme.py: black and amber HUD look
+BG, CARD, EDGE = theme.BG, theme.PANEL, theme.EDGE   # theme.py: black, violet and gold HUD look
 FG, MUTED, ACCENT = theme.TEXT, theme.MUTED, theme.AMBER
 SANS, MONO = theme.SANS, theme.MONO
 DEFAULT_MIC = "Default microphone"

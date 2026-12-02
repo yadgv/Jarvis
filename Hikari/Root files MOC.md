@@ -16,7 +16,7 @@ Top-level scripts in the repo root.
 - [[hotkeys]]: Keyboard shortcuts that work from any app (Settings > Look to change them)
 - [[install_app]]: Make Hikari an app you can open: a 'Hikari' shortcut on the Desktop and in the Start menu, with the orb as its icon
 - [[main]]: HIKARI - Phase 1: wake word -> listen -> think -> speak
-- [[theme]]: Hikari's look shared by every window: black, amber/gold glow ramp, HUD lines, mono font (phone CSS copies it)
+- [[theme]]: Hikari's look shared by every window: black, violet glow ramp with a gold accent, HUD lines, mono font (phone CSS copies it)
 - [[orb_motion]]: How the corner orb moves around the screen (no Tk here, so it can be tested anywhere)
 - [[pointer_overlay]]: Hikari's own pointer: a glowing arrow that glides across the screen to show him things, with a ring around what it points at and a short label
 - [[room_context]]: 'Third person in the room' (off by default: ROOM_CONTEXT in config.py)

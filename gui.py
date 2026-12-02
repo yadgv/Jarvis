@@ -15,8 +15,8 @@ other windows in the top-right corner of the screen.
   shows or hides the whole text panel. Change them in Settings > Look.
 
 The orb is an Ultron-style shell of glowing dots and line fragments around a
-bright swirling core, inside thin HUD rings: dim amber standing by, pale gold
-listening, ember orange (fast swirl, glitches) thinking and bright amber
+bright swirling core, inside thin HUD rings: deep violet standing by, gold
+listening, magenta (fast swirl, glitches) thinking and bright lavender
 speaking, pulsing with the voice. Colours live in theme.py.
 
 Uses tkinter, which comes with Python on Windows and is one apt package on a
@@ -80,7 +80,7 @@ PANEL_ANIM = 0.24    # seconds for the text panel to slide and fade in or out
 # status -> (label, colour, spin, swirl, resting ripple)
 SILVER = theme.rgb(theme.ORB["idle"])   # resting colour (name kept for older code)
 HOT = theme.rgb(theme.HOT)
-EMBER_DARK = (40, 18, 4)
+EMBER_DARK = (24, 4, 40)   # the darkest shade the orb fades to
 STATES = {
     "starting": ("Starting up", theme.rgb(theme.ORB["starting"]), 0.2, 0.0, 0.01),
     "idle": ("Standing by", SILVER, 0.2, 0.0, 0.02),
@@ -259,7 +259,7 @@ class Orb:
             col = _mix(dim, _mix(colour, HOT, 0.3 * depth), 0.2 + 0.8 * depth)
             c.coords(dot, px - size, py - size, px + size, py + size)
             c.itemconfigure(dot, fill=_hex(col),
-                            outline=_hex(_mix(col, (10, 5, 0), 0.45)) if size > 1.5 else "")
+                            outline=_hex(_mix(col, (6, 0, 12), 0.45)) if size > 1.5 else "")
         # shell fragments: flicker, and glitch outwards while he thinks
         glitch = 0.01 + 0.12 * swirl
         for x, y, z, radial, length, phase, rate, item in self.frags:

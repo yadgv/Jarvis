@@ -3,8 +3,8 @@
   "short_name": "Hikari",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#050302",
-  "theme_color": "#050302",
+  "background_color": "#06020a",
+  "theme_color": "#06020a",
   "icons": [
     {
       "src": "/icon-180.png",

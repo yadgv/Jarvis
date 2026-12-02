@@ -7,25 +7,25 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Hikari">
-  <meta name="theme-color" content="#050302">
+  <meta name="theme-color" content="#06020a">
   <title>Hikari</title>
   <link rel="manifest" href="/manifest.json">
   <link rel="apple-touch-icon" href="/icon-180.png">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <style>
     /* Hikari HUD look (same tokens as theme.py on the PC): near-black,
-       an amber/gold glow ramp, thin HUD frame lines, monospace labels. */
+       a violet glow ramp (#9400d3) with gold as the accent, thin HUD frame lines, monospace labels. */
     :root {
-      --bg: #050302;
-      --panel: rgba(255, 170, 48, 0.05);
-      --edge: rgba(255, 170, 48, 0.22);
-      --line: #dd7700;
-      --amber: #ffaa30;
-      --gold: #ffcc66;
-      --hot: #fff0cc;
-      --text: #ffe6bf;
-      --muted: #b8884f;
-      --error: #ff4a32;
+      --bg: #06020a;
+      --panel: rgba(180, 77, 255, 0.05);
+      --edge: rgba(180, 77, 255, 0.22);
+      --line: #9400d3;
+      --glow: #b44dff;
+      --gold: #ffc94d;
+      --hot: #f5e6ff;
+      --text: #efe2ff;
+      --muted: #9a7bb8;
+      --error: #ff3d6e;
       --mono: "SF Mono", ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace;
     }
 
@@ -43,8 +43,8 @@
 
     body {  /* faint HUD grid and a warm glow behind the orb */
       background:
-        radial-gradient(ellipse at 50% 22%, rgba(255, 120, 20, 0.10), transparent 55%),
-        linear-gradient(rgba(255, 170, 48, 0.035) 1px, transparent 1px) 0 0 / 100% 28px,
+        radial-gradient(ellipse at 50% 22%, rgba(148, 0, 211, 0.10), transparent 55%),
+        linear-gradient(rgba(180, 77, 255, 0.035) 1px, transparent 1px) 0 0 / 100% 28px,
         var(--bg);
     }
 
@@ -89,8 +89,8 @@
       bottom: -1px;
       width: 64px;
       height: 2px;
-      background: var(--amber);
-      box-shadow: 0 0 8px var(--amber);
+      background: var(--glow);
+      box-shadow: 0 0 8px var(--glow);
     }
 
     .brand {
@@ -102,22 +102,22 @@
       letter-spacing: 0.3em;
       font-size: 13px;
       color: var(--gold);
-      text-shadow: 0 0 8px rgba(255, 170, 48, 0.6);
+      text-shadow: 0 0 8px rgba(180, 77, 255, 0.6);
     }
 
     .logo {  /* the orb in miniature: a ring with a hot centre */
       width: 18px;
       height: 18px;
       border-radius: 50%;
-      border: 1.5px solid var(--amber);
-      background: radial-gradient(circle, var(--hot) 0 2px, var(--amber) 3px, transparent 4px);
-      box-shadow: 0 0 8px rgba(255, 170, 48, 0.7);
+      border: 1.5px solid var(--glow);
+      background: radial-gradient(circle, var(--hot) 0 2px, var(--glow) 3px, transparent 4px);
+      box-shadow: 0 0 8px rgba(180, 77, 255, 0.7);
     }
 
     .token-btn {
       background: transparent;
       border: 1px solid var(--edge);
-      color: var(--amber);
+      color: var(--glow);
       font-family: var(--mono);
       font-size: 11px;
       letter-spacing: 0.12em;
@@ -158,7 +158,7 @@
       font-size: 12px;
       letter-spacing: 0.18em;
       text-transform: uppercase;
-      color: var(--amber);
+      color: var(--glow);
       min-height: 18px;
       text-align: center;
       max-width: 100%;
@@ -204,8 +204,8 @@
 
     .msg.user {
       align-self: flex-end;
-      background: rgba(255, 170, 48, 0.14);
-      border-right: 2px solid var(--amber);
+      background: rgba(255, 201, 77, 0.10);
+      border-right: 2px solid var(--gold);
       color: var(--hot);
     }
 
@@ -217,9 +217,9 @@
 
     .msg.error {
       align-self: center;
-      background: rgba(255, 74, 50, 0.12);
+      background: rgba(255, 61, 110, 0.12);
       border-left: 2px solid var(--error);
-      color: #ffc2b5;
+      color: #ffc2d2;
       font-size: 13px;
     }
 
@@ -248,10 +248,10 @@
       outline: none;
     }
     .compose input::placeholder { color: var(--muted); font-family: var(--mono); font-size: 13px; }
-    .compose input:focus { border-color: var(--amber); box-shadow: 0 0 10px rgba(255, 170, 48, 0.25); }
+    .compose input:focus { border-color: var(--glow); box-shadow: 0 0 10px rgba(180, 77, 255, 0.25); }
 
     .send-btn {
-      background: var(--amber);
+      background: var(--gold);
       color: var(--bg);
       border: none;
       border-radius: 2px;
@@ -263,7 +263,7 @@
       text-transform: uppercase;
       cursor: pointer;
       flex-shrink: 0;
-      box-shadow: 0 0 12px rgba(255, 170, 48, 0.35);
+      box-shadow: 0 0 12px rgba(255, 201, 77, 0.35);
     }
 
     .send-btn:disabled { opacity: 0.45; }
@@ -273,7 +273,7 @@
       padding: 15px 18px;
       border-radius: 2px;
       border: 1px solid var(--line);
-      background: rgba(255, 170, 48, 0.08);
+      background: rgba(180, 77, 255, 0.08);
       color: var(--gold);
       font-family: var(--mono);
       font-size: 14px;
@@ -294,7 +294,7 @@
 
     .mic-btn.active {
       transform: scale(0.98);
-      background: rgba(255, 204, 102, 0.24);
+      background: rgba(255, 201, 77, 0.24);
       border-color: var(--gold);
       color: var(--hot);
     }
@@ -302,7 +302,7 @@
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(5, 3, 2, 0.88);
+      background: rgba(6, 2, 10, 0.88);
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
       display: none;
@@ -317,14 +317,14 @@
     .modal {
       width: 100%;
       max-width: 380px;
-      background: #0d0905;
+      background: #0e0616;
       border: 1px solid var(--line);
       border-radius: 2px;
       padding: 22px;
       display: flex;
       flex-direction: column;
       gap: 12px;
-      box-shadow: 0 0 40px rgba(255, 120, 20, 0.15);
+      box-shadow: 0 0 40px rgba(148, 0, 211, 0.15);
     }
 
     .modal h2 {
@@ -337,7 +337,7 @@
     }
 
     .modal p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
-    .modal .modal-err { color: #ff9a85; font-size: 13px; min-height: 16px; }
+    .modal .modal-err { color: #ff8aa8; font-size: 13px; min-height: 16px; }
 
     .modal input {
       width: 100%;
@@ -351,7 +351,7 @@
     }
 
     .modal button {
-      background: var(--amber);
+      background: var(--glow);
       color: var(--bg);
       border: none;
       border-radius: 2px;

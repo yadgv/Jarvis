@@ -53,4 +53,4 @@ on the left instead. Briefs autosave as Markdown in Documents/Jarvis Docs, and
 
 Part of [[Skills]]
 
-Dec 2: amber/black Ultron look from [[theme]] (was cyan).
+Dec 2: violet/gold Ultron look from [[theme]] (was cyan, then amber).

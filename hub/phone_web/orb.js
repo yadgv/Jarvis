@@ -1,19 +1,19 @@
 // The PC Hikari orb (gui.py Orb.frame), drawn on a canvas: an Ultron-style
 // shell of glowing dots and line fragments around a bright swirling core,
-// inside thin broken HUD rings. Dim amber standing by, pale gold listening,
-// ember orange thinking (fast swirl, glitches), bright amber speaking.
+// inside thin broken HUD rings. Deep violet standing by, gold listening,
+// magenta thinking (fast swirl, glitches), bright lavender speaking.
 // Reads the state from data-state on #orbWrap. Colours match theme.py.
 (function () {
   var wrap = document.getElementById("orbWrap"), canvas = document.getElementById("orbCanvas");
   if (!wrap || !canvas) return;
   var ctx = canvas.getContext("2d");
   function hex(h) { return [parseInt(h.substr(1, 2), 16), parseInt(h.substr(3, 2), 16), parseInt(h.substr(5, 2), 16)]; }
-  var IDLE = hex("#e0902c"), HOT = hex("#fff0cc"), EMBER = [40, 18, 4];
+  var IDLE = hex("#9400d3"), HOT = hex("#f5e6ff"), EMBER = [24, 4, 40];
   var DOTS = 120, FRAGS = 44, RIM = 24;
   var STATES = {  // colour, spin, swirl, ripple (same numbers as gui.py)
-    idle: [IDLE, 0.2, 0.0, 0.02], listening: [hex("#ffd77a"), 0.4, 0.0, 0.04],
-    thinking: [hex("#ff6a1a"), 1.4, 1.0, 0.05], speaking: [hex("#ffb43c"), 0.45, 0.0, 0.04],
-    off: [hex("#a8321e"), 0.03, 0.0, 0.0]
+    idle: [IDLE, 0.2, 0.0, 0.02], listening: [hex("#ffc94d"), 0.4, 0.0, 0.04],
+    thinking: [hex("#ff3df0"), 1.4, 1.0, 0.05], speaking: [hex("#c56bff"), 0.45, 0.0, 0.04],
+    off: [hex("#a8203f"), 0.03, 0.0, 0.0]
   };
   function mix(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
   function css(c, a) { return "rgba(" + (c[0] | 0) + "," + (c[1] | 0) + "," + (c[2] | 0) + "," + (a == null ? 1 : a) + ")"; }

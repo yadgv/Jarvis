@@ -4,38 +4,38 @@
 <meta charset="utf-8">
 <title>Hikari brief</title>
 <style>
-  :root { --c: #ffaa30; --c2: #ffcc66; --amber: #ff6a1a; --ink: #dff9ff; }
+  :root { --c: #b44dff; --c2: #ffc94d; --hot: #ff3df0; --ink: #efe2ff; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; color: var(--c2); overflow: hidden;
     font: 15px "Bahnschrift", "Segoe UI", sans-serif;
-    background: radial-gradient(ellipse at 50% 30%, #1a0d03 0%, #0a0503 60%, #030201 100%); }
+    background: radial-gradient(ellipse at 50% 30%, #1c0630 0%, #0b0414 60%, #030106 100%); }
   body::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 5;
-    background: repeating-linear-gradient(0deg, rgba(255,170,48,.03) 0 1px, transparent 1px 3px); }
+    background: repeating-linear-gradient(0deg, rgba(180,77,255,.03) 0 1px, transparent 1px 3px); }
   body::after { content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .35;
-    background-image: linear-gradient(rgba(255,170,48,.07) 1px, transparent 1px),
-                      linear-gradient(90deg, rgba(255,170,48,.07) 1px, transparent 1px);
+    background-image: linear-gradient(rgba(180,77,255,.07) 1px, transparent 1px),
+                      linear-gradient(90deg, rgba(180,77,255,.07) 1px, transparent 1px);
     background-size: 48px 48px; }
   .corner { position: fixed; width: 24px; height: 24px; border: 2px solid var(--c); opacity: .7; pointer-events: none; z-index: 6; }
   .tl { top: 10px; left: 10px; border-right: 0; border-bottom: 0; } .tr { top: 10px; right: 10px; border-left: 0; border-bottom: 0; }
   .bl { bottom: 10px; left: 10px; border-right: 0; border-top: 0; } .br { bottom: 10px; right: 10px; border-left: 0; border-top: 0; }
   #app { position: relative; z-index: 2; height: 100%; display: flex; flex-direction: column; padding: 22px 28px 20px; }
   header { display: flex; align-items: flex-end; gap: 16px; padding-bottom: 12px;
-    border-bottom: 1px solid rgba(255,170,48,.35); text-shadow: 0 0 8px rgba(255,170,48,.5); }
+    border-bottom: 1px solid rgba(180,77,255,.35); text-shadow: 0 0 8px rgba(180,77,255,.5); }
   .tag { font: 11px Consolas, monospace; letter-spacing: .25em; color: var(--c); opacity: .85; }
-  .name { font-size: 21px; letter-spacing: .04em; color: #fff0cc; margin-top: 3px; text-transform: uppercase;
+  .name { font-size: 21px; letter-spacing: .04em; color: #f5e6ff; margin-top: 3px; text-transform: uppercase;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .grow { flex: 1; min-width: 0; }
   #status { font: 12px Consolas, monospace; letter-spacing: .08em; color: var(--c); text-align: right; white-space: nowrap; }
-  #status.busy { color: var(--amber); }
+  #status.busy { color: var(--hot); }
   #status.busy::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%;
-    background: var(--amber); box-shadow: 0 0 8px var(--amber); animation: pulse 1s ease-in-out infinite; }
+    background: var(--hot); box-shadow: 0 0 8px var(--hot); animation: pulse 1s ease-in-out infinite; }
   @keyframes pulse { 50% { opacity: .2; } }
   main { flex: 1; min-height: 0; position: relative; margin-top: 14px; }
   .scroll { position: absolute; inset: 0; overflow: auto; padding: 6px 18px 30px 4px; }
-  .scroll::-webkit-scrollbar { width: 6px; } .scroll::-webkit-scrollbar-thumb { background: rgba(255,170,48,.35); }
+  .scroll::-webkit-scrollbar { width: 6px; } .scroll::-webkit-scrollbar-thumb { background: rgba(180,77,255,.35); }
   #doc { color: var(--ink); line-height: 1.6; max-width: 900px; cursor: text; }
   #doc h1 { font-size: 26px; font-weight: normal; letter-spacing: .03em; color: #fff; margin: 4px 0 12px;
-    text-shadow: 0 0 12px rgba(255,170,48,.6); }
+    text-shadow: 0 0 12px rgba(180,77,255,.6); }
   #doc h2 { font-size: 15px; font-weight: normal; letter-spacing: .2em; text-transform: uppercase; color: var(--c);
     margin: 22px 0 8px; padding-left: 10px; border-left: 3px solid var(--c); }
   #doc h2 .num { font-family: Consolas, monospace; opacity: .6; margin-right: 8px; }
@@ -45,30 +45,30 @@
   #doc li { margin: 4px 0; }
   #doc li::marker { color: var(--c); }
   #doc strong { color: #fff; font-weight: 600; }
-  #doc code { font-family: Consolas, monospace; color: var(--amber); }
-  #doc blockquote { margin: 10px 0; padding: 6px 12px; border-left: 2px solid var(--amber); color: #ffd0a8; }
-  #doc table { border-collapse: collapse; margin: 10px 0; } #doc td, #doc th { border: 1px solid rgba(255,170,48,.35); padding: 4px 10px; }
+  #doc code { font-family: Consolas, monospace; color: var(--hot); }
+  #doc blockquote { margin: 10px 0; padding: 6px 12px; border-left: 2px solid var(--hot); color: #ffd6f6; }
+  #doc table { border-collapse: collapse; margin: 10px 0; } #doc td, #doc th { border: 1px solid rgba(180,77,255,.35); padding: 4px 10px; }
   #doc.flash { animation: flash 1.2s ease-out; }
-  @keyframes flash { from { text-shadow: 0 0 14px rgba(255,170,48,.9); } }
-  textarea { position: absolute; inset: 0; width: 100%; height: 100%; resize: none; border: 1px solid rgba(255,170,48,.45);
-    background: rgba(10,6,3,.75); color: var(--ink); font: 15px/1.6 Consolas, monospace; padding: 14px 18px;
-    outline: none; box-shadow: inset 0 0 30px rgba(255,170,48,.08); }
+  @keyframes flash { from { text-shadow: 0 0 14px rgba(180,77,255,.9); } }
+  textarea { position: absolute; inset: 0; width: 100%; height: 100%; resize: none; border: 1px solid rgba(180,77,255,.45);
+    background: rgba(10,4,16,.75); color: var(--ink); font: 15px/1.6 Consolas, monospace; padding: 14px 18px;
+    outline: none; box-shadow: inset 0 0 30px rgba(180,77,255,.08); }
   .hidden { display: none !important; }
-  footer { display: flex; gap: 8px; align-items: center; padding-top: 12px; border-top: 1px solid rgba(255,170,48,.25); }
+  footer { display: flex; gap: 8px; align-items: center; padding-top: 12px; border-top: 1px solid rgba(180,77,255,.25); }
   .hint { font: 11px Consolas, monospace; opacity: .6; letter-spacing: .06em; }
-  button { background: rgba(255,170,48,.08); color: var(--c2); border: 1px solid rgba(255,170,48,.55);
+  button { background: rgba(180,77,255,.08); color: var(--c2); border: 1px solid rgba(180,77,255,.55);
     font: 12px "Bahnschrift", sans-serif; letter-spacing: .08em; padding: 7px 12px; cursor: pointer; text-transform: uppercase;
     clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
-  button:hover { background: rgba(255,170,48,.22); color: #fff; }
-  button.on { background: rgba(255,170,48,.3); color: #fff; }
-  #msg { font: 12px Consolas, monospace; color: var(--amber); }
+  button:hover { background: rgba(180,77,255,.22); color: #fff; }
+  button.on { background: rgba(180,77,255,.3); color: #fff; }
+  #msg { font: 12px Consolas, monospace; color: var(--hot); }
   /* reader */
   #reader { color: var(--ink); line-height: 1.65; max-width: 860px; }
   #reader h1, #reader h2, #reader h3, #reader h4 { color: #fff; font-weight: normal; letter-spacing: .03em; margin: 18px 0 8px; }
   #reader h1 { font-size: 24px; } #reader h2 { font-size: 19px; color: var(--c); } #reader h3 { font-size: 16px; color: var(--c2); }
   #reader p.li { padding-left: 18px; position: relative; } #reader p.li::before { content: "▸"; position: absolute; left: 0; color: var(--c); }
-  #reader blockquote { border-left: 2px solid var(--amber); margin: 10px 0; padding: 4px 12px; color: #ffd0a8; }
-  iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 1px solid rgba(255,170,48,.45); background: #0d0905; }
+  #reader blockquote { border-left: 2px solid var(--hot); margin: 10px 0; padding: 4px 12px; color: #ffd6f6; }
+  iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 1px solid rgba(180,77,255,.45); background: #0e0616; }
   #empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column;
     font: 13px Consolas, monospace; letter-spacing: .3em; color: var(--c); opacity: .75; }
   #empty .ring { width: 80px; height: 80px; border: 1px dashed var(--c); border-radius: 50%; margin-bottom: 18px;

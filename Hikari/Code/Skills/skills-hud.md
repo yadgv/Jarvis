@@ -12,7 +12,7 @@ updated: 2026-12-02
 The whiteboard's holographic look: recolours the diagrams (drawn in light "paper" colours by diagram.py and visuals.py) for a dark glass HUD, so the drawing code stays the same and saved/exported pictures keep their colours.
 
 ## Docstring (more)
-Lines become glowing amber, cards dark warm glass, text warm white;
+Lines become glowing violet, cards dark violet glass, text pale lavender;
 the signal colours (wires, series) stay, a little brighter.
 
 ## Public names
@@ -26,4 +26,4 @@ the signal colours (wires, series) stay, a little brighter.
 
 Part of [[Skills]]
 
-Dec 2: amber/black Ultron look from [[theme]] (was cyan).
+Dec 2: violet/gold Ultron look from [[theme]] (was cyan, then amber).

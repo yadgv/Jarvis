@@ -30,8 +30,8 @@ except ImportError:   # only the drawing needs it (tests import the maths)
 
 IS_WINDOWS = sys.platform == "win32"
 KEY = "#010203"            # see-through colour
-CYAN, DEEP, HALO = "#ffaa30", "#b35a00", "#3a1a04"     # bright edge, glow, outer haze (theme.py amber)
-INK, PANEL = "#fff0cc", "#0d0905"                       # label text and its pill
+CYAN, DEEP, HALO = "#b44dff", "#6a00a0", "#2a0645"     # bright edge, glow, outer haze (theme.py violet)
+INK, PANEL = "#f5e6ff", "#0e0616"                       # label text and its pill
 GLOW, DARK, WHITE = DEEP, PANEL, INK                    # older names
 FPS = 60
 # An outlined navigation arrow pointing up-left (a triangle with a notch in its tail), drawn as a thick

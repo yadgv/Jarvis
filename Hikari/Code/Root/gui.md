@@ -26,8 +26,8 @@ python gui.py          (or: python main.py --gui)
   shows or hides the whole text panel. Change them in Settings > Look.
 
 The orb is an Ultron-style shell of glowing dots and line fragments around a
-bright swirling core, inside thin HUD rings: dim amber standing by, pale gold
-listening, ember orange (fast swirl, glitches) thinking and bright amber
+bright swirling core, inside thin HUD rings: deep violet standing by, gold
+listening, magenta (fast swirl, glitches) thinking and bright lavender
 speaking, pulsing with the voice. Colours live in theme.py ([[theme]]).
 ~200 canvas items, about 5.8 ms a frame (old dot orb 4 ms).
 
