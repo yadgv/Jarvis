@@ -51,9 +51,9 @@ def test_fish_request_uses_speed_and_voice(monkeypatch):
 
 
 def test_persona_sounds_human_and_stays_short():
-    assert "not an assistant" in config.PERSONA and "honest that you're an AI" in config.PERSONA
+    assert "never like an assistant" in config.PERSONA and "honest that you're an AI" in config.PERSONA
     assert config.SYSTEM_PROMPT.startswith(config.PERSONA)
-    assert len(config.PERSONA.split()) < 130  # free models: keep it short
+    assert len(config.PERSONA.split()) < 200  # free models: keep it short
 
 
 def test_stock_assistant_closers_are_dropped():
@@ -63,3 +63,17 @@ def test_stock_assistant_closers_are_dropped():
                                "Hope this helps!"], said))
     assert out == ["Rain at four, sir."]
     assert list(llm._sentences(["Happy to help, sir."], [])) == ["Happy to help, sir."]
+
+
+def test_stiff_openers_and_standby_lines_go():
+    from brain import llm
+    out = list(llm._sentences(["Understood, Ziad; the chart's on the board. ",
+                               "Let me know what you'd like next."], []))
+    assert out == ["The chart's on the board."]
+    assert llm._humanize("Certainly!") == ""
+
+
+def test_persona_reaches_every_brain():
+    from brain import llm, local_llm
+    assert config.PERSONA in local_llm.SYSTEM
+    assert llm._system_prompt("hi").rstrip().endswith(config.PERSONA_REMINDER)

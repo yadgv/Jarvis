@@ -75,7 +75,7 @@ def test_tool_call_round_trip(llm, monkeypatch):
         return ["Certainly. "], NS(stop_reason="tool_use", content=[
             NS(type="tool_use", id="t1", name="remember", input={"fact": "Ziad likes Earl Grey"})])
     use_plan(llm, monkeypatch, plan)
-    assert llm.think("remember I like Earl Grey") == "Certainly. Noted, sir."
+    assert llm.think("remember I like Earl Grey") == "Noted, sir."  # stiff "Certainly." is cut
     assert "Earl Grey" in llm._system_prompt()
 
 

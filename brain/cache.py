@@ -170,13 +170,18 @@ def cacheable_question(text: str) -> bool:
             and not t.startswith("["))
 
 
+def _persona() -> str:
+    """Saved answers belong to one personality: a new persona doesn't reuse old-style replies."""
+    return getattr(config, "PERSONA", "")
+
+
 def get_answer(text: str):
     if not cacheable_question(text):
         return None
-    return _get(_key("answer", "", text), ANSWER_DAYS)
+    return _get(_key("answer", _persona(), text), ANSWER_DAYS)
 
 
 def put_answer(text: str, reply: str):
     if cacheable_question(text) and reply and len(reply) < 600 and "[" not in reply and reply.rstrip()[-1] in ".!" \
             and not re.search(r"\b(?:sorry|can't|cannot|couldn't|don't know|not sure|unable)\b", reply, re.I):
-        _put(_key("answer", "", text), reply)
+        _put(_key("answer", _persona(), text), reply)

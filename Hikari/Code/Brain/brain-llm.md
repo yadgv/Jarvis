@@ -11,7 +11,7 @@ updated: 2026-12-02
 
 The brain: Claude, conversation memory, and tools (see skills/).
 
-Drops stock assistant closers ("Anything else?", "Hope this helps") after a real answer: `_CANNED` / `_canned()`.
+`_humanize()` cuts stiff openers (Understood, Certainly). Prompt ends with `config.PERSONA_REMINDER`. Drops stock assistant closers ("Anything else?", "Hope this helps") after a real answer: `_CANNED` / `_canned()`.
 
 ## Public names
 - `fragment`

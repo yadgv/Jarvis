@@ -50,7 +50,7 @@ _NEEDS_TOOL = re.compile(
     re.IGNORECASE)
 
 SYSTEM = (
-    "You are Hikari, a witty British butler AI, answering out loud in one or two short "
+    config.PERSONA + "You are answering out loud in one or two short "
     "sentences, with no lists or markdown. You have no tools and no internet. If the "
     "question needs current information, his personal data, an action on his computer, "
     f"or you are not sure of the answer, reply with exactly {HANDOFF} and nothing else."

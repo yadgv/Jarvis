@@ -66,7 +66,7 @@ def _system_prompt(about: str = "") -> str:
     facts = memory.relevant_facts(facts, f"{about} {recent}", config.FACTS_IN_PROMPT)
     if facts:
         prompt += "\nThings you know about the user:\n" + "\n".join(f"- {f}" for f in facts)
-    return prompt + skills.suggestions.prompt_lines()
+    return prompt + skills.suggestions.prompt_lines() + "\n" + getattr(config, "PERSONA_REMINDER", "")
 
 
 def _trim():
@@ -230,7 +230,19 @@ def _repeat_label(sentence: str, said) -> bool:
 _CANNED = re.compile(
     r"^\W*(is there anything else|anything else (i can|you'?d like|you need)|let me know if (you|there)|"
     r"feel free to (ask|let me know|reach out)|(i )?hope (that|this) helps|i understand how you feel|"
-    r"great question|what a great question|i'?m (always )?here (to help|if you need)|happy to help)\b", re.I)
+    r"great question|what a great question|i'?m (always )?here (to help|if you need)|happy to help)\b"
+    r"|\b(let me know (if|what|whether|when)|i'?ll (be )?stand(ing)? by|if you need anything( else)?|"
+    r"anything else (i can|you need|you'?d like))\b", re.I)
+# Stiff openers ("Understood, Ziad;", "Certainly!"): cut, keep the rest of the sentence.
+_STIFF_OPENER = re.compile(r"^\W*(understood|certainly|absolutely|of course|indeed)\b[\s,;:.!\-]*"
+                           r"(?:(?:ziad|sir)\b[\s,;:.!\-]*)?", re.I)
+
+
+def _humanize(sentence: str) -> str:
+    rest = _STIFF_OPENER.sub("", sentence, count=1)
+    if rest == sentence:
+        return sentence
+    return rest[:1].upper() + rest[1:] if rest.strip() else ""
 
 
 def _speakable(sentence: str) -> bool:
@@ -277,7 +289,7 @@ def _sentences(pieces, said, tail=None):
         if _ECHO.match(head):
             continue  # might be the start of one: wait for more
         while (m := _first_break(buf, said)):
-            sentence = _strip_ignore(buf[: m.end()].strip())
+            sentence = _humanize(_strip_ignore(buf[: m.end()].strip()))
             buf = buf[m.end():]
             if sentence.lower().startswith("[tools used:"):
                 print(f"[brain] dropped a copied tool note from the reply: {sentence[:100]}")
@@ -286,7 +298,7 @@ def _sentences(pieces, said, tail=None):
             if sentence and _speakable(sentence) and not _repeat_label(sentence, said) and not _canned(sentence, said):
                 said.append(sentence)
                 yield sentence
-    buf = _strip_ignore(buf.strip())
+    buf = _humanize(_strip_ignore(buf.strip()))
     if buf and not muted and _speakable(buf) and not _repeat_label(buf, said) and not _canned(buf, said):
         if tail is not None:
             tail.append(buf.strip())
