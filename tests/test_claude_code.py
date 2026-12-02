@@ -95,35 +95,70 @@ def test_app_requests_get_the_app_tools_and_yes_starts_it():
     assert skills.FOLLOW_UPS["plan_new_app"] == ("start_claude_code_task",)
 
 
-def test_think_hard_asks_first_then_uses_subscription(monkeypatch, tmp_path):
+def think_setup(monkeypatch, tmp_path):
     setup(monkeypatch, tmp_path)
     from brain import paid
     import config
     monkeypatch.setattr(claude_code, "_think", None)
     monkeypatch.setattr(paid, "ask_first", lambda: True)
     monkeypatch.setattr(config, "MEMORY_DIR", str(tmp_path))
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-paid")
     calls = []
 
     def fake_run(cmd, cwd, env=None, **k):
         calls.append((cmd, env))
-        return subprocess.CompletedProcess(cmd, 0, json.dumps({"result": "42, because maths."}), "")
+        return subprocess.CompletedProcess(cmd, 0, json.dumps({"result": "Python first, sir."}), "")
 
     monkeypatch.setattr(claude_code.subprocess, "run", fake_run)
+    return calls
+
+
+def test_think_hard_asks_first_then_uses_subscription(monkeypatch, tmp_path):
+    calls = think_setup(monkeypatch, tmp_path)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-paid")
     assert "Not sent yet" in claude_code.think_hard({"question": "Why 42?"})
-    assert "Wait for him" in claude_code.think_hard({"question": "Why 42?"})
+    assert "already asked" in claude_code.think_hard({"question": "Why 42, in depth?"})   # same turn: no loop
     assert not calls
     monkeypatch.setattr(skills, "turn", skills.turn + 1)
-    out = claude_code.think_hard({})
-    assert "42, because maths." in out
+    out = claude_code.think_hard({"confirmed": True})
+    assert out == claude_code.THINK_DONE + " Python first, sir."
     cmd, env = calls[0]
     assert cmd[1] == "-p" and "Why 42?" in cmd[2]
     assert "ANTHROPIC_API_KEY" not in env       # his plan, not the paid API key
+    assert not claude_code.think_waiting()
 
 
-def test_think_hard_tool_is_picked_and_followed_up():
+def test_hub_transcript_yes_runs_the_question_he_was_asked(monkeypatch, tmp_path):
+    """Dec 2 log: after "Yes, please." / "go ahead" Groq kept rewriting the question and
+    think_hard kept saying 'Not sent yet', so Claude was never called."""
+    calls = think_setup(monkeypatch, tmp_path)
+    said = "Think hard about whether I should learn Python or JavaScript first for building robots."
+    plan = skills.route(said)
+    assert plan["direct"] == [("think_hard", {"question": said})] and "think_hard" in plan["exclude"]
+    assert "Not sent yet" in skills.run(*plan["direct"][0])
+    claude_code._think = None          # PC Hikari restarted for an update in between: still waiting
+    monkeypatch.setattr(skills, "turn", skills.turn + 1)
+    for yes in ("Yes, please.", "go ahead"):
+        plan = skills.route(yes)
+        assert "think_hard" in plan["exclude"]         # the model can't call (and loop on) it
+        if ("think_hard", {"confirmed": True}) in plan["direct"]:
+            break
+    out = skills.run("think_hard", {"confirmed": True})
+    assert out.endswith("Python first, sir.")
+    assert said in calls[0][0][2]       # the question he was asked about, not a rewrite
+    assert not any(n == "think_hard" for n, _ in skills.route("go ahead")["direct"])   # nothing waiting now
+
+
+def test_no_drops_the_waiting_question(monkeypatch, tmp_path):
+    think_setup(monkeypatch, tmp_path)
+    claude_code.think_hard({"question": "Why 42?"})
+    assert claude_code.think_waiting()
+    assert not skills.route("no thanks")["direct"]
+    assert not claude_code.think_waiting()
+
+
+def test_think_hard_tool_is_picked():
     assert "think_hard" in skills.pick_tools("think hard about this proof")
-    assert skills.FOLLOW_UPS["think_hard"] == ("think_hard",)
+    assert "think_hard" not in skills.FOLLOW_UPS
 
 
 def test_hub_says_pc_is_off_when_asked_to_think_hard():
@@ -134,18 +169,7 @@ def test_hub_says_pc_is_off_when_asked_to_think_hard():
 
 
 def test_think_hard_is_routed_not_left_to_the_model(monkeypatch, tmp_path):
-    setup(monkeypatch, tmp_path)
-    monkeypatch.setattr(claude_code, "_think", None)
-    said = "Think hard about whether I should learn Python or JavaScript first for building robots."
-    plan = skills.route(said)
-    assert ("think_hard", {"question": said}) in plan["direct"]
+    think_setup(monkeypatch, tmp_path)
     for words in ("hikari can you ask claude which is better", "think really hard: is P = NP"):
         assert any(n == "think_hard" for n, _ in skills.route(words)["direct"])
     assert not any(n == "think_hard" for n, _ in skills.route("yes")["direct"])   # nothing waiting
-
-
-def test_yes_runs_the_waiting_think_hard(monkeypatch, tmp_path):
-    setup(monkeypatch, tmp_path)
-    import time as _t
-    monkeypatch.setattr(claude_code, "_think", ("Why 42?", skills.turn, _t.monotonic()))
-    assert ("think_hard", {}) in skills.route("yes please")["direct"]

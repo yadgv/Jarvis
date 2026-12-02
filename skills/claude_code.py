@@ -52,13 +52,14 @@ TIMEOUT_MINUTES = getattr(config, "CLAUDE_CODE_TIMEOUT_MINUTES", 30)
 DRAFT_MINUTES = 10
 THINK_MODEL = getattr(config, "CLAUDE_THINK_MODEL", "")      # "" = his Claude Code default
 THINK_TIMEOUT = getattr(config, "CLAUDE_THINK_TIMEOUT", 100)  # the hub waits 120 s for the PC
+THINK_DONE = "Claude's answer:"
 THINK_TASK = ("Think this through carefully, then answer for a voice assistant that will read your reply aloud: "
               "plain sentences, no markdown, no lists, under 150 words unless it truly needs more. "
               "Don't use tools or files.\n\nQuestion: {q}")
 
 _draft = None  # (project, folder, task, continue, turn made in, time made)
 _running = {}  # project -> start time
-_think = None  # (question, turn asked in, time asked)
+_think = None  # turn the waiting think-hard question was asked in (this run only)
 
 
 def _env():
@@ -265,36 +266,75 @@ def _ask_think(question):
         return None, (out.stderr or text or "No output.").strip()[:300]
 
 
+def _think_path():
+    return os.path.join(config.MEMORY_DIR, "think_pending.json")
+
+
+def _pending():
+    """The think-hard question waiting for his yes (kept on disk, so an update
+    or restart between the question and his yes doesn't lose it)."""
+    try:
+        with open(_think_path(), encoding="utf-8") as f:
+            p = json.load(f)
+        if isinstance(p, dict) and p.get("q") and time.time() - float(p.get("at", 0)) < DRAFT_MINUTES * 60:
+            return p
+    except (OSError, ValueError, TypeError):
+        pass
+    return None
+
+
+def _set_pending(question):
+    global _think
+    _think = skills.turn if question else None
+    try:
+        if question:
+            os.makedirs(config.MEMORY_DIR, exist_ok=True)
+            with open(_think_path(), "w", encoding="utf-8") as f:
+                json.dump({"q": question, "at": time.time()}, f)
+        elif os.path.exists(_think_path()):
+            os.remove(_think_path())
+    except OSError as e:
+        print(f"[think hard] couldn't save the waiting question: {e}")
+
+
 def think_waiting() -> bool:
     """A think-hard question is waiting for his yes."""
-    return bool(_think) and time.monotonic() - _think[2] < DRAFT_MINUTES * 60
+    return _pending() is not None
+
+
+def drop_think():
+    _set_pending(None)
 
 
 def think_hard(a):
-    """A hard question for Claude (his subscription, through Claude Code). Asks first."""
-    global _think
+    """A hard question for Claude (his subscription, through Claude Code). Asks
+    first; his yes is caught in code (skills.route passes confirmed=True) and
+    runs the question he was asked about, whatever the model rewrites."""
     if not shutil.which("claude"):
         return INSTALL
-    question = (a.get("question") or "").strip()
     from brain import paid
-    if not question and _think:
-        question = _think[0]
-    if not question:
-        return "Say what to think hard about."
-    if paid.ask_first():
-        fresh = _think and _think[0] == question and time.monotonic() - _think[2] < DRAFT_MINUTES * 60
-        if not fresh:
-            _think = (question, skills.turn, time.monotonic())
+    pending = _pending()
+    if a.get("confirmed"):
+        if not pending:
+            return "There's no think-hard question waiting; ask him what to think about."
+        question = pending["q"]
+    else:
+        question = (a.get("question") or "").strip()
+        if not question:
+            return "Say what to think hard about."
+        if paid.ask_first():
+            if pending and _think == skills.turn:
+                return "You already asked him this turn. Don't call think_hard again; wait for his answer."
+            _set_pending(question)
             return ("Not sent yet. Ask him in one short sentence whether to think hard on this with Claude "
-                    "(it uses his Claude plan, takes up to a minute). Only call think_hard again after he says yes.")
-        if skills.turn <= _think[1]:
-            return "Wait for him to say yes first."
-    _think = None
+                    "(it uses his Claude plan, takes up to a minute). His yes is handled for you: don't call "
+                    "think_hard again this turn.")
+    _set_pending(None)
     print(f"[think hard] {question[:120]}")
     answer, why = _ask_think(question)
     if not answer:
         return f"Thinking hard failed: {why} Tell him briefly, then give your own best answer."
-    return "Claude's answer (say it in your own words, keep the substance): " + answer
+    return THINK_DONE + " " + answer
 
 
 def status(a):

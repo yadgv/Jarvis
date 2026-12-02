@@ -965,8 +965,17 @@ def _think_stream(user_text: str, followup: bool = False, note: str = "", exclud
         brief_now = bool(tools_used)      # a simple command ran, but its result needs the model's words
         for name, args in plan["direct"]:
             print(f"[brain] {name} request: running it directly")
-            tools_used.append(f"{name} -> {str(skills.run(name, args))[:300]}")
+            result = str(skills.run(name, args))
+            tools_used.append(f"{name} -> {result[:300]}")
             brief_now = True
+            if name == "think_hard" and result.startswith(skills.claude_code.THINK_DONE):
+                # Claude's answer is already written to be spoken: say it as is, no free model in
+                # between that could drop it (a 429 once turned it into "Done, sir.").
+                answer = result[len(skills.claude_code.THINK_DONE):].strip()
+                source["kind"] = "claude code"
+                said.append(answer)
+                yield answer
+                return
         try:
             yield from _chain(_already_done(asked, tools_used) if brief_now else asked, system, said, tools_used,
                               exclude)

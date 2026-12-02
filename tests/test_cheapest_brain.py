@@ -252,3 +252,18 @@ def test_yes_after_canvas_offer_gets_canvas_sign_in(brain):
     list(brain.llm.think_stream("yes"))
     names = {t["function"]["name"] for t in brain.sent[0][1]["tools"]}
     assert "canvas_sign_in" in names
+
+
+def test_think_hard_yes_speaks_claudes_answer_without_a_free_model(brain, monkeypatch):
+    """His yes runs the waiting question and Claude's answer is spoken as is: no
+    free model in between (all of them 429'd once and he heard 'Done, sir.')."""
+    from skills import claude_code
+    from brain import paid
+    monkeypatch.setattr(paid, "ask_first", lambda: True)
+    monkeypatch.setattr(claude_code.shutil, "which", lambda n: "/usr/bin/claude")
+    monkeypatch.setattr(claude_code, "_ask_think", lambda q: ("Python first, sir. It runs on the Pi too.", ""))
+    claude_code._set_pending("Python or JavaScript first for robots?")
+    claude_code._think = None
+    out = list(brain.llm.think_stream("Yes, please."))
+    assert out == ["Python first, sir. It runs on the Pi too."]
+    assert not brain.sent and not brain.claude

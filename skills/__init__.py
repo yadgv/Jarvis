@@ -202,9 +202,12 @@ _APPS = _re.compile(r"\b(claude code|(?:build|make|code|write|create) (?:me )?(?
                     r"calculator|timer app)|my [\w -]{1,25} app)\b", _re.I)
 THINK = _re.compile(r"\b(think (?:really |very |long and )?hard|think (?:it |this |that )?(?:through|properly|deeply)|"
                     r"ask claude|use claude|big brain)\b", _re.I)
+_THINK_YES = _re.compile(r"\b(yes|yeah|yep|yup|sure|ok|okay|go ahead|go for it|do it|please|send it|fire away|"
+                         r"alright|all right|of course|why not|definitely|absolutely)\b", _re.I)
+_THINK_NO = _re.compile(r"\b(no|nope|nah|don't|do not|never mind|nevermind|cancel|forget it|not now|skip it)\b", _re.I)
 APP_TOOLS = ("plan_new_app", "plan_claude_code_task", "start_claude_code_task", "claude_code_status")
 # A tool used last turn that needs another one when he says yes.
-FOLLOW_UPS = {"think_hard": ("think_hard",), "plan_new_app": ("start_claude_code_task",), "plan_claude_code_task": ("start_claude_code_task",),
+FOLLOW_UPS = {"plan_new_app": ("start_claude_code_task",), "plan_claude_code_task": ("start_claude_code_task",),
               "canvas_download": ("canvas_sign_in",), "canvas_courses": ("canvas_sign_in",),
               "canvas_due": ("canvas_sign_in",),
               "quiz_me": ("quiz_next",), "quiz_next": ("quiz_next",)}   # his answer needs quiz_next
@@ -425,9 +428,12 @@ def route(text: str) -> dict:
         # "Think hard about X": never let a free model just answer it (it did, on the hub)
         plan["direct"].append(("think_hard", {"question": text or ""}))
         plan["exclude"].add("think_hard")
-    elif claude_code.think_waiting() and _re.search(r"\b(yes|yeah|yep|sure|ok|okay|go ahead|do it|please)\b",
-                                                     text or "", _re.I):
-        plan["direct"].append(("think_hard", {}))      # his yes to "Shall I think hard on that with Claude?"
+    elif claude_code.think_waiting():
+        # His answer to "Shall I think hard on that with Claude?" is handled here, never by the model.
+        if _THINK_YES.search(text or "") and not _THINK_NO.search(text or ""):
+            plan["direct"].append(("think_hard", {"confirmed": True}))
+        elif _THINK_NO.search(text or ""):
+            claude_code.drop_think()
         plan["exclude"].add("think_hard")
     if phone_test_intent(text):
         plan["direct"].append(("test_phone_alerts", {}))
