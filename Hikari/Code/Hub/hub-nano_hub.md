@@ -74,3 +74,4 @@ Dec 2 (later): `PERSONA` in the free-brain prompt; facts from the PC (`state["fa
 Dec 2 fix: `invites_answer()` (ends with "?" or suggestion words like "instead", "shall I") keeps the window open 2x and counts the next thing said as for him. Echo check now needs 5+ words in a row from his reply, so "set it for 7" after a suggestion is heard.
 Dec 2 (more stats): `Hub.stats()` adds `live` from `Hub.live()`: hub uptime (`self.started`), PC online (cached `pc.is_up`), running timers, song playing, and `_device_health()` (temp, memory %, disk free, load from /proc and /sys). No network calls.
 Dec 2 (live): `phone_api.start(..., live=self.live)`; `Hub._pc_entries()` caches the PC's request log for 15 s so frequent /stats polls don't hammer the PC.
+Dec 2 (PC status): `PC.check()` marks the PC off only after 2 missed pings in a row (ping timeout 1 s → 2.5 s); a good `PC.ask` marks it on. `Hub.live()` adds `pc_seen_s` and `version` (git tag, read once).

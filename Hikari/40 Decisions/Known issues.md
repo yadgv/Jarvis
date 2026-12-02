@@ -22,3 +22,4 @@ updated: 2026-12-02
 Daily log review runs at 9 PM in its own thread.
 - [ ] Dec 2: hub follow-up window + talking-to-me check untested on the Nano; ziad to try a back-and-forth and someone talking nearby. [[hub-nano_hub]]
 - [ ] Persona v2 not yet checked live: the cloud can't reach Groq; ziad to say if Hikari sounds human now.
+- [x] Dec 2: Stats page said PC off while it was on (one 1 s ping miss flipped it). Fixed: 2 misses + 2.5 s timeout. Note: the Nano only picks up merges after the 3 AM update, "Hikari, update yourself", or a restart after pull.

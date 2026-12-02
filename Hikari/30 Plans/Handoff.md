@@ -9,7 +9,7 @@ updated: 2026-12-02
 Overwrite this when you stop working. Keep it short.
 
 - **Agent:** Claude
-- **Task:** Stats page updates live (polling /live 3 s, /stats 10 s, no-store)
+- **Task:** Stats page: last-updated line + hub version, PC-online fix (2 misses), PC orb logo/PNG icons in the phone app
 - **Branch / PR:** claude/project-thread-x5av7q
 - **Done:** stats_log.summarize has more numbers; Hub.stats adds `live` (PC online, uptime, timers, temp/mem/disk/load, song); stats.html shows them, refreshes every 60 s.
 - **Next:** ziad pulls on Nano + PC, restarts hub, opens Stats in the phone app.

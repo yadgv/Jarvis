@@ -10,7 +10,7 @@
   <meta name="theme-color" content="#070913">
   <title>Hikari</title>
   <link rel="manifest" href="/manifest.json">
-  <link rel="apple-touch-icon" href="/icon.svg">
+  <link rel="apple-touch-icon" href="/icon-180.png">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <style>
     :root {
@@ -20,9 +20,9 @@
       --text: #eef3ff;
       --muted: #8b99b8;
       --accent: #38bdf8;
-      --orb-a: #38bdf8;
-      --orb-b: #2563eb;
-      --orb-glow: rgba(56, 189, 248, 0.42);
+      --orb-a: #a6c8ff;
+      --orb-b: #5596ff;
+      --orb-glow: rgba(90, 170, 255, 0.45);
     }
 
     * {
@@ -68,12 +68,13 @@
       color: #dbeafe;
     }
 
-    .dot {
-      width: 8px;
-      height: 8px;
+    .logo {  /* the PC orb in miniature */
+      width: 18px;
+      height: 18px;
       border-radius: 50%;
-      background: var(--orb-a);
-      box-shadow: 0 0 10px var(--orb-a);
+      background: radial-gradient(circle, #ebf5ff 0%, #a6c8ff 50%, #5596ff 100%);
+      border: 1.5px solid #c8e6ff;
+      box-shadow: 0 0 10px rgba(90, 170, 255, 0.7);
     }
 
     .token-btn {
@@ -118,7 +119,8 @@
       width: 112px;
       height: 112px;
       border-radius: 50%;
-      background: radial-gradient(circle at 32% 30%, #e0f2fe 0%, var(--orb-a) 36%, var(--orb-b) 76%, #0f172a 100%);
+      background: radial-gradient(circle, #ebf5ff 0%, var(--orb-a) 50%, var(--orb-b) 100%);  /* same orb as PC Hikari */
+      border: 3px solid rgba(200, 230, 255, 0.9);
       box-shadow:
         0 0 28px var(--orb-glow),
         0 0 68px var(--orb-glow),
@@ -417,7 +419,7 @@
 <body>
   <main class="app">
     <header>
-      <div class="brand"><span class="dot"></span>HIKARI</div>
+      <div class="brand"><span class="logo"></span>HIKARI</div>
       <div><a class="token-btn" href="/stats.html" style="text-decoration:none">Stats</a>
       <button type="button" class="token-btn" id="tokenBtn">Token</button></div>
     </header>
@@ -432,7 +434,7 @@
 
     <section class="chat" id="chatLog" aria-live="polite">
       <div class="empty-hint" id="emptyHint">
-        Hold the mic button to speak, or type a message below.
+        Hold the mic and talk, or type below.
       </div>
     </section>
 

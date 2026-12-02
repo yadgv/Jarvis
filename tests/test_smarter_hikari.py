@@ -154,3 +154,27 @@ def test_hub_caches_pc_log(tmp_path, monkeypatch):
     hub.stats(7)
     hub.stats(7)
     assert len(calls) == 1
+
+
+def test_pc_marked_off_only_after_two_misses(monkeypatch):
+    nano = _load("nano_hub", ("hub", "nano_hub.py"))
+    pc = nano.PC.__new__(nano.PC)
+    answers = [True, False, False, True]
+    pc._up = lambda: answers.pop(0)
+    assert pc.check() is True
+    assert pc.check() is True   # one miss: still on
+    assert pc.check() is False  # two in a row: off
+    assert pc.check() is True
+
+
+def test_phone_app_has_png_icons(tmp_path):
+    m = _load("phone_api", ("hub", "phone_api.py"))
+    srv = m.start({"PHONE_TOKEN": "tok"}, str(tmp_path / "t"), lambda t: "ok", lambda *a: None, port=0)
+    try:
+        url = "http://127.0.0.1:{}/".format(srv.server_address[1])
+        with urllib.request.urlopen(url + "icon-180.png", timeout=5) as r:
+            assert r.read(8) == b"\x89PNG\r\n\x1a\n"
+        with urllib.request.urlopen(url, timeout=5) as r:
+            assert b'apple-touch-icon" href="/icon-180.png"' in r.read()
+    finally:
+        srv.shutdown()

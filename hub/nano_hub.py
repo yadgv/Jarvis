@@ -177,9 +177,16 @@ class PC:
         return self.check()
 
     def check(self) -> bool:
+        """One missed ping over Wi-Fi isn't the PC being off: it's marked off after 2 misses in a row."""
         ok = self._up()
-        self.is_up, self.checked_at = ok, time.time()
-        return ok
+        now = time.time()
+        if ok:
+            self.misses, self.seen_at = 0, now
+        else:
+            self.misses = getattr(self, "misses", 0) + 1
+        self.is_up = ok or (getattr(self, "is_up", False) and self.misses < 2)
+        self.checked_at = now
+        return self.is_up
 
     def watch(self):
         while True:
@@ -193,7 +200,7 @@ class PC:
     def _up(self) -> bool:
         if self.addr:
             try:
-                if requests.get(self._url("/ping"), timeout=1).ok:
+                if requests.get(self._url("/ping"), timeout=2.5).ok:
                     return self.paired()
             except requests.RequestException:
                 pass
@@ -227,6 +234,7 @@ class PC:
                 save_state(self.state)
                 return None
             if r.ok:
+                self.is_up, self.misses, self.seen_at = True, 0, time.time()
                 self.refresh_keys()
                 return r.json().get("reply") or "Done."
         except (requests.RequestException, ValueError) as e:
@@ -695,6 +703,19 @@ class FreeBrain:
                 self.history += [{"role": "user", "content": text}, {"role": "assistant", "content": reply}]
                 return reply
         return None
+
+
+_VERSION = []
+
+
+def _version():
+    """The release the hub is running (git tag), read once."""
+    if not _VERSION:
+        try:
+            _VERSION.append(updater.git("describe", "--tags", "--always", timeout=5) or "")
+        except Exception:
+            _VERSION.append("")
+    return _VERSION[0]
 
 
 def _device_health():
@@ -1290,8 +1311,11 @@ class Hub:
         """Right-now status for the Stats page: cheap reads only (no network calls)."""
         now = time.time()
         timers = sorted((w, label) for w, label in _timers if w > now)
+        pc = getattr(self, "pc", None)
+        seen = getattr(pc, "seen_at", 0)
         out = {"hub_up_s": int(now - getattr(self, "started", now)),
-               "pc_online": self._pc_up(),
+               "pc_online": self._pc_up(), "pc_seen_s": int(now - seen) if seen else None,
+               "version": _version(),
                "timers": [[label, int(w - now)] for w, label in timers[:5]],
                "playing": music.now_playing() or ""}
         out.update(_device_health())
