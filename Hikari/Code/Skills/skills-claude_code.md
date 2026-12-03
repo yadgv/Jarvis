@@ -5,7 +5,7 @@ path: skills/claude_code.py
 summary: "Claude Code by voice: coding jobs, new apps, and think_hard (one hard question on his Claude plan, asks first)"
 aliases: [claude_code.py]
 tags: [code, skills]
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 # skills/claude_code.py
 
@@ -27,6 +27,8 @@ and has Claude Code build a small app or web page there (one index.html when
 it can, so it just opens in the browser). When it's done Hikari opens it, and
 the folder becomes a project, so "add a dark mode to my pomodoro app" works
 later.
+
+Dec 3: `plan_claude_code_task` with a project name he doesn't have becomes a new app (`plan_app`), so "make a new folder" works. `claude_code_status` reports only the real state (running / planned, waiting for yes / last finished) and [[skills-registry]] `route()` runs it in code for "any update on the app?" (`APP_STATUS`), so progress can't be invented. `_APPS` also matches "... counter" / "... project", so think_hard refuses builds.
 
 "Think hard about ..." (think_hard) sends one question to `claude -p` in an empty
 memory/think folder (no tools, max 3 turns, CLAUDE_THINK_TIMEOUT 100 s). Asks first

@@ -2,10 +2,11 @@
 type: issue
 tags: [issue]
 summary: "Open problems as of Dec 2 2026; update when fixed"
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 # Known issues
 
+- [x] Dec 3 hub log: 'make a new folder' looped on "which project?", the yes ran think_hard, the hub invented build progress, a Groq 429 mid-reply lost the answer, and the hub heard the PC's "I've updated myself" as ziad (fixed Dec 3). [[skills-claude_code]], [[audio-echo]]
 - [x] Hub: 'yes' to a notes app ran a stale think-hard question; cut-off 'ask Claude to make me a' was sent to Claude (fixed Dec 2). [[skills-claude_code]]
 - [x] PC ↔ hub pairing works (PC log Dec 1: paired with 'ziad-desktop'). Hub now refreshes keys from the PC every 6 h while it's up. [[room_hub]], [[hub-nano_hub]]
 - [ ] Hub can't read Gmail: needs `GMAIL_ADDRESS` + a real 16-letter `GMAIL_APP_PASSWORD` (the PC sends them on pairing/refresh; a stale copy in Nano `keys.env` overrides them). Email watcher logs "email check failed" and says so in "update me". [[hub-hub_tasks]]

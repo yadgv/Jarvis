@@ -9,7 +9,7 @@ updated: 2026-12-03
 Overwrite this when you stop working. Keep it short.
 
 - **Agent:** Claude
-- **Task:** Added the auto-merge rule ([[AI Start Here]] Merging). Before that: [[Projector and camera]] plan (docs only, ON HOLD until projector, camera and 2nd Nano arrive). Theme work before this: violet [[theme]], merged.
-- **Branch / PR:** claude/project-thread-a4yq4g
-- **Next:** ziad restarts PC Hikari and re-adds the phone app (new icon); tweak orb colours in Settings if wanted.
-- **Watch out:** Repo "Allow auto-merge" must be ticked by ziad (cloud proxy can't change repo settings). 7 tests fail in the cloud container on main too (calendar/canvas/pdf deps). Phone CSS and the HTML windows hard-code theme.py's hex values; change both.
+- **Task:** Fixed Dec 3 hub log bugs: new-folder Claude Code builds, honest app status, 429 mid-reply fallback, hub ignores the PC's own voice ([[audio-echo]]).
+- **Branch / PR:** claude/project-thread-wq198u
+- **Next:** ziad restarts PC Hikari and updates the hub, then tries "ask Claude to make me a calorie tracker" → "make a new folder" → "yes".
+- **Watch out:** 7 tests fail in the cloud container on main too (calendar/canvas/pdf deps). Repo "Allow auto-merge" must be ticked by ziad.

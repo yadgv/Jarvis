@@ -221,6 +221,11 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             if not text:
                 return self._send({"reply": ""})
             try:
+                from audio import echo
+                if echo.is_echo(text):
+                    # The hub's mic heard the PC saying something ("I've updated myself to v...") as his words.
+                    print(f"[hub] ignored (Hikari's own voice from the PC speaker): {text}")
+                    return self._send({"reply": "", "ignored": True})
                 return self._send({"reply": ask(text) or "Done."})
             except Exception as e:
                 print(f"[hub] couldn't answer the room hub: {type(e).__name__}: {e}")

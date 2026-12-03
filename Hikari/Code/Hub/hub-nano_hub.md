@@ -5,7 +5,7 @@ path: hub/nano_hub.py
 summary: "Hikari room hub: runs on the Jetson Nano (or a Pi) with a USB speakerphone"
 aliases: [nano_hub.py]
 tags: [code, hub]
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 # hub/nano_hub.py
 
@@ -76,3 +76,5 @@ Dec 2 (more stats): `Hub.stats()` adds `live` from `Hub.live()`: hub uptime (`se
 Dec 2 (live): `phone_api.start(..., live=self.live)`; `Hub._pc_entries()` caches the PC's request log for 15 s so frequent /stats polls don't hammer the PC.
 Dec 2 (PC status): `PC.check()` marks the PC off only after 2 missed pings in a row (ping timeout 1 s → 2.5 s); a good `PC.ask` marks it on. `Hub.live()` adds `pc_seen_s` and `version` (git tag, read once).
 Dec 2 (heartbeat): `PC.heard_from(token, ip)` takes PC Hikari's heartbeat, follows it to a new IP, and keeps it 'on' for 40 s; `PC.reason` says why it's off (no answer from ip:port, not found on the network...). `live()` adds `pc_reason`, `pc_addr`.
+
+Dec 3: an `ignored` reply from the PC (it heard the PC's own voice) is not spoken; the hub keeps listening.

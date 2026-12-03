@@ -199,7 +199,15 @@ _CAD = _re.compile(r"\b(3d|three d|print(?:able)?|printer|openscad|scad|stl|cad|
 CAD_TOOLS = ("make_3d_model", "show_3d_model", "open_in_openscad")
 _APPS = _re.compile(r"\b(claude code|(?:build|make|code|write|create) (?:me )?(?:a |an )?(?:little |small |simple |quick )?"
                     r"[\w -]{0,25}?\b(?:app|application|website|web ?page|web ?site|game|tool|program|widget|tracker|"
-                    r"calculator|timer app)|my [\w -]{1,25} app)\b", _re.I)
+                    r"calculator|counter|timer app|project)|my [\w -]{1,25} app)\b", _re.I)
+# "Any update on the app?" / "what's going on with that app I told you to build": only the real job state
+# may answer (the model once invented "skeleton's in place, UI wired" for an app that never started).
+APP_STATUS = _re.compile(r"\b(?:(?:any|an|the|get|some|for) (?:update|progress|status|news)|"
+                         r"(?:update|progress|status|news) (?:on|with|of|about))\b.{0,25}\b(?:app|build|project|claude)\b|"
+                         r"\b(?:how(?:'s| is| are)|what(?:'s| is) (?:going on|happening) with|is|are)\b.{0,25}"
+                         r"\b(?:app|build|project)\b.{0,30}\b(?:going|coming|doing|done|ready|finished|build|"
+                         r"make|working)\b|\bwhat(?:'s| is) (?:going on|happening) with (?:that|the|my) "
+                         r"(?:app|build|project)\b", _re.I)
 THINK = _re.compile(r"\b(think (?:really |very |long and )?hard|think (?:it |this |that )?(?:through|properly|deeply)|"
                     r"ask claude|use claude|big brain)\b", _re.I)
 _THINK_YES = _re.compile(r"\b(yes|yeah|yep|yup|sure|ok|okay|go ahead|go for it|do it|please|send it|fire away|"
@@ -459,6 +467,9 @@ def route(text: str) -> dict:
             plan["exclude"] |= {"start_claude_code_task", "think_hard"}
         elif _THINK_NO.search(t):
             claude_code.drop_draft()
+    if APP_STATUS.search(t) and not BUILD.search(t):
+        plan["direct"].append(("claude_code_status", {}))
+        plan["exclude"].add("claude_code_status")
     if phone_test_intent(text):
         plan["direct"].append(("test_phone_alerts", {}))
         plan["exclude"].add("test_phone_alerts")

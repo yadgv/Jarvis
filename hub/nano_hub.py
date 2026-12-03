@@ -268,7 +268,10 @@ class PC:
             if r.ok:
                 self.is_up, self.misses, self.seen_at = True, 0, time.time()
                 self.refresh_keys()
-                return r.json().get("reply") or "Done."
+                data = r.json()
+                if data.get("ignored"):  # it was the PC's own voice we heard: say nothing
+                    return ""
+                return data.get("reply") or "Done."
         except (requests.RequestException, ValueError) as e:
             log("PC didn't answer:", e)
         return None
@@ -1539,6 +1542,10 @@ class Hub:
             t0 = time.time()
             reply = self.answer(text)
             log("(answered in {:.1f}s)".format(time.time() - t0))
+            if not reply:  # nothing to say (we heard the PC talking): keep listening for him
+                log("(heard PC Hikari's own voice, still listening)")
+                following = True
+                continue
             self.last_reply = reply
             self.voice.say(reply)
             self.mic.drain(0.8)  # skip the tail of his own voice from the speaker

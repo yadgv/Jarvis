@@ -40,7 +40,7 @@ def test_needs_a_yes_in_a_later_turn(monkeypatch, tmp_path):
 def test_unknown_project_and_missing_cli(monkeypatch, tmp_path):
     setup(monkeypatch, tmp_path)
     monkeypatch.setattr(claude_code, "PROJECTS", {"a": str(tmp_path), "b": str(tmp_path)})
-    assert "Which project" in claude_code.plan_task({"project": "zzz", "task": "x"})
+    assert "Which project" in claude_code.plan_task({"task": "x"})
     monkeypatch.setattr(claude_code.shutil, "which", lambda n: None)
     assert "isn't installed" in claude_code.plan_task({"project": "a", "task": "x"})
 

@@ -5,7 +5,7 @@ path: brain/llm.py
 summary: "The brain: Claude, conversation memory, and tools (see skills/)"
 aliases: [llm.py]
 tags: [code, brain]
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 # brain/llm.py
 
@@ -31,3 +31,5 @@ The brain: Claude, conversation memory, and tools (see skills/).
 Part of [[Brain MOC]]
 
 When every tool in a round only started a background job, the free-model turn stops there and says `STARTED_LINE` ("On it, sir...") with no second model call (Dec 1: Groq 429s).
+
+Dec 3: `_chain` passes a rate-limited (429) model's turn to the next one even after part of the reply was spoken (`_resume` tells it what was said); if all fail after speaking, it keeps what was said instead of raising. System prompt: never make up progress on a job.
