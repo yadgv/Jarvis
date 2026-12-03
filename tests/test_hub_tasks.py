@@ -151,3 +151,50 @@ def test_calendar_not_set_up(tmp_path):
 def test_plan_asks():
     for said in ("organize my calendar", "plan my week", "any calendar suggestions"):
         assert hub_tasks.PLAN_ASK.search(said), said
+
+
+def test_report_says_a_failure_once(tmp_path, monkeypatch):
+    got = []
+    monkeypatch.setattr(hub_tasks, "groq", lambda k, system, user, **kw: got.append(user) or "ok")
+    log = hub_tasks.ActivityLog(str(tmp_path))
+    log.reported(now=1)
+    for t in (10, 20, 30):  # one per restart
+        log.add("email", "I couldn't sign in to your Gmail (error). Check the app password in keys.env.",
+                important=True, now=t)
+    log.add("email", "I can't reach your Gmail right now (A).", important=True, failed=True, now=40)
+    log.add("email", "I can't reach your Gmail right now (B).", important=True, failed=True, now=50)
+    log.add("calendar", "Offered study time", now=60)
+    hub_tasks.report(log, {}, now=100)
+    assert got[0].count("couldn't sign in") == 1 and got[0].count("can't reach") == 1
+    assert "(B)" in got[0] and "Offered study time" in got[0]
+
+
+def test_watcher_tells_failure_once_across_restarts(tmp_path):
+    log = hub_tasks.ActivityLog(str(tmp_path))
+
+    class Boom(Exception):
+        pass
+
+    def run():
+        w = hub_tasks.EmailWatcher(str(tmp_path), log, dict, print, print)
+        w.check = lambda: (_ for _ in ()).throw(Boom())
+        n = [0]
+
+        def sleep(_):
+            n[0] += 1
+            if n[0] >= 4:
+                raise KeyboardInterrupt
+        try:
+            w.loop(sleep)
+        except KeyboardInterrupt:
+            pass
+        return w
+    run()
+    w = run()  # the hub restarted
+    assert sum(1 for e in log.since(0) if e.get("failed")) == 1
+    w.check = lambda: 0
+    try:
+        w.loop(lambda _: (_ for _ in ()).throw(KeyboardInterrupt()))
+    except KeyboardInterrupt:
+        pass
+    assert not os.path.exists(w.told_path)  # works again: next failure will be told

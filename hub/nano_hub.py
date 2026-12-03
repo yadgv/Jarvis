@@ -636,6 +636,7 @@ def env_keys(path=None):
 
 # Routines: one phrase sets the lights and the music together (Hub.macro).
 SLEEP_VIDEO = "https://www.youtube.com/watch?v=LPpYmqb8ug4"
+DADDY_HOME = r"\bdad(?:dy|die)?(?:'?s| is) (?:home|back)\b|\bdaddies home\b"  # "wake up, daddy's home": no name needed
 MACROS = (
     ("sleep", r"\b(?:i'?m|i am|im)?\s*(?:going|gonna|off|heading) (?:to )?(?:sleep|bed)\b|\bgood ?night\b|"
               r"\bbed ?time\b|\btime for bed\b"),
@@ -645,7 +646,7 @@ MACROS = (
     ("party", r"\bparty (?:mode|time)\b|\blet'?s party\b"),
     ("movie", r"\bmovie (?:mode|time|night)\b"),
     ("leaving", r"\b(?:i'?m|i am|im) (?:leaving|heading out|going out|off now)\b"),
-    ("home", r"\b(?:i'?m|i am|im) (?:home|back)\b"),
+    ("home", r"\b(?:i'?m|i am|im) (?:home|back)\b|" + DADDY_HOME),
 )
 
 
@@ -689,8 +690,10 @@ class FreeBrain:
         self.used = {}  # model: [tokens in, out] for the request being answered (estimates)
 
     def keys(self):
-        keys = dict(self.state.get("keys") or {})
-        keys.update(env_keys())
+        # keys.env only fills gaps: the PC's keys (refreshed every 6 h) win, so an old copied
+        # keys.env can't keep a stale Gmail app password alive after he fixes it on the PC
+        keys = env_keys()
+        keys.update({k: v for k, v in (self.state.get("keys") or {}).items() if v})
         for name, _, _ in FREE:
             if os.getenv(name):
                 keys[name] = os.getenv(name)
@@ -1596,6 +1599,8 @@ class Hub:
                 rest = name_then_request(heard)
                 if rest is None:
                     rest = request_then_name(heard)  # "Good morning, Hikari"
+                if rest is None and re.search(DADDY_HOME, _clean(heard)):
+                    rest = heard  # "Wake up, daddy's home" starts the home routine without his name
                 woken = is_name(heard) or rest is not None
             if woken:
                 spotter = NameSpotter()

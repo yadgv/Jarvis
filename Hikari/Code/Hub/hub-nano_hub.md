@@ -5,7 +5,7 @@ path: hub/nano_hub.py
 summary: "Hikari room hub: runs on the Jetson Nano (or a Pi) with a USB speakerphone"
 aliases: [nano_hub.py]
 tags: [code, hub]
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 # hub/nano_hub.py
 
@@ -48,9 +48,9 @@ and these environment variables (all optional):
 - `icloud_events`
 - `calendar_note`
 - `email_note`
-- `env_keys`
+- `env_keys` (keys.env only fills gaps: the PC-sent keys win, see `FreeBrain.keys`)
 - `split_commands`
-- `which_macro`
+- `which_macro` (`DADDY_HOME`: "wake up, daddy's home" runs the home routine with no name needed)
 - `FreeBrain` (class)
 - `online`
 - `find_card`

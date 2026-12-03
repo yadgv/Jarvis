@@ -3,6 +3,7 @@ import ast
 import importlib.util
 import json
 import os
+import re
 import threading
 import urllib.request
 from datetime import datetime
@@ -579,3 +580,22 @@ def test_hub_adds_icloud_event(monkeypatch):
     assert "SUMMARY:Study: Calc\\, quiz" in put["ics"]
     with pytest.raises(LookupError):
         nano.icloud_add({}, datetime(2026, 12, 4), 60, "x")
+
+
+def test_daddys_home_needs_no_name():
+    nano = _nano()
+    for said in ("Wake up, daddy's home!", "wake up daddys home", "Dad's home.", "daddy is home", "I'm home"):
+        assert nano.which_macro(said) == "home", said
+        assert re.search(nano.DADDY_HOME, nano._clean(said)) or "i'm" in said.lower(), said
+    assert nano.which_macro("my dad is at work") is None
+
+
+def test_pc_keys_win_over_old_keys_file(tmp_path, monkeypatch):
+    nano = _nano()
+    f = tmp_path / "keys.env"
+    f.write_text("GMAIL_APP_PASSWORD=old\nHUB_OLED_SH1106=1\n")
+    monkeypatch.setattr(nano, "KEYS_FILE", str(f))
+    b = nano.FreeBrain.__new__(nano.FreeBrain)
+    b.state = {"keys": {"GMAIL_APP_PASSWORD": "newpassword", "GROQ_API_KEY": ""}}
+    keys = b.keys()
+    assert keys["GMAIL_APP_PASSWORD"] == "newpassword" and keys["HUB_OLED_SH1106"] == "1"
