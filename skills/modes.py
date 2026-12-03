@@ -274,8 +274,8 @@ def _watch_once():
             from skills import browser_bridge
             page = browser_bridge.current(title) or {}
             url = page.get("url", "")
-        except Exception:
-            pass
+        except Exception as exc:
+            print("[modes] couldn't read the browser page ({}: {})".format(type(exc).__name__, exc))
         site = distracting(title, url, _focus["sites"])
         if site:
             print(f"[focus] closing {site} tab: {title}")

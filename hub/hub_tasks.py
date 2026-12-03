@@ -58,8 +58,8 @@ class ActivityLog:
             with open(self.path, "a", encoding="utf-8") as f:
                 f.write(json.dumps(entry) + "\n")
             os.chmod(self.path, 0o600)
-        except OSError:
-            pass
+        except OSError as exc:
+            print("[hub] couldn't write the task log ({}: {})".format(type(exc).__name__, exc), flush=True)
         return entry
 
     def since(self, t):
@@ -88,8 +88,8 @@ class ActivityLog:
         try:
             with open(self.mark, "w") as f:
                 json.dump({"t": now or time.time()}, f)
-        except OSError:
-            pass
+        except OSError as exc:
+            print("[hub] couldn't save the read mark ({}: {})".format(type(exc).__name__, exc), flush=True)
 
 
 def groq(keys, system, user, max_tokens=300):
@@ -203,8 +203,8 @@ class EmailWatcher:
         try:
             with open(self.seen_path, "w") as f:
                 json.dump(seen[-500:], f)
-        except OSError:
-            pass
+        except OSError as exc:
+            print("[hub] couldn't save seen emails ({}: {})".format(type(exc).__name__, exc), flush=True)
 
     def check(self, imap_cls=imaplib.IMAP4_SSL):
         """One check. Returns how many new emails it found (None if email isn't set up)."""
@@ -351,8 +351,8 @@ class CalendarHelper:
         try:
             with open(self.path, "w") as f:
                 json.dump(data, f)
-        except OSError:
-            pass
+        except OSError as exc:
+            print("[hub] couldn't save task state ({}: {})".format(type(exc).__name__, exc), flush=True)
 
     def pending(self):
         return self._load().get("adds") or []
@@ -436,5 +436,5 @@ class CalendarHelper:
                 last = t.tm_yday
                 try:
                     self.suggest(asked=False)
-                except Exception:
-                    pass
+                except Exception as exc:
+                    print("[hub] daily suggestion failed ({}: {})".format(type(exc).__name__, exc), flush=True)

@@ -31,8 +31,8 @@ def emit(kind, text=""):
     for fn in list(_listeners):
         try:
             fn(kind, text)
-        except Exception:
-            pass
+        except Exception as exc:
+            print("[ui] event listener failed ({}: {})".format(type(exc).__name__, exc))
 
 
 def task(label, step=None, total=None):

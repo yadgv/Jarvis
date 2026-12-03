@@ -42,8 +42,8 @@ def _save(data):
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump({d: data[d] for d in days}, f, indent=1)
         os.replace(tmp, _path())
-    except OSError:
-        pass
+    except OSError as exc:
+        print("[tokens] couldn't save token use ({}: {})".format(type(exc).__name__, exc))
 
 
 def estimate(chars: int) -> int:

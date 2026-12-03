@@ -34,8 +34,8 @@ def record(path, entry):
                 with open(path + ".tmp", "w", encoding="utf-8") as f:
                     f.writelines(lines)
                 os.replace(path + ".tmp", path)
-    except Exception:
-        pass
+    except Exception as exc:
+        print("[stats] couldn't write the stats log ({}: {})".format(type(exc).__name__, exc))
 
 
 def load(path, days=30, now=None):

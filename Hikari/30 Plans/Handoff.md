@@ -9,8 +9,7 @@ updated: 2026-12-03
 Overwrite this when you stop working. Keep it short.
 
 - **Agent:** Claude
-- **Task:** Hub Gmail + "I'm home" fixes. PC-sent keys now beat the Nano's keys.env (an old copy there had a stale Gmail app password; the PC one logs in fine). Report says a broken source once. "Wake up, daddy's home" runs the home routine without the name.
-- **Branch / PR:** claude/project-thread-jtzy07
-- **Next:** ziad updates the hub (it auto-updates nightly, or "update yourself"). If Gmail still fails, the hub's PC keys are older than 6 h: restart PC Hikari while the hub is up.
+- **Task:** Review fixes: tests use a temp memory dir (conftest `private_memory`), requirements.txt next-major caps (+ requests/tqdm caps on the Nano), worst silent excepts now print (usage save, stats log, hub task saves/suggest, hub key fetch, aplay, ui_events listeners, room_hub, modes, lecture_notes).
+- **Branch / PR:** claude/project-thread-8sgw1b
+- **Next:** if a newer major of a library is wanted, raise its cap after testing.
 - **Watch out:** 7 tests fail in the cloud container on main too (calendar/canvas/pdf deps).
-- **Also Dec 3 (other thread):** Fixed Dec 3 hub log bugs: new-folder Claude Code builds, honest app status, 429 mid-reply fallback, hub ignores the PC's own voice ([[audio-echo]]).

@@ -157,8 +157,8 @@ def ask(text: str) -> str:
     try:
         import ui_events
         ui_events.emit("you", f"(room) {text}")
-    except Exception:
-        pass
+    except Exception as exc:
+        print("[room] couldn't show the room message ({}: {})".format(type(exc).__name__, exc))
     reply = " ".join(llm.think_stream(text, note=HUB_NOTE, exclude_tools=HUB_EXCLUDE, device="hub")).strip()
     print(f"Hikari (room hub): {reply}")
     return reply
