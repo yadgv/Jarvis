@@ -192,3 +192,25 @@ def test_nothing_to_cancel(bg):
     assert "Nothing is running" in background.cancel_task({})
     assert "Nothing is running" in background.list_tasks()
 
+
+
+def test_yes_for_an_hour_and_timeout(monkeypatch):
+    """A5 (Dec 3): 'yes for the next hour' covers later requests; an unanswered question expires."""
+    from brain import paid
+    monkeypatch.setattr(paid, "ask_first", lambda: True)
+    paid.reset()
+    paid.asked("look at my screen")
+    paid.asked("look at my screen")  # same job: still one question
+    paid.answer("yes, for the next hour")
+    paid.answer("something new")  # the next request
+    assert paid.allowed()
+    paid.reset()
+    paid.asked("read my screen")
+    paid._asked["t"] -= paid.ASK_TIMEOUT + 1
+    assert paid.answer("yes") == "yes" and not paid.allowed()  # too late: not run
+    sent = []
+    monkeypatch.setitem(__import__("sys").modules, "telegram_bot", type("T", (), {"notify": staticmethod(sent.append)}))
+    paid.asked("click the button")
+    paid._expire(paid._asked)
+    assert not paid.waiting() and "skipped" in sent[0] and "click the button" in sent[0]
+    paid.reset()
