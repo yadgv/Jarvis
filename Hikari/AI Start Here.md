@@ -2,7 +2,7 @@
 type: index
 tags: [index, ai]
 summary: "Read first: rules, where to look for any task, vault conventions"
-updated: 2026-12-01
+updated: 2026-12-03
 ---
 # AI Start Here
 
@@ -13,6 +13,10 @@ For Claude, Gemini (or any agent) working on Hikari. Read this and [[Handoff]], 
 - Free models first, Claude last, and ask before any paid call. [[Cost first]]
 - Keep the hard-coded Fish key and iCloud link in the repo; don't flag them.
 - PRs: auto-merge once CI is green. CI must pass on Windows + Ubuntu + hub py3.8.
+- Merging: right after opening a PR, turn on GitHub auto-merge (squash), then finish. Don't wait for CI or re-check it yourself.
+  - gh CLI (PC, Gemini): `gh pr merge <n> --auto --squash`
+  - Claude cloud (no `gh pr`): `gh api -X PUT repos/yadgv/Jarvis/pulls/<n>/ccr/auto_merge -f merge_method=squash`
+  - If auto-merge is refused: one background shell wait (`gh pr checks <n> --watch && gh pr merge <n> --squash`, or a background check-runs loop), never repeated model turns.
 - Check [[Decisions log]] before changing behaviour; don't revisit dropped ideas.
 - Hub code must stay Python 3.8 compatible and stdlib-light.
 
