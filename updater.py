@@ -12,7 +12,11 @@ or the room hub starts and every night at 3 (hub/nano_hub.py):
      go back to the previous version, skip that release, and say so.
 
 Only on the main branch of a git checkout; HIKARI_NO_UPDATE=1 turns it off.
-Your memory/, .env and settings are not in git, so updates never touch them.
+Your memory/, .env and settings are not in git, so updates never touch them; a
+zip of their small files is still kept first (backups/pre-update-*.zip, newest 3).
+The hub's nightly update only takes a release that's been out a day (min_age), so
+the PC tries it first, and rolls back one that restarts 3 times in 10 minutes.
+Never `apt upgrade` here: a new kernel breaks the Nano's out-of-tree Wi-Fi driver.
 Kept to Python 3.8 and the standard library: the Nano runs this too.
 """
 import json
@@ -20,6 +24,7 @@ import os
 import subprocess
 import sys
 import threading
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PC_STATE = os.path.join(HERE, "memory", "update_state.json")
@@ -67,9 +72,19 @@ def _file_hash(rel):
         return None
 
 
-def latest_release(state):
-    """(tag, commit) of the newest release on origin/main, skipping ones that went bad."""
+def latest_release(state, min_age=0, now=None):
+    """(tag, commit) of the newest release on origin/main, skipping ones that went bad.
+    min_age: only releases at least this many seconds old (the hub lets the PC try them first)."""
     if git("fetch", "--quiet", "--tags", "origin", timeout=30) is None:
+        return None, None
+    if min_age:
+        listing = git("for-each-ref", "--merged", "origin/main", "--sort=-v:refname",
+                      "--format=%(refname:short) %(creatordate:unix)", "refs/tags/v*") or ""
+        cutoff = (now or time.time()) - min_age
+        for line in listing.splitlines():
+            tag, _, when = line.partition(" ")
+            if tag not in state.get("bad", []) and when.isdigit() and int(when) <= cutoff:
+                return tag, git("rev-parse", tag + "^{commit}")
         return None, None
     excludes = []
     for bad in state.get("bad", []):
@@ -80,17 +95,41 @@ def latest_release(state):
     return tag, git("rev-parse", tag + "^{commit}")
 
 
-def update(state, pip=True) -> str:
-    """Move to the newest release. A sentence saying what happened, or "" if nothing did."""
+def backup(folder, tag, keep=3):
+    """Zip the small top-level files of folder (memory, settings, keys) before an update."""
+    try:
+        import zipfile
+        if not folder or not os.path.isdir(folder):
+            return
+        out_dir = os.path.join(folder, "backups")
+        os.makedirs(out_dir, exist_ok=True)
+        out = os.path.join(out_dir, "pre-update-{}.zip".format(tag or "unknown"))
+        with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+            for name in os.listdir(folder):
+                p = os.path.join(folder, name)
+                if os.path.isfile(p) and os.path.getsize(p) < 5 * 1024 * 1024:
+                    z.write(p, name)
+        old = sorted((f for f in os.listdir(out_dir) if f.startswith("pre-update-")),
+                     key=lambda f: os.path.getmtime(os.path.join(out_dir, f)))
+        for f in old[:-keep]:
+            os.remove(os.path.join(out_dir, f))
+    except Exception as e:  # a backup problem must never block the update
+        log("backup before update failed:", e)
+
+
+def update(state, pip=True, min_age=0, backup_dir=None) -> str:
+    """Move to the newest release. A sentence saying what happened, or "" if nothing did.
+    backup_dir: zip its files first (default: the PC's memory/ folder)."""
     head = git("rev-parse", "HEAD")
     if not head or git("symbolic-ref", "--short", "HEAD") != "main":
         return ""
-    tag, target = latest_release(state)
+    tag, target = latest_release(state, min_age)
     if not target or target == head:
         return ""
     if git("merge-base", "--is-ancestor", head, target) is None:
         log("this copy has commits that aren't on GitHub: not updating")
         return ""
+    backup(backup_dir or os.path.join(HERE, "memory"), tag)
     old_req = _file_hash("requirements.txt")
     stashed = bool(git("status", "--porcelain", "--untracked-files=no"))
     if stashed and git("stash", "push", "--quiet", "-m", "hikari-update") is None:
@@ -135,20 +174,22 @@ def restart():
     os.execv(sys.executable, [sys.executable] + sys.argv)
 
 
-def _healthy_later(path):
+def _healthy_later(path, after=HEALTHY_AFTER):
     def done():
         state = load(path)
         if state.get("fresh"):
             state.update(fresh=False, starts=0)
             save(path, state)
             log("new version is running fine")
-    t = threading.Timer(HEALTHY_AFTER, done)
+    t = threading.Timer(after, done)
     t.daemon = True
     t.start()
 
 
-def on_start(path=PC_STATE, pip=True, check=True):
-    """Call first thing at launch. May restart the program (after an update or a rollback)."""
+def on_start(path=PC_STATE, pip=True, check=True, healthy_after=None):
+    """Call first thing at launch. May restart the program (after an update or a rollback).
+    healthy_after: seconds a new version must run before it counts as good (hub: 10 min, so
+    a hang that the systemd watchdog restarts counts too)."""
     if os.environ.get("HIKARI_NO_UPDATE") or not os.path.isdir(os.path.join(HERE, ".git")):
         return
     state = load(path)
@@ -164,7 +205,10 @@ def on_start(path=PC_STATE, pip=True, check=True):
                 restart()
             return
         save(path, state)
-        _healthy_later(path)
+        if healthy_after:
+            _healthy_later(path, healthy_after)
+        else:
+            _healthy_later(path)
         return  # don't stack another update on one that's still being tried
     if check:
         note = update(state, pip=pip)

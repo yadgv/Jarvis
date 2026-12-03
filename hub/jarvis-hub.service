@@ -12,6 +12,9 @@ WorkingDirectory=__DIR__/hub
 ExecStart=__VENV__/bin/python -u __DIR__/hub/nano_hub.py
 Restart=always
 RestartSec=5
+# A hub that hangs (stops reading the mic for 5 min) is killed and restarted; nano_hub.py pings.
+WatchdogSec=300
+NotifyAccess=main
 # After a power cut the hub can start before PulseAudio: wait up to 2 minutes for it,
 # otherwise PulseAudio grabs the EMEET later and the hub goes silent.
 TimeoutStartSec=180

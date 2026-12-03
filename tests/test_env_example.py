@@ -6,7 +6,7 @@ import config
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Windows folders the OS sets itself, not settings for .env.
 SYSTEM_VARS = {"APPDATA", "LOCALAPPDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "ProgramFiles",
-               "ProgramFiles(x86)", "ProgramData", "ProgramW6432"}
+               "ProgramFiles(x86)", "ProgramData", "ProgramW6432", "NOTIFY_SOCKET"}
 
 
 def _vars_in_code():

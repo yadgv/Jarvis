@@ -56,6 +56,8 @@ STATE = os.path.join(HUB_DIR, "hub.json")
 UPDATE_STATE = os.path.join(HUB_DIR, "update_state.json")
 STATS_FILE = os.path.join(HUB_DIR, "requests.jsonl")
 UPDATE_HOUR = 3  # nightly update check, 3 AM
+SOAK = 24 * 3600  # the nightly update only takes releases a day old: the PC tries them first
+HEALTHY_AFTER = 600  # a new release that restarts 3 times within 10 min (crash or hang) is rolled back
 UPDATE_ASK = re.compile(r"\b(update|upgrade) (yourself|the hub|the room hub|hikari)\b|\bcheck for updates?\b")
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PC_PORT = 47330
@@ -881,6 +883,7 @@ class Mic:
                                       "-c", "1", "-t", "raw"], stdout=subprocess.PIPE)
 
     def read(self):
+        watchdog_ping()  # the main loop is alive (systemd restarts a hub that stops reading the mic)
         data = self.proc.stdout.read(CHUNK * 2)
         if len(data) < CHUNK * 2:
             self.fails = getattr(self, "fails", 0) + 1
@@ -903,6 +906,36 @@ class Mic:
     def drain(self, seconds):
         for _ in range(int(seconds * RATE / CHUNK)):
             self.read()
+
+
+def sd_notify(message):
+    """Tell systemd something (READY=1, WATCHDOG=1). Does nothing outside systemd."""
+    addr = os.environ.get("NOTIFY_SOCKET")
+    if not addr:
+        return
+    if addr.startswith("@"):
+        addr = "\0" + addr[1:]
+    try:
+        import socket
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+        try:
+            s.sendto(message.encode(), addr)
+        finally:
+            s.close()
+    except OSError:
+        pass
+
+
+_last_ping = [0.0]
+
+
+def watchdog_ping():
+    """WATCHDOG=1 at most every 10 s. jarvis-hub.service has WatchdogSec=300: a hub that hangs
+    (mic not read for 5 min) is killed and restarted."""
+    now = time.time()
+    if now - _last_ping[0] >= 10:
+        _last_ping[0] = now
+        sd_notify("WATCHDOG=1")
 
 
 def loudness(chunk):
@@ -1317,11 +1350,12 @@ class Hub:
             return ask
         return (said + " " + ask).strip()
 
-    def update_now(self, restart_in=0):
+    def update_now(self, restart_in=0, min_age=0):
         """Install the newest release (no pip: re-run install_nano.sh for new packages), then restart.
+        min_age: only a release at least this old (the nightly update waits a day; "update yourself" doesn't).
         What to say, or None if there's nothing new."""
         state = updater.load(UPDATE_STATE)
-        note = updater.update(state, pip=False)
+        note = updater.update(state, pip=False, min_age=min_age, backup_dir=HUB_DIR)
         if not note:
             return None
         state["note"] = note
@@ -1337,7 +1371,7 @@ class Hub:
             if now.hour == UPDATE_HOUR and last != now.date():
                 last = now.date()
                 try:
-                    self.update_now()
+                    self.update_now(min_age=SOAK)
                 except Exception as e:
                     log("update failed: {}".format(e))
 
@@ -1716,5 +1750,6 @@ if __name__ == "__main__":
     if "--say" in sys.argv:  # test the speaker:  python nano_hub.py --say hello
         Voice(devices()[1]).say(" ".join(sys.argv[sys.argv.index("--say") + 1:]) or "Testing, sir.")
     else:
-        updater.on_start(UPDATE_STATE, pip=False)  # may roll back a release that keeps crashing
+        updater.on_start(UPDATE_STATE, pip=False, healthy_after=HEALTHY_AFTER)  # may roll back a bad release
+        sd_notify("READY=1")
         Hub().run()

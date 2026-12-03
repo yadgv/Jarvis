@@ -81,3 +81,4 @@ Dec 3: an `ignored` reply from the PC (it heard the PC's own voice) is not spoke
 Dec 3: per-stage timings + tool kinds (lights, music, fixed, chat, calendar, report, update) in its stats lines. `_converse` sets `turn_marks`; `answer()` holds the line until `Voice.on_start` → `spoke()` when the first audio plays.
 Dec 3: [[mic_health]] check on every mic chunk and each first turn after a wake; `mic_problem()` unmutes, restarts arecord, says so once an hour.
 Dec 3: fixed_command skips "time in <place>"; hub phrases in `tests/phrases.txt`.
+Dec 3: nightly update uses `SOAK` (24 h) and `backup_dir=HUB_DIR`; `sd_notify` / `watchdog_ping` (every 10 s from `Mic.read`) for the service's `WatchdogSec=300`; `on_start(healthy_after=600)`.
