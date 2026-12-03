@@ -2,7 +2,7 @@
 type: decision
 tags: [decision, log]
 summary: "Dated list of product decisions ziad made; check before changing behaviour"
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 # Decisions log
 
@@ -49,3 +49,4 @@ updated: 2026-12-02
 | 2026-12-02 | Whiteboard, workspace, 3D viewer, HUD recolour and pointer moved from cyan to the amber theme; diagram signal colours (wires, green start/end) keep their meaning |
 | 2026-12-02 | Theme colour changed from amber to ziad's violet 148,0,211 (#9400d3) with gold #ffc94d as the complementary accent; states: violet idle, gold listening, magenta thinking, lavender speaking. Saved amber defaults migrate too |
 | 2026-12-02 | Listening no longer turns the orb gold (too loud): violet with a few gold sparks (1 dot in 7, 1 fragment in 5, core flicker). Phone app and Stats de-slopped: no bubbles, cards, emoji, glows, brackets or // labels; plain text links, lowercase mono status, short copy |
+| 2026-12-03 | Projector + camera plan ([[Projector and camera]]) on hold until hardware arrives. Second Nano 2GB only drives the projector and streams the camera; all vision (calibration, OCR, MediaPipe hands) runs on the PC |
