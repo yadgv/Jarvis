@@ -46,3 +46,4 @@ Part of [[Brain MOC]]
 
 "Update yourself" / "check for updates" is a quick command: `update_hikari` runs and its result ("... Restart me to use it.") is spoken as is (Dec 1: a model claimed it was already running the new version).
 Dec 3: "what's the time in Tokyo" no longer answers with local time (goes to the model). Patterns frozen; covered by `tests/phrases.txt`.
+Dec 3: time/date now come from [[quick_replies]] (shared with the hub).
