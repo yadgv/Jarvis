@@ -5,7 +5,7 @@ path: updater.py
 summary: "Hikari keeps himself up to date from GitHub releases, and rolls back a bad one"
 aliases: [updater.py]
 tags: [code, root]
-updated: 2026-12-01
+updated: 2026-12-03
 ---
 # updater.py
 
@@ -48,3 +48,4 @@ Kept to Python 3.8 and the standard library: the Nano runs this too.
 220
 
 Part of [[PC Hikari]]
+Dec 3: `latest_release(min_age=)` (newest release old enough, by version order), `backup(folder, tag)` before each update, `on_start(healthy_after=)` (hub uses 600 s).

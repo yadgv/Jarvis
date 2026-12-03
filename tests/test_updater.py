@@ -106,3 +106,28 @@ def test_own_edits_to_tracked_files_survive(repos):
     updater.on_start(state, pip=False)
     assert head(here) == v2
     assert open(os.path.join(here, "b.py")).read() == "my edit"
+
+
+def test_hub_waits_a_day_before_taking_a_release(repos):
+    """C1 (Dec 3): the hub's nightly update skips releases younger than a day; the PC tries them first."""
+    import time
+    dev, here, state, restarts = repos
+    v2 = release(dev, "two", "v2")
+    assert updater.latest_release({}, min_age=86400) == (None, None) or \
+        updater.latest_release({}, min_age=86400)[0] == "v1"
+    assert updater.latest_release({}, min_age=86400, now=time.time() + 2 * 86400) == ("v2", v2)
+    assert updater.latest_release({"bad": ["v2"]}, min_age=86400, now=time.time() + 2 * 86400)[0] == "v1"
+    assert updater.update({}, pip=False, min_age=86400) == ""  # nothing old enough to move to
+
+
+def test_backs_up_memory_before_updating(repos, tmp_path):
+    dev, here, state, restarts = repos
+    mem = tmp_path / "mem"
+    mem.mkdir()
+    (mem / "facts.json").write_text("{}")
+    release(dev, "two", "v2")
+    assert "v2" in updater.update({}, pip=False, backup_dir=str(mem))
+    assert os.listdir(str(mem / "backups")) == ["pre-update-v2.zip"]
+    for i in range(5):
+        updater.backup(str(mem), "x{}".format(i))
+    assert len(os.listdir(str(mem / "backups"))) == 3

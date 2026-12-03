@@ -9,7 +9,9 @@ VENV="$HOME/.jarvis-hub/venv"
 
 echo "== 1/5 System packages (asks for your password)"
 sudo apt-get update -qq
-sudo apt-get install -y -qq git alsa-utils pulseaudio-utils libasound2-plugins espeak-ng mpv i2c-tools python3.8 python3.8-venv python3.8-dev
+# Never `apt upgrade` the Nano (here or anywhere): a new kernel breaks the out-of-tree RTL8851BU
+# Wi-Fi driver. --no-upgrade installs what's missing and leaves installed packages alone.
+sudo apt-get install -y -qq --no-upgrade git alsa-utils pulseaudio-utils libasound2-plugins espeak-ng mpv i2c-tools python3.8 python3.8-venv python3.8-dev
 sudo usermod -aG audio "$USER" || true
 sudo usermod -aG i2c "$USER" 2>/dev/null || true  # the little OLED screen (hub/oled.py)
 
@@ -64,6 +66,12 @@ sudo loginctl enable-linger "$USER" || true
 systemctl --user enable pulseaudio.socket pulseaudio.service >/dev/null 2>&1 || true
 sed -e "s|__USER__|$USER|g" -e "s|__DIR__|$DIR|g" -e "s|__VENV__|$VENV|g" -e "s|__UID__|$(id -u)|g" \
   "$DIR/hub/jarvis-hub.service" | sudo tee /etc/systemd/system/jarvis-hub.service >/dev/null
+# Hardware watchdog: if the whole Nano freezes (kernel, Wi-Fi driver), the Tegra watchdog reboots it.
+if [ -e /dev/watchdog ] && [ ! -f /etc/systemd/system.conf.d/hikari-watchdog.conf ]; then
+  sudo mkdir -p /etc/systemd/system.conf.d
+  printf '[Manager]\nRuntimeWatchdogSec=30\n' | sudo tee /etc/systemd/system.conf.d/hikari-watchdog.conf >/dev/null
+  sudo systemctl daemon-reexec
+fi
 sudo systemctl daemon-reload
 sudo systemctl enable -q jarvis-hub
 sudo systemctl restart jarvis-hub
