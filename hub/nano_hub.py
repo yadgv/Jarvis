@@ -336,7 +336,7 @@ def fixed_command(text, speak=None, now=None, keys=None):
     now = now or datetime.now()
     if PRAYER_WORDS.search(t):
         return prayer_answer(t, now)
-    if re.search(r"\b(what time|the time|time is it)\b", t):
+    if re.search(r"\b(what time|the time|time is it)\b", t) and not re.search(r"\btime\b.*\bin [a-z]", t):
         return "It's {}, sir.".format(now.strftime("%I:%M %p").lstrip("0"))
     if re.search(r"\b(what day|the date|today's date|what's the date)\b", t):
         return "It's {}, sir.".format(now.strftime("%A, %B ") + str(now.day))
