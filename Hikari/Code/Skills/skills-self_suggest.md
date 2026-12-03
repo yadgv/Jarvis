@@ -5,7 +5,7 @@ path: skills/self_suggest.py
 summary: "Weekly ideas for upgrading himself (free models only), saved to [[Suggestions]] and top 3 sent to his phone"
 aliases: [self_suggest.py]
 tags: [code, skills]
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 # skills/self_suggest.py
 
@@ -25,3 +25,4 @@ Rows go in [[Suggestions]] (`Hikari/00 Inbox/Suggestions.md`) with status new/ye
 `tests/test_self_suggest.py`
 
 Part of [[Skills]]
+Dec 3 (C5): `SELF_SUGGEST_FIXES_ONLY` (default on, feature freeze): `FIXES_PROMPT` asks only for fixes from open issues and his week, skips the GitHub repo search, and the phone message says "Fixes I could make this week".

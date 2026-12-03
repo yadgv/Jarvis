@@ -63,6 +63,21 @@ would help ziad the most. Rules:
 Answer with one line per idea and nothing else, exactly:
 title | why (one short sentence with the evidence) | S or M or L"""
 
+# Feature freeze (Dec 3, C5 in Issues and fix plan): while config.SELF_SUGGEST_FIXES_ONLY is on
+# (default), he suggests only fixes from his open issues and his week, never new features.
+FIXES_PROMPT = """You plan FIXES for Hikari, a personal voice assistant (Windows PC + a Jetson Nano room hub,
+Telegram and a phone web app). New features are frozen until what exists is reliable. From the
+evidence below, suggest up to {n} fixes that would help ziad the most. Rules:
+- Only fixes or reliability work for things Hikari already does: open issues, slow answers,
+  repeated asks that went wrong. No new features, skills or integrations.
+- Base each one on the evidence and say which. Skip anything in "Already suggested".
+Answer with one line per fix and nothing else, exactly:
+title | why (one short sentence with the evidence) | S or M or L"""
+
+
+def fixes_only():
+    return bool(getattr(config, "SELF_SUGGEST_FIXES_ONLY", True))
+
 
 # ---------- the suggestions note ----------
 
@@ -203,7 +218,8 @@ def parse(text, limit):
 
 
 def evidence(now=None, get=None):
-    return {"usage": usage(now), "issues": open_issues(), "repos": github_ideas(get, now)}
+    repos = [] if fixes_only() else github_ideas(get, now)  # no feature ideas during the freeze
+    return {"usage": usage(now), "issues": open_issues(), "repos": repos}
 
 
 def think(ev, rows, complete=None):
@@ -223,7 +239,8 @@ def think(ev, rows, complete=None):
         + ["Dropped:"] + [f"- {x}" for x in dropped]
         + ["Already suggested:"] + [f"- {x}" for x in past])
     n = getattr(config, "SELF_SUGGEST_MAX", 5)
-    ideas = parse(complete(PROMPT.format(n=n), user, 600), n + 3)
+    prompt = FIXES_PROMPT if fixes_only() else PROMPT
+    ideas = parse(complete(prompt.format(n=n), user, 600), n + 3)
     out = []
     for i in ideas:
         if not is_duplicate(i["idea"], past + skills + dropped + [o["idea"] for o in out]):
@@ -252,7 +269,7 @@ def run(now=None, complete=None, get=None, notify=None, path=None):
             notify = telegram_bot.notify
         lines = [f"#{r['id']} {r['idea']}: {r['why']}" for r in new[:3]]
         more = f"\n(+{len(new) - 3} more in Suggestions.md)" if len(new) > 3 else ""
-        notify("Ideas for upgrading myself this week:\n" + "\n".join(lines) + more
+        notify(("Fixes I could make this week:\n" if fixes_only() else "Ideas for upgrading myself this week:\n") + "\n".join(lines) + more
                + "\nReply 'yes 2' or 'no 2' to keep or drop one.")
     print(f"[suggest] {len(new)} new idea(s)")
     return new
