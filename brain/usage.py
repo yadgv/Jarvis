@@ -14,6 +14,7 @@ from datetime import date
 
 import config
 import stats_log
+from quiet import quiet  # noqa: E402  (ignored errors, printed with HIKARI_DEBUG=1)
 
 _lock = threading.Lock()
 # A chat turn on a free model: prompt + trimmed tools + a few turns of history.
@@ -73,8 +74,8 @@ def add(who: str, tokens_in: int, tokens_out: int, exact: bool = False):
             total = day["in"] + day["out"]
         mark = "" if exact else "~"
         print(f"[tokens] {who} {mark}{tokens_in:,} in, {mark}{tokens_out:,} out (today ~{total / 1000:.0f}k)")
-    except Exception:
-        pass
+    except Exception as e:
+        quiet("tokens", e)
 
 
 def saved(why: str):
@@ -88,8 +89,8 @@ def saved(why: str):
                 _current["nomodel"] = True
             _save(data)
         print(f"[tokens] no model needed ({why})")
-    except Exception:
-        pass
+    except Exception as e:
+        quiet("tokens", e)
 
 
 def today() -> dict:
@@ -124,8 +125,8 @@ def mark(stage: str):
             _marks[stage] = now
         if stage == "first_audio" and _waiting is not None:
             _flush()
-    except Exception:
-        pass
+    except Exception as e:
+        quiet("tokens", e)
 
 
 def tool(name: str):

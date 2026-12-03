@@ -49,6 +49,7 @@ import mic_health  # noqa: E402
 import quick_replies  # noqa: E402  (time/date/hello replies shared with PC Hikari)  (notices a dead or deaf mic; shared with PC Hikari)
 import stats_log  # noqa: E402  (one line per request, for the Stats page; shared with PC Hikari)
 import hub_tasks  # noqa: E402  (what it does on its own: activity log, email watcher)
+from quiet import quiet  # noqa: E402  (ignored errors, printed with HIKARI_DEBUG=1)
 
 RATE = 16000
 CHUNK = 1280                      # 80 ms: what openWakeWord wants
@@ -641,8 +642,8 @@ def env_keys(path=None):
                 v = v.strip().strip('"').strip("'")
                 if k.strip() and v and not k.startswith("#"):
                     out[k.strip()] = v
-    except OSError:
-        pass
+    except OSError as e:
+        quiet("hub", e)
     return out
 
 
@@ -774,12 +775,12 @@ def _device_health():
             try:
                 with open("/sys/class/thermal/{}/temp".format(name)) as f:
                     temps.append(int(f.read().strip()) / 1000.0)
-            except (OSError, ValueError):
-                pass
+            except (OSError, ValueError) as e:
+                quiet("hub", e)
         if temps:
             out["temp_c"] = round(max(temps), 1)
-    except OSError:
-        pass
+    except OSError as e:
+        quiet("hub", e)
     try:
         info = {}
         with open("/proc/meminfo") as f:
@@ -787,17 +788,17 @@ def _device_health():
                 k, _, v = line.partition(":")
                 info[k] = int(v.split()[0])
         out["mem_pct"] = round(100 - 100.0 * info["MemAvailable"] / info["MemTotal"])
-    except (OSError, KeyError, ValueError, ZeroDivisionError):
-        pass
+    except (OSError, KeyError, ValueError, ZeroDivisionError) as e:
+        quiet("hub", e)
     try:
         st = os.statvfs(HUB_DIR if os.path.isdir(HUB_DIR) else "/")
         out["disk_free_gb"] = round(st.f_bavail * st.f_frsize / 1e9, 1)
-    except (OSError, AttributeError):
-        pass
+    except (OSError, AttributeError) as e:
+        quiet("hub", e)
     try:
         out["load"] = round(os.getloadavg()[0], 2)
-    except (OSError, AttributeError):
-        pass
+    except (OSError, AttributeError) as e:
+        quiet("hub", e)
     return out
 
 
@@ -862,8 +863,8 @@ def pulse_devices():
             for args in (["set-{}-mute".format(kind), name, "0"], ["set-{}-volume".format(kind), name, "100%"]):
                 try:
                     subprocess.run(["pactl"] + args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
-                except (OSError, subprocess.SubprocessError):
-                    pass
+                except (OSError, subprocess.SubprocessError) as e:
+                    quiet("hub", e)
     log("using PulseAudio: speaker {} | mic {}".format(sink or "default", source or "default"))
     return "pulse", "pulse"
 
@@ -928,8 +929,8 @@ def sd_notify(message):
             s.sendto(message.encode(), addr)
         finally:
             s.close()
-    except OSError:
-        pass
+    except OSError as e:
+        quiet("hub", e)
 
 
 _last_ping = [0.0]
@@ -1256,8 +1257,8 @@ class Voice:
                 if player is not None:
                     try:
                         player.stdin.close()
-                    except OSError:
-                        pass
+                    except OSError as e:
+                        quiet("hub", e)
                     player.wait(timeout=300)
             return True
 
@@ -1314,8 +1315,8 @@ class Voice:
         tone = np.concatenate([np.sin(2 * np.pi * 880 * t), np.sin(2 * np.pi * 1320 * t)]) * 6000
         try:
             self._play(tone.astype(np.int16).tobytes(), RATE)
-        except (OSError, subprocess.SubprocessError):
-            pass
+        except (OSError, subprocess.SubprocessError) as e:
+            quiet("hub", e)
 
 
 # ---------- the loop ----------
@@ -1413,8 +1414,8 @@ class Hub:
             pulse_devices()  # unmute + 100%, like at start
         try:
             self.mic.proc.kill()
-        except (OSError, AttributeError):
-            pass
+        except (OSError, AttributeError) as e:
+            quiet("hub", e)
         self.mic.open()
         if mic_health.shared.should_say(kind):
             self.voice.say(mic_health.SAY[kind])

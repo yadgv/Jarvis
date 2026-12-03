@@ -18,6 +18,7 @@ import re
 import time
 
 import requests
+from quiet import quiet  # noqa: E402  (ignored errors, printed with HIKARI_DEBUG=1)
 
 GROQ = ("https://api.groq.com/openai/v1/chat/completions", "llama-3.1-8b-instant")
 MAIL_EVERY = float(os.getenv("HUB_MAIL_EVERY", "15")) * 60
@@ -73,8 +74,8 @@ class ActivityLog:
                         continue
                     if e.get("t", 0) > t:
                         out.append(e)
-        except OSError:
-            pass
+        except OSError as e:
+            quiet("hub-tasks", e)
         return out
 
     def last_report(self):
@@ -168,8 +169,8 @@ def fetch_new(addr, pw, seen, imap_cls=imaplib.IMAP4_SSL):
     finally:
         try:
             imap.logout()
-        except Exception:
-            pass
+        except Exception as e:
+            quiet("hub-tasks", e)
 
 
 def triage(mails, keys):
@@ -252,8 +253,8 @@ class EmailWatcher:
                                  important=True, failed=True)
                     try:
                         open(self.told_path, "w").close()
-                    except OSError:
-                        pass
+                    except OSError as e:
+                        quiet("hub-tasks", e)
             sleep(MAIL_EVERY)
 
 
