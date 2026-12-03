@@ -1140,8 +1140,27 @@ class Voice:
         self.key, self.voice, self.model = fish_settings()
         self.fish_failed_at = 0
         self.replies, self.last_reply = {}, None
+        self.started_at, self.on_start = 0.0, None
+
+    def _started(self):
+        """The first audio of a reply is playing (for the per-stage timings)."""
+        self.started_at = time.time()
+        cb, self.on_start = getattr(self, "on_start", None), None
+        if cb:
+            try:
+                cb()
+            except Exception as e:
+                log("stats:", e)
 
     def say(self, text):
+        """Speak. self.on_start(), if set, runs once when the first audio starts playing."""
+        try:
+            self._say(text)
+        finally:
+            if getattr(self, "on_start", None):  # nothing played (no voice at all): still write the stats line
+                self._started()
+
+    def _say(self, text):
         log("Hikari:", text)
         oled.show("speaking", text)
         if self.key and time.time() < self.fish_failed_at:
@@ -1156,6 +1175,7 @@ class Voice:
         try:
             out = subprocess.run(["espeak-ng", "-v", "en-gb", "-s", "165", "--stdout", text],
                                  stdout=subprocess.PIPE, timeout=60).stdout
+            self._started()
             subprocess.run(["aplay", "-q", "-D", self.device], input=out, timeout=120)
         except (OSError, subprocess.SubprocessError) as e:
             log("couldn't speak:", e)
@@ -1182,6 +1202,7 @@ class Voice:
                         buf += chunk
                         if len(buf) < 44100:  # half a second banked so it doesn't stutter
                             continue
+                        self._started()
                         player = subprocess.Popen(["aplay", "-q", "-D", self.device, "-f", "S16_LE", "-r", "44100",
                                                    "-c", "1", "-t", "raw"], stdin=subprocess.PIPE)
                         chunk, buf = buf, b""
@@ -1201,6 +1222,7 @@ class Voice:
             return True
 
     def _play(self, pcm, rate):
+        self._started()
         subprocess.run(["aplay", "-q", "-D", self.device, "-f", "S16_LE", "-r", str(rate), "-c", "1", "-t", "raw"],
                        input=pcm, timeout=300)
 
@@ -1319,16 +1341,41 @@ class Hub:
                     log("update failed: {}".format(e))
 
     def answer(self, text):
-        """Answer one request and log it for the Stats page (PC-answered ones are logged on the PC)."""
-        t0, self.brain.used, self.via_pc = time.time(), {}, False
+        """Answer one request and log it for the Stats page (PC-answered ones are logged on the PC).
+        A spoken turn (self.turn_marks = {"speech_end", "stt"} times) is written by spoke() once
+        the first audio has played, so its line has the per-stage timings."""
+        marks, self.turn_marks = getattr(self, "turn_marks", None), None
+        t0, self.brain.used, self.via_pc, self.tools = time.time(), {}, False, []
         reply = self._answer(text)
+        self._pending = None
         if not self.via_pc:
             entry = {"t": t0, "dev": "hub", "q": (text or "")[:120], "models": dict(self.brain.used),
                      "ms": int((time.time() - t0) * 1000)}
+            if self.tools:
+                entry["tools"] = list(self.tools)
             if not entry["models"]:
                 entry["nomodel"] = True
-            stats_log.record(STATS_FILE, entry)
+            if marks is not None and reply:
+                marks["first_text"] = time.time()
+                self._pending = (entry, marks)
+            else:
+                stats_log.record(STATS_FILE, entry)
         return reply
+
+    def spoke(self):
+        """The reply to a spoken turn has started playing: write its stats line with the timings."""
+        got, self._pending = getattr(self, "_pending", None), None
+        if not got:
+            return
+        entry, marks = got
+        started = getattr(self.voice, "started_at", 0)
+        if started >= marks.get("first_text", 0):
+            marks["first_audio"] = started
+        st = stats_log.gaps(marks)
+        if st:
+            entry["st"] = st
+            log("[time] " + ", ".join("{} {:.1f}s".format(k, v / 1000.0) for k, v in st.items()))
+        stats_log.record(STATS_FILE, entry)
 
     def stats(self, days=7):
         """For the phone's Stats page: the hub's requests plus the PC's (when it's on)."""
@@ -1366,18 +1413,24 @@ class Hub:
         return bool(pc and ((recent and recent()) or getattr(pc, "is_up", False)))
 
     def _answer(self, text):
+        tools = getattr(self, "tools", [])
         if UPDATE_ASK.search(_clean(text)):
+            tools.append("update")
             return self.update_now(restart_in=6) or "I'm already up to date, sir."
         calendar = getattr(self, "calendar", None)
         reply = calendar and calendar.answer(_clean(text))  # his yes/no to adding study time
         if reply:
+            tools.append("calendar")
             return reply
         if calendar and hub_tasks.PLAN_ASK.search(_clean(text)):
+            tools.append("calendar")
             return calendar.suggest()
         if hub_tasks.REPORT_ASK.search(_clean(text)):
+            tools.append("report")
             return self.report()
         whole = self.macro(text) or (music.handle(text) if music.PLAY.match(music._words(text)) else None)
         if whole:  # "play rock and roll" is one song, not two commands
+            tools.append("music")
             return whole
         parts = split_commands(text)
         replies, rest, light = [], [], False
@@ -1393,8 +1446,10 @@ class Hub:
 
     def _local(self, part, after_light=False):
         """(reply, was it the light) for one command the hub can do itself; (None, False) if not."""
+        tools = getattr(self, "tools", [])
         reply = self.macro(part) or music.handle(part)
         if reply:
+            tools.append("music")
             return reply, False
         key = self.brain.keys().get("GOVEE_API_KEY")
         found = govee.parse(part)
@@ -1402,10 +1457,15 @@ class Hub:
             bare = re.sub(r"^(?:and |then |also )?(?:set|turn|make|change|put|dim)?\s*(?:it|them)?\s*", "", _clean(part))
             found = govee.parse("set the lights " + bare) if bare else None
         if found:
+            tools.append("lights")
             return govee.control(found[0], found[1], key), True
-        return fixed_command(part, speak=self.voice.say, keys=self.brain.keys()), False
+        reply = fixed_command(part, speak=self.voice.say, keys=self.brain.keys())
+        if reply:
+            tools.append("fixed")
+        return reply, False
 
     def _remote(self, text):
+        getattr(self, "tools", []).append("chat")
         if self.pc.up():
             reply = self.pc.ask(text)
             if reply is not None:
@@ -1500,9 +1560,10 @@ class Hub:
         Chatter to someone else is skipped without stretching the window."""
         following = False  # True after our first reply: from then on, check who he's talking to
         deadline = time.time() + wait
+        marks = None
         while True:
             if first:
-                text, first = first, None
+                text, first, marks = first, None, None
             else:
                 left = deadline - time.time()
                 if left < 0.5:
@@ -1520,6 +1581,7 @@ class Hub:
                 t0 = time.time()
                 oled.show("thinking")
                 text = transcribe(samples, keys)
+                marks = {"speech_end": t0, "stt": time.time()}
                 oled.show("thinking", text)
                 log("You:", text, "({:.1f}s to hear)".format(time.time() - t0))
             last = getattr(self, "last_reply", "")
@@ -1543,6 +1605,7 @@ class Hub:
                 self.voice.say("Very good, sir.")
                 return
             t0 = time.time()
+            self.turn_marks = marks  # answer() picks these up for the Stats page timings
             reply = self.answer(text)
             log("(answered in {:.1f}s)".format(time.time() - t0))
             if not reply:  # nothing to say (we heard the PC talking): keep listening for him
@@ -1550,7 +1613,9 @@ class Hub:
                 following = True
                 continue
             self.last_reply = reply
+            self.voice.on_start = self.spoke  # writes the stats line when the first audio plays
             self.voice.say(reply)
+            self.spoke()  # (no-op if it already ran)
             self.mic.drain(0.8)  # skip the tail of his own voice from the speaker
             following = True
             oled.show("listening")

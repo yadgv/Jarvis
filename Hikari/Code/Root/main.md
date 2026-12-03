@@ -5,7 +5,7 @@ path: main.py
 summary: "HIKARI - Phase 1: wake word -> listen -> think -> speak"
 aliases: [main.py]
 tags: [code, root]
-updated: 2026-12-01
+updated: 2026-12-03
 ---
 # main.py
 
@@ -39,3 +39,4 @@ HIKARI - Phase 1: wake word -> listen -> think -> speak.
 613
 
 Part of [[PC Hikari]]
+Dec 3: marks `usage.mark('speech_end'/'stt'/'first_audio')` around each voice turn for the Stats page stage timings.

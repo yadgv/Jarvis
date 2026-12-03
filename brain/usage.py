@@ -19,6 +19,8 @@ _lock = threading.Lock()
 # A chat turn on a free model: prompt + trimmed tools + a few turns of history.
 SAVED_GUESS = 2500
 _current = None  # the request being answered now (for memory/requests.jsonl)
+_marks = {}      # when this turn's stages happened (stats_log.ORDER), perf_counter seconds
+_waiting = None  # a finished request still waiting for its first audio before it's written
 
 
 def _path():
@@ -109,22 +111,66 @@ def requests_path():
     return os.path.join(config.MEMORY_DIR, "requests.jsonl")
 
 
+def mark(stage: str):
+    """A voice turn reached a stage ("speech_end", "stt", "first_text", "first_audio").
+    speech_end starts a new turn. Never raises."""
+    global _waiting
+    try:
+        now = time.perf_counter()
+        if stage == "speech_end":
+            _flush()
+            _marks.clear()
+        if stage not in _marks:
+            _marks[stage] = now
+        if stage == "first_audio" and _waiting is not None:
+            _flush()
+    except Exception:
+        pass
+
+
+def tool(name: str):
+    """A tool ran for the current request (counted per tool on the Stats page)."""
+    if _current is not None and name:
+        _current.setdefault("tools", []).append(name)
+
+
+def _flush():
+    """Write the request that was waiting for its first audio (with whatever stages it got)."""
+    global _waiting
+    cur, _waiting = _waiting, None
+    if cur is None:
+        return
+    st = stats_log.gaps(_marks)
+    if st:
+        cur["st"] = st
+        if "reply" in st:
+            print("[time] " + ", ".join("{} {:.1f}s".format(k, v / 1000) for k, v in st.items()))
+    stats_log.record(requests_path(), cur)
+
+
 def begin(question: str, device: str = "pc"):
     """A request starts: models used and tokens are added to it until end()."""
     global _current
     _current = {"t": time.time(), "dev": device, "q": (question or "")[:120], "models": {}}
+    if device != "pc" or "first_audio" in _marks:
+        _flush()
+        _marks.clear()  # typed, phone, Telegram or hub: no stale voice stages from the last turn
 
 
 def end():
-    """The request is answered: one line in memory/requests.jsonl (the Stats page)."""
-    global _current
+    """The request is answered: one line in memory/requests.jsonl (the Stats page).
+    A spoken PC turn waits for its first audio (mark("first_audio")) so the line has the timings."""
+    global _current, _waiting
     cur, _current = _current, None
     if cur is None:
         return
     cur["ms"] = int((time.time() - cur["t"]) * 1000)
     if not cur["models"]:
         cur["nomodel"] = True
-    stats_log.record(requests_path(), cur)
+    _flush()
+    _waiting = cur
+    if "speech_end" not in _marks or "first_audio" in _marks:
+        _flush()
 
 
 def stats(days: int = 30) -> dict:
