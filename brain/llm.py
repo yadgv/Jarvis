@@ -42,7 +42,8 @@ _HISTORY_NOTE = (
     "off there and didn't hear the rest. Never read those notes aloud, "
     "and don't apologise for or correct earlier replies unless he says something was wrong. "
     "Those notes are past actions only: if he asks for the same thing again ('max volume' "
-    "twice), call the tool again. Never say you did something this turn without calling its tool."
+    "twice), call the tool again. Never say you did something this turn without calling its tool. "
+    "Never make up progress on a job (an app being built, a download): only a tool's result says how it's going."
 )
 
 
@@ -493,6 +494,21 @@ def _already_done(asked, tools_used):
             f"{'; '.join(tools_used)}]\n" + asked)
 
 
+def _rate_limited(e) -> bool:
+    """A 429 / rate limit (Groq's tokens-per-minute cap): the next model can take over."""
+    return getattr(e, "status", None) == 429 or "rate limit" in str(e).lower() or " 429" in str(e)
+
+
+def _resume(asked, tools_used, said):
+    """What the next brain is asked after one failed. If the failed one already spoke (then hit a
+    rate limit mid-turn, which once lost the whole hub reply), it carries on instead of starting over."""
+    asked = _already_done(asked, tools_used)
+    if said:
+        asked = (f"[You already said this aloud this turn: \"{' '.join(said)[:300]}\". Don't repeat it; "
+                 "just finish the reply.]\n" + asked)
+    return asked
+
+
 def _started(tools_used) -> tuple:
     """Tools that already started a background job this turn. A brain that fails
     after starting one (a rate limit) must not leave the next brain free to start
@@ -514,21 +530,21 @@ def _chain(asked, system, said, tools_used, exclude=(), history=None, can_ask=Tr
         if name in providers.FREE:
             for target in providers.free_targets(name):
                 try:
-                    yield from _openai_turn(_already_done(asked, tools_used), system, said, tools_used,
+                    yield from _openai_turn(_resume(asked, tools_used, said), system, said, tools_used,
                                             tuple(exclude) + _started(tools_used), history, target)
                     return
                 except Exception as e:
-                    if said or network.is_network_error(e):
+                    if network.is_network_error(e) or (said and not _rate_limited(e)):
                         raise
                     providers.rest(target.get("rest_key") or target["model"], e)
                     errors.append(e)
         elif name == "openrouter":
             try:
-                yield from _openai_turn(_already_done(asked, tools_used), system, said, tools_used,
+                yield from _openai_turn(_resume(asked, tools_used, said), system, said, tools_used,
                                         tuple(exclude) + _started(tools_used), history)
                 return
             except Exception as e:
-                if said or network.is_network_error(e):
+                if network.is_network_error(e) or (said and not _rate_limited(e)):
                     raise
                 providers.rest("openrouter", e)
                 errors.append(e)
@@ -565,6 +581,8 @@ def _chain(asked, system, said, tools_used, exclude=(), history=None, can_ask=Tr
         said.append(line)
         yield line
         return
+    if errors and said:
+        return   # part of the reply got out before every model hit its limit: keep it, no error
     if errors:
         raise errors[-1]
     raise RuntimeError("No brain is set up or available: add GROQ_API_KEY (free, console.groq.com) "

@@ -22,5 +22,5 @@ Rule of thumb: if it fits in two sentences with clear done-criteria, Gemini firs
 ## How it connects
 - Claude calls Gemini through the `gemini-cli` MCP tool (installed on the PC; uses `agy`). `agy -p` headless needs command permission, so prefer the MCP tool.
 - Ask ziad before sending repo files to Gemini.
-- Each agent: own branch (`claude/...` or `gemini/...`), PR, auto-merge on green CI. One agent per branch.
+- Each agent: own branch (`claude/...` or `gemini/...`), PR, then turn on GitHub auto-merge right away and stop (see [[AI Start Here]] Merging). One agent per branch.
 - [[Handoff]] holds the current task; whoever stops writes it, whoever starts reads it.

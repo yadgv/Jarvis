@@ -60,6 +60,7 @@ THINK_TASK = ("Think this through carefully, then answer for a voice assistant t
 _draft = None  # (project, folder, task, continue, turn made in, time made)
 _running = {}  # project -> start time
 _think = None  # turn the waiting think-hard question was asked in (this run only)
+_last = None   # (project, finished ok, time.time()) of the last finished job
 
 
 def _env():
@@ -135,6 +136,7 @@ def _summary(text, sentences=2):
 
 
 def _run(project, folder, task, cont, new_app=False):
+    global _last
     exe = shutil.which("claude") or "claude"
     cmd = [exe, "-p", task, "--output-format", "json", "--permission-mode", PERMISSION_MODE]
     if cont:
@@ -155,6 +157,7 @@ def _run(project, folder, task, cont, new_app=False):
         result, failed = f"Couldn't run Claude Code: {e}", True
     finally:
         _running.pop(project, None)
+    _last = (project, not failed, time.time())
     minutes = (time.monotonic() - t0) / 60
     print(f"[claude code] {project} finished in {minutes:.1f} min: {result[:200]}")
     sent = False
@@ -189,14 +192,19 @@ def drop_draft():
 
 def plan_task(a):
     global _draft
-    if not PROJECTS:
-        return ("No projects are set up. Add folders to CLAUDE_CODE_PROJECTS in config.py, "
-                'e.g. {"jarvis": r"C:\\Users\\me\\Jarvis"}.')
     if not shutil.which("claude"):
         return INSTALL
     project, folder = _folder(a.get("project"))
     if not folder:
-        return f"Which project? Known ones: {', '.join(PROJECTS)}."
+        name = (a.get("project") or "").strip()
+        if name and a.get("task"):
+            # A project he doesn't have yet ("make a new folder"): a new app in Documents/Jarvis apps.
+            # Asking "which project?" again looped forever on the hub.
+            return plan_app({"what": a["task"], "name": name})
+        if not PROJECTS:
+            return "Say what to build, and I'll make a new folder for it in Documents/" + APPS_FOLDER + "."
+        return (f"Which project? Known ones: {', '.join(PROJECTS)}, or give a new name and I'll make a new "
+                f"folder for it in Documents/{APPS_FOLDER}.")
     if not os.path.isdir(folder):
         return f"The folder for {project} doesn't exist: {folder}"
     task = (a.get("task") or "").strip()
@@ -355,9 +363,20 @@ def think_hard(a):
 
 
 def status(a):
-    if not _running:
-        return "Claude Code isn't working on anything."
-    return "; ".join(f"{p}: running for {(time.monotonic() - t) / 60:.0f} min" for p, t in _running.items())
+    """The real state of his Claude Code jobs. The model once made up progress ("the skeleton's in
+    place, UI wired") for an app that was never started."""
+    out = [f"{p}: Claude Code is still working on it ({(time.monotonic() - t) / 60:.0f} min so far; "
+           "no progress details until it finishes)" for p, t in _running.items()]
+    if _draft is not None and time.monotonic() - _draft[5] <= DRAFT_MINUTES * 60:
+        out.append(f"{_draft[0]}: planned but NOT started, waiting for his yes")
+    if _last:
+        p, ok, at = _last
+        ago = (time.time() - at) / 60
+        out.append(f"last finished job: {p}, {'done' if ok else 'failed'} {ago:.0f} min ago")
+    if not out:
+        return ("Claude Code isn't working on anything and nothing was started. Tell him that plainly "
+                "(don't make up progress) and offer to start it now.")
+    return "; ".join(out) + ". Tell him only this; don't add progress details."
 
 
 SKILLS = [
@@ -380,7 +399,8 @@ SKILLS = [
         "name": "plan_claude_code_task",
         "description": (
             "Prepare a coding job for Claude Code (an AI coding agent) in one of his project folders, "
-            "e.g. 'ask Claude Code to fix the timer bug in Hikari'. Step 1 of 2: this only prepares it."
+            "e.g. 'ask Claude Code to fix the timer bug in Hikari'. A project name he doesn't have yet makes a "
+            "new folder for it (same as plan_new_app). Step 1 of 2: this only prepares it."
         ),
         "parameters": {
             "type": "object",
@@ -420,7 +440,7 @@ SKILLS = [
     },
     {
         "name": "claude_code_status",
-        "description": "Whether Claude Code is still working on a job he gave it.",
+        "description": "Real state of Claude Code builds: running, waiting or finished. Never invent progress.",
         "parameters": {"type": "object", "properties": {}},
         "run": status,
     },

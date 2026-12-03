@@ -17,6 +17,7 @@ import requests
 import sounddevice as sd
 
 import config
+from audio import echo
 from brain import language, network, settings, textfix
 
 # Only one thing talks at a time (e.g. a timer going off while Hikari is mid-sentence).
@@ -436,6 +437,7 @@ def synthesize(text: str):
     """Start turning text into audio without playing it. Returns something
     play() understands, or None if only the system voice is left (it can't
     render to audio)."""
+    echo.said(text)   # the room hub's mic may hear this: don't take it as his words
     text = textfix.for_speech(text)
     runs = language.split_runs(text)
     if len(runs) > 1:

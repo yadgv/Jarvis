@@ -6,6 +6,7 @@ updated: 2026-12-03
 ---
 # Known issues
 
+- [x] Dec 3 hub log: 'make a new folder' looped on "which project?", the yes ran think_hard, the hub invented build progress, a Groq 429 mid-reply lost the answer, and the hub heard the PC's "I've updated myself" as ziad (fixed Dec 3). [[skills-claude_code]], [[audio-echo]]
 - [x] Hub: 'yes' to a notes app ran a stale think-hard question; cut-off 'ask Claude to make me a' was sent to Claude (fixed Dec 2). [[skills-claude_code]]
 - [x] PC ↔ hub pairing works (PC log Dec 1: paired with 'ziad-desktop'). Hub now refreshes keys from the PC every 6 h while it's up. [[room_hub]], [[hub-nano_hub]]
 - [x] Hub can't read Gmail (fixed Dec 3): the PC password works, but an old Nano `keys.env` copy overrode the PC-sent keys. Now PC keys win; keys.env only fills gaps. "I'm home" no longer repeats the failure. [[hub-hub_tasks]]
