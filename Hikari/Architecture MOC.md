@@ -2,7 +2,7 @@
 type: moc
 tags: [moc, architecture]
 summary: "How the PC app, room hub and phone fit together"
-updated: 2026-12-01
+updated: 2026-12-03
 ---
 # Architecture MOC
 
@@ -19,3 +19,4 @@ iPhone ──Siri/web──▶ Room hub (Nano) ──LAN 47330/47331──▶ PC
 
 ## One turn on the PC
 wake word ([[audio-wakeword]]) → record ([[audio-recorder]], [[audio-smart_turn]]) → STT ([[audio-stt]]) → fixed command? ([[brain-offline]]) → cache ([[brain-cache]]) → model ([[brain-llm]] via [[brain-providers]], tools from [[skills-registry]]) → TTS ([[audio-tts]]) → follow-up window ([[main]])
+- [[Persona]]: one persona text for PC and hub (persona/)

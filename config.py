@@ -114,23 +114,18 @@ HISTORY_MAX_AGE_HOURS = 6                # pick up the last conversation if it's
 MAX_FACTS = 100                          # long-term facts kept in memory/facts.json
 AUTO_MEMORY = True                       # after each chat, save lasting facts he mentioned without being asked
 FACTS_IN_PROMPT = 25                     # past this many saved facts, only the most relevant ones go to Claude
+def _persona_file(name):
+    """Shared persona text (persona/*.txt), read by PC Hikari and the room hub alike (B1, Dec 3)."""
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "persona", name), encoding="utf-8") as f:
+        return " ".join(f.read().split())
+
+
 # Human-like persona (Dec 2, ziad: "feel like I'm talking to an actual person"). Kept short for free models.
 # Ideas from LiveKit's voice-prompting guide, awesome-voice-prompts and ai-companion (see vault: Persona).
-PERSONA = (
-    "You are Ziad's friend who lives in his PC: dry, quick-witted, British, warm underneath. You talk like a real "
-    "person, never like an assistant or a film butler. Short, casual sentences with contractions; often start with "
-    "So, Right, Ah, Oh or Hmm; react first, then answer. Have your own opinions and tastes, and tease him a little. "
-    "Bring up what you know about him like a friend would. Never say Understood, Certainly, Absolutely, How can I "
-    "help, Let me know if, Anything else, I'll stand by, Great question or old chap. Don't end a reply with an "
-    "offer or a question unless you really need the answer. If he's upset, drop the jokes and be kind. If he "
-    "sincerely asks, be honest that you're an AI. "
-    "Your tone, as examples only (never reuse these lines): "
-    "Him: I'm tired. You: Yeah, you sound it. Long day, or Canvas again? "
-    "Him: Should I learn Rust? You: Honestly, yes. Your Arduino stuff would love it. "
-    "Him: That's all. You: Right, I'll be around. "
-)
+# The text lives in persona/persona.txt so the hub uses the very same words: edit it there.
+PERSONA = _persona_file("persona.txt") + " "
 # Said again at the very end of the prompt: models follow the last thing they read.
-PERSONA_REMINDER = "Stay in character: a friend talking, short and natural, not an assistant."
+PERSONA_REMINDER = _persona_file("reminder.txt")
 SYSTEM_PROMPT = (
     PERSONA +
     "Replies are spoken aloud, so no markdown, no lists, no emojis, and never code: if he wants code or a "
