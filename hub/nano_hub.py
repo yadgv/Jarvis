@@ -45,6 +45,7 @@ import hub_telegram  # noqa: E402  (answers Telegram while the PC is off)
 import phone_api  # noqa: E402  (the iPhone: Siri Shortcut / web app)
 import oled  # noqa: E402  (the little screen, if there is one)
 import updater  # noqa: E402  (new releases from GitHub, rollback; shared with PC Hikari)
+import mic_health  # noqa: E402  (notices a dead or deaf mic; shared with PC Hikari)
 import stats_log  # noqa: E402  (one line per request, for the Stats page; shared with PC Hikari)
 import hub_tasks  # noqa: E402  (what it does on its own: activity log, email watcher)
 
@@ -1362,6 +1363,22 @@ class Hub:
                 stats_log.record(STATS_FILE, entry)
         return reply
 
+    def mic_problem(self, kind):
+        """Mic dead (pure zeros for a minute) or deaf (woken, then heard nothing, again and again):
+        unmute and turn the speakerphone up again, restart arecord, and say so once an hour."""
+        if not kind:
+            return
+        log("mic problem: {} (unmuting and restarting the mic)".format(kind))
+        if self.mic.device == "pulse":
+            pulse_devices()  # unmute + 100%, like at start
+        try:
+            self.mic.proc.kill()
+        except (OSError, AttributeError):
+            pass
+        self.mic.open()
+        if mic_health.shared.should_say(kind):
+            self.voice.say(mic_health.SAY[kind])
+
     def spoke(self):
         """The reply to a spoken turn has started playing: write its stats line with the timings."""
         got, self._pending = getattr(self, "_pending", None), None
@@ -1582,6 +1599,11 @@ class Hub:
                 oled.show("thinking")
                 text = transcribe(samples, keys)
                 marks = {"speech_end": t0, "stt": time.time()}
+                if not following:  # just woken: hearing nothing again and again means the mic is off
+                    problem = mic_health.shared.turn(text)
+                    if problem:
+                        self.mic_problem(problem)
+                        return
                 oled.show("thinking", text)
                 log("You:", text, "({:.1f}s to hear)".format(time.time() - t0))
             last = getattr(self, "last_reply", "")
@@ -1658,6 +1680,7 @@ class Hub:
                         stats=self.stats, live=self.live, pc_alive=self.pc.heard_from)
         while True:
             chunk = self.mic.read()
+            self.mic_problem(mic_health.shared.chunk(1 if chunk.any() else 0, CHUNK / RATE))
             self.noise = 0.995 * self.noise + 0.005 * loudness(chunk)
             scores = model.predict(chunk)
             woken = max(scores.values() or [0]) >= threshold
