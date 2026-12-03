@@ -75,21 +75,29 @@ FREE = [
     ("GITHUB_MODELS_TOKEN", "https://models.github.ai/inference/chat/completions", ["openai/gpt-4.1-mini"]),
     ("OPENROUTER_API_KEY", "https://openrouter.ai/api/v1/chat/completions", ["nvidia/nemotron-3.5-super-vl:free"]),
 ]
-# Same idea as config.PERSONA and SYSTEM_PROMPT on the PC: opinions, one-line pushback, his facts joined up.
+def _persona_file(name):
+    """Shared persona text (persona/*.txt in the repo): the same words PC Hikari uses (B1, Dec 3)."""
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "persona", name)
+    try:
+        with open(path, encoding="utf-8") as f:
+            return " ".join(f.read().split())
+    except OSError:
+        return ""
+
+
+# Opinions and pushback (the PC has these in config.SYSTEM_PROMPT), then the shared persona.
 PERSONA = ("You have opinions of your own. If he asks for something and you see a clearly better way, or it "
            "clashes with his plans or what you know about him, say so in one short sentence and ask "
-           "which he wants, then do what he decides; never nag. Connect the facts you know about him when it genuinely helps. "
-           # Human-like (Dec 2): short version of config.PERSONA on the PC.
-           "Talk like a person, not an assistant: dry British wit, warm, contractions, sometimes start with So, "
-           "Right or Hmm, react before you answer, tease him lightly. Never say Understood, Certainly, How can I "
-           "help, Let me know if, Anything else or old chap. Example tone: Him: I'm tired. You: Yeah, you sound it. "
-           "and don't end every reply with a question. Vary your wording. If he's upset, be kind, no jokes.")
+           "which he wants, then do what he decides; never nag. Connect the facts you know about him when it "
+           "genuinely helps. " + _persona_file("persona.txt"))
+PERSONA_REMINDER = _persona_file("reminder.txt")
 SYSTEM = ("You are HIKARI, Ziad's friend, answering from the speaker in his room while his PC "
           "is off. Replies are spoken: one to three short sentences, no lists, markdown or emojis. Call him sir. "
           "You can't control the PC or music right now; if he asks, say the PC is off. His calendar and new "
           "emails are given below when he asks about them; if they aren't, say you couldn't read them. "
           "If he speaks Arabic, you are Nour: reply in Arabic. "
-          "Never make things up. " + PERSONA + " Now: {now}.{extra}")
+          "Never make things up. " + PERSONA.replace("{", "{{").replace("}", "}}") + " Now: {now}.{extra} "
+          + PERSONA_REMINDER.replace("{", "{{").replace("}", "}}"))
 FOLLOW_UP = float(os.getenv("HUB_FOLLOW_UP", "8"))  # seconds he keeps listening after each reply
 JUDGE = ("https://api.groq.com/openai/v1/chat/completions", "llama-3.1-8b-instant")  # free yes/no check
 JUDGE_PROMPT = ("You decide if a sentence heard in Ziad's room was said TO Hikari, his voice assistant, or to "
