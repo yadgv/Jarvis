@@ -1,0 +1,108 @@
+# Real phrases -> what the fast (no-model) patterns must do with them. B3 in Issues and fix plan.
+# pc  | phrase | tool brain/offline.py runs directly ("say" = answered in code, "-" = goes to the model)
+# hub | phrase | regex the hub's fixed_command reply must match ("-" = no fixed reply: goes to a brain)
+# Add a line whenever a phrase gets misrouted in the logs. New patterns are frozen (Dec 3): fix, don't add.
+pc  | what time is it | say
+pc  | what's the time | say
+pc  | hikari what time is it | say
+pc  | what's the date | say
+pc  | what day is it today | say
+pc  | set a timer for 5 minutes | set_timer
+pc  | set a timer for ten minutes | set_timer
+pc  | timer for 1 hour and 30 seconds | set_timer
+pc  | start a 20 minute timer | set_timer
+pc  | pasta timer for 8 minutes | set_timer
+pc  | how long is left on my timer | list_timers
+pc  | what timers do I have | list_timers
+pc  | cancel the timer | -
+pc  | stop the alarm | -
+pc  | set an alarm for 7 am | set_alarm
+pc  | wake me up at 6:30 | set_alarm
+pc  | set an alarm | -
+pc  | remind me to call mom in 10 minutes | set_reminder
+pc  | remind me to take out the trash at 8 pm | set_reminder
+pc  | remind me in half an hour to check the oven | set_reminder
+pc  | remind me about the meeting | -
+pc  | mute | set_volume
+pc  | unmute | set_volume
+pc  | mute my mic | -
+pc  | max volume | set_volume
+pc  | volume to 100 | set_volume
+pc  | half volume | set_volume
+pc  | volume 30 | set_volume
+pc  | set the volume to 40 | set_volume
+pc  | volume up | set_volume
+pc  | turn it up | set_volume
+pc  | louder | set_volume
+pc  | volume down | set_volume
+pc  | turn the music down | set_volume
+pc  | quieter | set_volume
+pc  | pause | media
+pc  | pause the music | media
+pc  | resume | media
+pc  | play | media
+pc  | stop the music | media
+pc  | next | media
+pc  | skip this song | media
+pc  | next track please | media
+pc  | previous song | media
+pc  | go back | media
+pc  | play the last song | media
+pc  | turn on the lights | light
+pc  | turn off the lights | light
+pc  | lights off | light
+pc  | set the lights to 50% | light
+pc  | dim the lights | light
+pc  | make the lights blue | light
+pc  | lights to red | light
+pc  | update yourself | update_hikari
+pc  | check for updates | update_hikari
+pc  | get the latest version | update_hikari
+pc  | what's the weather | -
+pc  | will it rain tomorrow | -
+pc  | what's on my calendar today | -
+pc  | read my emails | -
+pc  | tell me a joke | -
+pc  | how are you | -
+pc  | what's the capital of France | -
+pc  | open spotify | open_app
+pc  | play some jazz | -
+pc  | play bohemian rhapsody | -
+pc  | search for cheap flights to Cairo | -
+pc  | what's on my screen | -
+pc  | summarize this article | -
+pc  | think hard about my essay | -
+pc  | make me a notes app | -
+pc  | what's 15% of 80 | -
+pc  | translate hello to Arabic | -
+pc  | when is the next prayer | -
+pc  | send this to my phone | -
+pc  | turn the volume up a bit | set_volume
+pc  | set a timer | -
+pc  | alarm at 9 | set_alarm
+pc  | remind me to stretch tomorrow at 9 am | set_reminder
+pc  | what's the time in Tokyo | -
+pc  | stop | media
+pc  | skip | media
+pc  | play music | media
+pc  | volume max | set_volume
+pc  | lights on | light
+pc  | turn the lights on and set to 50% | -
+pc  | good morning | -
+pc  | I'm home | -
+pc  | goodnight | -
+hub | what time is it | It's \d
+hub | what's the time in Tokyo | -
+hub | what's the date | It's \w+day
+hub | set a timer for five minutes | Timer set for 5 minutes
+hub | timer for 1 hour and 30 seconds | Timer set for 1 hour
+hub | remind me in 10 minutes | Timer set for 10 minutes
+hub | cancel the timer | (Timer cancelled|no timer)
+hub | turn on the lights | (?i)light
+hub | lights off | (?i)light
+hub | are you there | At your service
+hub | when is maghrib | (?i)maghrib|prayer
+hub | tell me a joke | -
+hub | what's the weather | -
+hub | play some jazz | -
+hub | how are you | -

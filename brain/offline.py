@@ -144,7 +144,8 @@ def _command(t: str, macros: bool = True):
     light = govee.parse(t)
     if light:
         return "light", {"action": light[0], "value": light[1]} if light[1] is not None else {"action": light[0]}
-    if re.search(r"\bwhat(?:'s| is)? the time\b|\bwhat time is it\b|^time$|\bthe time now\b", t):
+    if re.search(r"\bwhat(?:'s| is)? the time\b|\bwhat time is it\b|^time$|\bthe time now\b", t) and \
+            not re.search(r"\btime\b.*\bin [a-z]", t):  # "the time in Tokyo" goes to the model
         return "say", f"It's {_say_time(datetime.now())}, sir."
     if re.search(r"\bwhat(?:'s| is)? (?:the |today's )?date\b|\bwhat day is (?:it|today)\b|"
                  r"\bwhat(?:'s| is) today\b|\btoday's date\b", t):

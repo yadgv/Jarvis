@@ -30,7 +30,7 @@ Theme: **make what exists reliable before adding more.**
 |---|---|---|---|---|
 | B1 | Two brains: PC and hub have separate prompts/persona, fixes made twice | One shared `persona/` (prompt text, quick-command patterns, replies) as plain data files both read. Hub stays 3.8 + stdlib, so share data, not code. Move one piece per PR, starting with the persona prompt. | L | P1 |
 | B2 | `brain/llm.py` (~1.1k lines) and `hub/nano_hub.py` (~1.6k) are huge and duplicate logic | After B1: split llm.py into routing / tool loop / history; split nano_hub into audio loop / commands / PC bridge. Pure moves, tests unchanged. | L | P2 |
-| B3 | Tool picking relies on ~40 hand-tuned text patterns | Freeze new patterns. Keep only fast, cheap ones (lights, volume, timers); send the rest to the model's tool call. Add a test file of ~100 real phrases → expected tool, so changes can't silently break picks. | M | P2 |
+| B3 | ✅ Phrase tests Dec 3 (`tests/phrases.txt`); first catch: "time in Tokyo" gave local time (fixed). Tool picking relies on ~40 hand-tuned text patterns | Freeze new patterns. Keep only fast, cheap ones (lights, volume, timers); send the rest to the model's tool call. Add a test file of ~100 real phrases → expected tool, so changes can't silently break picks. | M | P2 |
 | B4 | Unpinned libs | Done: next-major caps (#213). Raise a cap only after testing. | - | done |
 | B5 | pytest overwrote real conversation history | Done: temp memory dir in conftest (#213). | - | done |
 

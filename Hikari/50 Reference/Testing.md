@@ -13,3 +13,4 @@ updated: 2026-12-03
 - CI: see [[CI and updates]]. PRs auto-merge when green.
 - `tests/conftest.py` points `config.MEMORY_DIR` at a temp folder (set at import, then a fresh one per test via `private_memory`), so tests never touch the real `memory/` (history, settings, keys).
 - Log-driven fixes get a `tests/test_log_<date>.py` file.
+- Dec 3: `tests/phrases.txt` + `tests/test_phrases.py` (B3): ~90 PC and 15 hub real phrases → what the no-model patterns must do (tool name, or reply regex on the hub, `-` = goes to the model). Add a line whenever the logs show a misroute; don't add new patterns (freeze).
