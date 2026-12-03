@@ -48,9 +48,9 @@ and these environment variables (all optional):
 - `icloud_events`
 - `calendar_note`
 - `email_note`
-- `env_keys`
+- `env_keys` (keys.env only fills gaps: the PC-sent keys win, see `FreeBrain.keys`)
 - `split_commands`
-- `which_macro`
+- `which_macro` (`DADDY_HOME`: "wake up, daddy's home" runs the home routine with no name needed)
 - `FreeBrain` (class)
 - `online`
 - `find_card`
