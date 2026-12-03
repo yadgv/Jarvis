@@ -13,3 +13,6 @@ testbench/reports/
 Hikari/.obsidian/workspace*.json
 Hikari/.obsidian/plugins/
 Hikari/.obsidian/themes/
+
+# Voice recordings (audio_tests.py etc.): never in the public repo
+*.wav
