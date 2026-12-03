@@ -51,7 +51,7 @@ Theme: **make what exists reliable before adding more.**
 | D1 | Growing wider than reliable (61 skill files, ~42k lines) while Known issues stay open | Feature freeze: no new skills until A1-A3, C2, C3 are done. New ideas go to [[Inbox]]. | S | P1 |
 | D2 | Overbuilt skill groups | Merge, one group per PR, keeping tool names as aliases: (1) screen + sight; (2) computer, ui_automation, quick_actions, pc_control, pointer, browser_bridge → `pc` + `pointer`; (3) whiteboard, diagram, visuals, hud, hudwin → `visuals`; (4) reminders, timers, jobs, sticky, suggestions → `reminders`; (5) three phone channels → web app + Telegram (drop the third if unused). Do this after C4 data, so unused ones are deleted instead of merged. | L | P2 |
 | D3 | Pi 3 watchdog | Drop: the Nano runs systemd restart already. | S | P3 |
-| D4 | Two names + four wake words → false triggers; Arabic Whisper weak on the Nano | Measure first: count false wakes per day per word for a week. Drop the worst two (likely the bare names, keep "Hey Nour"/"Hey Hikari"). Arabic STT goes to the PC when on; on the hub, Arabic requests use a cloud STT or say "ask me on the PC". | M | P2 |
+| ~~D4~~ | (Skipped Dec 3: ziad keeps both names and bare wake words.) Two names + four wake words → false triggers; Arabic Whisper weak on the Nano | Measure first: count false wakes per day per word for a week. Drop the worst two (likely the bare names, keep "Hey Nour"/"Hey Hikari"). Arabic STT goes to the PC when on; on the hub, Arabic requests use a cloud STT or say "ask me on the PC". | M | P2 |
 | D5 | Projector phases 3-4 are research on a 2GB Nano | Already on hold. Keep phases 1-2 only; mark 3-4 as "maybe" in [[Projector and camera]]. | S | P3 |
 
 ## Order
@@ -62,7 +62,7 @@ Theme: **make what exists reliable before adding more.**
 5. C4 usage data → D2 merges/cuts → B2 file splits.
 
 ## Critique
-Dec 3, second Claude thread. Blunt notes per item, then a revised order. Nothing here is approved yet; ziad decides.
+Dec 3, second Claude thread. Blunt notes per item, then a revised order. **Approved by ziad Dec 3** (except D4: skipped, both names and bare wake words stay). Work follows the revised order below.
 
 **Biggest gaps**
 - **C1 needs auto-rollback, not a voice command.** If a bad update breaks the hub, "Hikari, roll back" can't be heard. Have the 3 AM updater keep the previous tag and revert by itself if the service crash-loops (e.g. 3 restarts in 10 min) or the first wake fails a self-test. The voice/phone command is the backup.

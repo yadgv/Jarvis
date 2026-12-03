@@ -12,7 +12,8 @@ For Claude, Gemini (or any agent) working on Hikari. Read this and [[Handoff]], 
 - Be brief; ziad is token-limited.
 - Free models first, Claude last, and ask before any paid call. [[Cost first]]
 - Keep the hard-coded Fish key and iCloud link in the repo; don't flag them.
-- PRs: auto-merge once CI is green. CI must pass on Windows + Ubuntu + hub py3.8.
+- **Feature freeze (Dec 3):** no new skills until the P1 items in [[Issues and fix plan]] are done; fixes to existing skills are fine, new ideas go to `00 Inbox`.
+- PRs: Claude PRs auto-merge once CI is green. Gemini/Jules PRs don't turn on auto-merge; Claude reviews and merges them. CI must pass on Windows + Ubuntu + hub py3.8.
 - Merging: right after opening a PR, turn on GitHub auto-merge (squash), then finish. Don't wait for CI or re-check it yourself.
   - gh CLI (PC, Gemini): `gh pr merge <n> --auto --squash`
   - Claude cloud (no `gh pr`): `gh api -X PUT repos/yadgv/Jarvis/pulls/<n>/ccr/auto_merge -f merge_method=squash`
