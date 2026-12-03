@@ -9,7 +9,7 @@ updated: 2026-12-03
 Overwrite this when you stop working. Keep it short.
 
 - **Agent:** Claude
-- **Task:** Review fixes: tests use a temp memory dir (conftest `private_memory`), requirements.txt next-major caps (+ requests/tqdm caps on the Nano), worst silent excepts now print (usage save, stats log, hub task saves/suggest, hub key fetch, aplay, ui_events listeners, room_hub, modes, lecture_notes).
-- **Branch / PR:** claude/project-thread-8sgw1b
-- **Next:** if a newer major of a library is wanted, raise its cap after testing.
+- **Task:** Wrote [[Issues and fix plan]] (all issues from the Dec 3 code + ideas critiques and Known issues, with fix, effort, priority). A second thread will critique it and add a Critique section.
+- **Branch / PR:** claude/project-thread-4rxlx4
+- **Next:** ziad approves/edits the plan; then start with the P1 "Order" step 1.
 - **Watch out:** 7 tests fail in the cloud container on main too (calendar/canvas/pdf deps).

@@ -54,3 +54,4 @@ updated: 2026-12-03
 | 2026-12-03 | Threads turn on GitHub auto-merge (squash) right after opening a PR and stop, instead of waiting ~10 min for CI; fallback is a background shell wait, never model polling |
 | 2026-12-03 | Hub: PC-sent keys beat keys.env (keys.env only fills gaps). Activity report says a broken source once. "Wake up, daddy's home" (dad's/daddy is home) runs the home routine with no wake word |
 | 2026-12-03 | Tests use a temp memory folder (conftest). requirements.txt gets next-major caps (not exact pins: no forced upgrades, no breaking majors); yt-dlp on the hub stays unpinned on purpose. Silent `except: pass` on saves, key fetches and background jobs now print `[tag] ... (Error: msg)`; best-effort UI/cleanup ones stay silent |
+| 2026-12-03 | [[Issues and fix plan]] proposed (not yet approved): reliability before new features, feature freeze until hub/PC mic checks, recorded-audio tests and a <1.5 s wake-to-audio target land |
