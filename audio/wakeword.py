@@ -12,6 +12,7 @@ import openwakeword
 from openwakeword.model import Model
 
 import config
+import mic_health
 import startup
 from audio.recorder import CHUNK, is_speech
 
@@ -220,6 +221,8 @@ def wait_for_wake_word(stream, poll=None):
             if request:
                 return request
         data, _ = stream.read(CHUNK)
+        if mic_health.shared.chunk(1 if data.any() else 0, CHUNK / config.SAMPLE_RATE) == "dead":
+            return ("mic_dead", None)  # a minute of pure zeros: main switches mics
         if config.ROOM_CONTEXT:
             _room.append(data[:, 0].copy())
         if spotter is not None:

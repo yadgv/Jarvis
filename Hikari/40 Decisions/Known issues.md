@@ -17,12 +17,12 @@ Fix plan for these and the Dec 3 critiques: [[Issues and fix plan]].
 - [ ] Govee H6004 doesn't answer LAN scan; needs `GOVEE_API_KEY` (cloud). [[Govee bulb]]
 - [ ] Nano Bluetooth hci0 up but can't scan. [[Jetson Nano]]
 - [ ] Screen tasks need Claude, so they stall until ziad approves the paid call (seen in log Dec 1). [[skills-computer]], [[brain-paid]]
-- [ ] Dec 1: hub went silent and deaf (Whisper heard only "you"/"."): speakerphone likely muted or at 0% in PulseAudio. Hub now unmutes + sets 100% at start; OLED redraws only on change at low priority. Waiting on ziad to confirm. [[hub-nano_hub]], [[hub-oled]]
+- [ ] Dec 1: hub went silent and deaf (Whisper heard only "you"/"."): speakerphone likely muted or at 0% in PulseAudio. Hub now unmutes + sets 100% at start; OLED redraws only on change at low priority. Dec 3: [[mic_health]] re-unmutes and says so if it happens while running. Waiting on ziad to confirm. [[hub-nano_hub]], [[hub-oled]]
 - [x] Phone app step 2 (web app) built, PR #181. [[Phone app]]
 - [ ] Phone web app icon is SVG; iOS needs a PNG apple-touch-icon for Add to Home Screen. [[hub-phone_api]]
 
 - [ ] OneDrive Documents refuses Python writes on ziad's PC (Errno 2); 3D parts fall back to `~/Jarvis 3D`. Likely Windows Controlled Folder Access: allow python.exe there to keep them in Documents. [[skills-cad]]
-- [ ] Dec 1-2: PC default mic reads pure silence (level 0) and sometimes 'no driver installed' (MME error 6); check_mic now switches to a mic that hears. [[audio-recorder]]
+- [ ] Dec 1-2: PC default mic reads pure silence (level 0) and sometimes 'no driver installed' (MME error 6); check_mic now switches to a mic that hears; Dec 3: also at runtime via [[mic_health]]. [[audio-recorder]]
 
 Daily log review runs at 9 PM in its own thread.
 - [ ] Dec 2: hub follow-up window + talking-to-me check untested on the Nano; ziad to try a back-and-forth and someone talking nearby. [[hub-nano_hub]]

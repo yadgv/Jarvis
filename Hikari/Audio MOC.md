@@ -2,7 +2,7 @@
 type: moc
 tags: [moc, audio]
 summary: "Hearing and speaking: wake word, recording, STT, TTS."
-updated: 2026-12-01
+updated: 2026-12-03
 ---
 # Audio MOC
 
@@ -16,3 +16,4 @@ Hearing and speaking: wake word, recording, STT, TTS.
 - [[audio-echo]]: what the PC just said, so the room hub ignores it
 - [[audio-wake_reply]]: What Hikari says when you call him: 'Sir?', 'Yes, sir?'
 - [[audio-wakeword]]: Listens for 'Hey Hikari' using openWakeWord (free, runs on the Pi), and for just 'Hikari' (WAKE_ON_NAME) with a two-step check: a short word said on i
+- Dec 3: runtime mic check [[mic_health]] (dead = pure zeros, deaf = woken turns that hear nothing).

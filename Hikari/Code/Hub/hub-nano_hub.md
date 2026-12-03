@@ -79,3 +79,4 @@ Dec 2 (heartbeat): `PC.heard_from(token, ip)` takes PC Hikari's heartbeat, follo
 
 Dec 3: an `ignored` reply from the PC (it heard the PC's own voice) is not spoken; the hub keeps listening.
 Dec 3: per-stage timings + tool kinds (lights, music, fixed, chat, calendar, report, update) in its stats lines. `_converse` sets `turn_marks`; `answer()` holds the line until `Voice.on_start` → `spoke()` when the first audio plays.
+Dec 3: [[mic_health]] check on every mic chunk and each first turn after a wake; `mic_problem()` unmutes, restarts arecord, says so once an hour.

@@ -2,7 +2,7 @@
 type: moc
 tags: [moc, root]
 summary: "Top-level scripts in the repo root."
-updated: 2026-12-02
+updated: 2026-12-03
 ---
 # Root files MOC
 
@@ -25,9 +25,11 @@ Top-level scripts in the repo root.
 - [[settings_window]]: The Settings window: right-click the orb > Settings
 - [[startup]]: Startup timing: how long each part takes before Hikari is ready, in the log
 - [[talk_tests]]: Hikari talks to Hikari: a second AI plays you, with a goal, and has a real back-and-forth with him
+- [[mic_health]]: Runtime dead/deaf mic check (PC + hub)
 - [[stats_log]]: One line per request for the Stats page (shared by PC and hub)
 - [[telegram_bot]]: Talk to Hikari from your phone through a private Telegram bot
 - [[train_my_voice]]: Teach the 'Hey Jarvis' wake word your voice, so he ignores other people (and the TV) saying it
 - [[try_voices]]: Hear the offline voices (used when there's no internet) and pick one
 - [[ui_events]]: A tiny bridge between the voice loop and any window (gui.py)
 - [[updater]]: Hikari keeps himself up to date from GitHub releases, and rolls back a bad one
+

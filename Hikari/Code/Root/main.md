@@ -40,3 +40,4 @@ HIKARI - Phase 1: wake word -> listen -> think -> speak.
 
 Part of [[PC Hikari]]
 Dec 3: marks `usage.mark('speech_end'/'stt'/'first_audio')` around each voice turn for the Stats page stage timings.
+Dec 3: `mic_problem(kind, stream)` for [[mic_health]]: check_mic, reopen the stream on a new device, speak once an hour.

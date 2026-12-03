@@ -14,8 +14,8 @@ Theme: **make what exists reliable before adding more.**
 
 | # | Issue | Fix plan | Effort | Pri |
 |---|---|---|---|---|
-| A1 | Hub goes deaf (Whisper hears only "you"/".") ([[hub-nano_hub]]) | Hub already unmutes + sets 100% at start. Add a self-check every 10 min: if 5 recordings in a row are near-silent, log it, re-run the unmute and say "my mic seems off" once. ziad confirms on the Nano. | S | P1 |
-| A2 | PC mic reads pure silence / MME 'no driver' ([[audio-recorder]]) | `check_mic` switches mics. Add the same rolling silence check at runtime (not just startup), and a one-line tip about Windows mic privacy. | S | P1 |
+| A1 | ✅ Check built Dec 3 ([[mic_health]]); ziad confirms. Hub goes deaf (Whisper hears only "you"/".") ([[hub-nano_hub]]) | Hub already unmutes + sets 100% at start. Add a self-check every 10 min: if 5 recordings in a row are near-silent, log it, re-run the unmute and say "my mic seems off" once. ziad confirms on the Nano. | S | P1 |
+| A2 | ✅ Built Dec 3 ([[mic_health]]). PC mic reads pure silence / MME 'no driver' ([[audio-recorder]]) | `check_mic` switches mics. Add the same rolling silence check at runtime (not just startup), and a one-line tip about Windows mic privacy. | S | P1 |
 | A3 | Hub follow-up window + talking-to-me check untested | ziad does a 2-min test (back-and-forth, someone talking nearby). Record it (see C2) so it becomes a regression test. | S | P1 |
 | A4 | Persona v2 not checked live | ziad says yes/no after a day of use. Folds into B1 (one persona). | S | P2 |
 | A5 | Screen tasks stall waiting for paid-call approval | Keep asking (rule), but ask once per task, show it on the orb + phone, and time out to "I'll skip that" after 60 s. | S | P2 |

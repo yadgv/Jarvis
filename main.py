@@ -45,6 +45,7 @@ from audio import ducking, smart_turn, wake_reply
 from brain import language
 from brain.llm import clip_last_reply, reset, think_stream
 from brain import usage  # noqa: E402  (per-stage timings for the Stats page)
+import mic_health  # noqa: E402
 from skills import briefing, habits, jobs, mcp_tools, modes, prayer, reminders, self_suggest, system, timers
 import skills  # noqa: E402
 import telegram_bot  # noqa: E402
@@ -392,6 +393,30 @@ def wait_for_trigger(stream):
         stream.start()
 
 
+MIC_TIP = (" If it's blocked, check Windows Settings, Privacy and security, Microphone, "
+           "and let desktop apps use it.")
+
+
+def mic_problem(kind, stream):
+    """The mic went dead (pure zeros) or deaf (woken but heard nothing, again and again):
+    look for a mic that hears, reopen the stream, and tell him once an hour.
+    Returns the stream to use from now on."""
+    print(f"[mic] problem: {kind}; checking the microphones")
+    try:
+        stream.stop()
+    except Exception as e:
+        print(f"[mic] couldn't stop the stream: {e}")
+    from audio import recorder
+    before = config.MIC_DEVICE
+    ok = recorder.check_mic()
+    if config.MIC_DEVICE != before:
+        stream = open_stream()  # the old one is left stopped: it's on the dead device
+    stream.start()
+    if mic_health.shared.should_say(kind):
+        say(mic_health.SAY[kind] + ("" if ok else MIC_TIP))
+    return stream
+
+
 def _token_summary():
     from brain import usage
     line = usage.summary()
@@ -465,6 +490,9 @@ def main():
                     kind = "talk"
                 else:
                     kind, typed = wait_for_trigger(stream)
+                if kind == "mic_dead":
+                    stream = mic_problem("dead", stream)
+                    continue
                 if kind == "task_result":
                     # A background job finished: tell him now, while it's quiet.
                     stream.stop()
@@ -523,6 +551,12 @@ def main():
             else:
                 text = wake_reply.strip_echo(transcribe(audio)) if len(audio) else ""
                 usage.mark("stt")
+                if need_wake:  # he woke us: hearing nothing again and again means the mic is off
+                    problem = mic_health.shared.turn(text)
+                    if problem:
+                        wake_reply.clear()
+                        stream = mic_problem(problem, stream)
+                        continue
             wake_reply.clear()
             if not text:
                 if typed is None and len(audio):
