@@ -62,6 +62,9 @@
   <p class="muted" id="busiest"></p></div>
 <div class="card"><h2>Frequently asked</h2><div id="faq"></div></div>
 <div class="card"><h2>Slowest answers</h2><div id="slow"></div></div>
+<div class="card"><h2>Where the time goes (typical)</h2><div id="stages"></div>
+  <p class="muted">reply = end of your speech to Hikari's first word.</p></div>
+<div class="card"><h2>Tools used</h2><div id="tools"></div></div>
 <script>
 (function () {
   var token = localStorage.getItem("hikari_phone_token") || "";
@@ -128,6 +131,9 @@
     rows($("models"), s.models); rows($("devices"), s.devices); cols($("hours"), s.hours);
     rows($("faq"), s.faq);
     rows($("slow"), s.slowest, function (ms) { return (ms / 1000).toFixed(1) + "s"; });
+    rows($("stages"), (s.stages || []).map(function (r) {
+      return [r[0] + " (slow " + secs(r[2]) + ")", r[1]]; }), secs);
+    rows($("tools"), s.tools || []);
   }
   function get(path, done) {
     if (!token) { $("err").textContent = "Add your token on the main page first."; return; }

@@ -875,7 +875,10 @@ def think_stream(user_text: str, followup: bool = False, note: str = "", exclude
     with _turn_lock:
         usage.begin(user_text, device)
         try:
-            yield from _think_stream(user_text, followup, note, exclude_tools)
+            for i, sentence in enumerate(_think_stream(user_text, followup, note, exclude_tools)):
+                if i == 0 and device == "pc":
+                    usage.mark("first_text")
+                yield sentence
         finally:
             usage.end()
 

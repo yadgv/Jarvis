@@ -44,6 +44,7 @@ from audio.tts import speak
 from audio import ducking, smart_turn, wake_reply
 from brain import language
 from brain.llm import clip_last_reply, reset, think_stream
+from brain import usage  # noqa: E402  (per-stage timings for the Stats page)
 from skills import briefing, habits, jobs, mcp_tools, modes, prayer, reminders, self_suggest, system, timers
 import skills  # noqa: E402
 import telegram_bot  # noqa: E402
@@ -318,6 +319,8 @@ def respond(text: str, t_heard: float = None, stream=None, followup: bool = Fals
             is_progress = len(item) > 2  # "One moment, sir." etc.: not part of the reply
             if first:
                 ui_events.emit("status", "speaking")
+            if first:
+                usage.mark("first_audio")
             if first and t_heard is not None:
                 print(f"[time] reply started {time.perf_counter() - t_heard:.1f}s after you stopped talking")
             first = False
@@ -512,11 +515,14 @@ def main():
             # audio (and Hikari's own voice) doesn't pile up in the buffer.
             stream.stop()
             t_heard = time.perf_counter()
+            if typed is None:
+                usage.mark("speech_end")
 
             if typed is not None:
                 text = typed.strip()
             else:
                 text = wake_reply.strip_echo(transcribe(audio)) if len(audio) else ""
+                usage.mark("stt")
             wake_reply.clear()
             if not text:
                 if typed is None and len(audio):

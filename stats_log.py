@@ -4,7 +4,13 @@ Shared by PC Hikari (brain/usage.py -> memory/requests.jsonl) and the room hub
 (~/.jarvis-hub/requests.jsonl). Python 3.8, stdlib only (it runs on the Nano).
 
 A line: {"t": unix time, "dev": "pc"|"hub"|"phone"|"telegram", "q": question (cut to 120),
-         "models": {"name": [tokens in, tokens out]}, "ms": time to answer, "nomodel": true if no model}
+         "models": {"name": [tokens in, tokens out]}, "ms": time to answer, "nomodel": true if no model,
+         "st": {stage: ms} where the time went (see gaps()), "tools": [tool names it ran]}
+
+The "st" stages (C3 in Issues and fix plan): stt = end of his speech -> words,
+think = words -> first reply text, voice = first text -> first audio, and
+reply = end of his speech -> first audio (the number that matters).
+Tool counts (C4) show which skills are really used, to prune the unused ones.
 """
 import json
 import os
@@ -55,6 +61,24 @@ def load(path, days=30, now=None):
     return out
 
 
+ORDER = ("speech_end", "stt", "first_text", "first_audio")
+GAPS = (("stt", "speech_end", "stt"), ("think", "stt", "first_text"), ("voice", "first_text", "first_audio"),
+        ("reply", "speech_end", "first_audio"))
+
+
+def gaps(marks):
+    """{stage: ms} from {mark: time in seconds}; stages with a missing end are left out."""
+    out = {}
+    for name, a, b in GAPS:
+        if a in marks and b in marks and marks[b] >= marks[a]:
+            out[name] = int(round((marks[b] - marks[a]) * 1000))
+    return out
+
+
+def _pct(sorted_values, p):
+    return sorted_values[min(len(sorted_values) - 1, int(len(sorted_values) * p))]
+
+
 def _key(q):
     words = [w for w in re.findall(r"[a-z0-9']+", (q or "").lower()) if w not in _STOP]
     return " ".join(words[:6])
@@ -75,8 +99,12 @@ def summarize(entries, top=10, now=None):
     days, models, devices, hours, faq, example = {}, Counter(), Counter(), [0] * 24, Counter(), {}
     model_tokens, model_ms, weekdays = Counter(), {}, [0] * 7
     tokens = nomodel = claude_reqs = 0
-    slow, times = [], []
+    slow, times, stage_ms, tools = [], [], {}, Counter()
     for e in entries:
+        for name, ms_ in (e.get("st") or {}).items():
+            stage_ms.setdefault(name, []).append(int(ms_))
+        for name in e.get("tools") or []:
+            tools[name] += 1
         when = datetime.fromtimestamp(e.get("t", 0))
         d = days.setdefault(when.strftime("%Y-%m-%d"), {"requests": 0, "tokens": 0, "claude": 0})
         d["requests"] += 1
@@ -123,6 +151,10 @@ def summarize(entries, top=10, now=None):
         "models": models.most_common(), "devices": devices.most_common(), "hours": hours,
         "faq": [[example[k], n] for k, n in faq.most_common(top) if n > 1],
         "slowest": [[q, ms] for ms, q in slow[:5]],
+        # [stage, p50 ms, p90 ms, count], in pipeline order
+        "stages": [[k, _pct(sorted(stage_ms[k]), 0.5), _pct(sorted(stage_ms[k]), 0.9), len(stage_ms[k])]
+                   for k, _a, _b in GAPS if stage_ms.get(k)],
+        "tools": tools.most_common(),
     }
 
 

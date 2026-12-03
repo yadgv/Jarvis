@@ -791,6 +791,11 @@ def run(name: str, args: dict) -> str:
     verdict, note = _guard().check(name, args)
     if verdict == "block":
         return note
+    try:
+        from brain import usage
+        usage.tool(name)  # per-tool counts for the Stats page (which skills are really used)
+    except Exception:
+        pass
     label = task_label(name, args)
     handler = getattr(_local, "handler", None)
     if background.wants(name, args or {}, live=handler is not None):
