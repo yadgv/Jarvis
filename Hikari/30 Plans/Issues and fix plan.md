@@ -42,7 +42,7 @@ Theme: **make what exists reliable before adding more.**
 | C2 | ✅ Runner built Dec 3 (`audio_tests.py`, local only); ziad records the WAVs. No recorded-audio end-to-end tests | Save 20-30 short WAVs (wake, commands, Arabic, background talk, silence). A test feeds them through wake → STT → tool pick with fakes for TTS/LLM and checks the result. Runs in CI on the PC side. | M | P1 |
 | C3 | ✅ Logging done Dec 3 (set target after a week of data). No latency target | Target: wake word → first audio < 1.5 s (PC and hub). Log the timing on every turn to stats_log; Stats page shows p50/p90. Regressions show in the daily log review. | S | P1 |
 | C4 | ✅ Counting since Dec 3 (review ~Jan 2). No usage-based pruning | Count tool calls per skill in stats_log. After 30 days, list skills used 0-1 times; ziad decides cut/keep (see D3). | S | P2 |
-| C5 | Weekly self-suggest feeds feature creep | Change it to suggest fixes only (from the log review + Known issues), not new features, until section A is clear. | S | P2 |
+| C5 | ✅ Dec 3 (`SELF_SUGGEST_FIXES_ONLY`). Weekly self-suggest feeds feature creep | Change it to suggest fixes only (from the log review + Known issues), not new features, until section A is clear. | S | P2 |
 
 ## D. Scope
 
