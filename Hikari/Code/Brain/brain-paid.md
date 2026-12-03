@@ -5,7 +5,7 @@ path: brain/paid.py
 summary: "Ask before using the paid AI (Claude)"
 aliases: [paid.py]
 tags: [code, brain]
-updated: 2026-12-01
+updated: 2026-12-03
 ---
 # brain/paid.py
 
@@ -41,3 +41,4 @@ does unticking "Ask before using paid AI" in Settings.
 114
 
 Part of [[Brain MOC]]
+Dec 3 (A5): one question per job; "yes for the next hour" allows Claude for an hour; a question unanswered for 60 s (`ASK_TIMEOUT`) is dropped, a late yes doesn't run it, and the orb + phone say it was skipped.
