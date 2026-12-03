@@ -1,0 +1,19 @@
+{
+  "_about": "Quick commands PC Hikari (brain/offline.py) and the room hub (hub/nano_hub.py) both answer with no model, read by quick_replies.py. Edit here, then check tests/phrases.txt still passes. Regexes are matched on lower-case text. 'on' = which devices use it.",
+  "time": {
+    "ask": "\\bwhat(?:'s| is)? the time\\b|\\bwhat time is it\\b|^time$|\\bthe time now\\b|^what time\\b",
+    "not": "\\btime\\b.*\\bin [a-z]",
+    "reply": "It's {time}, sir.",
+    "on": ["pc", "hub"]
+  },
+  "date": {
+    "ask": "\\bwhat(?:'s| is)? (?:the |today's )?date\\b|\\bwhat day is (?:it|today)\\b|\\bwhat(?:'s| is) today\\b|\\btoday's date\\b",
+    "reply": "It's {weekday} the {day} of {month}, sir.",
+    "on": ["pc", "hub"]
+  },
+  "hello": {
+    "ask": "^(?:are you there|you there|hello|hi|testing)$",
+    "reply": "At your service, sir.",
+    "on": ["hub"]
+  }
+}

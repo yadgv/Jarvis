@@ -115,10 +115,6 @@ def _say_time(now: datetime) -> str:
     return f"{hour}:{now.strftime('%M %p')}"
 
 
-def _ordinal(n: int) -> str:
-    return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
-
-
 def _timer_label(t: str):
     m = re.search(r"\b(?:for|called|named) (?:the |my |a )?([a-z][a-z ]{1,30})$", t)
     if m and not _DURATION.search(m.group(1)) and not re.search(r"\b(?:hour|minute|second)", m.group(1)):
@@ -144,13 +140,10 @@ def _command(t: str, macros: bool = True):
     light = govee.parse(t)
     if light:
         return "light", {"action": light[0], "value": light[1]} if light[1] is not None else {"action": light[0]}
-    if re.search(r"\bwhat(?:'s| is)? the time\b|\bwhat time is it\b|^time$|\bthe time now\b", t) and \
-            not re.search(r"\btime\b.*\bin [a-z]", t):  # "the time in Tokyo" goes to the model
-        return "say", f"It's {_say_time(datetime.now())}, sir."
-    if re.search(r"\bwhat(?:'s| is)? (?:the |today's )?date\b|\bwhat day is (?:it|today)\b|"
-                 r"\bwhat(?:'s| is) today\b|\btoday's date\b", t):
-        now = datetime.now()
-        return "say", f"It's {now.strftime('%A')} the {_ordinal(now.day)} of {now.strftime('%B')}, sir."
+    import quick_replies   # time and date: same patterns and words as the hub (persona/commands.json)
+    quick = quick_replies.answer(t, "pc")
+    if quick:
+        return "say", quick[1]
 
     if re.search(r"\b(?:timers?|alarms?)\b", t) and re.search(r"\b(?:cancel|stop|delete|remove|turn off)\b", t):
         return None  # needs to know which one: the model handles it

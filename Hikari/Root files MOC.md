@@ -26,6 +26,7 @@ Top-level scripts in the repo root.
 - [[startup]]: Startup timing: how long each part takes before Hikari is ready, in the log
 - [[talk_tests]]: Hikari talks to Hikari: a second AI plays you, with a goal, and has a real back-and-forth with him
 - [[audio_tests]]: Local-only recorded-audio tests (his WAVs, never committed)
+- [[quick_replies]]: Time/date/hello replies shared by PC and hub (persona/commands.json)
 - [[mic_health]]: Runtime dead/deaf mic check (PC + hub)
 - [[stats_log]]: One line per request for the Stats page (shared by PC and hub)
 - [[telegram_bot]]: Talk to Hikari from your phone through a private Telegram bot

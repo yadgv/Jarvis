@@ -83,3 +83,4 @@ Dec 3: [[mic_health]] check on every mic chunk and each first turn after a wake;
 Dec 3: fixed_command skips "time in <place>"; hub phrases in `tests/phrases.txt`.
 Dec 3: nightly update uses `SOAK` (24 h) and `backup_dir=HUB_DIR`; `sd_notify` / `watchdog_ping` (every 10 s from `Mic.read`) for the service's `WatchdogSec=300`; `on_start(healthy_after=600)`.
 Dec 3: PERSONA reads the shared `persona/persona.txt`; SYSTEM ends with `persona/reminder.txt` ([[Persona]]).
+Dec 3: fixed_command's time/date/hello come from [[quick_replies]].
