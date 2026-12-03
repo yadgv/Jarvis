@@ -85,7 +85,7 @@ Acceptance
 - Recalibration takes under 10 s and needs no mouse/keyboard.
 - Survives a reboot (saved calibration loads).
 
-### Phase 3: draw on paper, Hikari picks it up
+### Phase 3 (maybe, Dec 3: research-heavy for a 2 GB Nano): draw on paper, Hikari picks it up
 Tasks
 - Detect a sheet of paper in the camera view (contour + perspective warp).
 - On "Hikari, read this" / "what did I draw": grab a clean frame, warp to top-down, send to PC vision.
@@ -97,7 +97,7 @@ Acceptance
 - A simple box-and-arrow sketch turns into a matching diagram.
 - No paid call happens without a spoken yes.
 
-### Phase 4: finger interaction + Arduino simulation
+### Phase 4 (maybe, Dec 3): finger interaction + Arduino simulation
 Tasks
 - MediaPipe Hands on the PC on the camera stream; index fingertip → homography → projector pixel.
 - Gestures: point = cursor, pinch (thumb+index) = grab/drop, hold 1 s = select. Touch detection by fingertip dwell (no depth camera); consider a second view or shadow cue later.

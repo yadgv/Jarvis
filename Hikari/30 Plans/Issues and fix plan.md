@@ -21,7 +21,7 @@ Theme: **make what exists reliable before adding more.**
 | A5 | ✅ Dec 3 ([[brain-paid]]). Screen tasks stall waiting for paid-call approval | Keep asking (rule), but ask once per task, show it on the orb + phone, and time out to "I'll skip that" after 60 s. | S | P2 |
 | A6 | ~100 silent `except: pass` left (worst fixed #213) | Replace with a tiny `quiet(tag)` helper that logs at debug level, file by file when touched. Never a big-bang change. | M | P3 |
 | A7 | GitHub Actions sometimes never starts on a PR | Documented workaround (check `actions/runs?head_sha=`, push a real commit). Nothing more. | S | P3 |
-| A8 | Phone web app icon is SVG (iOS needs PNG) | Add a 180px PNG apple-touch-icon. Good Gemini task. | S | P3 |
+| A8 | ✅ Already done (icon-180.png). Phone web app icon is SVG (iOS needs PNG) | Add a 180px PNG apple-touch-icon. Good Gemini task. | S | P3 |
 | A9 | Govee needs `GOVEE_API_KEY`; Nano Bluetooth can't scan; OneDrive Errno 2 | ziad's side (key, Controlled Folder Access). Bluetooth: drop unless a BT device is needed. | S | P3 |
 
 ## B. Architecture
@@ -52,7 +52,7 @@ Theme: **make what exists reliable before adding more.**
 | D2 | Overbuilt skill groups | Merge, one group per PR, keeping tool names as aliases: (1) screen + sight; (2) computer, ui_automation, quick_actions, pc_control, pointer, browser_bridge → `pc` + `pointer`; (3) whiteboard, diagram, visuals, hud, hudwin → `visuals`; (4) reminders, timers, jobs, sticky, suggestions → `reminders`; (5) three phone channels → web app + Telegram (drop the third if unused). Do this after C4 data, so unused ones are deleted instead of merged. | L | P2 |
 | D3 | ✅ Dropped Dec 3 (systemd + Tegra watchdog instead). Pi 3 watchdog | Drop: the Nano runs systemd restart already. | S | P3 |
 | ~~D4~~ | (Skipped Dec 3: ziad keeps both names and bare wake words.) Two names + four wake words → false triggers; Arabic Whisper weak on the Nano | Measure first: count false wakes per day per word for a week. Drop the worst two (likely the bare names, keep "Hey Nour"/"Hey Hikari"). Arabic STT goes to the PC when on; on the hub, Arabic requests use a cloud STT or say "ask me on the PC". | M | P2 |
-| D5 | Projector phases 3-4 are research on a 2GB Nano | Already on hold. Keep phases 1-2 only; mark 3-4 as "maybe" in [[Projector and camera]]. | S | P3 |
+| D5 | ✅ Dec 3 (phases 3-4 marked maybe). Projector phases 3-4 are research on a 2GB Nano | Already on hold. Keep phases 1-2 only; mark 3-4 as "maybe" in [[Projector and camera]]. | S | P3 |
 
 ## Order
 1. D1 freeze, C3 latency logging, A1/A2 silence checks (S each).
