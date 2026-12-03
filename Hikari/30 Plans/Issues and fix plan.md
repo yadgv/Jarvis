@@ -62,4 +62,39 @@ Theme: **make what exists reliable before adding more.**
 5. C4 usage data → D2 merges/cuts → B2 file splits.
 
 ## Critique
-A second thread will critique this plan and add suggestions below.
+Dec 3, second Claude thread. Blunt notes per item, then a revised order. Nothing here is approved yet; ziad decides.
+
+**Biggest gaps**
+- **C1 needs auto-rollback, not a voice command.** If a bad update breaks the hub, "Hikari, roll back" can't be heard. Have the 3 AM updater keep the previous tag and revert by itself if the service crash-loops (e.g. 3 restarts in 10 min) or the first wake fails a self-test. The voice/phone command is the backup.
+- **C1 "stable" tag gating is manual and will stall.** Make it automatic: move the tag after 24 h if the PC log's error count is not above its 7-day average. Also: the updater must never `apt upgrade` (the out-of-tree RTL8851BU Wi-Fi driver breaks on a kernel change), and should back up `memory/` before pulling.
+- **C1 Gemini review rule changes the standing auto-merge rule.** Fine idea, but it's ziad's call; log it in [[Decisions log]] if he agrees.
+- **C2 WAVs in a public repo.** Recordings of ziad's voice (and family in the background) would be public. Keep them out of git (PC folder or private storage) and run the WAV tests locally via `run_tests.py`, not in CI. CI can't cheaply run openWakeWord + Whisper anyway (model downloads, slow).
+- **D3 Pi 3 watchdog: agree drop, but `Restart=always` only covers a crash.** It doesn't catch a hang, a dead Wi-Fi driver or a frozen kernel. Use systemd `WatchdogSec=` with an `sd_notify` ping from the hub loop, plus the Tegra hardware watchdog (`RuntimeWatchdogSec=` in system.conf). Same goal, no extra board.
+
+**Per item**
+- A1/A2: one shared check, not two. Split "digital zero" (dead device/driver: act now) from "very quiet" (maybe just a quiet room: only flag after N wakes with empty STT). 5 near-silent recordings will false-fire in a quiet room.
+- A3: don't wait for C2. The 2-min live test is free; do it now and write down what failed.
+- A5: also time out on the phone, and add "yes for screen tasks for the next hour" so a multi-step task doesn't ask again. Still one ask, per the cost rule.
+- A6, A7, A8, A9: fine. A8 is a good Gemini/Jules first task.
+- B1: right goal, but P1 is too early. A persona change hits PC and hub at once, so it should come after C1 rollback exists. Start with the prompt text only.
+- B2: overkill. 1.1k/1.6k lines is big but not urgent, and pure moves add merge risk while Gemini works in the same files. P3; split only `nano_hub` and only when a fix touches it.
+- B3: the phrase test file is the cheapest safety net in the plan: P1, text-only, runs in CI. But don't push more phrases to the model: that's more calls and more latency, against [[Cost first]] and C3. Keep patterns, freeze new ones, test them.
+- C3: 1.5 s is a guess. Log per stage (wake → end of speech → STT → first LLM token → first audio) for a week, then set the target from the p50. One total number doesn't show what to fix.
+- C4: start counting now in the same stats_log change as C3, so the 30 days run during the freeze. Count hub tool calls too.
+- C5: fine.
+- D1: good, but ziad hasn't approved it yet. Small fixes to existing skills stay allowed.
+- D2: mostly overkill. Deleting unused skills (after C4) is the win; merging working files is churn with alias risk. Do deletes only; merge a group only if it keeps causing wrong tool picks in B3 tests.
+- D4: dropping the bare names reverses the Nov 30 approved decision, so it's ziad's call after the data. Log each wake with the model name and whether a real command followed, or "false wake" can't be counted.
+- D5: fine.
+
+**Missing**
+- Nano health when nobody's looking: free RAM/swap and SD card space (2 GB board, Whisper + logs). Add to the activity report.
+- Who does what: tag S items Gemini can take (A8, B3 phrase file, C4 counters, D5 note).
+
+**Revised order**
+1. D1 freeze (after ziad says yes); A3 live test now; one stats_log change for C3 per-stage timing + C4 counts; A1/A2 shared mic check.
+2. B3 phrase tests (CI).
+3. C1: stable tag, auto-rollback on crash loop, systemd/hardware watchdog (replaces D3), no apt upgrade, memory backup.
+4. C2 WAV tests, local only.
+5. B1 persona prompt.
+6. After 30 days: C4 → D2 deletes. B2 only when touching those files.
