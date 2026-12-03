@@ -8,6 +8,7 @@ updated: 2026-12-03
 
 - [[Arabic and Nour]]
 - [[Smarter Hikari]]
+- [[Issues and fix plan]] (Dec 3 critiques: what to fix, in order)
 - [[Projector and camera]] (on hold until hardware arrives)
 - [[Phone app]]
 - [[CI and updates]]

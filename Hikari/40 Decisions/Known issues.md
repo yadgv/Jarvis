@@ -6,6 +6,8 @@ updated: 2026-12-03
 ---
 # Known issues
 
+Fix plan for these and the Dec 3 critiques: [[Issues and fix plan]].
+
 - [x] Dec 3 hub log: 'make a new folder' looped on "which project?", the yes ran think_hard, the hub invented build progress, a Groq 429 mid-reply lost the answer, and the hub heard the PC's "I've updated myself" as ziad (fixed Dec 3). [[skills-claude_code]], [[audio-echo]]
 - [x] Hub: 'yes' to a notes app ran a stale think-hard question; cut-off 'ask Claude to make me a' was sent to Claude (fixed Dec 2). [[skills-claude_code]]
 - [x] PC ↔ hub pairing works (PC log Dec 1: paired with 'ziad-desktop'). Hub now refreshes keys from the PC every 6 h while it's up. [[room_hub]], [[hub-nano_hub]]
