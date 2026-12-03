@@ -1,40 +1,42 @@
-anthropic
-faster-whisper
-openwakeword
-piper-tts
-kokoro-onnx
-pyttsx3
-miniaudio  # plays Quran recitation (skills/quran.py)
-sounddevice
-numpy
-requests
-webrtcvad-wheels
-ddgs
-icalendar
-recurring-ical-events
-pillow
-pyautogui
-pyserial
-uiautomation; sys_platform == "win32"
-pycaw; sys_platform == "win32"
+# Upper caps (next major) so an auto-update never pulls a breaking release.
+# Raise a cap on purpose after testing the new major. (pycaw uses date versions: no cap.)
+anthropic<3
+faster-whisper<2
+openwakeword<0.7
+piper-tts<2
+kokoro-onnx<0.7
+pyttsx3<3
+miniaudio<2  # plays Quran recitation (skills/quran.py)
+sounddevice<0.6
+numpy<3
+requests<3
+webrtcvad-wheels<3
+ddgs<10
+icalendar<8
+recurring-ical-events<4
+pillow<14
+pyautogui<0.10
+pyserial<4
+uiautomation<3 ; sys_platform == "win32"
+pycaw ; sys_platform == "win32"
 # optional, only for train_my_voice.py (your-voice wake word): scikit-learn scipy tqdm
-mcp
-pyperclip
-pynput
-send2trash  # file deletes go to the Recycle Bin (skills/files.py)
-pypdf  # reading PDFs (skills/files.py)
+mcp<3
+pyperclip<2
+pynput<2
+send2trash<3  # file deletes go to the Recycle Bin (skills/files.py)
+pypdf<8  # reading PDFs (skills/files.py)
 # fastembed  # optional: local embeddings for skills/my_files.py when Ollama isn't installed
-python-docx  # Word, PowerPoint, Excel and PDF files (skills/documents.py)
-python-pptx
-openpyxl
-fpdf2
-playwright  # Canvas sign-in window (skills/canvas.py); uses the Edge already on the PC
+python-docx<2  # Word, PowerPoint, Excel and PDF files (skills/documents.py)
+python-pptx<2
+openpyxl<4
+fpdf2<3
+playwright<2  # Canvas sign-in window (skills/canvas.py); uses the Edge already on the PC
 # Windows' own OCR (free, offline) for text in images and videos (skills/sight.py)
-winrt-runtime; sys_platform == "win32"
-winrt-Windows.Media.Ocr; sys_platform == "win32"
-winrt-Windows.Graphics.Imaging; sys_platform == "win32"
-winrt-Windows.Storage.Streams; sys_platform == "win32"
-winrt-Windows.Foundation; sys_platform == "win32"
-winrt-Windows.Foundation.Collections; sys_platform == "win32"
-winrt-Windows.Globalization; sys_platform == "win32"
-soundcard>=0.4        # lecture/meeting notes: hear the computer's sound on calls (optional)
+winrt-runtime<5 ; sys_platform == "win32"
+winrt-Windows.Media.Ocr<5 ; sys_platform == "win32"
+winrt-Windows.Graphics.Imaging<5 ; sys_platform == "win32"
+winrt-Windows.Storage.Streams<5 ; sys_platform == "win32"
+winrt-Windows.Foundation<5 ; sys_platform == "win32"
+winrt-Windows.Foundation.Collections<5 ; sys_platform == "win32"
+winrt-Windows.Globalization<5 ; sys_platform == "win32"
+soundcard>=0.4,<0.5        # lecture/meeting notes: hear the computer's sound on calls (optional)

@@ -25,7 +25,7 @@ echo "== 3/5 Python packages (a few minutes)"
 mkdir -p "$HOME/.jarvis-hub"
 [ -x "$VENV/bin/python" ] || python3.8 -m venv "$VENV"
 "$VENV/bin/python" -m pip install -q --upgrade pip
-"$VENV/bin/pip" install -q "numpy<1.25" requests tqdm "onnxruntime==1.16.3" "scipy<1.11" "scikit-learn<1.4"
+"$VENV/bin/pip" install -q "numpy<1.25" "requests<3" "tqdm<5" "onnxruntime==1.16.3" "scipy<1.11" "scikit-learn<1.4"
 "$VENV/bin/pip" install -q --no-deps openwakeword==0.6.0
 "$VENV/bin/pip" install -q "icalendar<6" "recurring-ical-events<3"  # his calendar while the PC is off
 "$VENV/bin/pip" install -q --prefer-binary "Pillow<11" smbus2 || echo "   (OLED screen packages didn't install)"

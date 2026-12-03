@@ -216,8 +216,8 @@ def _write_notes(transcript, notes_path, title, course, started=None):
     try:
         from skills import my_files
         threading.Thread(target=my_files.index_file, args=(notes_path,), daemon=True).start()  # askable right away
-    except Exception:
-        pass
+    except Exception as exc:
+        print("[notes] couldn't index the notes ({}: {})".format(type(exc).__name__, exc))
     return notes
 
 

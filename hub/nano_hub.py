@@ -164,7 +164,7 @@ class PC:
                     save_state(self.state)
                     log("found PC Hikari at", self.addr)
                 return True
-        except (OSError, ValueError):
+        except (OSError, ValueError):  # a timeout here just means the PC is off
             pass
         finally:
             s.close()
@@ -296,8 +296,8 @@ class PC:
                 self.state["facts"] = r.json().get("facts") or self.state.get("facts") or []
                 self.state["keys_at"] = time.time()
                 save_state(self.state)
-        except (requests.RequestException, ValueError):
-            pass
+        except (requests.RequestException, ValueError) as exc:
+            print("[hub] couldn't fetch keys from the PC ({}: {})".format(type(exc).__name__, exc), flush=True)
 
 
 # ---------- answers without the PC ----------
@@ -1243,8 +1243,8 @@ class Voice:
             if out:
                 subprocess.run(["aplay", "-q", "-D", self.device], input=out, timeout=10)
                 return
-        except (OSError, subprocess.SubprocessError):
-            pass
+        except (OSError, subprocess.SubprocessError) as exc:
+            print("[hub] aplay failed ({}: {})".format(type(exc).__name__, exc), flush=True)
         self.chime()
 
     def chime(self):

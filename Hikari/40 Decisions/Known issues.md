@@ -10,6 +10,8 @@ updated: 2026-12-03
 - [x] Hub: 'yes' to a notes app ran a stale think-hard question; cut-off 'ask Claude to make me a' was sent to Claude (fixed Dec 2). [[skills-claude_code]]
 - [x] PC ↔ hub pairing works (PC log Dec 1: paired with 'ziad-desktop'). Hub now refreshes keys from the PC every 6 h while it's up. [[room_hub]], [[hub-nano_hub]]
 - [x] Hub can't read Gmail (fixed Dec 3): the PC password works, but an old Nano `keys.env` copy overrode the PC-sent keys. Now PC keys win; keys.env only fills gaps. "I'm home" no longer repeats the failure. [[hub-hub_tasks]]
+- [x] Dec 3 review: pytest overwrote the real conversation history; unpinned requirements; silent excepts hid save/key-fetch failures (fixed Dec 3). [[Testing]]
+- [ ] ~100 silent `except: pass` remain (mostly best-effort UI/cleanup); log more if a bug hides behind one.
 - [ ] Govee H6004 doesn't answer LAN scan; needs `GOVEE_API_KEY` (cloud). [[Govee bulb]]
 - [ ] Nano Bluetooth hci0 up but can't scan. [[Jetson Nano]]
 - [ ] Screen tasks need Claude, so they stall until ziad approves the paid call (seen in log Dec 1). [[skills-computer]], [[brain-paid]]

@@ -30,6 +30,13 @@ _stub("faster_whisper", WhisperModel=_Whisper)
 _stub("anthropic", Anthropic=lambda **k: None)
 
 import config  # noqa: E402
+import tempfile  # noqa: E402
+
+# Never touch the real memory/ folder (his conversation history, settings, keys).
+# Set before other modules import, so paths they build at import time are safe too;
+# each test then gets its own empty folder (private_memory below).
+config.MEMORY_DIR = tempfile.mkdtemp(prefix="hikari-test-memory-")
+config.WAKE_VERIFIER = os.path.join(config.MEMORY_DIR, "my_voice_verifier.pkl")
 
 config.MODE = "enter"  # main.py then skips loading the wake-word model
 config.SMART_TURN = False  # tests that want it patch audio.smart_turn
@@ -61,6 +68,15 @@ def no_network(monkeypatch):
     from brain import network
     monkeypatch.setattr(network, "_check", lambda: True)
     monkeypatch.setattr(network, "_state", {"online": None, "until": 0.0})
+
+
+@pytest.fixture(autouse=True)
+def private_memory(monkeypatch, tmp_path):
+    """Each test saves history, settings and facts in its own temp memory/ folder."""
+    folder = tmp_path / "memory"
+    folder.mkdir()
+    monkeypatch.setattr(config, "MEMORY_DIR", str(folder))
+    return folder
 
 
 @pytest.fixture(autouse=True)
