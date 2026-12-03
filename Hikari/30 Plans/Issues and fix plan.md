@@ -19,7 +19,7 @@ Theme: **make what exists reliable before adding more.**
 | A3 | Hub follow-up window + talking-to-me check untested | ziad does a 2-min test (back-and-forth, someone talking nearby). Record it (see C2) so it becomes a regression test. | S | P1 |
 | A4 | Persona v2 not checked live | ziad says yes/no after a day of use. Folds into B1 (one persona). | S | P2 |
 | A5 | ✅ Dec 3 ([[brain-paid]]). Screen tasks stall waiting for paid-call approval | Keep asking (rule), but ask once per task, show it on the orb + phone, and time out to "I'll skip that" after 60 s. | S | P2 |
-| A6 | ~100 silent `except: pass` left (worst fixed #213) | Replace with a tiny `quiet(tag)` helper that logs at debug level, file by file when touched. Never a big-bang change. | M | P3 |
+| A6 | 🔄 Dec 3: [[quiet]] helper; hub, hub_tasks, telegram_bot, usage converted; rest when touched. ~100 silent `except: pass` left (worst fixed #213) | Replace with a tiny `quiet(tag)` helper that logs at debug level, file by file when touched. Never a big-bang change. | M | P3 |
 | A7 | GitHub Actions sometimes never starts on a PR | Documented workaround (check `actions/runs?head_sha=`, push a real commit). Nothing more. | S | P3 |
 | A8 | ✅ Already done (icon-180.png). Phone web app icon is SVG (iOS needs PNG) | Add a 180px PNG apple-touch-icon. Good Gemini task. | S | P3 |
 | A9 | Govee needs `GOVEE_API_KEY`; Nano Bluetooth can't scan; OneDrive Errno 2 | ziad's side (key, Controlled Folder Access). Bluetooth: drop unless a BT device is needed. | S | P3 |

@@ -18,6 +18,7 @@ import requests
 
 import config
 from brain import network
+from quiet import quiet  # noqa: E402  (ignored errors, printed with HIKARI_DEBUG=1)
 
 OFFLINE_CHECK_SECONDS = 15  # while the internet is down, how often to look again
 
@@ -93,8 +94,8 @@ def _voice_to_text(file_id):
     finally:
         try:
             os.remove(tmp)
-        except OSError:
-            pass
+        except OSError as e:
+            quiet("telegram", e)
 
 
 def _decode(path):
@@ -148,8 +149,8 @@ def ask(question: str, wait: float = 900):
         for chat, mid in entry["messages"]:
             try:
                 _call("editMessageText", chat_id=chat, message_id=mid, text=question + "\n\n(No answer: I didn't do it.)")
-            except Exception:
-                pass
+            except Exception as e:
+                quiet("telegram", e)
     return entry["answer"]
 
 
@@ -163,8 +164,8 @@ def handle_callback(cb):
     try:
         _call("answerCallbackQuery", callback_query_id=cb.get("id"),
               text=("Approved" if kind == "ok" else "Denied") if ok else "That question has expired.")
-    except Exception:
-        pass
+    except Exception as e:
+        quiet("telegram", e)
     if not ok:
         return None
     entry["answer"] = kind == "ok"
@@ -172,8 +173,8 @@ def handle_callback(cb):
         try:
             _call("editMessageText", chat_id=chat, message_id=mid,
                   text=(cb.get("message") or {}).get("text", "") + ("\n\n✅ Approved" if kind == "ok" else "\n\n❌ Denied"))
-        except Exception:
-            pass
+        except Exception as e:
+            quiet("telegram", e)
     entry["event"].set()
     return entry["answer"]
 
@@ -203,8 +204,8 @@ def handle(update):
     voice = msg.get("voice") or msg.get("audio")
     try:
         _call("sendChatAction", chat_id=chat, action="typing")
-    except Exception:
-        pass
+    except Exception as e:
+        quiet("telegram", e)
     if not text and voice:
         try:
             text = _voice_to_text(voice["file_id"])

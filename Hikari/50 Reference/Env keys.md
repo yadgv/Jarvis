@@ -2,7 +2,7 @@
 type: reference
 tags: [config, secrets]
 summary: ".env names Hikari reads (values never stored here)"
-updated: 2026-12-01
+updated: 2026-12-03
 ---
 # Env keys
 
@@ -16,3 +16,4 @@ updated: 2026-12-01
 - Fish Audio key is hard-coded in `config.py` on purpose (see [[Decisions log]]).
 
 Never paste key values into this vault.
+- `HIKARI_DEBUG=1`: print errors best-effort code ignores ([[quiet]]). `HIKARI_TEST_AUDIO`: folder for [[audio_tests]] recordings.
