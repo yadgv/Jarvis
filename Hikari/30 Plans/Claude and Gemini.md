@@ -2,7 +2,7 @@
 type: plan
 tags: [plan, workflow, ai]
 summary: "How Claude and Gemini (Antigravity CLI, Jules) split work on Hikari"
-updated: 2026-12-01
+updated: 2026-12-03
 ---
 # Claude and Gemini
 
@@ -22,5 +22,5 @@ Rule of thumb: if it fits in two sentences with clear done-criteria, Gemini firs
 ## How it connects
 - Claude calls Gemini through the `gemini-cli` MCP tool (installed on the PC; uses `agy`). `agy -p` headless needs command permission, so prefer the MCP tool.
 - Ask ziad before sending repo files to Gemini.
-- Each agent: own branch (`claude/...` or `gemini/...`), PR, then turn on GitHub auto-merge right away and stop (see [[AI Start Here]] Merging). One agent per branch.
+- Each agent: own branch (`claude/...` or `gemini/...`) and a PR. Claude turns on GitHub auto-merge right away and stops (see [[AI Start Here]] Merging). Gemini/Jules PRs wait for a Claude review, then Claude merges (Dec 3). One agent per branch.
 - [[Handoff]] holds the current task; whoever stops writes it, whoever starts reads it.
