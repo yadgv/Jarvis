@@ -2,7 +2,7 @@
 type: decision
 tags: [decision, log]
 summary: "Dated list of product decisions ziad made; check before changing behaviour"
-updated: 2026-12-03
+updated: 2026-12-04
 ---
 # Decisions log
 
@@ -59,3 +59,4 @@ updated: 2026-12-03
 | 2026-12-03 | Updates: hub's nightly update waits until a release is a day old (PC goes first); hub rolls back on 3 restarts in 10 min; systemd + Tegra watchdogs replace the Pi 3 watchdog; memory zipped before each update; never `apt upgrade` the Nano. Error-count gating of the soak was left out (soak + PC rollback cover it) |
 | 2026-12-03 | Paid-call ask: still always asked (cost rule), but once per job, "yes for the next hour" allowed, and an unanswered ask expires after 60 s (skipped, phone told). Weekly self-suggest = fixes only during the freeze |
 | 2026-12-03 | One persona for PC and hub in `persona/*.txt` (hub now uses the PC's fuller persona text + the reminder line; "lives in his PC and the speaker in his room") |
+| 2026-12-04 | Nano Wi-Fi driver: hold the L4T kernel packages + boot-time rebuild check of `8851bu` from `~/rtl8851bu` (chosen over DKMS: simpler on JetPack 4, same result) |
