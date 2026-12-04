@@ -72,6 +72,19 @@ if [ -e /dev/watchdog ] && [ ! -f /etc/systemd/system.conf.d/hikari-watchdog.con
   printf '[Manager]\nRuntimeWatchdogSec=30\n' | sudo tee /etc/systemd/system.conf.d/hikari-watchdog.conf >/dev/null
   sudo systemctl daemon-reexec
 fi
+# Wi-Fi driver: hold the kernel so apt can't swap it silently, and rebuild 8851bu at boot if it ever vanishes.
+HOLD=$(dpkg-query -W -f='${Package}\n' 'nvidia-l4t-kernel*' nvidia-l4t-bootloader 2>/dev/null || true)
+[ -n "$HOLD" ] && echo "$HOLD" | xargs sudo apt-mark hold >/dev/null && echo "   kernel packages held"
+WIFI_SRC="$HOME/rtl8851bu"
+if [ -f "$WIFI_SRC/Makefile" ]; then
+  sudo install -m 755 "$DIR/hub/wifi_driver_check.sh" /usr/local/sbin/hikari-wifi-check
+  sed "s|__SRC__|$WIFI_SRC|" "$DIR/hub/wifi-driver-check.service" | sudo tee /etc/systemd/system/wifi-driver-check.service >/dev/null
+  sudo systemctl daemon-reload
+  sudo systemctl enable -q wifi-driver-check
+  echo "   Wi-Fi driver boot check on (keep $WIFI_SRC)"
+else
+  echo "   (no $WIFI_SRC: Wi-Fi driver boot check skipped)"
+fi
 sudo systemctl daemon-reload
 sudo systemctl enable -q jarvis-hub
 sudo systemctl restart jarvis-hub
