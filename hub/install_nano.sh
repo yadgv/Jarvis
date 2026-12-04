@@ -8,10 +8,11 @@ DIR="$HOME/Jarvis"
 VENV="$HOME/.jarvis-hub/venv"
 
 echo "== 1/5 System packages (asks for your password)"
-sudo apt-get update -qq
+sudo apt-get update -qq || echo "   (apt update had errors, going on)"
 # Never `apt upgrade` the Nano (here or anywhere): a new kernel breaks the out-of-tree RTL8851BU
 # Wi-Fi driver. --no-upgrade installs what's missing and leaves installed packages alone.
-sudo apt-get install -y -qq --no-upgrade git alsa-utils pulseaudio-utils libasound2-plugins espeak-ng mpv i2c-tools python3.8 python3.8-venv python3.8-dev
+sudo apt-get install -y -qq --no-upgrade git alsa-utils pulseaudio-utils libasound2-plugins espeak-ng mpv i2c-tools python3.8 python3.8-venv python3.8-dev \
+  || echo "   (apt had errors, often the Nano bootloader package; see Jetson Nano note in the vault. Going on)"
 sudo usermod -aG audio "$USER" || true
 sudo usermod -aG i2c "$USER" 2>/dev/null || true  # the little OLED screen (hub/oled.py)
 
