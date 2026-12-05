@@ -1,0 +1,14 @@
+[Unit]
+Description=Rebuild the RTL8851BU Wi-Fi driver if a kernel update removed it
+After=local-fs.target
+Before=network-pre.target
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/hikari-wifi-check __SRC__
+TimeoutStartSec=30min
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -8,10 +8,11 @@ DIR="$HOME/Jarvis"
 VENV="$HOME/.jarvis-hub/venv"
 
 echo "== 1/5 System packages (asks for your password)"
-sudo apt-get update -qq
+sudo apt-get update -qq || echo "   (apt update had errors, going on)"
 # Never `apt upgrade` the Nano (here or anywhere): a new kernel breaks the out-of-tree RTL8851BU
 # Wi-Fi driver. --no-upgrade installs what's missing and leaves installed packages alone.
-sudo apt-get install -y -qq --no-upgrade git alsa-utils pulseaudio-utils libasound2-plugins espeak-ng mpv i2c-tools python3.8 python3.8-venv python3.8-dev
+sudo apt-get install -y -qq --no-upgrade git alsa-utils pulseaudio-utils libasound2-plugins espeak-ng mpv i2c-tools python3.8 python3.8-venv python3.8-dev \
+  || echo "   (apt had errors, often the Nano bootloader package; see Jetson Nano note in the vault. Going on)"
 sudo usermod -aG audio "$USER" || true
 sudo usermod -aG i2c "$USER" 2>/dev/null || true  # the little OLED screen (hub/oled.py)
 
@@ -71,6 +72,19 @@ if [ -e /dev/watchdog ] && [ ! -f /etc/systemd/system.conf.d/hikari-watchdog.con
   sudo mkdir -p /etc/systemd/system.conf.d
   printf '[Manager]\nRuntimeWatchdogSec=30\n' | sudo tee /etc/systemd/system.conf.d/hikari-watchdog.conf >/dev/null
   sudo systemctl daemon-reexec
+fi
+# Wi-Fi driver: hold the kernel so apt can't swap it silently, and rebuild 8851bu at boot if it ever vanishes.
+HOLD=$(dpkg-query -W -f='${Package}\n' 'nvidia-l4t-kernel*' nvidia-l4t-bootloader 2>/dev/null || true)
+[ -n "$HOLD" ] && echo "$HOLD" | xargs sudo apt-mark hold >/dev/null && echo "   kernel packages held"
+WIFI_SRC="$HOME/rtl8851bu"
+if [ -f "$WIFI_SRC/Makefile" ]; then
+  sudo install -m 755 "$DIR/hub/wifi_driver_check.sh" /usr/local/sbin/hikari-wifi-check
+  sed "s|__SRC__|$WIFI_SRC|" "$DIR/hub/wifi-driver-check.service" | sudo tee /etc/systemd/system/wifi-driver-check.service >/dev/null
+  sudo systemctl daemon-reload
+  sudo systemctl enable -q wifi-driver-check
+  echo "   Wi-Fi driver boot check on (keep $WIFI_SRC)"
+else
+  echo "   (no $WIFI_SRC: Wi-Fi driver boot check skipped)"
 fi
 sudo systemctl daemon-reload
 sudo systemctl enable -q jarvis-hub

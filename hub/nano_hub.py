@@ -1734,6 +1734,8 @@ class Hub:
         watcher = hub_tasks.EmailWatcher(HUB_DIR, self.activity, self.brain.keys, self.ping, log)
         threading.Thread(target=watcher.loop, daemon=True, name="email-watch").start()
         threading.Thread(target=self.calendar.loop, daemon=True, name="calendar").start()
+        pihole = hub_tasks.PiholeWatcher(self.brain.keys, self.activity, self.ping)
+        threading.Thread(target=pihole.loop, daemon=True, name="pihole-watch").start()
         phone_api.start(self.brain.keys(), os.path.join(HUB_DIR, "phone_token"), self.answer, log,
                         stats=self.stats, live=self.live, pc_alive=self.pc.heard_from)
         while True:

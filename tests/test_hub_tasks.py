@@ -198,3 +198,26 @@ def test_watcher_tells_failure_once_across_restarts(tmp_path):
     except KeyboardInterrupt:
         pass
     assert not os.path.exists(w.told_path)  # works again: next failure will be told
+
+
+def test_pihole_watcher_tells_once_and_when_back(tmp_path):
+    log = hub_tasks.ActivityLog(str(tmp_path))
+    pings, up = [], [False]
+    w = hub_tasks.PiholeWatcher(lambda: {"HUB_PIHOLE": "10.0.0.173"}, log, pings.append, check=lambda ip: up[0])
+    w.tick()
+    assert not pings  # one miss isn't news
+    w.tick()
+    w.tick()
+    assert len(pings) == 1 and "10.0.0.173" in pings[0]
+    up[0] = True
+    assert w.tick() is True and not w.down
+
+
+def test_pihole_watcher_off_without_ip(tmp_path, monkeypatch):
+    monkeypatch.delenv("HUB_PIHOLE", raising=False)
+    w = hub_tasks.PiholeWatcher(lambda: {}, hub_tasks.ActivityLog(str(tmp_path)), lambda t: None)
+    assert w.tick() is None
+
+
+def test_dns_ok_false_when_nothing_answers():
+    assert hub_tasks.dns_ok("127.0.0.1", timeout=0.3) is False

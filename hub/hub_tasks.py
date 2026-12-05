@@ -15,6 +15,8 @@ import imaplib
 import json
 import os
 import re
+import socket
+import struct
 import time
 
 import requests
@@ -256,6 +258,65 @@ class EmailWatcher:
                     except OSError as e:
                         quiet("hub-tasks", e)
             sleep(MAIL_EVERY)
+
+
+# ---------- Pi-hole watchdog: tells him once when the house DNS stops answering ----------
+
+PIHOLE_EVERY = float(os.getenv("HUB_PIHOLE_EVERY", "5")) * 60
+
+
+def dns_ok(server, name="example.com", timeout=3.0):
+    """True if the DNS server at `server` answers an A query for `name` (stdlib, no dnspython)."""
+    q = struct.pack(">HHHHHH", 0x4b1d, 0x0100, 1, 0, 0, 0)
+    q += b"".join(bytes([len(p)]) + p.encode() for p in name.split(".")) + b"\0" + struct.pack(">HH", 1, 1)
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.settimeout(timeout)
+        s.sendto(q, (server, 53))
+        data = s.recv(512)
+        return len(data) >= 12 and data[:2] == q[:2] and (data[3] & 0x0F) == 0
+    except OSError:
+        return False
+    finally:
+        s.close()
+
+
+class PiholeWatcher:
+    """Every HUB_PIHOLE_EVERY min asks the Pi-hole (HUB_PIHOLE, e.g. 10.0.0.173) for example.com.
+    2 misses in a row: one important log line + Telegram ping. Back up again: one normal line."""
+
+    def __init__(self, get_keys, log, ping, check=dns_ok):
+        self.get_keys, self.log, self.ping, self.check = get_keys, log, ping, check
+        self.misses, self.down = 0, False
+
+    def server(self):
+        return (self.get_keys().get("HUB_PIHOLE") or os.getenv("HUB_PIHOLE") or "").strip()
+
+    def tick(self):
+        ip = self.server()
+        if not ip:
+            return None
+        if self.check(ip):
+            self.misses = 0
+            if self.down:
+                self.down = False
+                self.log.add("pihole", "Pi-hole at {} is answering again.".format(ip))
+            return True
+        self.misses += 1
+        if self.misses == 2 and not self.down:
+            self.down = True
+            msg = "Pi-hole at {} isn't answering. Devices using it may have no internet.".format(ip)
+            self.log.add("pihole", msg, important=True, failed=True)
+            self.ping(msg)
+        return False
+
+    def loop(self, sleep=time.sleep):
+        while True:
+            try:
+                self.tick()
+            except Exception as e:
+                quiet("hub-pihole", e)
+            sleep(PIHOLE_EVERY)
 
 
 # ---------- calendar organizer: suggests, adds only after a yes ----------
