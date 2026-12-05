@@ -147,7 +147,32 @@ def cloud_send(key, kind, instance, value):
         "sku": dev["sku"], "device": dev["device"],
         "capability": {"type": "devices.capabilities." + kind, "instance": instance, "value": value}}}
     out = _cloud("/device/control", key, body)
+    if out.get("code") != 200:
+        _log("cloud said:", out.get("code"), out.get("msg") or out.get("message"))
     return out.get("code") == 200
+
+
+def cloud_state(key):
+    """{instance: value} the cloud reports for the light now (powerSwitch, brightness, ...)."""
+    dev = cloud_device(key)
+    if not dev:
+        return {}
+    body = {"requestId": uuid.uuid4().hex, "payload": {"sku": dev["sku"], "device": dev["device"]}}
+    caps = (_cloud("/device/state", key, body).get("payload") or {}).get("capabilities") or []
+    return {c.get("instance"): (c.get("state") or {}).get("value") for c in caps}
+
+
+def cloud_did_it(key, instance, value, tries=2):
+    """True if the light now shows the change. The cloud often times out or sends no answer while
+    the light still switches, so check its state before saying it failed."""
+    for i in range(tries):
+        time.sleep(1.0 + i)
+        try:
+            if cloud_state(key).get(instance) == value:
+                return True
+        except Exception as e:
+            _log("state check failed:", e)
+    return False
 
 
 # ---------- what Hikari calls ----------
@@ -188,7 +213,10 @@ def control(action, value=None, key=None):
                 return done
         except Exception as e:
             _log("cloud failed:", e)
-            return "The light didn't answer, sir."
+        # No answer (or an error) doesn't mean it didn't happen: look before saying so.
+        if cloud_did_it(key, cloud[1], cloud[2]):
+            return done
+        return "The light didn't answer, sir."
     return ("I can't find the light, sir. Turn on LAN Control for it in the Govee Home app, "
             "or add a Govee API key.")
 

@@ -5,7 +5,7 @@ path: govee.py
 summary: "Govee Wi-Fi lights (e.g"
 aliases: [govee.py]
 tags: [code, root]
-updated: 2026-12-01
+updated: 2026-12-05
 ---
 # govee.py
 
@@ -32,9 +32,14 @@ Optional settings (environment / .env):
 - `lan_send`
 - `cloud_device`
 - `cloud_send`
+- `cloud_state`
+- `cloud_did_it`
 - `control`
 - `parse`
 - `handle`
+
+## Notes
+Cloud control can time out while the light still switches. Before saying "the light didn't answer", `control` reads `/device/state` (2 tries) and says done if the change shows.
 
 ## Tests
 `tests/test_govee.py`

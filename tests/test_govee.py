@@ -82,3 +82,20 @@ def test_hub_fixed_command_switches_light(monkeypatch):
 def test_light_tool_offered_to_small_models():
     import skills
     assert "light" in skills.pick_tools("can you turn my govee lights purple and slowly fade")
+
+
+def test_cloud_timeout_but_light_switched(monkeypatch):
+    """Cloud timed out but the light really went off: say done, not 'didn't answer'."""
+    monkeypatch.setattr(govee, "lan_send", lambda cmd, data: False)
+    monkeypatch.setattr(govee.time, "sleep", lambda s: None)
+    monkeypatch.setattr(govee, "cloud_send", lambda *a: (_ for _ in ()).throw(TimeoutError("read timed out")))
+    monkeypatch.setattr(govee, "cloud_state", lambda key: {"powerSwitch": 0})
+    assert govee.control("off", key="k") == "Light off, sir."
+
+
+def test_cloud_really_failed(monkeypatch):
+    monkeypatch.setattr(govee, "lan_send", lambda cmd, data: False)
+    monkeypatch.setattr(govee.time, "sleep", lambda s: None)
+    monkeypatch.setattr(govee, "cloud_send", lambda *a: False)
+    monkeypatch.setattr(govee, "cloud_state", lambda key: {"powerSwitch": 1})
+    assert govee.control("off", key="k") == "The light didn't answer, sir."
