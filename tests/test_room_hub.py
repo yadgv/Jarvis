@@ -639,3 +639,21 @@ def test_hub_retries_fish_and_keeps_short_replies(tmp_path, monkeypatch):
     assert calls == [1, 1] and "espeak-ng" not in played   # from the phrase cache
     v.say("Something new, sir.")
     assert played[-2:] == ["espeak-ng", "aplay"]           # no Piper here: espeak-ng last resort
+
+
+def test_voice_busy_while_talking_from_another_thread(monkeypatch):
+    """Welcome back / debrief play on the desk thread: one at a time, and the wake loop knows it's talking."""
+    import threading as th
+    nano = _nano()
+    v = nano.Voice.__new__(nano.Voice)
+    inside, release, seen = th.Event(), th.Event(), []
+    monkeypatch.setattr(v, "_say", lambda text: (seen.append(text), inside.set(), release.wait(2)))
+    t = th.Thread(target=v.say, args=("Welcome back, sir.",))
+    t.start()
+    inside.wait(2)
+    assert v.busy()
+    release.set()
+    t.join(2)
+    assert v.busy()                                   # the tail from the speaker
+    assert not v.busy(now=nano.time.time() + 2)
+    assert seen == ["Welcome back, sir."]

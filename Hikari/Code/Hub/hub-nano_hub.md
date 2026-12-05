@@ -87,3 +87,4 @@ Dec 3: nightly update uses `SOAK` (24 h) and `backup_dir=HUB_DIR`; `sd_notify` /
 Dec 3: PERSONA reads the shared `persona/persona.txt`; SYSTEM ends with `persona/reminder.txt` ([[Persona]]).
 Dec 3: fixed_command's time/date/hello come from [[quick_replies]].
 Dec 5: [[hub-presence]] wired in: `Hub.desk` (light, speak, Telegram ping, `oled.presence`), `WakeGate` around `model.predict`, `manual_light` in `_local` / `macro`, `fixed_command(remind=)` + `reminder_text()` ("Sir, a reminder: call mom."), `stats()['desk']`, `live()['desk']`. keys.env HUB_PRESENCE*/LIGHTS_AWAY/SCREEN_/EMPTY are read at start.
+- Dec 5: `Voice.say` is one-at-a-time (class `lock`); `busy()` is true while talking from any thread + 1 s, and the wake loop skips the wake model/name spotter then (the desk welcome/debrief no longer wakes it on its own voice).

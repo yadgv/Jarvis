@@ -1226,6 +1226,9 @@ def piper_pcm(text):
 
 
 class Voice:
+    lock = threading.RLock()  # one speaker: one reply at a time, whichever thread asks
+    speakers, quiet_until = 0, 0.0
+
     def __init__(self, device):
         self.device = device
         self.key, self.voice, self.model = fish_settings()
@@ -1244,12 +1247,22 @@ class Voice:
                 log("stats:", e)
 
     def say(self, text):
-        """Speak. self.on_start(), if set, runs once when the first audio starts playing."""
-        try:
-            self._say(text)
-        finally:
-            if getattr(self, "on_start", None):  # nothing played (no voice at all): still write the stats line
-                self._started()
+        """Speak. self.on_start(), if set, runs once when the first audio starts playing.
+        One reply at a time: the desk welcome/debrief (its own thread) waits for a reply in progress,
+        and while it plays the main loop doesn't listen for the wake word (it would hear itself)."""
+        with self.lock:
+            self.speakers += 1
+            try:
+                self._say(text)
+            finally:
+                self.speakers -= 1
+                self.quiet_until = time.time() + 1.0  # the tail of it from the speaker
+                if getattr(self, "on_start", None):  # nothing played (no voice at all): still write the stats line
+                    self._started()
+
+    def busy(self, now=None):
+        """True while it's talking (any thread) and for a moment after."""
+        return self.speakers > 0 or (now or time.time()) < self.quiet_until
 
     def _say(self, text):
         log("Hikari:", text)
@@ -1856,6 +1869,7 @@ class Hub:
         oled.start(song=music.now_playing, log=log)
         self.desk.start()  # no sensor: it just keeps looking, and nothing else changes
         gate = presence.WakeGate(self.desk.room_empty)
+        was_busy = False
         threading.Thread(target=hub_telegram.loop, daemon=True,
                          args=(self.brain.keys, self.pc.up, self.answer, log, GROQ_STT)).start()
         watcher = hub_tasks.EmailWatcher(HUB_DIR, self.activity, self.brain.keys, self.ping, log)
@@ -1872,6 +1886,13 @@ class Hub:
             if sound and dead_alert():
                 alerts.clear("mic")  # sound is back
             self.noise = 0.995 * self.noise + 0.005 * loudness(chunk)
+            if self.voice.busy():  # talking on its own (welcome back, debrief, reminder): don't wake on our own voice
+                was_busy = True
+                continue
+            if was_busy:
+                was_busy = False
+                model.reset()
+                spotter = NameSpotter()
             # quiet + nobody at the desk for a while (working sensor only): skip the wake model
             scores = gate.scores(model.predict, chunk, loudness(chunk) > max(300.0, self.noise * 2))
             woken = max(scores.values() or [0]) >= threshold

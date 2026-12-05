@@ -129,10 +129,13 @@ def report(log, keys, now=None):
     said = groq(keys, REPORT_PROMPT, "\n".join(lines))
     if said:
         return said
-    important = [e["text"] for e in entries if e.get("important")]
+    # no Groq (offline or rate-limited): say what they were, short, instead of just a count
+    important = [e["text"].rstrip(". ") for e in entries if e.get("important")]
+    rest = [e["text"].rstrip(". ") for e in entries if not e.get("important")]
     head = "Important: " + "; ".join(important[:3]) + ". " if important else ""
-    return head + "I did {} thing{} on my own since you last asked.".format(
-        len(entries), "" if len(entries) == 1 else "s")
+    tail = ": " + "; ".join(rest[-3:]) if rest else ""
+    return head + "I did {} thing{} on my own since you last asked{}.".format(
+        len(entries), "" if len(entries) == 1 else "s", tail)
 
 
 def _dec(v):
