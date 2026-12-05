@@ -107,6 +107,7 @@
     if (l.load != null) t.push(["CPU load", l.load]);
     if (l.playing) t.push(["Playing", l.playing]);
     if (l.desk) t.push(["Desk", l.desk]);
+    if (l.presence && l.presence.dist_cm != null) t.push(["Distance", l.presence.dist_cm + " cm"]);
     $("live").innerHTML = t.map(function (x) {
       return '<div class="tile"><b style="font-size:16px">' + esc(x[1]) + "</b><span>" + esc(x[0]) + "</span></div>";
     }).join("");
