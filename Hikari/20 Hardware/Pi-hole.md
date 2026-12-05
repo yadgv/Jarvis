@@ -7,7 +7,7 @@ status: in-progress
 ---
 # Pi-hole setup
 
-**Pi:** Pi 3 (already planned as watchdog; Pi-hole is light and can share it). Pi 4 stays for LED strips.
+**Pi:** Pi 3 (free since the watchdog idea was dropped). Pi 4 stays for LED strips.
 **Wire it:** Ethernet to the router if possible (DNS for the whole house runs through it).
 
 ## Steps (one command at a time)
@@ -25,7 +25,6 @@ status: in-progress
 ## Fits with Hikari
 - Jetson hub and PC just use it as DNS like any device. No port clashes (Pi-hole is on its own Pi).
 - If Hikari/hub APIs break (Groq, Fish, Aladhan, iCloud), check the Pi-hole Query Log and allowlist the domain: `pihole allow <domain>`.
-- Watchdog idea later: hub pings the Pi; if DNS dies, Hikari says so.
 - If the Pi dies, the house loses internet: fix = set router DNS back to automatic.
 
 ## Status
