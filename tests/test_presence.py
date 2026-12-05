@@ -241,3 +241,9 @@ def test_room_question(tmp_path):
     d, *_ = make(tmp_path)
     run(d, "room", 0, 30)
     assert "Yes, sir" in d.answer("is anyone in my room", T0 + 30)
+
+
+def test_status_says_away_from_room(tmp_path):
+    d, *_ = make(tmp_path)
+    run(d, False, 0, 400)
+    assert d.status(T0 + 400).startswith("away from room") and d.zone(T0 + 400) == "away"

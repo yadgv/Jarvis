@@ -374,7 +374,7 @@ class Desk:
             return "at desk {}m".format(int((now - (self.session or now)) / 60))
         if z == "room":
             return "in room {}m".format(int((now - (self.room_since or now)) / 60))
-        return "away {}m".format(int((self.room.away_for(now) or 0) / 60))
+        return "away from room {}m".format(int((self.room.away_for(now) or 0) / 60))
 
     def live(self, now=None):
         """For the phone app's presence card: where he is, for how long, and how far. None = no sensor."""
