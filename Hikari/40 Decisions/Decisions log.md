@@ -2,7 +2,7 @@
 type: decision
 tags: [decision, log]
 summary: "Dated list of product decisions ziad made; check before changing behaviour"
-updated: 2026-12-04
+updated: 2026-12-05
 ---
 # Decisions log
 
@@ -60,3 +60,4 @@ updated: 2026-12-04
 | 2026-12-03 | Paid-call ask: still always asked (cost rule), but once per job, "yes for the next hour" allowed, and an unanswered ask expires after 60 s (skipped, phone told). Weekly self-suggest = fixes only during the freeze |
 | 2026-12-03 | One persona for PC and hub in `persona/*.txt` (hub now uses the PC's fuller persona text + the reminder line; "lives in his PC and the speaker in his room") |
 | 2026-12-04 | Nano Wi-Fi driver: hold the L4T kernel packages + boot-time rebuild check of `8851bu` from `~/rtl8851bu` (chosen over DKMS: simpler on JetPack 4, same result) |
+| 2026-12-04 | Pi-hole on spare Pi 3 (10.0.0.173). Rogers gateway locks DNS/DHCP, so DNS is set per device (PC, iPhone, Nano) with 1.1.1.1 backup. Unbound upstream, hub `PiholeWatcher` pings Telegram when it dies |
