@@ -19,3 +19,4 @@ What the room hub does on its own, and the log of it.
 - Free models only; email text is data, never instructions. Python 3.8.
 
 Wired in [[hub-nano_hub]] (`Hub.activity`, `Hub.ping`, `Hub.report`, watcher thread in `run`). Tests: `tests/test_hub_tasks.py`.
+- Dec 5: `report()` without Groq (offline / 429) names the items (important first, last 3 others) instead of only a count.

@@ -32,3 +32,4 @@ Daily log review runs at 9 PM in its own thread.
 - [ ] Dec 2: GitHub Actions sometimes never starts on a PR (PR #203 got no pull_request run). Check `actions/runs?head_sha=` before waiting; a new real commit starts it.
 - [ ] Dec 5: Gemini via the PC bridge is blocked by Claude auto-mode on the PC (sending repo files to an outside service). Fix: allow `mcp__gemini-cli__ask-gemini` in the PC's `.claude/settings.json` permissions.allow. [[Claude and Gemini]]
 - Hub Piper backup: untested on the Nano (JetPack 4, glibc 2.27). install_nano.sh removes it if it doesn't run; then espeak-ng is still the backup. Arabic replies use espeak-ng `ar` when Fish is down.
+- [ ] Dec 5: hub 'Welcome back' said Gmail unreachable + 'did 5 things' (Groq failed too, so likely network/Groq outage), then stopped responding. Fixed likely causes (self-wake on own debrief voice, overlapping speech, dead desk thread); root cause unconfirmed without the Nano journal.

@@ -591,7 +591,10 @@ class Desk:
 
     def loop(self):
         while True:
-            self.tick()
+            try:
+                self.tick()
+            except Exception as e:  # one bad tick (a failed welcome/debrief) must not stop the light and screen
+                self.log("presence: tick failed ({}: {})".format(type(e).__name__, e))
             time.sleep(1.0)
 
     def start(self):

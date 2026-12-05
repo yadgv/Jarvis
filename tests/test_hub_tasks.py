@@ -221,3 +221,13 @@ def test_pihole_watcher_off_without_ip(tmp_path, monkeypatch):
 
 def test_dns_ok_false_when_nothing_answers():
     assert hub_tasks.dns_ok("127.0.0.1", timeout=0.3) is False
+
+
+def test_report_without_groq_names_what_it_did(tmp_path, monkeypatch):
+    monkeypatch.setattr(hub_tasks, "groq", lambda *a, **k: None)  # offline / rate-limited
+    log = hub_tasks.ActivityLog(str(tmp_path))
+    log.reported(now=1)
+    log.add("email", "I can't reach your Gmail right now (TimeoutError).", important=True, failed=True, now=10)
+    log.add("calendar", "Offered study time", now=20)
+    said = hub_tasks.report(log, {}, now=30)
+    assert "can't reach your Gmail" in said and "Offered study time" in said and "2 things" in said
