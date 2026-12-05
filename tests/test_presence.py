@@ -1,0 +1,179 @@
+"""Desk presence sensor (hub/presence.py): LD2410C frames, away timing, lights, screen, desk time, reminders."""
+import ast
+import json
+import os
+import sys
+from datetime import datetime
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "hub"))
+import presence  # noqa: E402
+
+T0 = datetime(2026, 12, 5, 14, 0).timestamp()  # 2 PM: not quiet hours
+
+
+def frame(state, move=0, still=0, dist=0, kind=2):
+    data = bytes([kind, 0xAA, state, move & 255, move >> 8, 50, still & 255, still >> 8, 40, dist & 255, dist >> 8,
+                  0x55, 0x00])
+    return presence.HEADER + bytes([len(data), 0]) + data + presence.FOOTER
+
+
+def test_python_38():
+    with open(os.path.join(ROOT, "hub", "presence.py")) as f:
+        ast.parse(f.read(), feature_version=(3, 8))
+
+
+def test_parse_frames_split_and_junk():
+    raw = b"\x00\x12" + frame(1, move=120) + frame(2, still=300)
+    got, rest = presence.parse(raw[:20])
+    assert got == []
+    more, rest = presence.parse(rest + raw[20:])
+    assert [r["state"] for r in more] == [1, 2]
+    assert more[0]["move_cm"] == 120 and more[1]["still_cm"] == 300
+    assert presence.parse(b"\xf4\xf3\xf2\xf1\xff\xff garbage" + frame(0))[0][0]["state"] == 0
+
+
+def test_someone_respects_max_distance():
+    assert not presence.someone({"state": 0})
+    assert presence.someone({"state": 2, "still_cm": 400})
+    assert not presence.someone({"state": 2, "still_cm": 400}, max_cm=200)
+    assert presence.someone({"state": 3, "move_cm": 400, "still_cm": 90}, max_cm=200)
+
+
+def test_presence_unknown_without_sensor_and_when_stale():
+    p = presence.Presence()
+    assert p.present(T0) is None and p.away_for(T0) is None
+    p.feed(True, T0)
+    assert p.present(T0 + 5) is True
+    assert p.present(T0 + 60) is None  # no readings: sensor gone, act as if there's no sensor
+
+
+def test_presence_leaves_after_debounce():
+    p = presence.Presence()
+    for t in range(0, 200, 2):
+        p.feed(t < 10, T0 + t)
+    assert p.present(T0 + 80) is True
+    assert p.present(T0 + 198) is False
+    assert 185 <= p.away_for(T0 + 198) <= 190
+
+
+class Rec:
+    def __init__(self):
+        self.calls = []
+
+    def __call__(self, *a):
+        self.calls.append(a)
+        return "ok"
+
+
+def run(desk, there, start, end, step=5):
+    for t in range(start, end, step):
+        desk.presence.feed(there, T0 + t)
+        desk.tick(T0 + t)
+
+
+def make(tmp_path):
+    light, speak, ping, screen = Rec(), Rec(), Rec(), Rec()
+    d = presence.Desk(str(tmp_path), light=light, speak=speak, ping=ping, screen=screen, log=lambda *a: None)
+    return d, light, speak, ping, screen
+
+
+def test_light_off_when_away_and_back_on(tmp_path):
+    d, light, speak, ping, screen = make(tmp_path)
+    run(d, True, 0, 600)
+    run(d, False, 600, 600 + 90 + 600 + 30)
+    assert light.calls == [("off",)]
+    assert ("dim",) in screen.calls and screen.calls[-1] == ("off",)
+    run(d, True, 1400, 1420)
+    assert light.calls[-1] == ("on",) and screen.calls[-1] == ("on",)
+
+
+def test_manual_light_and_routines_are_respected(tmp_path):
+    d, light, *_ = make(tmp_path)
+    run(d, True, 0, 60)
+    d.manual_light(routine="movie", now=T0 + 60)
+    run(d, False, 60, 2000)
+    assert light.calls == []  # movie night: hands off
+    d2, light2, *_ = make(tmp_path)
+    run(d2, True, 0, 60)
+    run(d2, False, 60, 1000)
+    d2.manual_light(now=T0 + 1000)  # he turned it on himself from the phone while away
+    run(d2, True, 1000, 1020)
+    assert light2.calls == [("off",)]  # not turned on again by us
+
+
+def test_no_light_on_in_quiet_hours(tmp_path):
+    d, light, *_ = make(tmp_path)
+    night = datetime(2026, 12, 5, 1, 0).timestamp() - T0
+    run(d, True, int(night), int(night) + 60)
+    run(d, False, int(night) + 60, int(night) + 900)
+    run(d, True, int(night) + 900, int(night) + 910)
+    assert light.calls == [("off",)]
+
+
+def test_desk_time_logged(tmp_path):
+    d, *_ = make(tmp_path)
+    run(d, True, 0, 1800)
+    run(d, False, 1800, 2000)
+    lines = [json.loads(x) for x in open(os.path.join(str(tmp_path), "desk.jsonl"))]
+    assert len(lines) == 1 and 29 * 60 <= lines[0]["end"] - lines[0]["start"] <= 31 * 60
+    s = d.summary(days=7, now=T0 + 2000)
+    assert s["today_min"] == 30 and len(s["days"]) == 7 and s["now_min"] is None
+
+
+def test_desk_summary_splits_midnight():
+    mid = datetime(2026, 12, 5).timestamp()
+    s = presence.desk_summary([{"start": mid - 1800, "end": mid + 600}], now=mid + 3600, days=2)
+    assert s["days"] == [["2026-12-04", 30], ["2026-12-05", 10]]
+
+
+def test_reminders_held_while_away(tmp_path):
+    d, light, speak, ping, screen = make(tmp_path)
+    d.remind("Sir, a reminder: call mom.", now=T0)  # no sensor: said at once
+    assert speak.calls == [("Sir, a reminder: call mom.",)]
+    run(d, True, 0, 30)
+    run(d, False, 30, 300)
+    d.remind("Sir, a reminder: water.", now=T0 + 300)
+    assert len(speak.calls) == 1 and ping.calls
+    run(d, True, 300, 310)
+    assert "water" in speak.calls[-1][0]
+
+
+def test_sensor_failure_changes_nothing(tmp_path):
+    d, light, speak, ping, screen = make(tmp_path)
+    for t in range(0, 3000, 5):
+        d.tick(T0 + t)  # never any reading
+    assert light.calls == [] and screen.calls == [] and not d.room_empty(T0 + 3000)
+    assert d.summary(now=T0) is None
+    run(d, False, 3000, 3700)  # empty room, then the sensor dies
+    assert d.room_empty(T0 + 3695)
+    d.tick(T0 + 3800)
+    assert not d.room_empty(T0 + 3800) and screen.calls[-1] == ("on",)
+
+
+def test_wake_gate_skips_only_quiet_empty_room():
+    empty = [False]
+    gate = presence.WakeGate(lambda now: empty[0])
+    seen = []
+
+    def predict(c):
+        seen.append(c)
+        return {"hey_jarvis": 0.0}
+    assert gate.scores(predict, 1, False, now=0) == {"hey_jarvis": 0.0}
+    empty[0] = True
+    for i in range(2, 12):
+        assert gate.scores(predict, i, False, now=10 + i) == {}
+    gate.scores(predict, 99, True, now=30)  # a loud sound: the model hears the last skipped audio first
+    assert seen[0] == 1 and seen[-1] == 99 and len(seen) == 1 + 8 + 1
+    assert gate.scores(predict, 100, False, now=31) is not None and seen[-1] == 100  # still hot for 2 s
+    gate2 = presence.WakeGate(lambda now: 1 / 0)  # a broken check never stops listening
+    assert gate2.scores(predict, 5, False, now=0)
+
+
+def test_reminder_text():
+    pytest = __import__("pytest")
+    pytest.importorskip("numpy")
+    pytest.importorskip("requests")
+    import nano_hub
+    assert nano_hub.reminder_text("remind me in 10 minutes to call mom") == "call mom"
+    assert nano_hub.reminder_text("remind me in 5 minutes") == ""

@@ -36,3 +36,4 @@ A face drawn with Pillow shapes (no image files), redrawn at ~5 fps but only sen
 ~225
 
 Part of [[Room hub]]
+Dec 5: `presence(level)` from [[hub-presence]]: dim (contrast 1) or display off while idle and he's away; any state change wakes it.

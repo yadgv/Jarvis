@@ -51,6 +51,8 @@
   <div class="tile"><b id="claude">-</b><span>Claude tokens (paid)</span></div>
   <div class="tile"><b id="free">-</b><span>answered without AI</span></div>
 </div>
+<div class="card" id="deskCard" style="display:none"><h2>Desk time</h2><p class="muted" id="deskNote"></p>
+  <div class="cols" id="desk"></div><div class="axis" id="deskAxis"></div></div>
 <div class="card"><h2>Tokens per day</h2><div class="cols" id="daily"></div><div class="axis" id="dailyAxis"></div>
   <p class="muted">Gold days used Claude (paid).</p></div>
 <div class="card"><h2>Models used</h2><div id="models"></div></div>
@@ -104,6 +106,7 @@
     if (l.disk_free_gb != null) t.push(["Disk free", l.disk_free_gb + " GB"]);
     if (l.load != null) t.push(["CPU load", l.load]);
     if (l.playing) t.push(["Playing", l.playing]);
+    if (l.desk) t.push(["Desk", l.desk]);
     $("live").innerHTML = t.map(function (x) {
       return '<div class="tile"><b style="font-size:16px">' + esc(x[1]) + "</b><span>" + esc(x[0]) + "</span></div>";
     }).join("");
@@ -112,8 +115,19 @@
       l.timers.map(function (x) { return '<div class="row"><span class="name">' + esc(x[0]) +
         '</span><span class="n" style="flex:1">' + dur(x[1]) + " left</span></div>"; }).join("") : "";
   }
+  function mins(m) { return m >= 60 ? Math.floor(m / 60) + "h " + (m % 60) + "m" : m + "m"; }
+  function showDesk(d) {
+    $("deskCard").style.display = d ? "" : "none";
+    if (!d) return;
+    $("deskNote").textContent = "Today " + mins(d.today_min) + ", average " + mins(d.avg_min) + " a day" +
+      (d.now_min != null ? ", at the desk now for " + mins(d.now_min) : "") + ".";
+    cols($("desk"), d.days.map(function (r) { return r[1]; }));
+    $("deskAxis").innerHTML = d.days.length ? "<span>" + d.days[0][0].slice(5) + "</span><span>" +
+      d.days[d.days.length - 1][0].slice(5) + "</span>" : "";
+  }
   function show(s) {
     showLive(s.live);
+    showDesk(s.desk);
     $("today").textContent = s.today || 0;
     $("freePct").textContent = (s.free_pct == null ? 100 : s.free_pct) + "%";
     $("avg").textContent = secs(s.avg_ms); $("med").textContent = secs(s.median_ms);

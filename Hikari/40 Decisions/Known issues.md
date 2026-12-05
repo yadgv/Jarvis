@@ -26,6 +26,7 @@ Fix plan for these and the Dec 3 critiques: [[Issues and fix plan]].
 
 Daily log review runs at 9 PM in its own thread.
 - [ ] Dec 2: hub follow-up window + talking-to-me check untested on the Nano; ziad to try a back-and-forth and someone talking nearby. [[hub-nano_hub]]
+- [ ] Dec 5: desk sensor ([[hub-presence]]) untested on the Nano; ziad to wire it (pins 2/6/8/10), run `sudo systemctl disable --now nvgetty`, and check the log says "presence sensor on /dev/ttyTHS1". Range may reach the bed: set `HUB_PRESENCE_MAX_CM` if so.
 - [ ] Persona v2 not yet checked live: the cloud can't reach Groq; ziad to say if Hikari sounds human now.
 - [x] Dec 2: Stats page said PC off while it was on (one 1 s ping miss flipped it). Fixed: 2 misses + 2.5 s timeout. Note: the Nano only picks up merges after the 3 AM update, "Hikari, update yourself", or a restart after pull.
 - [ ] Dec 2: GitHub Actions sometimes never starts on a PR (PR #203 got no pull_request run). Check `actions/runs?head_sha=` before waiting; a new real commit starts it.

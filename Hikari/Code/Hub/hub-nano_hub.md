@@ -5,7 +5,7 @@ path: hub/nano_hub.py
 summary: "Hikari room hub: runs on the Jetson Nano (or a Pi) with a USB speakerphone"
 aliases: [nano_hub.py]
 tags: [code, hub]
-updated: 2026-12-03
+updated: 2026-12-05
 ---
 # hub/nano_hub.py
 
@@ -84,3 +84,4 @@ Dec 3: fixed_command skips "time in <place>"; hub phrases in `tests/phrases.txt`
 Dec 3: nightly update uses `SOAK` (24 h) and `backup_dir=HUB_DIR`; `sd_notify` / `watchdog_ping` (every 10 s from `Mic.read`) for the service's `WatchdogSec=300`; `on_start(healthy_after=600)`.
 Dec 3: PERSONA reads the shared `persona/persona.txt`; SYSTEM ends with `persona/reminder.txt` ([[Persona]]).
 Dec 3: fixed_command's time/date/hello come from [[quick_replies]].
+Dec 5: [[hub-presence]] wired in: `Hub.desk` (light, speak, Telegram ping, `oled.presence`), `WakeGate` around `model.predict`, `manual_light` in `_local` / `macro`, `fixed_command(remind=)` + `reminder_text()` ("Sir, a reminder: call mom."), `stats()['desk']`, `live()['desk']`. keys.env HUB_PRESENCE*/LIGHTS_AWAY/SCREEN_/EMPTY are read at start.

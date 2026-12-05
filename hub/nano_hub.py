@@ -50,6 +50,7 @@ import mic_health  # noqa: E402
 import quick_replies  # noqa: E402  (time/date/hello replies shared with PC Hikari)  (notices a dead or deaf mic; shared with PC Hikari)
 import stats_log  # noqa: E402  (one line per request, for the Stats page; shared with PC Hikari)
 import hub_tasks  # noqa: E402  (what it does on its own: activity log, email watcher)
+import presence  # noqa: E402  (LD2410C desk sensor: lights, screen, desk time, held reminders)
 from quiet import quiet  # noqa: E402  (ignored errors, printed with HIKARI_DEBUG=1)
 
 RATE = 16000
@@ -347,8 +348,9 @@ def duration(text):
     return total or None
 
 
-def fixed_command(text, speak=None, now=None, keys=None):
-    """The commands that work with no brain at all. The reply, or None."""
+def fixed_command(text, speak=None, now=None, keys=None, remind=None):
+    """The commands that work with no brain at all. The reply, or None.
+    remind(text): where a due "remind me in..." goes (the desk sensor holds it while he's away); default speak."""
     t = _clean(text)
     light = govee.handle(text, (keys or {}).get("GOVEE_API_KEY"))
     if light:
@@ -369,8 +371,11 @@ def fixed_command(text, speak=None, now=None, keys=None):
             return None
         when = now + timedelta(seconds=secs)
         _timers.append((when, t))
+        what = reminder_text(t)
         if speak:
-            threading.Thread(target=_ring, args=(when, speak), daemon=True).start()
+            say = "Sir, a reminder: {}.".format(what) if what else "Sir, your timer is done."
+            out = (remind or speak) if t.startswith("remind me") else speak
+            threading.Thread(target=_ring, args=(when, out, say), daemon=True).start()
         return "Timer set for {}, sir.".format(_say_duration(secs))
     return None
 
@@ -430,12 +435,18 @@ def _say_duration(secs):
     return " and ".join(parts)
 
 
-def _ring(when, speak):
+def reminder_text(t):
+    """"remind me in 10 minutes to call mom" -> "call mom" ("" for a plain timer)."""
+    m = re.match(r"remind me in .*?\b(?:to|that|about)\s+(.+)", t)
+    return m.group(1).strip(" .") if m else ""
+
+
+def _ring(when, speak, text="Sir, your timer is done."):
     while datetime.now() < when:
         time.sleep(0.5)
     if any(w == when for w, _ in _timers):
         _timers[:] = [x for x in _timers if x[0] != when]
-        speak("Sir, your timer is done.")
+        speak(text)
 
 
 def _weather_note(text):
@@ -1347,6 +1358,8 @@ class Hub:
         self.activity = hub_tasks.ActivityLog(HUB_DIR)
         self.calendar = hub_tasks.CalendarHelper(HUB_DIR, self.activity, self.brain.keys, week_events, icloud_add,
                                                  self.ping)
+        self.desk = presence.Desk(HUB_DIR, light=lambda action: govee.control(action, None, self.brain.keys().get(
+            "GOVEE_API_KEY")), speak=self.voice.say, ping=self.ping, screen=oled.presence, log=log)
 
     def ping(self, text):
         """A Telegram message to him (important email and the like)."""
@@ -1451,6 +1464,8 @@ class Hub:
         pc = [e for e in self._pc_entries() if isinstance(e, dict) and e.get("t", 0) >= since]
         s = stats_log.summarize(stats_log.merge(stats_log.load(STATS_FILE, days), pc))
         s["live"] = self.live()
+        desk = getattr(self, "desk", None)
+        s["desk"] = desk.summary(days) if desk else None
         return s
 
     def _pc_entries(self):
@@ -1473,6 +1488,8 @@ class Hub:
                "timers": [[label, int(w - now)] for w, label in timers[:5]],
                "playing": music.now_playing() or "",
                "alerts": alerts.texts()}
+        desk = getattr(self, "desk", None)
+        out["desk"] = desk.status() if desk else None
         out.update(_device_health())
         return out
 
@@ -1525,10 +1542,13 @@ class Hub:
         if not found and after_light:  # "turn the lights on and set to 50%": the second half is the light too
             bare = re.sub(r"^(?:and |then |also )?(?:set|turn|make|change|put|dim)?\s*(?:it|them)?\s*", "", _clean(part))
             found = govee.parse("set the lights " + bare) if bare else None
+        desk = getattr(self, "desk", None)
         if found:
             tools.append("lights")
+            if desk:
+                desk.manual_light()
             return govee.control(found[0], found[1], key), True
-        reply = fixed_command(part, speak=self.voice.say, keys=self.brain.keys())
+        reply = fixed_command(part, speak=self.voice.say, keys=self.brain.keys(), remind=desk and desk.remind)
         if reply:
             tools.append("fixed")
         return reply, False
@@ -1559,6 +1579,9 @@ class Hub:
         key = self.brain.keys().get("GOVEE_API_KEY")
 
         def light(*steps):
+            desk = getattr(self, "desk", None)
+            if desk:
+                desk.manual_light(routine=name)  # his routine: the desk sensor keeps its hands off
             for action, value in steps:
                 try:
                     govee.control(action, value, key)
@@ -1726,9 +1749,11 @@ class Hub:
             self.voice.say(note)
         threading.Thread(target=self.nightly_updates, daemon=True).start()
         for k, v in env_keys().items():  # HUB_OLED_SH1106=1 and friends can live in keys.env
-            if k.startswith("HUB_OLED"):
+            if k.startswith(("HUB_OLED", "HUB_PRESENCE", "HUB_LIGHTS_AWAY", "HUB_SCREEN_", "HUB_EMPTY")):
                 os.environ.setdefault(k, v)
         oled.start(song=music.now_playing, log=log)
+        self.desk.start()  # no sensor: it just keeps looking, and nothing else changes
+        gate = presence.WakeGate(self.desk.room_empty)
         threading.Thread(target=hub_telegram.loop, daemon=True,
                          args=(self.brain.keys, self.pc.up, self.answer, log, GROQ_STT)).start()
         watcher = hub_tasks.EmailWatcher(HUB_DIR, self.activity, self.brain.keys, self.ping, log)
@@ -1745,7 +1770,8 @@ class Hub:
             if sound and dead_alert():
                 alerts.clear("mic")  # sound is back
             self.noise = 0.995 * self.noise + 0.005 * loudness(chunk)
-            scores = model.predict(chunk)
+            # quiet + nobody at the desk for a while (working sensor only): skip the wake model
+            scores = gate.scores(model.predict, chunk, loudness(chunk) > max(300.0, self.noise * 2))
             woken = max(scores.values() or [0]) >= threshold
             rest = None
             word = spotter.feed(chunk, loudness(chunk) > max(400.0, self.noise * 3))

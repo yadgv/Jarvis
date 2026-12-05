@@ -220,17 +220,26 @@ class Screen:
             os.setpriority(os.PRIO_PROCESS, threading.get_native_id(), 15)
         except (AttributeError, OSError):
             pass
-        dim, shown, asked = None, None, 0.0
+        dim, shown, asked, power = None, None, 0.0, True
         while True:
             try:
+                # the desk sensor (presence.py): "dim" / "off" while he's away; anything happening wakes it
+                level = _level if self.state == "idle" else "on"
+                if (level != "off") != power:
+                    power = level != "off"
+                    self._cmd(0xAF if power else 0xAE)
+                if not power:
+                    time.sleep(0.5)
+                    continue
                 if time.time() - asked > 2:  # asking the player is the slow part
                     self.song = song() or ""
                     asked = time.time()
                 now = datetime.now()
                 night = not 7 <= now.hour < 23
-                if night != dim:
-                    self._cmd(0x81, 0x08 if night else 0xCF)  # dimmer at night
-                    dim = night
+                want = 0x01 if level == "dim" else 0x08 if night else 0xCF  # dimmer at night / when away
+                if want != dim:
+                    self._cmd(0x81, want)
+                    dim = want
                 img = self.draw(now)
                 raw = img.tobytes()
                 if raw != shown:
@@ -243,6 +252,13 @@ class Screen:
 
 
 _screen = None
+_level = "on"  # from the desk sensor: on / dim / off
+
+
+def presence(level):
+    """The desk sensor says he's here ("on") or away a while ("dim", then "off")."""
+    global _level
+    _level = level if level in ("on", "dim", "off") else "on"
 
 
 def start(song=lambda: "", log=print):

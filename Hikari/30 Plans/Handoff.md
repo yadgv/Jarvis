@@ -9,7 +9,7 @@ updated: 2026-12-05
 Overwrite this when you stop working. Keep it short.
 
 - **Agent:** Claude
-- **Task:** Dec 5: hub alerts ([[hub-alerts]]): OLED alert screen only when mic off / errors, phone app alert banner + Stats alert tiles.
-- **Branch / PR:** claude/project-thread-sdatwl
-- **Next:** ziad: allow `mcp__gemini-cli__ask-gemini` on the PC so Gemini can take first passes. Phone app next: Approve/Deny, notifications. Earlier list still open: `install_nano.sh` re-run, A3 hub test, WAVs.
+- **Task:** Dec 5: desk presence sensor ([[hub-presence]]): LD2410C on Nano UART; lights, OLED dim, desk time on Stats, held reminders, wake-word CPU saver.
+- **Branch / PR:** claude/project-thread-e9xad5
+- **Next:** ziad: wire sensor (5V pin 2, GND 6, TX→10, RX→8), re-run `install_nano.sh`, reboot, check log. Earlier list still open: allow gemini-cli on PC, phone app Approve/Deny, A3 hub test, WAVs.
 - **Watch out:** 7 tests fail in the cloud container on main too (calendar/canvas/pdf deps). Gemini/Jules PRs: don't auto-merge; Claude reviews.
