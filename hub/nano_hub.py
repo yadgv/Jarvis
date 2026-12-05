@@ -1602,6 +1602,11 @@ class Hub:
         if calendar and hub_tasks.PLAN_ASK.search(_clean(text)):
             tools.append("calendar")
             return calendar.suggest()
+        desk = getattr(self, "desk", None)
+        reply = desk and desk.answer(_clean(text))  # "how long have I been at my desk?" (sensor, no model)
+        if reply:
+            tools.append("desk")
+            return reply
         if hub_tasks.REPORT_ASK.search(_clean(text)):
             tools.append("report")
             return self.report()

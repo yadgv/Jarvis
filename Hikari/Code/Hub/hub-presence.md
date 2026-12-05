@@ -16,3 +16,4 @@ Desk presence from an LD2410C mmWave sensor on ziad's desk. No sensor, or it sto
 - `WakeGate`: while the room is empty `HUB_EMPTY_MIN` (5) min and audio is quiet, skips `model.predict`; a loud chunk feeds the last ~0.6 s back first. Any error = listen.
 Tests: `tests/test_presence.py`. Part of [[Room hub]].
 Dec 5 (later): `Desk.live()` → `/live` `presence` {present, for_s, dist_cm, moving, energy, today_min}; phone app main page shows a 3-block card (desk here/away, live distance, how long), polled every 3 s; Stats live tiles add Distance.
+Dec 5 (voice): `Desk.answer()` + `DESK_ASK` answers "how long have I been sitting at my desk", "how much desk time today", "when did I leave / sit down", "is anyone at my desk" with no model, before the PC/brain in `Hub._answer` (tool `desk`). No sensor: says it cannot see the sensor.

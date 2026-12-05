@@ -190,3 +190,18 @@ def test_live_card_distance_and_how_long(tmp_path):
     run(d, False, 600, 900)
     got = d.live(T0 + 900)
     assert not got["present"] and got["dist_cm"] is None and got["for_s"] > 150 and got["today_min"] == 10
+
+
+def test_desk_questions(tmp_path):
+    d, *_ = make(tmp_path)
+    assert d.answer("what's the weather", T0) is None
+    assert "can't see the desk sensor" in d.answer("how long have I been sitting at my desk", T0)
+    run(d, True, 0, 1800)
+    for q in ("how long have i been sitting at my desk", "how long have i been at my desk for",
+              "how long have I been sitting here"):
+        assert "30 minutes" in d.answer(q, T0 + 1800), q
+    assert "sat down at 2:00 PM" in d.answer("when did i sit down", T0 + 1800)
+    assert "30 minutes at the desk today" in d.answer("how much desk time today", T0 + 1800)
+    run(d, False, 1800, 2400)
+    assert "left the desk at 2:29 PM" in d.answer("when did i leave", T0 + 2400)
+    assert "empty" in d.answer("is anyone at my desk", T0 + 2400)
