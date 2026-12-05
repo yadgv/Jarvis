@@ -68,3 +68,4 @@ updated: 2026-12-05
 | 2026-12-05 | Auto light on only after sunset / before sunrise (computed locally for Courtice), plus the 23-7 quiet rule; auto off any time |
 | 2026-12-05 | Quiet hours for auto light-on and welcome: midnight to 7 AM (was 11 PM) |
 | 2026-12-05 | Hub code must run on Python 3.8: no 3.9+ kwargs (IMAP4_SSL timeout=); CI runs a real Gmail IMAP connect on 3.8. Short-word Whisper checks capped at 8/min |
+| 2026-12-05 | Govee: a cloud timeout/error is not a failure until the light's state says so; `control` checks `/device/state` before replying "didn't answer" (ziad saw the light turn off after being told it didn't answer) |
