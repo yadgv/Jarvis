@@ -622,13 +622,12 @@ def email_note(text, keys):
         return ""
     import email
     import email.header
-    import imaplib
 
     def dec(v):
         return "".join(p.decode(c or "utf-8", "replace") if isinstance(p, bytes) else p
                        for p, c in email.header.decode_header(v or ""))
     try:
-        imap = imaplib.IMAP4_SSL("imap.gmail.com", timeout=15)
+        imap = hub_tasks.open_imap("imap.gmail.com", 15)  # 3.8 has no timeout= here
         imap.login(addr, pw)
         imap.select("INBOX", readonly=True)
         _, data = imap.search(None, "UNSEEN")
@@ -1158,6 +1157,23 @@ def _judge(text, last_reply, keys):
         return None
     log("talking to me? {} ({!r})".format(word, text))
     return word.startswith("y")
+
+
+class SpotBudget:
+    """At most LIMIT short-phrase transcriptions a minute. A TV or a call makes dozens, which
+    used up the free Groq Whisper quota (429s) for nothing; the wake word model still listens."""
+    LIMIT, WINDOW = 8, 60.0
+
+    def __init__(self):
+        self.times = []
+
+    def ok(self, now=None):
+        now = time.time() if now is None else now
+        self.times = [t for t in self.times if now - t < self.WINDOW]
+        if len(self.times) >= self.LIMIT:
+            return False
+        self.times.append(now)
+        return True
 
 
 class NameSpotter:
@@ -1869,6 +1885,7 @@ class Hub:
         oled.start(song=music.now_playing, log=log)
         self.desk.start()  # no sensor: it just keeps looking, and nothing else changes
         gate = presence.WakeGate(self.desk.room_empty)
+        budget = SpotBudget()  # TV chatter: don't send every short phrase to Groq Whisper
         was_busy = False
         threading.Thread(target=hub_telegram.loop, daemon=True,
                          args=(self.brain.keys, self.pc.up, self.answer, log, GROQ_STT)).start()
@@ -1898,7 +1915,7 @@ class Hub:
             woken = max(scores.values() or [0]) >= threshold
             rest = None
             word = spotter.feed(chunk, loudness(chunk) > max(400.0, self.noise * 3))
-            if word is not None and not woken:
+            if word is not None and not woken and budget.ok():
                 heard = transcribe(word, self.brain.keys())
                 if heard:
                     log("short word heard: {!r} ({:.1f}s, level {:.0f})".format(

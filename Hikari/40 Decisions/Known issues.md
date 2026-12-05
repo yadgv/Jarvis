@@ -8,6 +8,9 @@ updated: 2026-12-05
 
 Fix plan for these and the Dec 3 critiques: [[Issues and fix plan]].
 
+- [x] Dec 5 hub log: every Gmail check failed with "unexpected keyword argument 'timeout'" (IMAP4_SSL timeout= is 3.9+, Nano is 3.8). Fixed with `hub_tasks.open_imap`; CI now connects to Gmail on 3.8. [[hub-hub_tasks]]
+- [ ] Hub short-word spotter hears TV/background as words (Whisper hallucinations in other languages, "you", ".") and hit Groq Whisper 429s. Dec 5: capped at 8 transcriptions a minute; a real "Hikari" during heavy TV can be missed for up to a minute ("Hey Jarvis" still works). [[hub-nano_hub]]
+
 - [x] Dec 3 hub log: 'make a new folder' looped on "which project?", the yes ran think_hard, the hub invented build progress, a Groq 429 mid-reply lost the answer, and the hub heard the PC's "I've updated myself" as ziad (fixed Dec 3). [[skills-claude_code]], [[audio-echo]]
 - [x] Hub: 'yes' to a notes app ran a stale think-hard question; cut-off 'ask Claude to make me a' was sent to Claude (fixed Dec 2). [[skills-claude_code]]
 - [x] PC ↔ hub pairing works (PC log Dec 1: paired with 'ziad-desktop'). Hub now refreshes keys from the PC every 6 h while it's up. [[room_hub]], [[hub-nano_hub]]
