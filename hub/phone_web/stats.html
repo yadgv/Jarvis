@@ -97,6 +97,7 @@
     var pc = l.pc_online ? "online" : "off";
     if (!l.pc_online && l.pc_seen_s != null) pc += " (seen " + dur(l.pc_seen_s) + " ago)";
     var t = [["PC Hikari", pc], ["Hub up", dur(l.hub_up_s || 0)]];
+    (l.alerts || []).forEach(function (a) { t.unshift(["Alert", a]); });
     hubVersion = l.version || hubVersion;
     if (l.temp_c != null) t.push(["Hub temp", l.temp_c + "\u00b0C"]);
     if (l.mem_pct != null) t.push(["Hub memory", l.mem_pct + "%"]);

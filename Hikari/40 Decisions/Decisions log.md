@@ -61,3 +61,4 @@ updated: 2026-12-05
 | 2026-12-03 | One persona for PC and hub in `persona/*.txt` (hub now uses the PC's fuller persona text + the reminder line; "lives in his PC and the speaker in his room") |
 | 2026-12-04 | Nano Wi-Fi driver: hold the L4T kernel packages + boot-time rebuild check of `8851bu` from `~/rtl8851bu` (chosen over DKMS: simpler on JetPack 4, same result) |
 | 2026-12-04 | Pi-hole on spare Pi 3 (10.0.0.173). Rogers gateway locks DNS/DHCP, so DNS is set per device (PC, iPhone, Nano) with 1.1.1.1 backup. Unbound upstream, hub `PiholeWatcher` pings Telegram when it dies |
+| 2026-12-05 | Hub alerts: OLED shows an alert screen only when the mic is off or something errored (errors last 10 min); same alerts as a banner in the phone app. Gemini was asked first, but Claude's permission check on the PC blocked sending files to it, so Claude wrote it |

@@ -9,7 +9,8 @@ is shifted or has a stripe down the side. HUB_OLED=0 turns the screen off.
 A face drawn with Pillow shapes: idle blinks now and then and takes turns with a big clock and the
 date; listening opens the eyes wide; thinking looks side to side with a spinner; speaking adds a
 pulsing bar under the eyes. Hikari's words show under the face, and a playing song scrolls along
-the bottom. frame() draws one picture with no screen attached (tests use it). Runs on Python 3.8."""
+the bottom. When something is wrong (mic off, an error: hub/alerts.py) an alert screen joins the
+idle turns, and pops up at once for a few seconds when a new alert appears. frame() draws one picture with no screen attached (tests use it). Runs on Python 3.8."""
 import math
 import os
 import threading
@@ -22,6 +23,8 @@ FONT_DIR = "/usr/share/fonts/truetype/dejavu"
 INIT = (0xAE, 0xD5, 0x80, 0xA8, 0x3F, 0xD3, 0x00, 0x40, 0x8D, 0x14, 0x20, 0x02, 0xA1, 0xC8,
         0xDA, 0x12, 0x81, 0xCF, 0xD9, 0xF1, 0xDB, 0x40, 0xA4, 0xA6, 0xAF)
 IDLE_EYES, IDLE_CLOCK = 12, 8  # seconds of face, then seconds of clock, over and over
+IDLE_ALERT = 6  # then seconds of the alert screen, only while there are alerts
+POP_UP = 8  # a new alert shows straight away for this long
 BLINK_EVERY = 4.0
 
 
@@ -97,8 +100,22 @@ def _scroll(d, song, font, t, y):
     d.text((2 - off + tw + gap, y), label, font=font, fill=1)
 
 
-def frame(state="idle", text="", song="", now=None, t=None, fonts=None):
-    """Draw one picture of the screen. t is seconds (any clock) and drives the animation."""
+def _alert(d, alerts, font, shift):
+    """A warning triangle on the left and up to three alert lines on the right."""
+    x, y = 2 + shift, 10 + shift
+    d.polygon([(x + 16, y), (x, y + 30), (x + 32, y + 30)], outline=1)
+    d.rectangle((x + 15, y + 9, x + 17, y + 20), fill=1)
+    d.rectangle((x + 15, y + 23, x + 17, y + 25), fill=1)
+    rows = []
+    for a in alerts:
+        rows += wrap(a, d, font, width=W - 42, lines=2)
+    for i, line in enumerate(rows[:4]):
+        d.text((40, 4 + i * 14), line, font=font, fill=1)
+
+
+def frame(state="idle", text="", song="", now=None, t=None, fonts=None, alerts=(), pop=False):
+    """Draw one picture of the screen. t is seconds (any clock) and drives the animation.
+    alerts: short texts for the alert screen (idle only); pop shows it now, whatever the turn."""
     from PIL import Image, ImageDraw
     now = now or datetime.now()
     t = time.time() if t is None else t
@@ -107,7 +124,11 @@ def frame(state="idle", text="", song="", now=None, t=None, fonts=None):
     d = ImageDraw.Draw(img)
     shift = now.minute % 3  # move a pixel or two so nothing burns in
     if state == "idle":
-        if t % (IDLE_EYES + IDLE_CLOCK) >= IDLE_EYES:
+        cycle = IDLE_EYES + IDLE_CLOCK + (IDLE_ALERT if alerts else 0)
+        if alerts and (pop or t % cycle >= IDLE_EYES + IDLE_CLOCK):
+            _alert(d, alerts, f["small"], shift)
+            return img
+        if t % cycle >= IDLE_EYES:
             clock = now.strftime("%I:%M").lstrip("0")  # 12-hour, like before
             d.text(((W - _tw(d, clock, f["big"])) / 2 + shift, 1 + shift), clock, font=f["big"], fill=1)
             date = now.strftime("%a %d %b")
@@ -185,7 +206,12 @@ class Screen:
     def draw(self, now=None, t=None):
         if self.state != "idle" and time.time() - self.changed_at > 60:
             self.state = "idle"  # never stuck on "thinking"
-        return frame(self.state, self.text, self.song, now, t, self.fonts)
+        try:
+            import alerts
+            texts, pop = alerts.texts(), time.time() - alerts.newest_at() < POP_UP
+        except Exception:  # never let the alert screen break the face
+            texts, pop = [], False
+        return frame(self.state, self.text, self.song, now, t, self.fonts, texts, pop)
 
     def loop(self, song=lambda: ""):
         """About 5 pictures a second, sent to the screen only when one differs from the last, at

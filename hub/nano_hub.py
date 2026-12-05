@@ -45,6 +45,7 @@ import hub_telegram  # noqa: E402  (answers Telegram while the PC is off)
 import phone_api  # noqa: E402  (the iPhone: Siri Shortcut / web app)
 import oled  # noqa: E402  (the little screen, if there is one)
 import updater  # noqa: E402  (new releases from GitHub, rollback; shared with PC Hikari)
+import alerts  # noqa: E402  (mic off / errors for the OLED and phone)
 import mic_health  # noqa: E402
 import quick_replies  # noqa: E402  (time/date/hello replies shared with PC Hikari)  (notices a dead or deaf mic; shared with PC Hikari)
 import stats_log  # noqa: E402  (one line per request, for the Stats page; shared with PC Hikari)
@@ -100,6 +101,8 @@ SYSTEM = ("You are HIKARI, Ziad's friend, answering from the speaker in his room
           "If he speaks Arabic, you are Nour: reply in Arabic. "
           "Never make things up. " + PERSONA.replace("{", "{{").replace("}", "}}") + " Now: {now}.{extra} "
           + PERSONA_REMINDER.replace("{", "{{").replace("}", "}}"))
+MIC_ALERT = {"dead": "Mic off", "deaf": "Mic can't hear"}  # OLED alert screen + phone banner
+ERROR_TTL = 600  # an error stays on the alert screen for 10 minutes
 FOLLOW_UP = float(os.getenv("HUB_FOLLOW_UP", "8"))  # seconds he keeps listening after each reply
 JUDGE = ("https://api.groq.com/openai/v1/chat/completions", "llama-3.1-8b-instant")  # free yes/no check
 JUDGE_PROMPT = ("You decide if a sentence heard in Ziad's room was said TO Hikari, his voice assistant, or to "
@@ -111,6 +114,11 @@ OFFLINE = "I'm offline at the moment, sir. I can still tell you the time, set ti
 
 def log(*a):
     print("[hub]", *a, flush=True)
+
+
+def dead_alert():
+    """The "Mic off" (pure zeros) alert is up: real sound clears it."""
+    return alerts.shared.items.get("mic", ("",))[0] == MIC_ALERT["dead"]
 
 
 # ---------- settings ----------
@@ -1220,6 +1228,7 @@ class Voice:
             subprocess.run(["aplay", "-q", "-D", self.device], input=out, timeout=120)
         except (OSError, subprocess.SubprocessError) as e:
             log("couldn't speak:", e)
+            alerts.set("error", "Couldn't speak", ttl=ERROR_TTL)
 
     def _fish_stream(self, text):
         """Speak while Fish is still making the audio (starts ~1 s sooner than waiting for all of it)."""
@@ -1410,6 +1419,7 @@ class Hub:
         if not kind:
             return
         log("mic problem: {} (unmuting and restarting the mic)".format(kind))
+        alerts.set("mic", MIC_ALERT.get(kind, "Mic problem"))
         if self.mic.device == "pulse":
             pulse_devices()  # unmute + 100%, like at start
         try:
@@ -1461,7 +1471,8 @@ class Hub:
                "pc_reason": getattr(pc, "reason", "") if pc else "", "pc_addr": getattr(pc, "addr", None) if pc else None,
                "version": _version(),
                "timers": [[label, int(w - now)] for w, label in timers[:5]],
-               "playing": music.now_playing() or ""}
+               "playing": music.now_playing() or "",
+               "alerts": alerts.texts()}
         out.update(_device_health())
         return out
 
@@ -1530,10 +1541,14 @@ class Hub:
                 self.via_pc = True
                 return reply
         if online():
-            reply = self.brain.think(text) or "Sorry sir, the free brains are all busy. Try me again in a minute."
+            reply = self.brain.think(text)
+            if not reply:
+                alerts.set("error", "Free brains all failed", ttl=ERROR_TTL)
+            reply = reply or "Sorry sir, the free brains are all busy. Try me again in a minute."
             if THINK_HARD.search(text):  # Claude Code lives on the PC
                 reply = "Your PC is off, so I can't think hard with Claude. My best with the free brain: " + reply
             return reply
+        alerts.set("error", "No internet", ttl=ERROR_TTL)
         return OFFLINE
 
     def macro(self, text):
@@ -1642,6 +1657,8 @@ class Hub:
                 marks = {"speech_end": t0, "stt": time.time()}
                 if not following:  # just woken: hearing nothing again and again means the mic is off
                     problem = mic_health.shared.turn(text)
+                    if not mic_health.is_junk(text):
+                        alerts.clear("mic")  # heard him fine
                     if problem:
                         self.mic_problem(problem)
                         return
@@ -1723,7 +1740,10 @@ class Hub:
                         stats=self.stats, live=self.live, pc_alive=self.pc.heard_from)
         while True:
             chunk = self.mic.read()
-            self.mic_problem(mic_health.shared.chunk(1 if chunk.any() else 0, CHUNK / RATE))
+            sound = chunk.any()
+            self.mic_problem(mic_health.shared.chunk(1 if sound else 0, CHUNK / RATE))
+            if sound and dead_alert():
+                alerts.clear("mic")  # sound is back
             self.noise = 0.995 * self.noise + 0.005 * loudness(chunk)
             scores = model.predict(chunk)
             woken = max(scores.values() or [0]) >= threshold
@@ -1748,6 +1768,7 @@ class Hub:
                     self.converse(first=rest or None)
                 except Exception as e:
                     log("error: {}: {}".format(type(e).__name__, e))
+                    alerts.set("error", "Error: {}".format(type(e).__name__)[:40], ttl=ERROR_TTL)
                     self.voice.say("Sorry sir, something went wrong.")
                 finally:
                     music.duck(False)
