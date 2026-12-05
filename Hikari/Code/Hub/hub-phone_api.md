@@ -5,7 +5,7 @@ path: hub/phone_api.py
 summary: "Talk to Hikari from the iPhone: Siri Shortcut + home-screen web app, served by the hub on port 47332"
 aliases: [phone_api.py]
 tags: [code, hub, phone]
-updated: 2026-12-02
+updated: 2026-12-05
 ---
 # hub/phone_api.py
 
@@ -34,3 +34,4 @@ Dec 2 (more stats): stats.html shows a Right now card (PC, uptime, temp, memory,
 Dec 2 (live): `GET /live` (same token) returns `Hub.live()`; JSON replies send `Cache-Control: no-store`. stats.html polls /live every 3 s and /stats every 10 s, and reloads on pageshow/visibilitychange (iOS resumes home-screen apps without reloading). Shows 'Updated hh:mm:ss'.
 Dec 2 (logo): PNG icons `icon-180.png`/`icon-512.png` (iOS ignores SVG touch icons) drawn like the PC orb (`install_app.make_icon`); web app orb + header logo use the PC orb colours. stats.html: 'Last updated … · hub <tag>' line at the bottom; a 404 on /live says the hub is running old code.
 Dec 2 (PC orb): `orb.js` draws the PC's dot orb (gui.py `Orb.frame` ported to canvas, same colours/spin/swirl/ripple per state) inside `#orbWrap`; page background #0b0f14 like the PC; PNG icons are the dot sphere. `POST /pc-alive` (X-Hub-Token = pairing token) → `pc_alive(token, ip)`.
+Dec 5: main page presence card (desk sensor, [[hub-presence]]) from /live `presence`; main page now polls /live every 3 s (was 15).

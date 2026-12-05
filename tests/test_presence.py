@@ -177,3 +177,16 @@ def test_reminder_text():
     import nano_hub
     assert nano_hub.reminder_text("remind me in 10 minutes to call mom") == "call mom"
     assert nano_hub.reminder_text("remind me in 5 minutes") == ""
+
+
+def test_live_card_distance_and_how_long(tmp_path):
+    d, *_ = make(tmp_path)
+    assert d.live(T0) is None  # no sensor: the phone hides the card
+    for t in range(0, 600, 5):
+        d.presence.feed(True, T0 + t, reading={"state": 2, "still_cm": 85, "still_energy": 60, "dist_cm": 90})
+        d.tick(T0 + t)
+    got = d.live(T0 + 600)
+    assert got["present"] and got["dist_cm"] == 90 and not got["moving"] and 590 <= got["for_s"] <= 600
+    run(d, False, 600, 900)
+    got = d.live(T0 + 900)
+    assert not got["present"] and got["dist_cm"] is None and got["for_s"] > 150 and got["today_min"] == 10

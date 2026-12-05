@@ -163,14 +163,16 @@ class Presence:
     def __init__(self, leave=LEAVE, stale=STALE):
         self.leave, self.stale = leave, stale
         self.last_reading = self.last_seen = self.since = None
+        self.reading = {}  # the newest raw reading (distance, energy), for the phone app
         self.lock = threading.Lock()
 
-    def feed(self, there, now=None):
+    def feed(self, there, now=None, reading=None):
         now = time.time() if now is None else now
         with self.lock:
             if self.last_reading is None or now - self.last_reading > self.stale:
                 self.since = now  # (re)started: "away" counts from here, not from before the gap
             self.last_reading = now
+            self.reading = reading or {}
             if there:
                 self.last_seen = now
 
@@ -287,6 +289,21 @@ class Desk:
             return "at desk {}m".format(int((now - (self.session or now)) / 60))
         return "away {}m".format(int((self.presence.away_for(now) or 0) / 60))
 
+    def live(self, now=None):
+        """For the phone app's presence card: here or not, for how long, and how far. None = no sensor."""
+        now = time.time() if now is None else now
+        p = self.presence.present(now)
+        if p is None:
+            return None
+        r = self.presence.reading or {}
+        s = r.get("state", 0)
+        dist = None
+        if s:
+            dist = r.get("dist_cm") or (r.get("move_cm") if s & 1 else r.get("still_cm")) or None
+        return {"present": p, "for_s": int(now - (self.session or now)) if p else int(self.presence.away_for(now) or 0),
+                "dist_cm": dist, "moving": bool(s & 1), "energy": max(r.get("move_energy", 0), r.get("still_energy", 0)),
+                "today_min": self.summary(1, now)["today_min"] if os.path.exists(self.path) or self.session else 0}
+
     def summary(self, days=7, now=None):
         if self.presence.present(now) is None and not os.path.exists(self.path):
             return None  # no sensor, ever: the Stats page leaves the card out
@@ -386,7 +403,7 @@ class Desk:
                 while True:
                     got = src.read()
                     if got:
-                        self.presence.feed(any(someone(r, self.max_cm) for r in got))
+                        self.presence.feed(any(someone(r, self.max_cm) for r in got), reading=got[-1])
             except Exception as e:
                 self.log("presence sensor lost ({}: {}); looking again".format(type(e).__name__, e))
                 src.close()

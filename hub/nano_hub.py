@@ -1490,6 +1490,7 @@ class Hub:
                "alerts": alerts.texts()}
         desk = getattr(self, "desk", None)
         out["desk"] = desk.status() if desk else None
+        out["presence"] = desk.live() if desk else None
         out.update(_device_health())
         return out
 

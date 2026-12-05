@@ -112,6 +112,14 @@
     }
     .alerts.on { display: block; }
 
+    /* Desk presence sensor (LD2410C) from /live; hidden when there's no sensor. */
+    .presence { display: none; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
+    .presence.on { display: grid; }
+    .presence div { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; text-align: center; }
+    .presence b { display: block; font: 600 16px var(--mono); color: var(--text); }
+    .presence span { font: 11px var(--mono); color: var(--muted); text-transform: lowercase; }
+    .presence .here b { color: var(--gold); }
+
     .status {
       font: 12px var(--mono);
       letter-spacing: 0.12em;
@@ -275,6 +283,11 @@
       <nav><a href="/stats.html">stats</a><button type="button" id="tokenBtn">token</button></nav>
     </header>
     <div class="alerts" id="alertBar" role="alert"></div>
+    <div class="presence" id="presence">
+      <div id="pState"><b>-</b><span>desk</span></div>
+      <div id="pDist"><b>-</b><span>distance</span></div>
+      <div id="pLong"><b>-</b><span>for</span></div>
+    </div>
 
     <section class="orb-stage">
       <div class="orb-wrap" id="orbWrap" data-state="idle" title="Tap while speaking to stop">
@@ -631,11 +644,32 @@
             var list = (d && d.alerts) || [];
             alertBar.textContent = list.length ? "! " + list.join(" · ") : "";
             alertBar.classList.toggle("on", list.length > 0);
+            showPresence(d && d.presence);
           })
           .catch(function () { /* hub unreachable: leave the banner as it was */ });
       }
+      // Desk presence: here or away, how far (live from the sensor), and for how long.
+      var pBox = document.getElementById("presence");
+      function span(s) {
+        var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
+        return h ? h + "h " + m + "m" : m ? m + "m" : s + "s";
+      }
+      function setP(id, value, label) {
+        var el = document.getElementById(id);
+        el.querySelector("b").textContent = value;
+        el.querySelector("span").textContent = label;
+      }
+      function showPresence(p) {
+        pBox.classList.toggle("on", !!p);
+        if (!p) return;
+        document.getElementById("pState").classList.toggle("here", p.present);
+        setP("pState", p.present ? (p.moving ? "moving" : "still") : "away", "desk");
+        setP("pDist", p.dist_cm != null ? (p.dist_cm >= 100 ? (p.dist_cm / 100).toFixed(1) + " m" : p.dist_cm + " cm") : "-",
+             "distance");
+        setP("pLong", span(p.for_s || 0), p.present ? "at desk · " + span((p.today_min || 0) * 60) + " today" : "away");
+      }
       checkAlerts();
-      setInterval(checkAlerts, 15000);
+      setInterval(checkAlerts, 3000);  // cheap: the presence card is live
       document.addEventListener("visibilitychange", checkAlerts);
 
       if (!getToken()) {
