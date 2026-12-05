@@ -1450,7 +1450,7 @@ class Hub:
                                                  self.ping)
         self.desk = presence.Desk(HUB_DIR, light=lambda action: govee.control(action, None, self.brain.keys().get(
             "GOVEE_API_KEY")), speak=self.voice.say, ping=self.ping, screen=oled.presence, log=log,
-            debrief=self._debrief)
+            debrief=self._debrief, home=HOME[:2])
 
     def ping(self, text):
         """A Telegram message to him (important email and the like)."""

@@ -5,7 +5,7 @@ when he walks in (after 10+ min out, HUB_WELCOME_MIN; not at night unless HUB_WE
 the DESK (HUB_PRESENCE_DESK_CM, 40) runs 2, 3, desk questions and a debrief ("update me") when he sits
 down after HUB_DEBRIEF_MIN (30) away. Each zone has a margin (desk +20 cm, room +50 cm) so the edge doesn't flicker.
 What it does (all off by itself when there is no sensor: then the hub behaves exactly as before):
-  1. Govee light off after HUB_LIGHTS_AWAY_MIN (10) minutes out of the room; back on when he returns, but only if
+  1. Govee light off after HUB_LIGHTS_AWAY_MIN (10) minutes out of the room (any time); on again only after sunset / before sunrise (home coords); back on when he returns, but only if
      *we* turned it off, and not between HUB_PRESENCE_QUIET hours (23-7). Any light command or routine
      by him pauses this for 30 min (4 h after sleep / movie / mood / party).
   2. OLED dims after HUB_SCREEN_DIM_MIN (2) and turns off after HUB_SCREEN_OFF_MIN (10) minutes away
@@ -24,6 +24,7 @@ The LD2410C measures in 75 cm steps by default, so the desk zone is rough: watch
 Python 3.8, stdlib + pyserial (only for the serial wiring).
 """
 import glob
+import math
 import json
 import os
 import re
@@ -48,6 +49,32 @@ def _env_min(name, default):
         return float(os.getenv(name, default)) * 60
     except ValueError:
         return float(default) * 60
+
+
+def sun_times(day, lat, lon):
+    """(sunrise, sunset) as unix times for that date at lat/lon (east +), from the sunrise equation
+    (about a minute off). None in polar day/night."""
+    n = (datetime(day.year, day.month, day.day) - datetime(2000, 1, 1)).days  # days since J2000 noon
+    jstar = n - lon / 360.0
+    m = math.radians((357.5291 + 0.98560028 * jstar) % 360)
+    c = 1.9148 * math.sin(m) + 0.02 * math.sin(2 * m) + 0.0003 * math.sin(3 * m)
+    lam = math.radians((math.degrees(m) + c + 180 + 102.9372) % 360)
+    transit = 2451545.0 + jstar + 0.0053 * math.sin(m) - 0.0069 * math.sin(2 * lam)  # Julian date
+    dec = math.asin(math.sin(lam) * math.sin(math.radians(23.44)))
+    phi = math.radians(lat)
+    cos_w = (math.sin(math.radians(-0.833)) - math.sin(phi) * math.sin(dec)) / (math.cos(phi) * math.cos(dec))
+    if not -1 <= cos_w <= 1:
+        return None
+    w = math.degrees(math.acos(cos_w)) / 360.0
+    return (transit - w - 2440587.5) * 86400, (transit + w - 2440587.5) * 86400
+
+
+def sun_down(now, lat, lon):
+    """Is it dark (before sunrise or after sunset) at lat/lon? True if it can't be worked out."""
+    times = sun_times(datetime.fromtimestamp(now).date(), lat, lon)
+    if not times:
+        return True
+    return not times[0] <= now < times[1]
 
 
 # ---------- the LD2410C serial protocol ----------
@@ -304,10 +331,11 @@ class Desk:
     light(action) -> reply; speak(text); ping(text) (Telegram); screen(level) "on"/"dim"/"off";
     debrief() -> what's new to tell him, or "" / None."""
     def __init__(self, hub_dir, light=None, speak=None, ping=None, screen=None, log=print, presence=None,
-                 debrief=None):
+                 debrief=None, home=None):
         self.path = os.path.join(hub_dir, "desk.jsonl")
         self.light, self.speak, self.ping, self.screen, self.log = light, speak, ping, screen, log
         self.debrief = debrief
+        self.home = home  # (lat, lon): the light only comes on by itself after sunset / before sunrise
         desk_cm = float(os.getenv("HUB_PRESENCE_DESK_CM", "40") or 0) or None
         room_cm = float(os.getenv("HUB_PRESENCE_ROOM_CM", "") or os.getenv("HUB_PRESENCE_MAX_CM", "") or 300) or None
         self.presence = presence or Zone(desk_cm, 20)   # the desk
@@ -494,7 +522,9 @@ class Desk:
         self.room_since = now
         self.auto_done = False
         quiet = self._quiet_hours(now)
-        if self.off_by_us and now - self.off_by_us < RESTORE_WITHIN and now >= self.hold_until and not quiet:
+        dark = not self.home or sun_down(now, self.home[0], self.home[1])
+        if self.off_by_us and now - self.off_by_us < RESTORE_WITHIN and now >= self.hold_until and not quiet \
+                and dark:
             self.log("presence: back in the room, light on")
             self._call(self.light, "on")
         self.off_by_us = None

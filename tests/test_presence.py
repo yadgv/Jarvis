@@ -3,7 +3,7 @@ import ast
 import json
 import os
 import sys
-from datetime import datetime
+from datetime import datetime, timezone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "hub"))
@@ -247,3 +247,26 @@ def test_status_says_away_from_room(tmp_path):
     d, *_ = make(tmp_path)
     run(d, False, 0, 400)
     assert d.status(T0 + 400).startswith("away from room") and d.zone(T0 + 400) == "away"
+
+
+def test_sun_times_courtice():
+    from datetime import date
+    rise, sset = presence.sun_times(date(2026, 12, 5), 43.91, -78.74)
+    # Courtice, Dec 5: sunrise ~7:32, sunset ~16:38 EST (UTC-5) = 12:32 / 21:38 UTC
+    assert abs(rise - datetime(2026, 12, 5, 12, 32, tzinfo=timezone.utc).timestamp()) < 300
+    assert abs(sset - datetime(2026, 12, 5, 21, 38, tzinfo=timezone.utc).timestamp()) < 300
+    assert not presence.sun_down((rise + sset) / 2, 43.91, -78.74)
+
+
+def test_light_on_only_after_sunset(tmp_path, monkeypatch):
+    d, light, *_ = make(tmp_path)
+    d.home = (43.91, -78.74)
+    monkeypatch.setattr(presence, "sun_down", lambda now, lat, lon: False)  # daytime
+    run(d, "room", 0, 30)
+    run(d, False, 30, 1000)
+    run(d, "room", 1000, 1010)
+    assert light.calls == [("off",)]  # off any time, but not back on in daylight
+    monkeypatch.setattr(presence, "sun_down", lambda now, lat, lon: True)
+    run(d, False, 1010, 2000)
+    run(d, "room", 2000, 2010)
+    assert light.calls[-1] == ("on",)
