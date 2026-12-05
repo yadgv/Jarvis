@@ -599,3 +599,43 @@ def test_pc_keys_win_over_old_keys_file(tmp_path, monkeypatch):
     b.state = {"keys": {"GMAIL_APP_PASSWORD": "newpassword", "GROQ_API_KEY": ""}}
     keys = b.keys()
     assert keys["GMAIL_APP_PASSWORD"] == "newpassword" and keys["HUB_OLED_SH1106"] == "1"
+
+
+def test_hub_retries_fish_and_keeps_short_replies(tmp_path, monkeypatch):
+    """A Fish blip gets one retry; a short reply said once in his voice is replayed from disk, never robotic."""
+    nano = _nano()
+    monkeypatch.setattr(nano, "PHRASE_DIR", str(tmp_path))
+    monkeypatch.setattr(nano, "piper_pcm", lambda text: None)
+    calls = []
+
+    class R:
+        ok, status_code, text = True, 200, ""
+        headers = {"content-type": "audio/pcm"}
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def iter_content(self, n):
+            return [b"\x01\x00" * 100]
+
+    def post(*a, **k):
+        calls.append(1)
+        if len(calls) == 1:
+            raise nano.requests.ConnectionError("blip")
+        return R()
+    monkeypatch.setattr(nano.requests, "post", post)
+    played = []
+    monkeypatch.setattr(nano.subprocess, "run", lambda args, **k: played.append(args[0])
+                        or type("C", (), {"stdout": b"wav"})())
+    v = nano.Voice.__new__(nano.Voice)
+    v.device, v.key, v.voice, v.model, v.fish_failed_at = "pulse", "k", "v", "s1", 0
+    v.say("Done, sir.")
+    assert calls == [1, 1] and "espeak-ng" not in played   # retried, Hikari voice
+    v.fish_failed_at = 10 ** 12                              # Fish down now
+    v.say("done,  sir.")
+    assert calls == [1, 1] and "espeak-ng" not in played   # from the phrase cache
+    v.say("Something new, sir.")
+    assert played[-2:] == ["espeak-ng", "aplay"]           # no Piper here: espeak-ng last resort

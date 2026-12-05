@@ -31,3 +31,4 @@ Daily log review runs at 9 PM in its own thread.
 - [x] Dec 2: Stats page said PC off while it was on (one 1 s ping miss flipped it). Fixed: 2 misses + 2.5 s timeout. Note: the Nano only picks up merges after the 3 AM update, "Hikari, update yourself", or a restart after pull.
 - [ ] Dec 2: GitHub Actions sometimes never starts on a PR (PR #203 got no pull_request run). Check `actions/runs?head_sha=` before waiting; a new real commit starts it.
 - [ ] Dec 5: Gemini via the PC bridge is blocked by Claude auto-mode on the PC (sending repo files to an outside service). Fix: allow `mcp__gemini-cli__ask-gemini` in the PC's `.claude/settings.json` permissions.allow. [[Claude and Gemini]]
+- Hub Piper backup: untested on the Nano (JetPack 4, glibc 2.27). install_nano.sh removes it if it doesn't run; then espeak-ng is still the backup. Arabic replies use espeak-ng `ar` when Fish is down.
