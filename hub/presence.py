@@ -22,6 +22,7 @@ Python 3.8, stdlib + pyserial (only for the serial wiring).
 import glob
 import json
 import os
+import re
 import subprocess
 import threading
 import time
@@ -235,6 +236,30 @@ def desk_summary(sessions, now=None, days=7, current=None):
 
 # ---------- what the hub does with it ----------
 
+DESK_ASK = re.compile(
+    r"\b(how long|how much time|since when|how many (?:hours|minutes))\b.*\b(desk|sitting|sat|been here|been "
+    r"working|at my (?:pc|computer))\b"
+    r"|\bdesk time\b|\btime at (?:the|my) desk\b"
+    r"|\b(?:am i|is (?:someone|anyone|anybody)) (?:at|by|near) (?:the|my) desk\b"
+    r"|\bwhen did i (?:leave|get up|get back|sit down|come back)\b"
+    r"|\bhow (?:long|far) (?:have i been away|am i from (?:the|my) desk)\b")
+
+
+def _span(secs):
+    secs = int(secs)
+    h, m = divmod(secs // 60, 60)
+    if h:
+        return "{} hour{}{}".format(h, "s" if h != 1 else "", " and {} minute{}".format(m, "s" if m != 1 else "")
+                                    if m else "")
+    if m:
+        return "{} minute{}".format(m, "s" if m != 1 else "")
+    return "less than a minute"
+
+
+def _clock(t):
+    return datetime.fromtimestamp(t).strftime("%I:%M %p").lstrip("0")
+
+
 class Desk:
     """Reads the sensor and acts on it. Every hook is optional and every failure is logged, never raised.
     light(action) -> reply; speak(text); ping(text) (Telegram); screen(level) "on"/"dim"/"off"."""
@@ -303,6 +328,30 @@ class Desk:
         return {"present": p, "for_s": int(now - (self.session or now)) if p else int(self.presence.away_for(now) or 0),
                 "dist_cm": dist, "moving": bool(s & 1), "energy": max(r.get("move_energy", 0), r.get("still_energy", 0)),
                 "today_min": self.summary(1, now)["today_min"] if os.path.exists(self.path) or self.session else 0}
+
+    def answer(self, text, now=None):
+        """A spoken desk question ("how long have I been sitting at my desk?"): the reply, or None."""
+        t = (text or "").lower()
+        if not DESK_ASK.search(t):
+            return None
+        now = time.time() if now is None else now
+        p = self.presence.present(now)
+        if p is None:
+            return "I can't see the desk sensor right now, sir, so I don't know."
+        today = (self.summary(1, now) or {}).get("today_min", 0)
+        total = "about {} at the desk today".format(_span(today * 60)) if today else "no desk time logged today yet"
+        if re.search(r"desk time|time at|how much time|how many|today", t) and not re.search(r"sitting|sat\b", t):
+            return "You've had {}, sir.".format(total)
+        if p:
+            since = self.session or now
+            if re.search(r"when did i", t):
+                return "You sat down at {}, sir, {} ago.".format(_clock(since), _span(now - since))
+            return "You've been at your desk for {}, sir. That's {}.".format(_span(now - since), total)
+        away = self.presence.away_for(now) or 0
+        left = now - away
+        if re.search(r"am i|anyone|someone|anybody", t):
+            return "No one's at the desk right now, sir. It's been empty for {}.".format(_span(away))
+        return "You left the desk at {}, sir, {} ago. You've had {}.".format(_clock(left), _span(away), total)
 
     def summary(self, days=7, now=None):
         if self.presence.present(now) is None and not os.path.exists(self.path):
