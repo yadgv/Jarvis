@@ -98,27 +98,15 @@
       height: calc(100% + 80px);
     }
 
-    /* Hub alerts (mic off, errors) from /live; hidden when all is well. */
-    .alerts {
-      display: none;
-      font: 12px var(--mono);
-      letter-spacing: 0.08em;
-      text-transform: lowercase;
-      color: var(--error);
-      border: 1px solid var(--error);
-      border-radius: 8px;
-      padding: 6px 10px;
-      margin-bottom: 8px;
-    }
-    .alerts.on { display: block; }
 
-    /* Desk presence sensor (LD2410C) from /live; hidden when there's no sensor. */
-    .presence { display: none; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
-    .presence.on { display: grid; }
-    .presence div { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; text-align: center; }
-    .presence b { display: block; font: 600 16px var(--mono); color: var(--text); }
-    .presence span { font: 11px var(--mono); color: var(--muted); text-transform: lowercase; }
-    .presence .here b { color: var(--gold); }
+    /* Three live widgets from /live: where he is (desk sensor), PC Hikari, the hub. */
+    .widgets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
+    .widgets div { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; text-align: center; min-width: 0; }
+    .widgets i { display: block; font: 10px var(--mono); color: var(--muted); font-style: normal; text-transform: uppercase; letter-spacing: 0.08em; }
+    .widgets b { display: block; font: 600 15px var(--mono); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .widgets span { display: block; font: 11px var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .widgets .good b { color: var(--gold); }
+    .widgets .bad { border-color: var(--error); } .widgets .bad b { color: var(--error); }
 
     .status {
       font: 12px var(--mono);
@@ -282,11 +270,10 @@
       <div class="brand">HIKARI</div>
       <nav><a href="/stats.html">stats</a><button type="button" id="tokenBtn">token</button></nav>
     </header>
-    <div class="alerts" id="alertBar" role="alert"></div>
-    <div class="presence" id="presence">
-      <div id="pState"><b>-</b><span>where</span></div>
-      <div id="pDist"><b>-</b><span>distance</span></div>
-      <div id="pLong"><b>-</b><span>for</span></div>
+    <div class="widgets" id="widgets" role="status">
+      <div id="wYou"><i>you</i><b>-</b><span>&nbsp;</span></div>
+      <div id="wPc"><i>pc</i><b>-</b><span>&nbsp;</span></div>
+      <div id="wHub"><i>hub</i><b>-</b><span>&nbsp;</span></div>
     </div>
 
     <section class="orb-stage">
@@ -633,46 +620,45 @@
       micBtn.addEventListener("pointerup", onPointerDone);
       micBtn.addEventListener("pointercancel", onPointerDone);
 
-      // Hub alerts banner: the same list the OLED's alert screen shows.
-      var alertBar = document.getElementById("alertBar");
-      function checkAlerts() {
-        var token = getToken();
-        if (!token || document.hidden) return;
-        fetch("/live", { headers: { "Authorization": "Bearer " + token } })
-          .then(function (r) { return r.ok ? r.json() : null; })
-          .then(function (d) {
-            var list = (d && d.alerts) || [];
-            alertBar.textContent = list.length ? "! " + list.join(" · ") : "";
-            alertBar.classList.toggle("on", list.length > 0);
-            showPresence(d && d.presence);
-          })
-          .catch(function () { /* hub unreachable: leave the banner as it was */ });
-      }
-      // Desk presence: here or away, how far (live from the sensor), and for how long.
-      var pBox = document.getElementById("presence");
+      // The three widgets: where he is (desk sensor), PC Hikari, the hub (alerts = the OLED's alert screen).
       function span(s) {
         var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
         return h ? h + "h " + m + "m" : m ? m + "m" : s + "s";
       }
-      function setP(id, value, label) {
+      function widget(id, value, sub, cls) {
         var el = document.getElementById(id);
         el.querySelector("b").textContent = value;
-        el.querySelector("span").textContent = label;
+        el.querySelector("span").textContent = sub || "\u00a0";
+        el.className = cls || "";
       }
-      function showPresence(p) {
-        pBox.classList.toggle("on", !!p);
-        if (!p) return;
+      function showYou(p) {
+        if (!p) { widget("wYou", "-", "no sensor"); return; }
         var zone = p.zone || (p.present ? "desk" : "away");
-        document.getElementById("pState").classList.toggle("here", zone !== "away");
-        setP("pState", zone === "desk" ? "at desk" : zone === "room" ? "in room" : "away",
-             zone === "away" ? "out of room" : p.moving ? "moving" : "still");
-        setP("pDist", p.dist_cm != null ? (p.dist_cm >= 100 ? (p.dist_cm / 100).toFixed(1) + " m" : p.dist_cm + " cm") : "-",
-             "distance");
-        setP("pLong", span(p.for_s || 0), (zone === "desk" ? "at desk" : zone === "room" ? "in room" : "away") +
-             " · desk " + span((p.today_min || 0) * 60) + " today");
+        var where = zone === "desk" ? "at desk" : zone === "room" ? "in room" : "away";
+        var dist = p.dist_cm != null ? (p.dist_cm >= 100 ? (p.dist_cm / 100).toFixed(1) + " m" : p.dist_cm + " cm") : "";
+        widget("wYou", where, zone === "away" ? "out of room " + span(p.for_s || 0) :
+               span(p.for_s || 0) + (dist ? " \u00b7 " + dist : ""), zone === "away" ? "" : "good");
+      }
+      function showPc(d) {
+        if (d.pc_online) { widget("wPc", "on", "Hikari ready", "good"); return; }
+        widget("wPc", "off", d.pc_seen_s != null ? "seen " + span(d.pc_seen_s) + " ago" : "not seen");
+      }
+      function showHub(d) {
+        var list = d.alerts || [];
+        if (list.length) { widget("wHub", list.length + (list.length > 1 ? " alerts" : " alert"), list.join(" \u00b7 "), "bad"); return; }
+        var up = d.hub_up_s || 0;
+        widget("wHub", "ok", "up " + (up >= 86400 ? Math.floor(up / 86400) + "d" : up >= 3600 ? Math.floor(up / 3600) + "h" : span(up)) + (d.temp_c != null ? " \u00b7 " + d.temp_c + "\u00b0C" : ""), "good");
+      }
+      function checkAlerts() {
+        var token = getToken();
+        if (!token || document.hidden) return;
+        fetch("/live", { headers: { "Authorization": "Bearer " + token } })
+          .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+          .then(function (d) { showYou(d.presence); showPc(d); showHub(d); })
+          .catch(function () { widget("wHub", "offline", "can't reach the hub", "bad"); });
       }
       checkAlerts();
-      setInterval(checkAlerts, 3000);  // cheap: the presence card is live
+      setInterval(checkAlerts, 3000);  // cheap: the widgets are live
       document.addEventListener("visibilitychange", checkAlerts);
 
       if (!getToken()) {
