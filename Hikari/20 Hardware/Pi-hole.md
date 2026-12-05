@@ -14,18 +14,18 @@ status: in-progress
 1. Flash **Raspberry Pi OS Lite (64-bit)** with Raspberry Pi Imager. In its settings: hostname `pihole`, user `ziad`, enable SSH, Wi-Fi only if no cable.
 2. From the PC: `ssh ziad@pihole.local`
 3. Find its IP: `hostname -I`
-4. Fix the IP: in the router app, add a **DHCP reservation** for the Pi (easier than editing the Pi).
+4. Fix the IP: gateway admin `http://10.0.0.1` > Connected Devices > **Add Device with Reserved IP** (Pi's MAC).
 5. Update: `sudo apt update && sudo apt full-upgrade -y`
 6. Install: `curl -sSL https://install.pi-hole.net | bash` (accept defaults; upstream DNS = Cloudflare or Quad9).
 7. Set web password: `sudo pihole setpassword`
 8. Dashboard: `http://<pi-ip>/admin`
-9. Router: set **DNS server = Pi IP** (LAN/DHCP settings). Leave no second DNS, or ads leak through.
+9. **Rogers Xfinity Gateway (Gen 3) can't change DNS or turn off DHCP** (locked by Rogers). So set DNS = Pi IP **per device**: PC (Windows network adapter > IPv4 DNS), iPhone (Wi-Fi > (i) > Configure DNS > Manual; home Wi-Fi only), Jetson (nmcli). Whole-house later only via bridge mode + own router (breaks Ignite TV if used).
 10. Test on a device: reconnect Wi-Fi, open `http://<pi-ip>/admin` and watch queries appear.
 
 ## Fits with Hikari
 - Jetson hub and PC just use it as DNS like any device. No port clashes (Pi-hole is on its own Pi).
 - If Hikari/hub APIs break (Groq, Fish, Aladhan, iCloud), check the Pi-hole Query Log and allowlist the domain: `pihole allow <domain>`.
-- If the Pi dies, the house loses internet: fix = set router DNS back to automatic.
+- If the Pi dies, devices using it lose internet: set their DNS back to automatic.
 
 ## Status
 - 2026-12-05: guide written, not installed yet.
