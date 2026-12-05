@@ -1,7 +1,11 @@
 """Desk presence for the room hub: an LD2410C mmWave sensor on ziad's desk.
 
+Two zones from one sensor (Dec 5): the ROOM (HUB_PRESENCE_ROOM_CM, 300) runs 1, 4, 5 and a short welcome
+when he walks in (after 10+ min out, HUB_WELCOME_MIN; not at night unless HUB_WELCOME_AT_NIGHT=1);
+the DESK (HUB_PRESENCE_DESK_CM, 40) runs 2, 3, desk questions and a debrief ("update me") when he sits
+down after HUB_DEBRIEF_MIN (30) away. Each zone has a margin (desk +20 cm, room +50 cm) so the edge doesn't flicker.
 What it does (all off by itself when there is no sensor: then the hub behaves exactly as before):
-  1. Govee light off after HUB_LIGHTS_AWAY_MIN (10) minutes away; back on when he returns, but only if
+  1. Govee light off after HUB_LIGHTS_AWAY_MIN (10) minutes out of the room; back on when he returns, but only if
      *we* turned it off, and not between HUB_PRESENCE_QUIET hours (23-7). Any light command or routine
      by him pauses this for 30 min (4 h after sleep / movie / mood / party).
   2. OLED dims after HUB_SCREEN_DIM_MIN (2) and turns off after HUB_SCREEN_OFF_MIN (10) minutes away
@@ -16,7 +20,7 @@ Wiring (HUB_PRESENCE in ~/.jarvis-hub/keys.env, default "auto"):
   /dev/ttyUSB0    a USB serial adapter (or /dev/ttyTHS1 for the UART pins); 256000 baud
   gpio:<n>        only the OUT pin, on sysfs GPIO <n> (e.g. pin 7 = gpio216); present/absent only
   off             no sensor
-HUB_PRESENCE_MAX_CM: ignore targets further than this (so the bed doesn't count as the desk).
+The LD2410C measures in 75 cm steps by default, so the desk zone is rough: watch the distance on the phone card and tune.
 Python 3.8, stdlib + pyserial (only for the serial wiring).
 """
 import glob
@@ -163,7 +167,7 @@ class Presence:
     """present(now): True, False, or None when there's no working sensor (then nothing changes)."""
     def __init__(self, leave=LEAVE, stale=STALE):
         self.leave, self.stale = leave, stale
-        self.last_reading = self.last_seen = self.since = None
+        self.last_reading = self.last_seen = self.since = self.last_seen_before = None
         self.reading = {}  # the newest raw reading (distance, energy), for the phone app
         self.lock = threading.Lock()
 
@@ -175,6 +179,8 @@ class Presence:
             self.last_reading = now
             self.reading = reading or {}
             if there:
+                if self.last_seen is None or now - self.last_seen >= self.leave:
+                    self.last_seen_before = self.last_seen or self.since  # end of the time away
                 self.last_seen = now
 
     def present(self, now=None):
@@ -240,7 +246,7 @@ DESK_ASK = re.compile(
     r"\b(how long|how much time|since when|how many (?:hours|minutes))\b.*\b(desk|sitting|sat|been here|been "
     r"working|at my (?:pc|computer))\b"
     r"|\bdesk time\b|\btime at (?:the|my) desk\b"
-    r"|\b(?:am i|is (?:someone|anyone|anybody)) (?:at|by|near) (?:the|my) desk\b"
+    r"|\b(?:am i|is (?:someone|anyone|anybody)) (?:at|by|near|in) (?:the|my) (?:desk|room)\b"
     r"|\bwhen did i (?:leave|get up|get back|sit down|come back)\b"
     r"|\bhow (?:long|far) (?:have i been away|am i from (?:the|my) desk)\b")
 
@@ -260,29 +266,76 @@ def _clock(t):
     return datetime.fromtimestamp(t).strftime("%I:%M %p").lstrip("0")
 
 
+def nearest_cm(reading):
+    """How far the target is (cm), or None when the reading has no distance (OUT pin) or no target."""
+    s = reading.get("state", 0)
+    if not s:
+        return None
+    near = [d for bit, d in ((1, reading.get("move_cm")), (2, reading.get("still_cm"))) if s & bit and d]
+    return min(near) if near else (reading.get("dist_cm") or None)
+
+
+class Zone(Presence):
+    """Presence within limit_cm, with a margin so he doesn't flicker in and out at the edge:
+    he's in once a target is within limit_cm and stays in until it's past limit_cm + margin."""
+    def __init__(self, limit_cm, margin_cm, leave=LEAVE, stale=STALE):
+        Presence.__init__(self, leave, stale)
+        self.limit, self.margin, self.inside = limit_cm, margin_cm, False
+
+    def hit(self, reading):
+        if not reading.get("state", 0):
+            return False
+        d = nearest_cm(reading)
+        if d is None or not self.limit:  # OUT pin (no distance) or no limit: anyone counts
+            return True
+        return d <= self.limit + (self.margin if self.inside else 0)
+
+    def feed_readings(self, readings, now=None):
+        there = any(self.hit(r) for r in readings)
+        self.inside = there or (self.inside and self.present(now) is True)
+        self.feed(there, now, readings[-1] if readings else None)
+
+
 class Desk:
-    """Reads the sensor and acts on it. Every hook is optional and every failure is logged, never raised.
-    light(action) -> reply; speak(text); ping(text) (Telegram); screen(level) "on"/"dim"/"off"."""
-    def __init__(self, hub_dir, light=None, speak=None, ping=None, screen=None, log=print, presence=None):
+    """Reads the sensor and acts on it, in two zones (ziad, Dec 5):
+      room (HUB_PRESENCE_ROOM_CM, 300): Govee light on/off, a short welcome, held reminders, wake-word saver
+      desk (HUB_PRESENCE_DESK_CM, 40): OLED awake/dim/off, desk time, desk questions, a debrief when he sits down
+    Every hook is optional and every failure is logged, never raised.
+    light(action) -> reply; speak(text); ping(text) (Telegram); screen(level) "on"/"dim"/"off";
+    debrief() -> what's new to tell him, or "" / None."""
+    def __init__(self, hub_dir, light=None, speak=None, ping=None, screen=None, log=print, presence=None,
+                 debrief=None):
         self.path = os.path.join(hub_dir, "desk.jsonl")
         self.light, self.speak, self.ping, self.screen, self.log = light, speak, ping, screen, log
-        self.presence = presence or Presence()
+        self.debrief = debrief
+        desk_cm = float(os.getenv("HUB_PRESENCE_DESK_CM", "40") or 0) or None
+        room_cm = float(os.getenv("HUB_PRESENCE_ROOM_CM", "") or os.getenv("HUB_PRESENCE_MAX_CM", "") or 300) or None
+        self.presence = presence or Zone(desk_cm, 20)   # the desk
+        self.room = Zone(room_cm, 50)                   # the room
         self.lights_after = _env_min("HUB_LIGHTS_AWAY_MIN", 10)
         self.dim_after = _env_min("HUB_SCREEN_DIM_MIN", 2)
         self.off_after = _env_min("HUB_SCREEN_OFF_MIN", 10)
         self.empty_after = _env_min("HUB_EMPTY_MIN", 5)
-        self.max_cm = float(os.getenv("HUB_PRESENCE_MAX_CM", "0") or 0) or None
+        self.welcome_after = _env_min("HUB_WELCOME_MIN", 10)
+        self.debrief_after = _env_min("HUB_DEBRIEF_MIN", 30)
+        self.welcome_at_night = os.getenv("HUB_WELCOME_AT_NIGHT", "") == "1"
         self.monitor = os.getenv("HUB_PRESENCE_MONITOR", "") == "1"
         q = os.getenv("HUB_PRESENCE_QUIET", "23-7").split("-")
         self.quiet = (int(q[0]), int(q[1])) if len(q) == 2 and all(x.strip().isdigit() for x in q) else None
-        self.was = None          # last present() answer
+        self.was = self.room_was = None   # last present() answers (desk, room)
         self.session = None      # start of the stretch at the desk going on now
+        self.room_since = None   # when he came into the room
         self.off_by_us = None    # when we turned the light off
         self.auto_done = False   # light already handled for this time away
         self.hold_until = 0.0
         self.held = []           # reminders waiting for him
         self.level = "on"
         self.source = None
+
+    def feed(self, readings, now=None):
+        """Sensor readings (parse() dicts) for both zones."""
+        self.presence.feed_readings(readings, now)
+        self.room.feed_readings(readings, now)
 
     # --- things the hub tells us ---
     def manual_light(self, routine=None, now=None):
@@ -292,41 +345,55 @@ class Desk:
         self.off_by_us = None
 
     def remind(self, text, now=None):
-        """A reminder came due: say it now, or keep it until he's back if he's away."""
-        if self.presence.present(now) is False:
+        """A reminder came due: say it now, or keep it until he's back in the room."""
+        if self.room.present(now) is False:
             self.held.append(text)
             self.log("reminder held until he's back: " + text)
-            self._call(self.ping, "Reminder (you're away from the desk): " + text)
+            self._call(self.ping, "Reminder (you're out of your room): " + text)
         else:
             self._call(self.speak, text)
 
     def room_empty(self, now=None):
-        """True only when a working sensor says nobody's been here for HUB_EMPTY_MIN minutes."""
-        away = self.presence.away_for(now)
+        """True only when a working sensor says nobody's been in the room for HUB_EMPTY_MIN minutes."""
+        away = self.room.away_for(now)
         return away is not None and away >= self.empty_after
+
+    def zone(self, now=None):
+        """"desk", "room", "away", or None (no sensor)."""
+        d, r = self.presence.present(now), self.room.present(now)
+        if d is None and r is None:
+            return None
+        return "desk" if d else "room" if r else "away"
 
     def status(self, now=None):
         now = time.time() if now is None else now
-        p = self.presence.present(now)
-        if p is None:
+        z = self.zone(now)
+        if z is None:
             return None
-        if p:
+        if z == "desk":
             return "at desk {}m".format(int((now - (self.session or now)) / 60))
-        return "away {}m".format(int((self.presence.away_for(now) or 0) / 60))
+        if z == "room":
+            return "in room {}m".format(int((now - (self.room_since or now)) / 60))
+        return "away {}m".format(int((self.room.away_for(now) or 0) / 60))
 
     def live(self, now=None):
-        """For the phone app's presence card: here or not, for how long, and how far. None = no sensor."""
+        """For the phone app's presence card: where he is, for how long, and how far. None = no sensor."""
         now = time.time() if now is None else now
-        p = self.presence.present(now)
-        if p is None:
+        z = self.zone(now)
+        if z is None:
             return None
-        r = self.presence.reading or {}
+        r = self.room.reading or self.presence.reading or {}
         s = r.get("state", 0)
-        dist = None
-        if s:
-            dist = r.get("dist_cm") or (r.get("move_cm") if s & 1 else r.get("still_cm")) or None
-        return {"present": p, "for_s": int(now - (self.session or now)) if p else int(self.presence.away_for(now) or 0),
-                "dist_cm": dist, "moving": bool(s & 1), "energy": max(r.get("move_energy", 0), r.get("still_energy", 0)),
+        if z == "desk":
+            for_s = now - (self.session or now)
+        elif z == "room":
+            for_s = now - (self.room_since or now)
+        else:
+            for_s = self.room.away_for(now) or 0
+        return {"zone": z, "present": z == "desk", "in_room": z != "away", "for_s": int(for_s),
+                "dist_cm": nearest_cm(r), "moving": bool(s & 1),
+                "energy": max(r.get("move_energy", 0), r.get("still_energy", 0)),
+                "desk_cm": self.presence.limit, "room_cm": self.room.limit,
                 "today_min": self.summary(1, now)["today_min"] if os.path.exists(self.path) or self.session else 0}
 
     def answer(self, text, now=None):
@@ -338,6 +405,11 @@ class Desk:
         p = self.presence.present(now)
         if p is None:
             return "I can't see the desk sensor right now, sir, so I don't know."
+        if re.search(r"\broom\b", t):
+            if self.room.present(now):
+                return "Yes, sir, {} in the room.".format("you're" if re.search(r"am i", t) else "someone's")
+            return "No one's in the room right now, sir. It's been empty for {}.".format(
+                _span(self.room.away_for(now) or 0))
         today = (self.summary(1, now) or {}).get("today_min", 0)
         total = "about {} at the desk today".format(_span(today * 60)) if today else "no desk time logged today yet"
         if re.search(r"desk time|time at|how much time|how many|today", t) and not re.search(r"sitting|sat\b", t):
@@ -396,10 +468,58 @@ class Desk:
 
     def tick(self, now=None):
         now = time.time() if now is None else now
+        self._room_tick(now)
+        self._desk_tick(now)
+
+    def _room_tick(self, now):
+        """The room: light off when he's been out a while, back on + a short welcome when he comes in."""
+        r = self.room.present(now)
+        if r != self.room_was:
+            if r:
+                self._entered(now, came_back=self.room_was is False)
+            else:
+                self.room_since = None
+            self.room_was = r
+        if r is False:
+            away = self.room.away_for(now) or 0
+            if self.lights_after and away >= self.lights_after and not self.auto_done:
+                self.auto_done = True
+                if now >= self.hold_until:
+                    self.log("presence: out of the room {} min, light off".format(int(away / 60)))
+                    self._call(self.light, "off")
+                    self.off_by_us = now
+
+    def _entered(self, now, came_back):
+        away = now - (self.room.last_seen_before or now) if came_back else 0
+        self.room_since = now
+        self.auto_done = False
+        quiet = self._quiet_hours(now)
+        if self.off_by_us and now - self.off_by_us < RESTORE_WITHIN and now >= self.hold_until and not quiet:
+            self.log("presence: back in the room, light on")
+            self._call(self.light, "on")
+        self.off_by_us = None
+        say = []
+        if came_back and away >= self.welcome_after and (self.welcome_at_night or not quiet):
+            say.append("Welcome back, sir.")
+        if self.held and (self.welcome_at_night or not quiet):
+            say = say or ["Welcome back, sir."]
+            say += self.held
+            self.held = []
+        if say:
+            self._call(self.speak, " ".join(say))
+
+    def _desk_tick(self, now):
+        """The desk: OLED awake while he's there, dim then off when he's not; desk time; a debrief on sitting down."""
         p = self.presence.present(now)
         if p != self.was:
             if p:
-                self._arrived(now)
+                away = now - (self.presence.last_seen_before or now) if self.was is False else 0
+                self.session = now
+                self._set_screen("on")
+                if self.debrief and away >= self.debrief_after and not self._quiet_hours(now):
+                    news = self._call(self.debrief)
+                    if news:
+                        self._call(self.speak, news)
             elif self.was:  # left, or the sensor stopped while he was here
                 self._close_session(self.presence.last_seen or now)
             if p is None:
@@ -408,25 +528,6 @@ class Desk:
         if p is False:
             away = self.presence.away_for(now) or 0
             self._set_screen("off" if away >= self.off_after else "dim" if away >= self.dim_after else "on")
-            if self.lights_after and away >= self.lights_after and not self.auto_done:
-                self.auto_done = True
-                if now >= self.hold_until:
-                    self.log("presence: away {} min, light off".format(int(away / 60)))
-                    self._call(self.light, "off")
-                    self.off_by_us = now
-
-    def _arrived(self, now):
-        self.session = now
-        self.auto_done = False
-        self._set_screen("on")
-        if self.off_by_us and now - self.off_by_us < RESTORE_WITHIN and now >= self.hold_until \
-                and not self._quiet_hours(now):
-            self.log("presence: back, light on")
-            self._call(self.light, "on")
-        self.off_by_us = None
-        if self.held:
-            held, self.held = self.held, []
-            self._call(self.speak, "Welcome back, sir. " + " ".join(held))
 
     def read_loop(self, setting=None):
         """Read the sensor forever; reconnect / look again every 5 minutes if it's missing."""
@@ -452,7 +553,7 @@ class Desk:
                 while True:
                     got = src.read()
                     if got:
-                        self.presence.feed(any(someone(r, self.max_cm) for r in got), reading=got[-1])
+                        self.feed(got)
             except Exception as e:
                 self.log("presence sensor lost ({}: {}); looking again".format(type(e).__name__, e))
                 src.close()
