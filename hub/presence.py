@@ -6,7 +6,7 @@ the DESK (HUB_PRESENCE_DESK_CM, 40) runs 2, 3, desk questions and a debrief ("up
 down after HUB_DEBRIEF_MIN (30) away. Each zone has a margin (desk +20 cm, room +50 cm) so the edge doesn't flicker.
 What it does (all off by itself when there is no sensor: then the hub behaves exactly as before):
   1. Govee light off after HUB_LIGHTS_AWAY_MIN (10) minutes out of the room (any time); on again only after sunset / before sunrise (home coords); back on when he returns, but only if
-     *we* turned it off, and not between HUB_PRESENCE_QUIET hours (23-7). Any light command or routine
+     *we* turned it off, and not between HUB_PRESENCE_QUIET hours (0-7, midnight to 7 AM). Any light command or routine
      by him pauses this for 30 min (4 h after sleep / movie / mood / party).
   2. OLED dims after HUB_SCREEN_DIM_MIN (2) and turns off after HUB_SCREEN_OFF_MIN (10) minutes away
      (HDMI monitor too, with HUB_PRESENCE_MONITOR=1).
@@ -348,7 +348,7 @@ class Desk:
         self.debrief_after = _env_min("HUB_DEBRIEF_MIN", 30)
         self.welcome_at_night = os.getenv("HUB_WELCOME_AT_NIGHT", "") == "1"
         self.monitor = os.getenv("HUB_PRESENCE_MONITOR", "") == "1"
-        q = os.getenv("HUB_PRESENCE_QUIET", "23-7").split("-")
+        q = os.getenv("HUB_PRESENCE_QUIET", "0-7").split("-")
         self.quiet = (int(q[0]), int(q[1])) if len(q) == 2 and all(x.strip().isdigit() for x in q) else None
         self.was = self.room_was = None   # last present() answers (desk, room)
         self.session = None      # start of the stretch at the desk going on now
