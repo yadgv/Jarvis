@@ -36,6 +36,19 @@ mkdir -p "$HOME/.jarvis-hub"
 "$VENV/bin/pip" install -q --prefer-binary "Pillow<11" smbus2 || echo "   (OLED screen packages didn't install)"
 "$VENV/bin/pip" install -q "pyserial<4" || echo "   (pyserial didn't install: no desk sensor)"
 "$VENV/bin/python" -c "import openwakeword.utils as u; u.download_models(['hey_jarvis'])"
+# Backup voice: Piper (natural, offline) for when Fish Audio is down; espeak-ng stays the last resort.
+P="$HOME/.jarvis-hub/piper"
+if [ "$(uname -m)" = aarch64 ] && [ ! -x "$P/piper/piper" ]; then
+  mkdir -p "$P" && wget -qO- https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_linux_aarch64.tar.gz | tar xz -C "$P" \
+    && wget -qO "$P/voice.onnx" https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/en/en_GB/alan/medium/en_GB-alan-medium.onnx \
+    && wget -qO "$P/voice.onnx.json" https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/en/en_GB/alan/medium/en_GB-alan-medium.onnx.json
+fi
+if [ "$(echo "Testing, sir." | "$P/piper/piper" --model "$P/voice.onnx" --output_raw 2>/dev/null | wc -c)" -gt 1000 ]; then
+  echo "   backup voice (Piper) OK"
+else
+  rm -rf "$P"; echo "   (Piper doesn't run here: espeak-ng is the backup voice)"
+fi
+
 # Music: yt-dlp finds songs on YouTube, mpv plays them (hub/room_music.py).
 mkdir -p "$HOME/.jarvis-hub/bin"
 case "$(uname -m)" in aarch64) YTB=yt-dlp_linux_aarch64 ;; x86_64) YTB=yt-dlp_linux ;; *) YTB=yt-dlp ;; esac

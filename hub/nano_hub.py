@@ -9,7 +9,8 @@
        no internet       -> fixed commands only (time, date, timers, the Govee light)
      "Lights on/off", "dim the light to 30", "make the light blue" are always done right
      here (govee.py), with no brain, whether the PC is on or not.
-  4. Speaks the reply (Fish Audio, the same Hikari voice; espeak-ng if that fails).
+  4. Speaks the reply (Fish Audio, the same Hikari voice; tried twice; short replies are kept on disk so they
+     stay in his voice; if Fish is down: Piper (natural, offline) if installed, else espeak-ng).
 
 Kept to Python 3.8 (Ubuntu 18.04 on the Nano). Settings: ~/.jarvis-hub/hub.json
 and these environment variables (all optional):
@@ -1194,6 +1195,36 @@ class NameSpotter:
         return word
 
 
+PHRASE_DIR = os.path.join(HUB_DIR, "phrases")  # short replies already said in the Hikari voice
+PHRASE_MAX, PHRASE_KEEP = 80, 400
+COMMON_PHRASES = ("Very good, sir.", "Room hub online, sir.", "Sorry sir, something went wrong.", "Done, sir.")
+PIPER_DIR = os.path.join(HUB_DIR, "piper")  # install_nano.sh puts Piper + a British voice here (if it runs)
+PIPER_RATE = 22050
+_piper_broken = []
+
+
+def phrase_path(voice, text):
+    key = "{}|{}".format(voice, " ".join(text.lower().split()))
+    return os.path.join(PHRASE_DIR, hashlib.sha1(key.encode()).hexdigest()[:16] + ".pcm")
+
+
+def piper_pcm(text):
+    """Text -> 16-bit mono PCM at PIPER_RATE with Piper, or None if it isn't installed or doesn't work."""
+    exe, model = os.path.join(PIPER_DIR, "piper", "piper"), os.path.join(PIPER_DIR, "voice.onnx")
+    if _piper_broken or not (os.path.exists(exe) and os.path.exists(model)):
+        return None
+    try:
+        out = subprocess.run([exe, "--model", model, "--output_raw"], input=text.encode(),
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
+        if out.returncode == 0 and out.stdout:
+            return out.stdout
+        log("Piper failed:", out.stderr.decode(errors="ignore")[-200:])
+    except (OSError, subprocess.SubprocessError) as e:
+        log("Piper failed:", e)
+    _piper_broken.append(1)  # don't try it again this run
+    return None
+
+
 class Voice:
     def __init__(self, device):
         self.device = device
@@ -1223,17 +1254,64 @@ class Voice:
     def _say(self, text):
         log("Hikari:", text)
         oled.show("speaking", text)
-        if self.key and time.time() < self.fish_failed_at:
-            pass  # Fish failed a moment ago: local voice until it's time to try again
-        elif self.key:
-            try:
-                if self._fish_stream(text):
-                    return
-            except (requests.RequestException, OSError, subprocess.SubprocessError) as e:
-                log("Fish Audio failed:", e)
-            self.fish_failed_at = time.time() + getattr(self, "fish_backoff", 300)
+        cached = self._cached(text)
+        if cached:
+            self._play(cached, 44100)  # said before in the Hikari voice: no Fish call, works offline too
+            return
+        if self.key and time.time() >= getattr(self, "fish_failed_at", 0):
+            for attempt in (1, 2):  # one quick retry: a slow or dropped Fish reply shouldn't mean the robot voice
+                self._fish_played = False
+                try:
+                    if self._fish_stream(text):
+                        self.fish_fails = 0
+                        return
+                except (requests.RequestException, OSError, subprocess.SubprocessError) as e:
+                    log("Fish Audio failed (try {}):".format(attempt), e)
+                if self._fish_played or getattr(self, "fish_backoff", 0) >= 1800:
+                    break  # half-said already, or key/credits: don't try again now
+            self.fish_fails = getattr(self, "fish_fails", 0) + 1
+            # key/credits: 30 min; a blip: wait longer each time it keeps failing (1, 2, 4... up to 10 min)
+            wait = getattr(self, "fish_backoff", 0) if getattr(self, "fish_backoff", 0) >= 1800 \
+                else min(600, 60 * 2 ** (self.fish_fails - 1))
+            self.fish_backoff = 0
+            self.fish_failed_at = time.time() + wait
+            log("using the local voice for {} s".format(wait))
+        self._local(text)
+
+    def _cached(self, text):
+        path = phrase_path(getattr(self, "voice", None), text)
         try:
-            out = subprocess.run(["espeak-ng", "-v", "en-gb", "-s", "165", "--stdout", text],
+            with open(path, "rb") as f:
+                return f.read()
+        except OSError:
+            return None
+
+    def _keep(self, text, pcm):
+        """Keep short replies ("Done, sir.", "Lights off, sir.") in the Hikari voice, so they never sound robotic."""
+        if len(text) > PHRASE_MAX or not pcm:
+            return
+        try:
+            os.makedirs(PHRASE_DIR, exist_ok=True)
+            path = phrase_path(self.voice, text)
+            with open(path + ".tmp", "wb") as f:
+                f.write(pcm)
+            os.replace(path + ".tmp", path)
+            files = sorted((os.path.join(PHRASE_DIR, n) for n in os.listdir(PHRASE_DIR) if n.endswith(".pcm")),
+                           key=os.path.getmtime)
+            for old in files[:-PHRASE_KEEP]:
+                os.remove(old)
+        except OSError as e:
+            quiet("hub", e)
+
+    def _local(self, text):
+        """No Fish: Piper (natural, offline) if it's installed, else espeak-ng."""
+        arabic = bool(re.search("[\u0600-\u06ff]", text))
+        try:
+            pcm = None if arabic else piper_pcm(text)
+            if pcm:
+                self._play(pcm, PIPER_RATE)
+                return
+            out = subprocess.run(["espeak-ng", "-v", "ar" if arabic else "en-gb", "-s", "165", "--stdout", text],
                                  stdout=subprocess.PIPE, timeout=60).stdout
             self._started()
             subprocess.run(["aplay", "-q", "-D", self.device], input=out, timeout=120)
@@ -1243,7 +1321,7 @@ class Voice:
 
     def _fish_stream(self, text):
         """Speak while Fish is still making the audio (starts ~1 s sooner than waiting for all of it)."""
-        with requests.post(FISH_URL, timeout=(4, 8), stream=True,
+        with requests.post(FISH_URL, timeout=(5, 15), stream=True,
                            headers={"Authorization": "Bearer " + self.key, "model": self.model},
                            json={"text": text, "reference_id": self.voice, "format": "pcm",
                                  "sample_rate": 44100, "latency": "balanced"}) as r:
@@ -1254,16 +1332,17 @@ class Voice:
                     self.fish_backoff = 1800
                 else:
                     log("Fish Audio:", r.status_code, r.text[:100])
-                    self.fish_backoff = 300
                 return False
-            player, buf = None, b""
+            player, buf, whole = None, b"", []
             try:
                 for chunk in r.iter_content(4096):
+                    whole.append(chunk)
                     if player is None:
                         buf += chunk
                         if len(buf) < 44100:  # half a second banked so it doesn't stutter
                             continue
                         self._started()
+                        self._fish_played = True
                         player = subprocess.Popen(["aplay", "-q", "-D", self.device, "-f", "S16_LE", "-r", "44100",
                                                    "-c", "1", "-t", "raw"], stdin=subprocess.PIPE)
                         chunk, buf = buf, b""
@@ -1271,8 +1350,8 @@ class Voice:
                 if player is None:
                     if not buf:
                         return False
+                    self._fish_played = True
                     self._play(buf, 44100)
-                    return True
             finally:
                 if player is not None:
                     try:
@@ -1280,6 +1359,7 @@ class Voice:
                     except OSError as e:
                         quiet("hub", e)
                     player.wait(timeout=300)
+            self._keep(text, b"".join(whole))
             return True
 
     def _play(self, pcm, rate):
@@ -1297,6 +1377,12 @@ class Voice:
         """Make "Yes, sir?" and friends once in the Hikari voice and keep them on disk."""
         folder = os.path.join(HUB_DIR, "wake_replies")
         os.makedirs(folder, exist_ok=True)
+        for text in COMMON_PHRASES:  # fixed lines: made once now so they're the Hikari voice even if Fish is down later
+            if self.key and not self._cached(text):
+                try:
+                    self._keep(text, self._fish_pcm(text))
+                except requests.RequestException as e:
+                    log("phrase not made ({})".format(e))
         for text in WAKE_REPLIES:
             path = os.path.join(folder, hashlib.sha1("{}|{}".format(self.voice, text).encode()).hexdigest()[:16] + ".pcm")
             if not os.path.exists(path) and self.key:
@@ -1314,12 +1400,16 @@ class Voice:
         log("{} wake replies ready".format(len(self.replies)))
 
     def reply(self):
-        """Answer the wake word with a short "Sir?" (cached Hikari voice, else espeak-ng, else a beep)."""
+        """Answer the wake word with a short "Sir?" (cached Hikari voice, else Piper/espeak-ng, else a beep)."""
         text = random.choice([t for t in WAKE_REPLIES if t != self.last_reply] or list(WAKE_REPLIES))
         self.last_reply = text
         try:
             if text in self.replies:
                 self._play(self.replies[text], 44100)
+                return
+            pcm = piper_pcm(text)
+            if pcm:
+                self._play(pcm, PIPER_RATE)
                 return
             out = subprocess.run(["espeak-ng", "-v", "en-gb", "-s", "165", "--stdout", text],
                                  stdout=subprocess.PIPE, timeout=10).stdout

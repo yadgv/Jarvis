@@ -24,8 +24,9 @@ Hikari room hub: runs on the Jetson Nano (or a Pi) with a USB speakerphone.
        no internet       -> fixed commands only (time, date, timers, the Govee light)
      "Lights on/off", "dim the light to 30", "make the light blue" are always done right
      here (govee.py), with no brain, whether the PC is on or not.
-  4. Speaks the reply (Fish Audio, the same Hikari voice; espeak-ng if that fails; after a key/credits
-     error from Fish, espeak-ng for 30 min).
+  4. Speaks the reply (Fish Audio, the same Hikari voice, tried twice; short replies (<=80 chars) kept in
+     ~/.jarvis-hub/phrases and replayed with no Fish call; if Fish is down: Piper en_GB-alan (~/.jarvis-hub/piper,
+     from install_nano.sh) else espeak-ng. Back-off: key/credits 30 min, blips 1, 2, 4... up to 10 min).
 
 Kept to Python 3.8 (Ubuntu 18.04 on the Nano). Settings: ~/.jarvis-hub/hub.json
 and these environment variables (all optional):
@@ -38,6 +39,7 @@ and these environment variables (all optional):
 - `load_state`
 - `save_state`
 - `fish_settings`
+- `phrase_path`, `piper_pcm` (phrase cache / Piper backup voice)
 - `PC` (class)
 - `duration`
 - `fixed_command`
