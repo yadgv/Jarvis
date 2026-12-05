@@ -12,7 +12,7 @@ updated: 2026-12-05
 Hikari room hub: runs on the Jetson Nano (or a Pi) with a USB speakerphone.
 
 ## Docstring (more)
-1. Listens for "Hikari" or "Nour" said on its own (short word, checked by Whisper) or "Hey Jarvis" (openWakeWord).
+1. Listens for "Hikari" or "Nour" said on its own (short word, checked by Whisper; `SpotBudget` caps that at 8 a minute so TV chatter doesn't burn the Groq Whisper quota) or "Hey Jarvis" (openWakeWord).
      A short phrase (up to 4 s, between pauses) that starts or ends with his name is run straight away:
      "good morning, Hikari" runs the good morning routine. He answers his name with just "Sir?" / "Yes, sir?".
   2. Records what you say and turns it into text (Groq's free Whisper; the

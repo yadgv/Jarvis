@@ -59,5 +59,9 @@ jobs:
           python-version: "3.8"
       - name: Compile hub code on Python 3.8
         run: python -m py_compile hub/*.py updater.py govee.py stats_log.py
+      - name: Gmail IMAP connects on Python 3.8 (Nano)
+        run: |
+          pip install -q requests
+          python -c "import sys; sys.path[:0] = ['hub', '.']; import hub_tasks; i = hub_tasks.open_imap(); assert i.sock.gettimeout() == 20; i.logout(); print('IMAP ok')"
       - name: Shellcheck hub scripts
         run: shellcheck -S warning hub/*.sh

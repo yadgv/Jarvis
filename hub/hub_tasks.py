@@ -155,9 +155,27 @@ def _snippet(msg, limit=300):
     return ""
 
 
+def open_imap(host="imap.gmail.com", timeout=20, imap_cls=imaplib.IMAP4_SSL):
+    """IMAP4_SSL with a timeout on any Python. The Nano runs 3.8, where IMAP4_SSL has no timeout
+    argument (added in 3.9): connect with a default socket timeout, then set it on the socket."""
+    try:
+        return imap_cls(host, timeout=timeout)
+    except TypeError:  # Python 3.8
+        old = socket.getdefaulttimeout()
+        socket.setdefaulttimeout(timeout)
+        try:
+            imap = imap_cls(host)
+        finally:
+            socket.setdefaulttimeout(old)
+        sock = getattr(imap, "sock", None)
+        if sock is not None:
+            sock.settimeout(timeout)
+        return imap
+
+
 def fetch_new(addr, pw, seen, imap_cls=imaplib.IMAP4_SSL):
     """Unread emails not seen before: [(uid, sender, subject, snippet)]. Never marks them read."""
-    imap = imap_cls("imap.gmail.com", timeout=20)
+    imap = open_imap("imap.gmail.com", 20, imap_cls)
     try:
         imap.login(addr, pw.replace(" ", ""))
         imap.select("INBOX", readonly=True)

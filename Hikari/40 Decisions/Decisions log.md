@@ -67,3 +67,4 @@ updated: 2026-12-05
 | 2026-12-05 | Desk sensor split into zones (ziad): room 3 m = lights + short welcome + reminders; desk 40 cm = OLED, desk time, debrief on sitting down. Welcome quiet 23-7 by default (asked ziad) |
 | 2026-12-05 | Auto light on only after sunset / before sunrise (computed locally for Courtice), plus the 23-7 quiet rule; auto off any time |
 | 2026-12-05 | Quiet hours for auto light-on and welcome: midnight to 7 AM (was 11 PM) |
+| 2026-12-05 | Hub code must run on Python 3.8: no 3.9+ kwargs (IMAP4_SSL timeout=); CI runs a real Gmail IMAP connect on 3.8. Short-word Whisper checks capped at 8/min |
