@@ -1449,7 +1449,8 @@ class Hub:
         self.calendar = hub_tasks.CalendarHelper(HUB_DIR, self.activity, self.brain.keys, week_events, icloud_add,
                                                  self.ping)
         self.desk = presence.Desk(HUB_DIR, light=lambda action: govee.control(action, None, self.brain.keys().get(
-            "GOVEE_API_KEY")), speak=self.voice.say, ping=self.ping, screen=oled.presence, log=log)
+            "GOVEE_API_KEY")), speak=self.voice.say, ping=self.ping, screen=oled.presence, log=log,
+            debrief=self._debrief)
 
     def ping(self, text):
         """A Telegram message to him (important email and the like)."""
@@ -1468,6 +1469,11 @@ class Hub:
         if ask and said.startswith("Nothing new"):
             return ask
         return (said + " " + ask).strip()
+
+    def _debrief(self):
+        """He sat down at the desk after a while away: what's new (None if nothing)."""
+        said = self.report()
+        return None if said.startswith("Nothing new") else said
 
     def update_now(self, restart_in=0, min_age=0):
         """Install the newest release (no pip: re-run install_nano.sh for new packages), then restart.

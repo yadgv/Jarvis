@@ -67,8 +67,11 @@ class Rec:
 
 
 def run(desk, there, start, end, step=5):
+    """there: True = at the desk (30 cm), "room" = in the room (2 m), False = nobody."""
+    cm = 30 if there is True else 200
+    reading = {"state": 2 if there else 0, "move_cm": 0, "still_cm": cm if there else 0}
     for t in range(start, end, step):
-        desk.presence.feed(there, T0 + t)
+        desk.feed([reading], T0 + t)
         desk.tick(T0 + t)
 
 
@@ -183,13 +186,13 @@ def test_live_card_distance_and_how_long(tmp_path):
     d, *_ = make(tmp_path)
     assert d.live(T0) is None  # no sensor: the phone hides the card
     for t in range(0, 600, 5):
-        d.presence.feed(True, T0 + t, reading={"state": 2, "still_cm": 85, "still_energy": 60, "dist_cm": 90})
+        d.feed([{"state": 2, "still_cm": 35, "still_energy": 60, "dist_cm": 90}], T0 + t)
         d.tick(T0 + t)
     got = d.live(T0 + 600)
-    assert got["present"] and got["dist_cm"] == 90 and not got["moving"] and 590 <= got["for_s"] <= 600
+    assert got["present"] and got["zone"] == "desk" and got["dist_cm"] == 35 and not got["moving"] and 590 <= got["for_s"] <= 600
     run(d, False, 600, 900)
     got = d.live(T0 + 900)
-    assert not got["present"] and got["dist_cm"] is None and got["for_s"] > 150 and got["today_min"] == 10
+    assert not got["present"] and got["zone"] == "away" and got["dist_cm"] is None and got["for_s"] > 150 and got["today_min"] == 10
 
 
 def test_desk_questions(tmp_path):
@@ -205,3 +208,36 @@ def test_desk_questions(tmp_path):
     run(d, False, 1800, 2400)
     assert "left the desk at 2:29 PM" in d.answer("when did i leave", T0 + 2400)
     assert "empty" in d.answer("is anyone at my desk", T0 + 2400)
+
+
+def test_two_zones(tmp_path):
+    d, light, speak, ping, screen = make(tmp_path)
+    news = ["You have 2 new emails."]
+    d.debrief = lambda: news[0]
+    run(d, "room", 0, 300)  # in the room, not at the desk: no desk time, screen dims
+    assert d.zone(T0 + 300) == "room" and screen.calls[-1] == ("dim",)
+    assert speak.calls == []  # first sighting after start: no welcome
+    run(d, False, 300, 1300)  # out of the room 15 min: light off
+    assert light.calls == [("off",)]
+    run(d, "room", 1300, 1900)  # walks in: light on + short welcome, no debrief yet
+    assert light.calls[-1] == ("on",) and speak.calls == [("Welcome back, sir.",)]
+    run(d, True, 1900, 1920)  # sits down after 30+ min away from the desk: debrief
+    assert d.zone(T0 + 1920) == "desk" and speak.calls[-1] == ("You have 2 new emails.",)
+    assert screen.calls[-1] == ("on",)
+
+
+def test_zone_edge_margin():
+    z = presence.Zone(40, 20)
+    z.feed_readings([{"state": 2, "still_cm": 50}], T0)
+    assert not z.present(T0)  # 50 cm: not in yet
+    z.feed_readings([{"state": 2, "still_cm": 38}], T0 + 1)
+    z.feed_readings([{"state": 2, "still_cm": 55}], T0 + 2)
+    assert z.last_seen == T0 + 2  # leaning back to 55 cm still counts
+    z.feed_readings([{"state": 2, "still_cm": 70}], T0 + 3)
+    assert z.last_seen == T0 + 2
+
+
+def test_room_question(tmp_path):
+    d, *_ = make(tmp_path)
+    run(d, "room", 0, 30)
+    assert "Yes, sir" in d.answer("is anyone in my room", T0 + 30)

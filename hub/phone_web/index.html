@@ -284,7 +284,7 @@
     </header>
     <div class="alerts" id="alertBar" role="alert"></div>
     <div class="presence" id="presence">
-      <div id="pState"><b>-</b><span>desk</span></div>
+      <div id="pState"><b>-</b><span>where</span></div>
       <div id="pDist"><b>-</b><span>distance</span></div>
       <div id="pLong"><b>-</b><span>for</span></div>
     </div>
@@ -662,11 +662,14 @@
       function showPresence(p) {
         pBox.classList.toggle("on", !!p);
         if (!p) return;
-        document.getElementById("pState").classList.toggle("here", p.present);
-        setP("pState", p.present ? (p.moving ? "moving" : "still") : "away", "desk");
+        var zone = p.zone || (p.present ? "desk" : "away");
+        document.getElementById("pState").classList.toggle("here", zone !== "away");
+        setP("pState", zone === "desk" ? "at desk" : zone === "room" ? "in room" : "away",
+             zone === "away" ? "out of room" : p.moving ? "moving" : "still");
         setP("pDist", p.dist_cm != null ? (p.dist_cm >= 100 ? (p.dist_cm / 100).toFixed(1) + " m" : p.dist_cm + " cm") : "-",
              "distance");
-        setP("pLong", span(p.for_s || 0), p.present ? "at desk · " + span((p.today_min || 0) * 60) + " today" : "away");
+        setP("pLong", span(p.for_s || 0), (zone === "desk" ? "at desk" : zone === "room" ? "in room" : "away") +
+             " · desk " + span((p.today_min || 0) * 60) + " today");
       }
       checkAlerts();
       setInterval(checkAlerts, 3000);  // cheap: the presence card is live
