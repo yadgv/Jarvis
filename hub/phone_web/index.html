@@ -98,6 +98,20 @@
       height: calc(100% + 80px);
     }
 
+    /* Hub alerts (mic off, errors) from /live; hidden when all is well. */
+    .alerts {
+      display: none;
+      font: 12px var(--mono);
+      letter-spacing: 0.08em;
+      text-transform: lowercase;
+      color: var(--error);
+      border: 1px solid var(--error);
+      border-radius: 8px;
+      padding: 6px 10px;
+      margin-bottom: 8px;
+    }
+    .alerts.on { display: block; }
+
     .status {
       font: 12px var(--mono);
       letter-spacing: 0.12em;
@@ -260,6 +274,7 @@
       <div class="brand">HIKARI</div>
       <nav><a href="/stats.html">stats</a><button type="button" id="tokenBtn">token</button></nav>
     </header>
+    <div class="alerts" id="alertBar" role="alert"></div>
 
     <section class="orb-stage">
       <div class="orb-wrap" id="orbWrap" data-state="idle" title="Tap while speaking to stop">
@@ -604,6 +619,24 @@
 
       micBtn.addEventListener("pointerup", onPointerDone);
       micBtn.addEventListener("pointercancel", onPointerDone);
+
+      // Hub alerts banner: the same list the OLED's alert screen shows.
+      var alertBar = document.getElementById("alertBar");
+      function checkAlerts() {
+        var token = getToken();
+        if (!token || document.hidden) return;
+        fetch("/live", { headers: { "Authorization": "Bearer " + token } })
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (d) {
+            var list = (d && d.alerts) || [];
+            alertBar.textContent = list.length ? "! " + list.join(" · ") : "";
+            alertBar.classList.toggle("on", list.length > 0);
+          })
+          .catch(function () { /* hub unreachable: leave the banner as it was */ });
+      }
+      checkAlerts();
+      setInterval(checkAlerts, 15000);
+      document.addEventListener("visibilitychange", checkAlerts);
 
       if (!getToken()) {
         openTokenModal("");
