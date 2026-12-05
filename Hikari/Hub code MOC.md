@@ -13,6 +13,7 @@ Code that runs on the Jetson Nano room hub. See [[Room hub]].
 - [[hub-hub_telegram]]: Text Hikari on Telegram while the PC is off: the room hub answers instead
 - [[hub-nano_hub]]: Hikari room hub: runs on the Jetson Nano (or a Pi) with a USB speakerphone
 - [[hub-oled]]: The little 128x64 OLED on the room hub (SSD1306 or SH1106 over I2C)
+- [[hub-presence]]: LD2410C desk sensor: light off when away, OLED dim, desk time, held reminders
 - [[hub-phone_api]]: Talk to Hikari from the iPhone: Siri Shortcut + home-screen web app (port 47332)
 - [[hub-wifi_driver_check]]: Boot check that rebuilds the Nano's RTL8851BU Wi-Fi driver if a kernel update removed it
 - [[hub-room_music]]: Music on the room hub: YouTube audio through the speaker (Apple Music has no Linux player)

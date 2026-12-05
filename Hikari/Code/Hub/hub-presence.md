@@ -1,0 +1,17 @@
+---
+type: code
+area: hub
+path: hub/presence.py
+summary: "LD2410C desk presence sensor: light off when away, OLED dim/off, desk time, held reminders, wake-word CPU saver"
+aliases: [presence.py]
+tags: [code, hub]
+updated: 2026-12-05
+---
+# hub/presence.py
+Desk presence from an LD2410C mmWave sensor on ziad's desk. No sensor, or it stops sending: `present()` is None and the hub behaves exactly as before.
+- Wiring (Dec 5): Nano UART, VCC pin 2/4 (5V), GND 6/9, sensor TX → pin 10, RX → pin 8 (`/dev/ttyTHS1`, 256000 baud). Shares only power/ground with the OLED. `install_nano.sh` disables `nvgetty` and adds dialout/gpio. `HUB_PRESENCE` = auto / port / `gpio:<n>` (OUT pin) / off.
+- `parse()` LD2410C frames (basic + engineering), `someone()` with `HUB_PRESENCE_MAX_CM`.
+- `Presence`: present after a target, away after 90 s without one, unknown after 10 s without readings.
+- `Desk` (thread, 1 s tick): light off after `HUB_LIGHTS_AWAY_MIN` (10) away; back on at return only if it turned it off, within 12 h, not in `HUB_PRESENCE_QUIET` (23-7). Any light command pauses it 30 min; routines sleep/movie/mood/party/leaving 4 h (`manual_light`). OLED dim at 2 min, off at 10 (`oled.presence`), HDMI too with `HUB_PRESENCE_MONITOR=1`. Desk stretches → `~/.jarvis-hub/desk.jsonl`; `summary()` → Stats page "Desk time" card, `status()` → live tile. `remind()`: due "remind me in..." while away is held (Telegram ping) and said on return.
+- `WakeGate`: while the room is empty `HUB_EMPTY_MIN` (5) min and audio is quiet, skips `model.predict`; a loud chunk feeds the last ~0.6 s back first. Any error = listen.
+Tests: `tests/test_presence.py`. Part of [[Room hub]].

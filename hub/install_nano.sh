@@ -15,6 +15,8 @@ sudo apt-get install -y -qq --no-upgrade git alsa-utils pulseaudio-utils libasou
   || echo "   (apt had errors, often the Nano bootloader package; see Jetson Nano note in the vault. Going on)"
 sudo usermod -aG audio "$USER" || true
 sudo usermod -aG i2c "$USER" 2>/dev/null || true  # the little OLED screen (hub/oled.py)
+sudo usermod -aG dialout,gpio "$USER" 2>/dev/null || sudo usermod -aG dialout "$USER" || true  # desk sensor (hub/presence.py)
+sudo systemctl disable --now nvgetty 2>/dev/null || true  # frees the UART on pins 8/10 for the sensor
 
 echo "== 2/5 Hikari code"
 if [ -d "$DIR/.git" ]; then git -C "$DIR" checkout -q main; else git clone -q https://github.com/yadgv/Jarvis.git "$DIR"; fi
@@ -32,6 +34,7 @@ mkdir -p "$HOME/.jarvis-hub"
 "$VENV/bin/pip" install -q --no-deps openwakeword==0.6.0
 "$VENV/bin/pip" install -q "icalendar<6" "recurring-ical-events<3"  # his calendar while the PC is off
 "$VENV/bin/pip" install -q --prefer-binary "Pillow<11" smbus2 || echo "   (OLED screen packages didn't install)"
+"$VENV/bin/pip" install -q "pyserial<4" || echo "   (pyserial didn't install: no desk sensor)"
 "$VENV/bin/python" -c "import openwakeword.utils as u; u.download_models(['hey_jarvis'])"
 # Music: yt-dlp finds songs on YouTube, mpv plays them (hub/room_music.py).
 mkdir -p "$HOME/.jarvis-hub/bin"

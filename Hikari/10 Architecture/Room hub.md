@@ -2,11 +2,11 @@
 type: note
 tags: [architecture, hub]
 summary: "Jetson Nano room speaker: what it does, install, logs"
-updated: 2026-12-02
+updated: 2026-12-05
 ---
 # Room hub
 
-Code: [[Hub code MOC]] ([[hub-nano_hub]], [[hub-room_music]], [[hub-hub_telegram]], [[hub-hub_tasks]], [[hub-oled]]). PC side: [[room_hub]].
+Code: [[Hub code MOC]] ([[hub-nano_hub]], [[hub-room_music]], [[hub-hub_telegram]], [[hub-hub_tasks]], [[hub-oled]], [[hub-presence]]). PC side: [[room_hub]].
 
 Runs `hub/nano_hub.py` on the [[Jetson Nano]] (Python 3.8, venv `~/.jarvis-hub/venv`, service `jarvis-hub`).
 - Wake word, STT, local TTS; hands requests to [[PC Hikari]] when the PC is on, else lite mode on free cloud APIs; offline = fixed commands
@@ -15,6 +15,7 @@ Runs `hub/nano_hub.py` on the [[Jetson Nano]] (Python 3.8, venv `~/.jarvis-hub/v
 - Telegram while PC is off: `hub/hub_telegram.py`
 - On its own: activity log, "update me" / "I'm home" report, 15-min email watcher with Telegram pings, nightly calendar organizer (suggests, adds only after a yes): `hub/hub_tasks.py`. The hub refreshes keys from the PC every 6 h while it's up
 - OLED screen: `hub/oled.py`
+- Desk presence sensor (LD2410C on UART pins 8/10): `hub/presence.py`, see [[hub-presence]]
 - Phone API + web app: see [[Phone app]], [[hub-phone_api]]
 - Install/update: `wget -qO- https://raw.githubusercontent.com/yadgv/Jarvis/main/hub/install_nano.sh | bash`
 - Logs: `journalctl -u jarvis-hub -n 30 --no-pager`
