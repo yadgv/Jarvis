@@ -270,3 +270,9 @@ def test_light_on_only_after_sunset(tmp_path, monkeypatch):
     run(d, False, 1010, 2000)
     run(d, "room", 2000, 2010)
     assert light.calls[-1] == ("on",)
+
+
+def test_quiet_hours_are_midnight_to_7(tmp_path):
+    d, *_ = make(tmp_path)
+    at = lambda h: datetime(2026, 12, 5, h, 30).timestamp()  # noqa: E731
+    assert not d._quiet_hours(at(23)) and d._quiet_hours(at(0)) and d._quiet_hours(at(6)) and not d._quiet_hours(at(7))
