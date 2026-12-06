@@ -5,7 +5,7 @@ path: skills/quick_actions.py
 summary: "Tier 1 of PC control: do it directly, with no screenshots and no big model"
 aliases: [quick_actions.py]
 tags: [code, skills]
-updated: 2026-12-01
+updated: 2026-12-06
 ---
 # skills/quick_actions.py
 
@@ -30,7 +30,7 @@ The tiers (see also skills/ui_automation.py and skills/computer.py):
 - `log_tier`
 - `open_settings`
 - `dark_mode`
-- `open_website`
+- `open_website` (`search`, `browser` and `play` may be null: Groq rejects calls that send null for a plain string)
 - `youtube_playlist`
 - `youtube_video`
 - `open_folder`
