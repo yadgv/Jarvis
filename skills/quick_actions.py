@@ -272,7 +272,7 @@ SKILLS = [
                         "me', or any address like 'bbc.co.uk'. 'Pull it up on Brave': browser='brave'. 'Play X on YouTube': site 'youtube', search 'X', play=true. Use this instead of use_computer whenever the "
                         f"task is just opening a page or searching. Known sites: {', '.join(SITES)}."),
         "parameters": {"type": "object", "properties": {
-            "site": {"type": "string"}, "search": {"type": "string"},
+            "site": {"type": "string"}, "search": {"type": ["string", "null"]},
             "browser": {"type": ["string", "null"], "description": "ONLY if he named a browser; otherwise leave it out"},
             "play": {"type": ["boolean", "null"], "description": "YouTube: open the top video so it starts playing"}},
             "required": ["site"]},

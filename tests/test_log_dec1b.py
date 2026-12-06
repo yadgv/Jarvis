@@ -53,6 +53,8 @@ def test_open_website_browser_may_be_null():
     from skills import quick_actions
     spec = next(s for s in quick_actions.SKILLS if s["name"] == "open_website")
     assert "null" in spec["parameters"]["properties"]["browser"]["type"]
+    # Dec 5 log: Groq refused a call with search=null ("open YouTube on my third monitor").
+    assert "null" in spec["parameters"]["properties"]["search"]["type"]
 
 
 def test_hub_backs_off_longer_on_each_conflict(monkeypatch):
