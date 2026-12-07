@@ -1,5 +1,7 @@
 """The room hub: the PC side (room_hub.py) and the Nano side (hub/nano_hub.py)."""
 import ast
+import io
+import time
 import importlib.util
 import json
 import os
@@ -266,7 +268,8 @@ def _talking_hub(nano, monkeypatch, heard, replies):
     hub = nano.Hub.__new__(nano.Hub)
     said = []
     hub.voice = type("V", (), {"say": lambda self, t: said.append(t), "reply": lambda self: None})()
-    hub.mic = type("M", (), {"drain": lambda self, s: None})()
+    hub.mic = type("M", (), {"drain": lambda self, s: None, "flush": lambda self: 0.0})()
+    hub.pc = type("P", (), {"claimed": lambda self, wait=0.0: False})()
     hub.noise, hub.brain = 300.0, type("B", (), {"keys": lambda self: {"GROQ_API_KEY": "k"}})()
     monkeypatch.setattr(nano, "record", lambda *a, **k: object() if heard else None)
     monkeypatch.setattr(nano, "transcribe", lambda s, k: heard.pop(0))
@@ -467,10 +470,9 @@ def test_oled_picture_bytes():
 def test_mic_restarts_the_hub_when_it_stays_dead(monkeypatch):
     """At boot the card may not be ready: after a few failures the hub exits so systemd starts it fresh."""
     nano = _nano()
-    mic = nano.Mic.__new__(nano.Mic)
-    mic.device = "plughw:CARD=Gone"
-    mic.proc = type("P", (), {"stdout": type("S", (), {"read": lambda self, n: b""})(), "kill": lambda self: None})()
-    monkeypatch.setattr(mic, "open", lambda: None)
+    dead = type("P", (), {"stdout": type("S", (), {"read": lambda self, n: b""})(), "kill": lambda self: None})
+    monkeypatch.setattr(nano.subprocess, "Popen", lambda *a, **k: dead())
+    mic = nano.Mic("plughw:CARD=Gone")
     monkeypatch.setattr(nano.time, "sleep", lambda s: None)
     exits = []
     monkeypatch.setattr(nano.os, "_exit", lambda code: exits.append(code))
@@ -657,3 +659,58 @@ def test_voice_busy_while_talking_from_another_thread(monkeypatch):
     assert v.busy()                                   # the tail from the speaker
     assert not v.busy(now=nano.time.time() + 2)
     assert seen == ["Welcome back, sir."]
+
+
+def test_hub_stays_quiet_when_pc_claims_the_wake(monkeypatch):
+    nano = _nano()
+    pc = nano.PC({"token": "t"})
+    assert not pc.claimed()
+    assert pc.heard_from("t", "", woke=True)
+    assert pc.claimed()
+    assert not pc.claimed(now=time.time() + pc.CLAIM_WINDOW + 1)
+    assert not nano.PC({"token": "t"}).heard_from("bad", "", woke=True)
+
+
+def test_pc_alive_passes_the_wake_claim(tmp_path):
+    import phone_api
+    got = []
+    srv = phone_api.start({"PHONE_TOKEN": "p"}, str(tmp_path / "tok"), lambda t: "", lambda *a: None, port=0,
+                          pc_alive=lambda tok, ip, woke=False: got.append(woke) or True)
+    try:
+        url = "http://127.0.0.1:{}/pc-alive".format(srv.server_address[1])
+        for body in (b"{}", b'{"woke": true}'):
+            req = urllib.request.Request(url, data=body, headers={"X-Hub-Token": "t"})
+            assert urllib.request.urlopen(req, timeout=3).status == 200
+    finally:
+        srv.shutdown()
+    assert got == [False, True]
+
+
+def test_mic_drops_stale_audio_instead_of_lagging(monkeypatch):
+    nano = _nano()
+    chunk = b"\x01\x00" * nano.CHUNK
+    n = int(nano.Mic.MAX_LAG * nano.RATE / nano.CHUNK)
+
+    class Proc:
+        def __init__(self):
+            self.stdout = io.BytesIO(chunk * (n * 3))
+        def kill(self):
+            pass
+
+    monkeypatch.setattr(nano.subprocess, "Popen", lambda *a, **k: Proc())
+    mic = nano.Mic("x")
+    deadline = time.time() + 3
+    while mic.lag() < nano.Mic.MAX_LAG and time.time() < deadline:
+        time.sleep(0.01)
+    assert mic.lag() <= nano.Mic.MAX_LAG + 0.2  # capped: never minutes behind
+    assert mic.read().any()
+    assert mic.flush() > 0 and mic.lag() <= 0.1  # only the end-of-stream marker can stay
+
+
+def test_conversation_ends_when_pc_takes_over(monkeypatch):
+    nano = _nano()
+    heard = ["what time is it", "and the date"]
+    hub, said = _talking_hub(nano, monkeypatch, heard, ["It's 9 PM, sir.", "The 2nd, sir."])
+    hub.pc = type("P", (), {"claimed": lambda self, wait=0.0: True})()
+    hub.converse()
+    assert said == ["It's 9 PM, sir."]

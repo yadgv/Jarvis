@@ -43,7 +43,7 @@ def test_fetch_saves_a_week(said, monkeypatch):
                                           "Maghrib": "16:40", "Isha": "18:05"}
     assert "2026-12-07" in data["days"]
     assert urls[0][1]["method"] == 2 and "30-11-2026" in urls[0][0]
-    assert not prayer.needs_refresh()
+    assert not prayer.needs_refresh(now=datetime(2026, 11, 30, 12))  # fixed date: with today's it failed after Dec 6
 
 
 def test_needs_refresh_when_empty_or_old(said):

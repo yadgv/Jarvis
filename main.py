@@ -504,6 +504,8 @@ def main():
                     conv_until = time.time() + conversation_seconds()
                     continue
                 room = room_context.start() if kind == "wake" else None
+                if kind == "wake":
+                    room_hub.claim_wake()  # the room hub heard it too: it stays quiet
                 if kind != "text":
                     ducking.duck()  # music down while he listens and talks
                     beep = chime(stream)

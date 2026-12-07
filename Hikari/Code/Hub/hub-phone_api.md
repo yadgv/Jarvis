@@ -5,7 +5,7 @@ path: hub/phone_api.py
 summary: "Talk to Hikari from the iPhone: Siri Shortcut + home-screen web app, served by the hub on port 47332"
 aliases: [phone_api.py]
 tags: [code, hub, phone]
-updated: 2026-12-05
+updated: 2026-12-07
 ---
 # hub/phone_api.py
 
@@ -36,3 +36,5 @@ Dec 2 (logo): PNG icons `icon-180.png`/`icon-512.png` (iOS ignores SVG touch ico
 Dec 2 (PC orb): `orb.js` draws the PC's dot orb (gui.py `Orb.frame` ported to canvas, same colours/spin/swirl/ripple per state) inside `#orbWrap`; page background #0b0f14 like the PC; PNG icons are the dot sphere. `POST /pc-alive` (X-Hub-Token = pairing token) → `pc_alive(token, ip)`.
 Dec 5: main page presence card (desk sensor, [[hub-presence]]) from /live `presence`; main page now polls /live every 3 s (was 15).
 Dec 5 (widgets): main page has exactly three live widgets from /live every 3 s: YOU (at desk / in room / away + time, distance), PC (on/off, last seen), HUB (ok + uptime/temp, or alerts in red, or offline). They replace the alert banner and presence card.
+
+Dec 7: `POST /pc-alive` body `{"woke": true}` = PC's wake claim; calls `pc_alive(token, ip, woke=True)`.

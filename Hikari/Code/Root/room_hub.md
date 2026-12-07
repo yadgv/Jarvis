@@ -5,7 +5,7 @@ path: room_hub.py
 summary: "The PC side of the room hub (the Jetson Nano speaker, hub/nano_hub.py)"
 aliases: [room_hub.py]
 tags: [code, root]
-updated: 2026-12-03
+updated: 2026-12-07
 ---
 # room_hub.py
 
@@ -34,6 +34,7 @@ whether Python may use the network: choose Allow (private networks).
 - `token_ok`
 - `ask`
 - `start`
+- `claim_wake` (Dec 7: tell the hub we heard the wake word, so it stays quiet)
 
 ## Uses
 `brain`

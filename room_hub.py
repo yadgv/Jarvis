@@ -10,6 +10,8 @@ free brains.
                    GET  /ping   is the PC up?
                    POST /ask    {"text": "..."} -> {"reply": "..."}   (needs the token)
 
+Wake claim: when the PC hears its wake word it POSTs /pc-alive {"woke": true} at once, and
+the hub stays quiet for that wake (both mics hear him at the desk).
 Heartbeat: every 15 s we POST /pc-alive to the hub's phone API (port 47332) with the
 token, so the hub knows the PC is on even if Windows' firewall drops its pings, and
 follows the PC to a new address. The hub's address is learned from its requests (or
@@ -122,18 +124,27 @@ def hub_address() -> str:
     return os.getenv("HUB_ADDRESS") or str(getattr(config, "HUB_ADDRESS", "") or "") or _load().get("hub", "")
 
 
-def heartbeat_once() -> bool:
-    """Tell the hub we're on. True if it heard us."""
+def heartbeat_once(woke: bool = False) -> bool:
+    """Tell the hub we're on. True if it heard us. woke=True: we just heard the wake word."""
     saved, hub = _load(), hub_address()
     if not (saved.get("token") and hub):
         return False
-    req = urllib.request.Request(f"http://{hub}:{HUB_PHONE_PORT}/pc-alive", data=json.dumps({"port": port()}).encode(),
+    body = {"port": port(), "woke": True} if woke else {"port": port()}
+    req = urllib.request.Request(f"http://{hub}:{HUB_PHONE_PORT}/pc-alive", data=json.dumps(body).encode(),
                                  headers={"X-Hub-Token": saved["token"], "Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=3) as r:
             return r.status == 200
     except (OSError, ValueError):
         return False
+
+
+def claim_wake():
+    """We heard "Hikari" at the PC: tell the room hub so it doesn't answer the same wake too
+    (he's at the desk, both mics hear him). In the background; never slows the wake."""
+    if _server is None:
+        return
+    threading.Thread(target=heartbeat_once, kwargs={"woke": True}, daemon=True, name="hub-claim").start()
 
 
 def _heartbeat():
