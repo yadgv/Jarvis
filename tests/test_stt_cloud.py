@@ -1,0 +1,106 @@
+"""Speech-to-text: Groq large Whisper first, Cohere for Arabic, local Whisper as fallback."""
+import types
+
+import numpy as np
+import pytest
+import requests
+
+import config
+from audio import stt
+from brain import network
+
+
+class Local:
+    def __init__(self):
+        self.calls = 0
+
+    def transcribe(self, audio, **k):
+        self.calls += 1
+        info = types.SimpleNamespace(language="en", all_language_probs=[("en", 0.9)])
+        return iter([types.SimpleNamespace(text="local words")]), info
+
+
+class R:
+    def __init__(self, body, status=200):
+        self.ok, self.status_code, self.body, self.headers, self.text = status == 200, status, body, {}, ""
+
+    def json(self):
+        return self.body
+
+
+@pytest.fixture
+def setup(monkeypatch):
+    local = Local()
+    monkeypatch.setattr(stt, "_model", local)
+    stt._ready.set()
+    monkeypatch.setattr(stt, "_rest", {"groq": 0.0, "cohere": 0.0})
+    monkeypatch.setattr(config, "GROQ_API_KEY", "gsk_test", raising=False)
+    monkeypatch.setattr(config, "COHERE_API_KEY", None, raising=False)
+    monkeypatch.setattr(config, "STT_ENGINE", "cloud", raising=False)
+    monkeypatch.setattr(network, "online", lambda: True)
+    from brain import language
+    monkeypatch.setattr(language, "current", lambda: "en")
+    calls = []
+
+    def post(replies):
+        def fake(url, **k):
+            calls.append((url, k["data"]))
+            return replies.pop(0)
+        monkeypatch.setattr(requests, "post", fake)
+    return local, calls, post
+
+
+def test_english_goes_to_groq_large_with_word_hint(setup):
+    local, calls, post = setup
+    post([R({"text": "wire the breadboard", "language": "english"})])
+    assert stt.transcribe(np.zeros(16000, np.float32)) == "wire the breadboard"
+    url, data = calls[0]
+    assert "groq" in url and data["model"] == "whisper-large-v3" and "breadboard" in data["prompt"]
+    assert local.calls == 0 and stt.last_language == "en"
+
+
+def test_local_setting_never_sends_audio(setup, monkeypatch):
+    local, calls, post = setup
+    monkeypatch.setattr(config, "STT_ENGINE", "local")
+    post([])
+    assert stt.transcribe(np.zeros(16000, np.float32)) == "local words"
+    assert not calls
+
+
+def test_groq_quota_falls_back_to_local_and_rests(setup):
+    local, calls, post = setup
+    post([R({}, 429)])
+    assert stt.transcribe(np.zeros(16000, np.float32)) == "local words"
+    assert stt.transcribe(np.zeros(16000, np.float32)) == "local words"
+    assert len(calls) == 1   # resting: no second wasted call
+
+
+def test_arabic_goes_to_cohere_when_key_set(setup, monkeypatch):
+    local, calls, post = setup
+    monkeypatch.setattr(config, "COHERE_API_KEY", "co_test")
+    post([R({"text": "شو الوقت", "language": "arabic"}), R({"text": "كم الساعة؟"})])
+    assert stt.transcribe(np.zeros(16000, np.float32)) == "كم الساعة؟"
+    assert "cohere" in calls[1][0] and calls[1][1]["language"] == "ar"
+    assert stt.last_language == "ar"
+
+
+def test_other_language_is_read_again_as_current(setup):
+    local, calls, post = setup
+    post([R({"text": "konnichiwa", "language": "japanese"}), R({"text": "good night", "language": "english"})])
+    assert stt.transcribe(np.zeros(16000, np.float32)) == "good night"
+    assert calls[1][1]["language"] == "en"
+
+
+def test_hub_sends_arabic_to_cohere(monkeypatch):
+    import importlib.util
+    import os
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "hub", "nano_hub.py")
+    spec = importlib.util.spec_from_file_location("nano_hub", path)
+    nano_hub = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(nano_hub)
+    replies = [R({"text": "شو الوقت"}), R({"text": "كم الساعة؟"})]
+    urls = []
+    monkeypatch.setattr(nano_hub.requests, "post", lambda url, **k: urls.append(url) or replies.pop(0))
+    keys = {"GROQ_API_KEY": "gsk", "COHERE_API_KEY": "co"}
+    assert nano_hub.transcribe(np.zeros(16000, np.int16), keys) == "كم الساعة؟"
+    assert "cohere" in urls[1]

@@ -8,6 +8,8 @@ updated: 2026-12-07
 
 Fix plan for these and the Dec 3 critiques: [[Issues and fix plan]].
 
+- [ ] Dec 7: voice recognition upgrade (cloud large Whisper first, Cohere Arabic). Needs ziad: free Cohere key in `.env` as `COHERE_API_KEY` (optional, Arabic only), then update PC + hub. Not checked against his logs (PC offline). Each PC request now uses Groq STT quota (free: 2000 requests / 8 audio-hours a day, shared with the hub). [[audio-stt]]
+
 - [ ] Phone presence (Dec 7): needs ziad's one-time Shortcut/Wi-Fi setup (`hub/PHONE.md` step 5). While out, every hub wake costs one Groq STT call to listen for "I'm home". [[hub-phone_presence]]
 - [ ] Dec 7: 'he takes longer to think'. Fixed what the code showed (1.2 s PC-claim wait on every hub wake, Groq Whisper 429 retries, 4 s judge); not confirmed from logs (PC offline, no hub journal). Check the phone Stats page stage times (stt / think / first audio) to see which stage is slow. [[hub-nano_hub]]
 
