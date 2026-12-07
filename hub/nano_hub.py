@@ -1074,8 +1074,19 @@ def to_wav(samples, rate=RATE):
 _local_whisper = None
 
 
+_stt_rest = [0.0]  # Groq Whisper said 429 (quota): use the local model until then, no wasted round trip
+
+
+def _local_stt_ok():
+    try:
+        import importlib.util
+        return importlib.util.find_spec("faster_whisper") is not None
+    except Exception:
+        return False
+
+
 def transcribe(samples, keys):
-    if keys.get("GROQ_API_KEY"):
+    if keys.get("GROQ_API_KEY") and not (time.time() < _stt_rest[0] and _local_stt_ok()):
         try:
             r = requests.post(GROQ_STT, timeout=(3, 15), headers={"Authorization": "Bearer " + keys["GROQ_API_KEY"]},
                               files={"file": ("speech.wav", to_wav(samples), "audio/wav")},
@@ -1083,6 +1094,12 @@ def transcribe(samples, keys):
             if r.ok:
                 return (r.json().get("text") or "").strip()
             log("Groq Whisper:", r.status_code, r.text[:100])
+            if r.status_code == 429:
+                try:
+                    wait = float(r.headers.get("retry-after") or 60)
+                except ValueError:
+                    wait = 60.0
+                _stt_rest[0] = time.time() + min(max(wait, 10.0), 600.0)
         except (requests.RequestException, ValueError) as e:
             log("Groq Whisper failed:", e)
     global _local_whisper
@@ -1218,7 +1235,7 @@ def _judge(text, last_reply, keys):
             "messages": [{"role": "system", "content": JUDGE_PROMPT.format(last=(last_reply or "")[:200])},
                          {"role": "user", "content": text[:300]}]}
     try:
-        r = requests.post(JUDGE[0], json=body, timeout=(3, 4), headers={"Authorization": "Bearer " + key})
+        r = requests.post(JUDGE[0], json=body, timeout=(2, 2.5), headers={"Authorization": "Bearer " + key})
         word = r.json()["choices"][0]["message"]["content"].strip().lower()
     except Exception as e:
         log("talking-to-me check failed:", e)
@@ -1619,6 +1636,18 @@ class Hub:
                 stats_log.record(STATS_FILE, entry)
         return reply
 
+    def claim_wait(self):
+        """How long to wait for PC Hikari to claim a wake. The full CLAIM_WAIT only when he may be at the
+        desk: in bed or across the room (desk sensor) the PC can't have heard him, and the old 1.2 s wait
+        on every wake made the hub feel slow (Dec 7). No sensor: the full wait, as before."""
+        desk = getattr(self, "desk", None)
+        try:
+            zone = desk.zone() if desk else None
+        except Exception as e:
+            quiet("hub", e)
+            zone = None
+        return PC.CLAIM_WAIT if zone in (None, "desk") else 0.0
+
     def mic_problem(self, kind):
         """Mic dead (pure zeros for a minute) or deaf (woken, then heard nothing, again and again):
         unmute and turn the speakerphone up again, restart arecord, and say so once an hour."""
@@ -2002,7 +2031,7 @@ class Hub:
                 if rest is None and re.search(DADDY_HOME, _clean(heard)):
                     rest = heard  # "Wake up, daddy's home" starts the home routine without his name
                 woken = is_name(heard) or rest is not None
-            if woken and self.pc.up() and self.pc.claimed(wait=PC.CLAIM_WAIT):
+            if woken and self.pc.up() and self.pc.claimed(wait=self.claim_wait()):
                 # He's at the desk and PC Hikari heard him too: one answer, from the PC.
                 log("woken, but PC Hikari answered this one")
                 woken = False

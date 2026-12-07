@@ -71,3 +71,4 @@ updated: 2026-12-07
 | 2026-12-05 | Govee: a cloud timeout/error is not a failure until the light's state says so; `control` checks `/device/state` before replying "didn't answer" (ziad saw the light turn off after being told it didn't answer) |
 | 2026-12-07 | One answer per wake: when PC Hikari hears its wake word it claims it (`/pc-alive {"woke": true}`); the hub waits up to 1.2 s for a claim while the PC is on and stays quiet if claimed (8 s window), and ends its own conversation if the PC wakes mid-way |
 | 2026-12-07 | Hub mic never lags more than 2 s: older audio is dropped, and audio heard while thinking/speaking is flushed |
+| 2026-12-07 | Hub speed: skip the 1.2 s PC-claim wait when the desk sensor says he's in bed/across the room or away; Groq Whisper 429 backs off to local Whisper; yes/no judge capped at 2.5 s |
