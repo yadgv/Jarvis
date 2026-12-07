@@ -72,3 +72,4 @@ updated: 2026-12-07
 | 2026-12-07 | One answer per wake: when PC Hikari hears its wake word it claims it (`/pc-alive {"woke": true}`); the hub waits up to 1.2 s for a claim while the PC is on and stays quiet if claimed (8 s window), and ends its own conversation if the PC wakes mid-way |
 | 2026-12-07 | Hub mic never lags more than 2 s: older audio is dropped, and audio heard while thinking/speaking is flushed |
 | 2026-12-07 | Home/away from the iPhone (BLE RSSI impossible on iPhone): arrive/leave Shortcuts POST `/presence` are the main signal, home Wi-Fi ping/ARP the backup (sighting = home; silence = away only without Shortcuts). Unknown = home. While out the hub answers only "I'm home" in the room; reminders go to Telegram. `HUB_PHONE_GATE=0` turns it off |
+| 2026-12-07 | Hub speed: skip the 1.2 s PC-claim wait when the desk sensor says he's in bed/across the room or away; Groq Whisper 429 backs off to local Whisper; yes/no judge capped at 2.5 s |

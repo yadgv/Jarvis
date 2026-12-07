@@ -9,6 +9,7 @@ updated: 2026-12-07
 Fix plan for these and the Dec 3 critiques: [[Issues and fix plan]].
 
 - [ ] Phone presence (Dec 7): needs ziad's one-time Shortcut/Wi-Fi setup (`hub/PHONE.md` step 5). While out, every hub wake costs one Groq STT call to listen for "I'm home". [[hub-phone_presence]]
+- [ ] Dec 7: 'he takes longer to think'. Fixed what the code showed (1.2 s PC-claim wait on every hub wake, Groq Whisper 429 retries, 4 s judge); not confirmed from logs (PC offline, no hub journal). Check the phone Stats page stage times (stt / think / first audio) to see which stage is slow. [[hub-nano_hub]]
 
 - [x] Dec 5 hub log: every Gmail check failed with "unexpected keyword argument 'timeout'" (IMAP4_SSL timeout= is 3.9+, Nano is 3.8). Fixed with `hub_tasks.open_imap`; CI now connects to Gmail on 3.8. [[hub-hub_tasks]]
 - [ ] Hub short-word spotter hears TV/background as words (Whisper hallucinations in other languages, "you", ".") and hit Groq Whisper 429s. Dec 5: capped at 8 transcriptions a minute; a real "Hikari" during heavy TV can be missed for up to a minute ("Hey Jarvis" still works). [[hub-nano_hub]]
