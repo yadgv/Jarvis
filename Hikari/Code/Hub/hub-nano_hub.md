@@ -93,3 +93,5 @@ Dec 7: `Mic` reads arecord in a thread (max 2 s backlog, `flush()`, `lag()`); co
 
 Dec 7 (phone presence): `Hub.phone` ([[hub-phone_presence]]); `Hub._gated()` keeps the room quiet while he is out unless he says "I'm home"; `Hub._remind()` sends due reminders to Telegram while out; "home"/"leaving" routines set presence; `phone` in `live()`; `FreeBrain.where` adds home/out to the prompt.
 Dec 7 (speed): `Hub.claim_wait()` waits the 1.2 s for the PC's claim only when the desk sensor says he may be at the desk (or there's no sensor); Groq Whisper 429 rests Groq (retry-after, 10-600 s) and uses local faster-whisper if installed; talking-to-me judge timeout 2.5 s (was 4).
+
+STT (Dec 7): Groq `whisper-large-v3` (key `HUB_STT_MODEL` overrides), Arabic re-heard by Cohere when `COHERE_API_KEY` is in keys (paired from the PC), local `tiny.en` offline.

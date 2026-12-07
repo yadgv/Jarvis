@@ -1098,14 +1098,35 @@ def _local_stt_ok():
         return False
 
 
+COHERE_STT = "https://api.cohere.com/v2/audio/transcriptions"
+
+
+def cohere_arabic(samples, keys):
+    """Arabic heard again by Cohere's free Arabic model (dialects, Arabic-English mix); '' on failure."""
+    try:
+        r = requests.post(COHERE_STT, timeout=(3, 10), headers={"Authorization": "Bearer " + keys["COHERE_API_KEY"]},
+                          files={"file": ("speech.wav", to_wav(samples), "audio/wav")},
+                          data={"model": "cohere-transcribe-arabic-07-2026", "language": "ar", "temperature": "0"})
+        if r.ok:
+            return (r.json().get("text") or "").strip()
+        log("Cohere STT:", r.status_code, r.text[:100])
+    except (requests.RequestException, ValueError) as e:
+        log("Cohere STT failed:", e)
+    return ""
+
+
 def transcribe(samples, keys):
     if keys.get("GROQ_API_KEY") and not (time.time() < _stt_rest[0] and _local_stt_ok()):
         try:
             r = requests.post(GROQ_STT, timeout=(3, 15), headers={"Authorization": "Bearer " + keys["GROQ_API_KEY"]},
                               files={"file": ("speech.wav", to_wav(samples), "audio/wav")},
-                              data={"model": "whisper-large-v3-turbo"})  # language detected: Arabic works too
+                              # language detected: Arabic works too. large-v3: fewer mistakes than turbo, same free quota
+                              data={"model": keys.get("HUB_STT_MODEL") or "whisper-large-v3", "temperature": "0"})
             if r.ok:
-                return (r.json().get("text") or "").strip()
+                text = (r.json().get("text") or "").strip()
+                if keys.get("COHERE_API_KEY") and re.search(u"[\u0620-\u064a]", text):
+                    text = cohere_arabic(samples, keys) or text
+                return text
             log("Groq Whisper:", r.status_code, r.text[:100])
             if r.status_code == 429:
                 try:

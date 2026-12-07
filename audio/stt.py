@@ -1,4 +1,5 @@
-"""Speech-to-text with faster-whisper (runs locally)."""
+"""Speech-to-text: Groq's free whisper-large-v3 first (STT_ENGINE "cloud"),
+Cohere's Arabic model for Arabic, faster-whisper locally when offline or out of quota."""
 import re
 import threading
 import time
@@ -163,6 +164,12 @@ def transcribe(audio, hints: bool = True, name_check: bool = False) -> str:
         except TypeError:
             segments, _ = _model.transcribe(audio, language="en", beam_size=1, vad_filter=True)
             return " ".join(s.text.strip() for s in segments).strip()
+    cloud = _cloud_first(audio, prompt) if hints else None
+    if cloud is not None:
+        text, last_language = cloud
+        if text:
+            print(f"[stt] heard {'Arabic' if last_language == 'ar' else 'English'} (cloud)")
+        return "" if prompt and _echoes_hint(text, prompt) else text
     if _english_only() or not getattr(config, "AUTO_LANGUAGE", True):
         from brain import language
         opts["language"] = "en" if _english_only() else language.current()
@@ -191,7 +198,7 @@ def transcribe(audio, hints: bool = True, name_check: bool = False) -> str:
     if hints and _maybe_arabic(lang, info):
         # The small local model hears Arabic (and dialects) poorly: ask Groq's
         # free large Whisper, which is far better at it.
-        better = _cloud_transcribe(audio)
+        better = _cohere_arabic(audio) or _cloud_transcribe(audio)
         if better:
             text = better
             last_language = "ar" if _has_arabic(better) else "en"
@@ -215,6 +222,120 @@ def _maybe_arabic(lang, info) -> bool:
     return probs.get("ar", 0.0) >= 0.15
 
 
+def _wav(audio) -> bytes:
+    import io
+    import wave
+    pcm = (np.clip(np.asarray(audio, dtype=np.float32), -1, 1) * 32767).astype(np.int16)
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(16000)
+        w.writeframes(pcm.tobytes())
+    return buf.getvalue()
+
+
+_rest = {"groq": 0.0, "cohere": 0.0}   # said 429 (free quota used up): skip it until then
+_LANG_NAMES = {"english": "en", "arabic": "ar", "en": "en", "ar": "ar"}
+
+
+def _note_429(name, r):
+    if r.status_code == 429:
+        try:
+            wait = float(r.headers.get("retry-after") or 60)
+        except (TypeError, ValueError):
+            wait = 60.0
+        _rest[name] = time.time() + min(max(wait, 10.0), 600.0)
+
+
+def _groq(audio, prompt="", language=None):
+    """(text, language code or None) from Groq's free large Whisper, or None
+    when there's no key, no internet, quota rest or an error."""
+    key = getattr(config, "GROQ_API_KEY", None)
+    if not key or time.time() < _rest["groq"]:
+        return None
+    try:
+        import requests
+        from brain import network
+        if not network.online():
+            return None
+        data = {"model": getattr(config, "CLOUD_STT_MODEL", "whisper-large-v3"),
+                "temperature": "0", "response_format": "verbose_json"}
+        if prompt:
+            data["prompt"] = prompt
+        if language:
+            data["language"] = language
+        r = requests.post(GROQ_STT, timeout=(3, 10), headers={"Authorization": f"Bearer {key}"},
+                          files={"file": ("speech.wav", _wav(audio), "audio/wav")}, data=data)
+        if not r.ok:
+            print(f"[stt] Groq Whisper {r.status_code}: {r.text[:100]}")
+            _note_429("groq", r)
+            return None
+        body = r.json()
+        text = (body.get("text") or "").strip()
+        lang = _LANG_NAMES.get(str(body.get("language") or "").lower())
+        if _has_arabic(text):
+            lang = "ar"
+        return text, lang or language
+    except Exception as e:
+        print(f"[stt] Groq Whisper failed ({type(e).__name__}); using local Whisper")
+        return None
+
+
+def _cloud_first(audio, prompt):
+    """STT_ENGINE "cloud": Groq's free whisper-large-v3 hears far better than the
+    small local model, and is usually quicker on a PC CPU. Arabic then goes to
+    Cohere's Arabic model when COHERE_API_KEY is set. None = use local Whisper."""
+    if str(getattr(config, "STT_ENGINE", "cloud")).lower() != "cloud":
+        return None
+    from brain import language
+    forced = None if getattr(config, "AUTO_LANGUAGE", True) else language.current()
+    # The English word hint pulls Arabic toward English letters: skip it while he speaks Arabic.
+    use_prompt = "" if "ar" in (forced, language.current()) else prompt
+    got = _groq(audio, use_prompt, forced)
+    if got is None:
+        return None
+    text, lang = got
+    if text and lang not in LANGUAGES:
+        # Noise or an accent read as another language: once more as the current one.
+        again = _groq(audio, use_prompt if language.current() != "ar" else "", language.current())
+        if again is None:
+            return None
+        text, lang = again
+    lang = lang if lang in LANGUAGES else language.current()
+    if lang == "ar" and text:
+        text = _cohere_arabic(audio) or text
+    return text, lang
+
+
+COHERE_STT = "https://api.cohere.com/v2/audio/transcriptions"
+
+
+def _cohere_arabic(audio) -> str:
+    """Cohere's free (trial key, ~1000 a month) Arabic model: Arabic dialects and
+    Arabic-English mixing, about 30% fewer errors than large Whisper. '' if unset or failing."""
+    key = getattr(config, "COHERE_API_KEY", None)
+    if not key or not getattr(config, "ARABIC_CLOUD_STT", True) or time.time() < _rest["cohere"]:
+        return ""
+    try:
+        import requests
+        from brain import network
+        if not network.online():
+            return ""
+        r = requests.post(COHERE_STT, timeout=(3, 10), headers={"Authorization": f"Bearer {key}"},
+                          files={"file": ("speech.wav", _wav(audio), "audio/wav")},
+                          data={"model": getattr(config, "COHERE_STT_MODEL", "cohere-transcribe-arabic-07-2026"),
+                                "language": "ar", "temperature": "0"})
+        if not r.ok:
+            print(f"[stt] Cohere {r.status_code}: {r.text[:100]}")
+            _note_429("cohere", r)
+            return ""
+        return (r.json().get("text") or "").strip()
+    except Exception as e:
+        print(f"[stt] Cohere failed ({type(e).__name__})")
+        return ""
+
+
 def _cloud_transcribe(audio) -> str:
     """Groq's whisper-large-v3-turbo (free with GROQ_API_KEY), language
     detected by it. '' when there's no key, no internet or it fails."""
@@ -222,22 +343,13 @@ def _cloud_transcribe(audio) -> str:
     if not key or not getattr(config, "ARABIC_CLOUD_STT", True):
         return ""
     try:
-        import io
-        import wave
         import requests
         from brain import network
         if not network.online():
             return ""
-        pcm = (np.clip(np.asarray(audio, dtype=np.float32), -1, 1) * 32767).astype(np.int16)
-        buf = io.BytesIO()
-        with wave.open(buf, "wb") as w:
-            w.setnchannels(1)
-            w.setsampwidth(2)
-            w.setframerate(16000)
-            w.writeframes(pcm.tobytes())
         r = requests.post(GROQ_STT, timeout=(3, 15), headers={"Authorization": f"Bearer {key}"},
-                          files={"file": ("speech.wav", buf.getvalue(), "audio/wav")},
-                          data={"model": getattr(config, "CLOUD_STT_MODEL", "whisper-large-v3-turbo"),
+                          files={"file": ("speech.wav", _wav(audio), "audio/wav")},
+                          data={"model": getattr(config, "CLOUD_STT_MODEL", "whisper-large-v3"),
                                 "temperature": "0"})
         if not r.ok:
             print(f"[stt] Groq Whisper {r.status_code}: {r.text[:100]}")

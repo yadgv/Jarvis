@@ -163,6 +163,13 @@ NAME_AR = "Nour"
 LANGUAGE = "en"                          # language at first start: "en" or "ar"
 AUTO_LANGUAGE = True                     # switch to whichever language you speak
 ARABIC_CLOUD_STT = True                  # Arabic speech goes to Groq's free large Whisper (much better than local)
+# "cloud": Groq's free whisper-large-v3 first (much more accurate than local "small"), local Whisper
+# when offline or the free quota runs out. "local": always local (nothing sent out).
+STT_ENGINE = os.getenv("STT_ENGINE", "cloud")
+CLOUD_STT_MODEL = "whisper-large-v3"     # Groq; "whisper-large-v3-turbo" is a bit faster, ~15% more errors
+# Free Cohere trial key (dashboard.cohere.com): Arabic goes to its Arabic model (dialects, Arabic-English mix)
+COHERE_API_KEY = os.getenv("COHERE_API_KEY")
+COHERE_STT_MODEL = "cohere-transcribe-arabic-07-2026"
 ARABIC_VOICE = "nour"                    # Fish voice (from VOICES) for Arabic words
 ARABIC_OFFLINE_VOICE = "ar_JO-kareem-medium"
 QURAN_RECITER = "ar.alafasy"              # Mishary Alafasy (alquran.cloud audio edition)
