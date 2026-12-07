@@ -2,7 +2,7 @@
 type: issue
 tags: [issue]
 summary: "Open problems as of Dec 2 2026; update when fixed"
-updated: 2026-12-06
+updated: 2026-12-07
 ---
 # Known issues
 
@@ -38,4 +38,5 @@ Daily log review runs at 9 PM in its own thread.
 - [ ] Dec 5: hub 'Welcome back' said Gmail unreachable + 'did 5 things' (Groq failed too, so likely network/Groq outage), then stopped responding. Fixed likely causes (self-wake on own debrief voice, overlapping speech, dead desk thread); root cause unconfirmed without the Nano journal.
 - [x] Dec 5: Groq refused open_website with search=null ("open YouTube on my third monitor"). Fixed: search may be null.
 - [ ] Dec 5: Windows OCR fails with "TypeError: Invalid parameter count" (skills/sight.py ocr_image), so read_screen read nothing. Likely a winrt package version change on the PC; needs checking on Windows.
-- [ ] Dec 5: PC and room hub both answered the same wake ("the real one answered me"). Both heard him at the desk.
+- [x] Dec 5: PC and room hub both answered the same wake. Fixed Dec 7: PC sends a wake claim to the hub, hub stays quiet. [[room_hub]], [[hub-nano_hub]]
+- [x] Dec 7: hub heard requests late, then kept answering for a while (arecord backlog replayed old speech and its own voice). Fixed: mic reader thread caps backlog at 2 s, flush after every reply. [[hub-nano_hub]]

@@ -18,6 +18,7 @@ and these environment variables (all optional):
   HUB_PC                 the PC's address, if finding it on the network doesn't work
   HUB_WAKE_THRESHOLD     0.5 (lower = wakes more easily)
 """
+import collections
 import difflib
 import hashlib
 import io
@@ -195,9 +196,10 @@ class PC:
 
     HEARTBEAT_OK = 40  # seconds: PC Hikari reports in every 15 s
 
-    def heard_from(self, token, ip):
+    def heard_from(self, token, ip, woke=False):
         """PC Hikari's heartbeat (POST /pc-alive on the phone API). It works even when the PC's
-        firewall blocks the hub's pings, and it moves the hub to the PC's new address."""
+        firewall blocks the hub's pings, and it moves the hub to the PC's new address.
+        woke=True: the PC just heard its wake word (he's at the desk), so the hub stays quiet."""
         mine = self.state.get("token") or ""
         if not (mine and token) or not hmac.compare_digest(str(token), str(mine)):
             return False
@@ -209,7 +211,23 @@ class PC:
             save_state(self.state)
         self.heartbeat_at = self.seen_at = self.checked_at = now
         self.is_up, self.misses, self.reason = True, 0, "reported in"
+        if woke:
+            self.woke_at = now
         return True
+
+    CLAIM_WAIT = 1.2    # seconds to wait for the PC's "I heard it" before the hub answers
+    CLAIM_WINDOW = 8.0  # a PC wake this recent means this wake is the PC's
+
+    def claimed(self, wait=0.0, now=None):
+        """Did PC Hikari take this wake? Waits up to `wait` s for its claim (only while the PC is on)."""
+        end = (now or time.time()) + wait
+        while True:
+            t = time.time() if now is None else now
+            if t - getattr(self, "woke_at", 0) < self.CLAIM_WINDOW:
+                return True
+            if t >= end or now is not None:
+                return False
+            time.sleep(0.1)
 
     def _heartbeat_recent(self):
         return time.time() - getattr(self, "heartbeat_at", 0) < self.HEARTBEAT_OK
@@ -897,20 +915,70 @@ def devices():
 
 
 class Mic:
-    """16 kHz mono from arecord, read in 80 ms chunks."""
+    """16 kHz mono from arecord, read in 80 ms chunks.
+    A reader thread keeps the pipe empty, and at most MAX_LAG s of audio waits for us: while the hub
+    was busy (transcribing, thinking, speaking) arecord used to pile up old audio, so he was heard late
+    and the hub kept answering old speech (and its own voice) for a while. flush() drops what's waiting."""
+    MAX_LAG = 2.0
 
     def __init__(self, device):
         self.device = device
         self.proc = None
+        self.cv = threading.Condition()
+        self.q = collections.deque()
+        self.dropped = 0
         self.open()
 
     def open(self):
         self.proc = subprocess.Popen(["arecord", "-q", "-D", self.device, "-f", "S16_LE", "-r", str(RATE),
                                       "-c", "1", "-t", "raw"], stdout=subprocess.PIPE)
+        with self.cv:
+            self.q = collections.deque()  # the old reader (if any) keeps its own queue
+        threading.Thread(target=self._pump, args=(self.proc, self.q), daemon=True, name="mic").start()
+
+    def _pump(self, proc, q):
+        limit = max(1, int(self.MAX_LAG * RATE / CHUNK))
+        while True:
+            try:
+                data = proc.stdout.read(CHUNK * 2)
+            except (OSError, ValueError):
+                data = b""
+            with self.cv:
+                q.append(data)
+                while len(q) > limit:  # fell behind: the oldest audio is stale, drop it
+                    q.popleft()
+                    self.dropped += 1
+                self.cv.notify_all()
+            if len(data) < CHUNK * 2:
+                return
+
+    def _next(self):
+        with self.cv:
+            while not self.q:
+                self.cv.wait(1.0)
+            return self.q.popleft()
+
+    def lag(self):
+        """Seconds of audio waiting to be read."""
+        with self.cv:
+            return len(self.q) * CHUNK / RATE
+
+    def flush(self):
+        """Forget audio that's waiting (heard while we were busy). Returns how many seconds."""
+        with self.cv:
+            keep = [d for d in self.q if len(d) < CHUNK * 2]  # a stopped mic is still reported
+            n = len(self.q) - len(keep)
+            self.q.clear()
+            self.q.extend(keep)
+        return n * CHUNK / RATE
 
     def read(self):
         watchdog_ping()  # the main loop is alive (systemd restarts a hub that stops reading the mic)
-        data = self.proc.stdout.read(CHUNK * 2)
+        data = self._next()
+        if self.dropped:
+            if self.dropped >= int(RATE / CHUNK):  # a second or more
+                log("mic: fell behind, skipped {:.1f}s of old audio".format(self.dropped * CHUNK / RATE))
+            self.dropped = 0
         if len(data) < CHUNK * 2:
             self.fails = getattr(self, "fails", 0) + 1
             if self.fails in (1, 5) or self.fails % 60 == 0:
@@ -1774,6 +1842,7 @@ class Hub:
         oled.show("listening")
         if first is None:
             self.voice.reply()
+            self.mic.flush()  # its own "Sir?" and anything older: start listening from now
             oled.show("listening")
         wait = 7.0
         try:
@@ -1850,7 +1919,13 @@ class Hub:
             self.voice.on_start = self.spoke  # writes the stats line when the first audio plays
             self.voice.say(reply)
             self.spoke()  # (no-op if it already ran)
-            self.mic.drain(0.8)  # skip the tail of his own voice from the speaker
+            stale = self.mic.flush()  # what was heard while thinking/speaking (incl. our own voice) is old
+            if stale >= 1.0:
+                log("(dropped {:.1f}s of audio heard while busy)".format(stale))
+            self.mic.drain(0.5)  # skip the tail of his own voice from the speaker
+            if self.pc.claimed():  # he turned to PC Hikari meanwhile: let it answer alone
+                log("(PC Hikari woke: hub stops listening)")
+                return
             following = True
             oled.show("listening")
             # after a question or a suggestion, give him time to think it over
@@ -1910,6 +1985,7 @@ class Hub:
                 was_busy = False
                 model.reset()
                 spotter = NameSpotter()
+                self.mic.flush()
             # quiet + nobody at the desk for a while (working sensor only): skip the wake model
             scores = gate.scores(model.predict, chunk, loudness(chunk) > max(300.0, self.noise * 2))
             woken = max(scores.values() or [0]) >= threshold
@@ -1926,6 +2002,13 @@ class Hub:
                 if rest is None and re.search(DADDY_HOME, _clean(heard)):
                     rest = heard  # "Wake up, daddy's home" starts the home routine without his name
                 woken = is_name(heard) or rest is not None
+            if woken and self.pc.up() and self.pc.claimed(wait=PC.CLAIM_WAIT):
+                # He's at the desk and PC Hikari heard him too: one answer, from the PC.
+                log("woken, but PC Hikari answered this one")
+                woken = False
+                spotter = NameSpotter()
+                model.reset()
+                self.mic.flush()
             if woken:
                 spotter = NameSpotter()
                 log("woken")
@@ -1939,6 +2022,7 @@ class Hub:
                 finally:
                     music.duck(False)
                 model.reset()
+                self.mic.flush()
                 self.mic.drain(0.2)
 
 

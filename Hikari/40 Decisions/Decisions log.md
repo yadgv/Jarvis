@@ -2,7 +2,7 @@
 type: decision
 tags: [decision, log]
 summary: "Dated list of product decisions ziad made; check before changing behaviour"
-updated: 2026-12-05
+updated: 2026-12-07
 ---
 # Decisions log
 
@@ -69,3 +69,5 @@ updated: 2026-12-05
 | 2026-12-05 | Quiet hours for auto light-on and welcome: midnight to 7 AM (was 11 PM) |
 | 2026-12-05 | Hub code must run on Python 3.8: no 3.9+ kwargs (IMAP4_SSL timeout=); CI runs a real Gmail IMAP connect on 3.8. Short-word Whisper checks capped at 8/min |
 | 2026-12-05 | Govee: a cloud timeout/error is not a failure until the light's state says so; `control` checks `/device/state` before replying "didn't answer" (ziad saw the light turn off after being told it didn't answer) |
+| 2026-12-07 | One answer per wake: when PC Hikari hears its wake word it claims it (`/pc-alive {"woke": true}`); the hub waits up to 1.2 s for a claim while the PC is on and stays quiet if claimed (8 s window), and ends its own conversation if the PC wakes mid-way |
+| 2026-12-07 | Hub mic never lags more than 2 s: older audio is dropped, and audio heard while thinking/speaking is flushed |

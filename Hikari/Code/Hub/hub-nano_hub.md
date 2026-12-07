@@ -5,7 +5,7 @@ path: hub/nano_hub.py
 summary: "Hikari room hub: runs on the Jetson Nano (or a Pi) with a USB speakerphone"
 aliases: [nano_hub.py]
 tags: [code, hub]
-updated: 2026-12-05
+updated: 2026-12-07
 ---
 # hub/nano_hub.py
 
@@ -88,3 +88,5 @@ Dec 3: PERSONA reads the shared `persona/persona.txt`; SYSTEM ends with `persona
 Dec 3: fixed_command's time/date/hello come from [[quick_replies]].
 Dec 5: [[hub-presence]] wired in: `Hub.desk` (light, speak, Telegram ping, `oled.presence`), `WakeGate` around `model.predict`, `manual_light` in `_local` / `macro`, `fixed_command(remind=)` + `reminder_text()` ("Sir, a reminder: call mom."), `stats()['desk']`, `live()['desk']`. keys.env HUB_PRESENCE*/LIGHTS_AWAY/SCREEN_/EMPTY are read at start.
 - Dec 5: `Voice.say` is one-at-a-time (class `lock`); `busy()` is true while talking from any thread + 1 s, and the wake loop skips the wake model/name spotter then (the desk welcome/debrief no longer wakes it on its own voice).
+
+Dec 7: `Mic` reads arecord in a thread (max 2 s backlog, `flush()`, `lag()`); converse flushes after "Sir?" and each reply. `PC.claimed(wait)` + `heard_from(..., woke=True)`: the hub stays quiet for a wake PC Hikari claimed.

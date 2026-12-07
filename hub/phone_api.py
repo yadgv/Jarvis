@@ -10,7 +10,8 @@ else to the free brains: the same path as talking to it in the room.
   GET  /ping              {"hikari": true}
   POST /ask {"text": ..}  {"reply": ..}   header: Authorization: Bearer <PHONE_TOKEN>
   GET /stats              usage numbers for /stats.html (same header)
-  POST /pc-alive          PC Hikari's heartbeat every 15 s (header X-Hub-Token: the pairing token)
+  POST /pc-alive          PC Hikari's heartbeat every 15 s (header X-Hub-Token: the pairing token);
+                          {"woke": true} = PC Hikari just heard its wake word, so the hub stays quiet
   GET /live               right-now hub status for /stats.html (same header; cheap, polled every 3 s)
 
 Only home-network and Tailscale (100.64.0.0/10) addresses get in, and every /ask needs
@@ -140,9 +141,13 @@ def make_handler(token, answer, log, stats=None, live=None, pc_alive=None):
                 return
             if self.path.partition("?")[0] == "/pc-alive":  # PC Hikari reporting in (its pairing token)
                 n = int(self.headers.get("Content-Length") or 0)
-                if n:
-                    self.rfile.read(min(n, MAX_BODY))
-                ok = bool(pc_alive) and pc_alive(self.headers.get("X-Hub-Token", ""), self.client_address[0])
+                body = self.rfile.read(min(n, MAX_BODY)) if n else b""
+                try:
+                    woke = bool(json.loads(body or b"{}").get("woke"))  # PC Hikari just heard its wake word
+                except (ValueError, AttributeError):
+                    woke = False
+                tok, ip = self.headers.get("X-Hub-Token", ""), self.client_address[0]
+                ok = bool(pc_alive) and (pc_alive(tok, ip, woke=True) if woke else pc_alive(tok, ip))
                 return self._send({"ok": True}) if ok else self._send({"error": "not paired"}, 401)
             if self.path.partition("?")[0] != "/ask":
                 return self.send_error(404)
