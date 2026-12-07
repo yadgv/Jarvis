@@ -276,3 +276,45 @@ def test_quiet_hours_are_midnight_to_7(tmp_path):
     d, *_ = make(tmp_path)
     at = lambda h: datetime(2026, 12, 5, h, 30).timestamp()  # noqa: E731
     assert not d._quiet_hours(at(23)) and d._quiet_hours(at(0)) and d._quiet_hours(at(6)) and not d._quiet_hours(at(7))
+
+
+def _at(h, m=0, day=5):
+    return int(datetime(2026, 12, day, h, m).timestamp() - T0)
+
+
+def test_good_morning_instead_of_debrief_after_sleeping(tmp_path):
+    """ziad, Dec 7: waking up isn't 'welcome back'. Desk at night, in bed (room) all night, desk at 8 AM."""
+    d, light, speak, ping, screen = make(tmp_path)
+    d.debrief = lambda: "You have 2 new emails."
+    d.morning = lambda: "Good morning, sir. Sunny today."
+    run(d, True, _at(23), _at(23, 30))
+    run(d, "room", _at(23, 30), _at(8, day=6), step=10)
+    run(d, True, _at(8, day=6), _at(8, 1, day=6))
+    assert speak.calls == [("Good morning, sir. Sunny today.",)]
+    run(d, False, _at(8, 1, day=6), _at(9, day=6))  # out for an hour, back at the desk: the usual debrief
+    run(d, True, _at(9, day=6), _at(9, 1, day=6))
+    assert speak.calls[1:] == [("Welcome back, sir.",), ("You have 2 new emails.",)]
+
+
+def test_good_night_then_first_return_to_room_is_good_morning(tmp_path):
+    d, light, speak, ping, screen = make(tmp_path)
+    d.debrief = lambda: "news"
+    d.morning = lambda: "Good morning, sir."
+    run(d, "room", _at(22), _at(22, 5))
+    d.went_to_sleep(now=T0 + _at(22, 5))
+    run(d, False, _at(22, 5), _at(9, day=6), step=30)  # slept out of the sensor's range
+    run(d, "room", _at(9, day=6), _at(9, 5, day=6))
+    run(d, True, _at(9, 5, day=6), _at(9, 6, day=6))  # then sits down: no welcome, no debrief on top
+    assert speak.calls == [("Good morning, sir.",)]
+
+
+def test_no_good_morning_without_a_night_or_twice(tmp_path):
+    d, light, speak, ping, screen = make(tmp_path)
+    d.debrief = lambda: "news"
+    d.morning = lambda: "Good morning, sir."
+    run(d, True, _at(8, day=6), _at(8, 5, day=6))  # left the desk after 4 AM
+    run(d, False, _at(8, 5, day=6), _at(9, day=6), step=10)
+    run(d, True, _at(9, day=6), _at(9, 1, day=6))
+    assert speak.calls == [("Welcome back, sir.",), ("news",)]
+    d.said_good_morning(now=T0 + _at(9, 2, day=6))
+    assert not d.morning_due(T0 + _at(10, day=6))
