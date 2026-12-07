@@ -90,3 +90,5 @@ Dec 5: [[hub-presence]] wired in: `Hub.desk` (light, speak, Telegram ping, `oled
 - Dec 5: `Voice.say` is one-at-a-time (class `lock`); `busy()` is true while talking from any thread + 1 s, and the wake loop skips the wake model/name spotter then (the desk welcome/debrief no longer wakes it on its own voice).
 
 Dec 7: `Mic` reads arecord in a thread (max 2 s backlog, `flush()`, `lag()`); converse flushes after "Sir?" and each reply. `PC.claimed(wait)` + `heard_from(..., woke=True)`: the hub stays quiet for a wake PC Hikari claimed.
+
+Dec 7 (phone presence): `Hub.phone` ([[hub-phone_presence]]); `Hub._gated()` keeps the room quiet while he is out unless he says "I'm home"; `Hub._remind()` sends due reminders to Telegram while out; "home"/"leaving" routines set presence; `phone` in `live()`; `FreeBrain.where` adds home/out to the prompt.

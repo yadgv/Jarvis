@@ -46,3 +46,31 @@ Tailscale Serve once on the Nano:
 
 Then on the iPhone, open `https://<nano-name>.<tailnet>.ts.net` in Safari, enter your
 phone token when asked, and tap **Share > Add to Home Screen**.
+
+## 5. Let the hub know when you're home (once)
+
+The hub only answers in the room while your phone is home. It never guesses "away" from nothing:
+until one of these is set up, it answers as before.
+
+**Arrive/leave Shortcuts (main signal).** Shortcuts app > Automation > **+** > **Arrive** >
+choose your home > **Run Immediately** (turn off "Notify When Run") > action
+**Get Contents of URL**: `http://<nano Wi-Fi or 100.x address>:47332/presence`, Method **POST**,
+header `Authorization` = `Bearer YOUR_TOKEN`, Request Body **JSON** `state` = `home`.
+Make a second one with **Leave** and `state` = `away` (use the Tailscale 100.x address here,
+since you're off the Wi-Fi by then).
+
+**Home Wi-Fi (backup).** On the iPhone: Settings > Wi-Fi > (i) on your network > Private Wi-Fi
+Address: **Fixed** (or Off). Note the IP and Wi-Fi address shown there, reserve that IP in the
+router if you can, then on the Nano add to `~/.jarvis-hub/keys.env`:
+
+    PHONE_IP=192.168.x.x
+    PHONE_MAC=aa:bb:cc:dd:ee:ff
+
+Seeing the phone on the Wi-Fi marks you home. A sleeping iPhone often skips pings, so silence
+only counts as "out" (after 90 min, `HUB_PHONE_AWAY_MIN`) when no Leave Shortcut is set up.
+
+**By voice.** "I'm leaving" marks you out; "Hikari, I'm home" (or "daddy's home") marks you home,
+also when the hub is otherwise staying quiet. A request from the web app on the home Wi-Fi does too.
+
+While you're out: reminders go to Telegram instead of the speaker, and "update me" lists when you
+left and got home. `HUB_PHONE_GATE=0` in keys.env keeps the hub answering in the room while you're out.

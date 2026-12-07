@@ -9,7 +9,7 @@ updated: 2026-12-07
 Overwrite this when you stop working. Keep it short.
 
 - **Agent:** Claude
-- **Task:** Dec 7: double answer (PC + hub on one wake) fixed with a PC wake claim; hub input lag/stale replies fixed with a capped mic backlog + flush.
-- **Branch / PR:** claude/project-thread-3ahd8v
-- **Next:** hub + PC pick it up on next update (both sides needed for the claim). ziad: if the hub still answers at the desk, send the hub journal (`woken, but PC Hikari answered` lines). Earlier: re-run install_nano.sh, Gmail via 'update yourself', desk sensor, Gemini bridge permission.
+- **Task:** Dec 7: phone presence for the hub (`hub/phone_presence.py`): home/away from iPhone arrive/leave Shortcuts + home Wi-Fi; hub quiet in the room while he's out (except "I'm home"), reminders to Telegram.
+- **Branch / PR:** claude/project-thread-affjtt
+- **Next:** ziad does `hub/PHONE.md` step 5 once (Shortcuts + PHONE_IP/MAC). Earlier: PC wake claim (#245) needs both PC and hub updated; re-run install_nano.sh.
 - **Watch out:** 7 tests fail in the cloud container on main too (calendar/canvas/pdf deps). Gemini/Jules PRs: don't auto-merge; Claude reviews.

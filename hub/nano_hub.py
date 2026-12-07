@@ -53,6 +53,7 @@ import quick_replies  # noqa: E402  (time/date/hello replies shared with PC Hika
 import stats_log  # noqa: E402  (one line per request, for the Stats page; shared with PC Hikari)
 import hub_tasks  # noqa: E402  (what it does on its own: activity log, email watcher)
 import presence  # noqa: E402  (LD2410C desk sensor: lights, screen, desk time, held reminders)
+import phone_presence  # noqa: E402  (is he home? his iPhone: arrive/leave Shortcuts + home Wi-Fi)
 from quiet import quiet  # noqa: E402  (ignored errors, printed with HIKARI_DEBUG=1)
 
 RATE = 16000
@@ -757,6 +758,12 @@ class FreeBrain:
             m["content"] for m in self.history[-2:]))
         if known:
             extra += " Things you know about him: " + " | ".join(known)
+        where = getattr(self, "where", None)  # Hub sets this: home or out, from his phone
+        if where:
+            try:
+                extra += where()
+            except Exception as e:
+                quiet("hub", e)
         if time.time() - self.last_used > 300:  # a new conversation: forget the old one
             self.history = []
         self.last_used = time.time()
@@ -1548,6 +1555,15 @@ class Hub:
         self.desk = presence.Desk(HUB_DIR, light=lambda action: govee.control(action, None, self.brain.keys().get(
             "GOVEE_API_KEY")), speak=self.voice.say, ping=self.ping, screen=oled.presence, log=log,
             debrief=self._debrief, home=HOME[:2])
+        self.phone = phone_presence.PhonePresence(HUB_DIR, self.brain.keys, log, on_change=self._phone_moved)
+        self.brain.where = self.phone.note
+
+    def _phone_moved(self, state, via, after):
+        """He got home or left (his phone said so): note it for "update me"."""
+        if state == "home":
+            self.activity.add("presence", "You got home at {}".format(datetime.now().strftime("%I:%M %p").lstrip("0")))
+        else:
+            self.activity.add("presence", "You left home at {}".format(datetime.now().strftime("%I:%M %p").lstrip("0")))
 
     def ping(self, text):
         """A Telegram message to him (important email and the like)."""
@@ -1684,6 +1700,8 @@ class Hub:
         desk = getattr(self, "desk", None)
         out["desk"] = desk.status() if desk else None
         out["presence"] = desk.live() if desk else None
+        phone = getattr(self, "phone", None)
+        out["phone"] = phone.status() if phone else None
         out.update(_device_health())
         return out
 
@@ -1747,7 +1765,7 @@ class Hub:
             if desk:
                 desk.manual_light()
             return govee.control(found[0], found[1], key), True
-        reply = fixed_command(part, speak=self.voice.say, keys=self.brain.keys(), remind=desk and desk.remind)
+        reply = fixed_command(part, speak=self.voice.say, keys=self.brain.keys(), remind=self._remind)
         if reply:
             tools.append("fixed")
         return reply, False
@@ -1807,6 +1825,9 @@ class Hub:
             music.stop_music()
             light(("colour", "blue"), ("brightness", 5))
             return "Enjoy the movie, sir."
+        phone = getattr(self, "phone", None)
+        if phone and name in ("leaving", "home"):
+            phone.report("away" if name == "leaving" else "home", "voice")
         if name == "leaving":
             music.stop_music()
             light(("off", None))
@@ -1834,6 +1855,28 @@ class Hub:
         except Exception as e:
             log("briefing: {}".format(e))
         return fallback
+
+    def _remind(self, text):
+        """A due reminder: to his phone (Telegram) while he's out, else the desk sensor / speaker."""
+        phone = getattr(self, "phone", None)
+        if phone and phone.away():
+            log("reminder sent to his phone (he's out): " + text)
+            return self.ping("Reminder: " + text)
+        desk = getattr(self, "desk", None)
+        return (desk.remind if desk else self.voice.say)(text)
+
+    def _gated(self, rest):
+        """Woken while his phone says he's out: stay quiet unless he says he's home.
+        What to answer (his words), or None to ignore the wake."""
+        if rest is None:  # woken by the wake model: hear one sentence, silently
+            samples = record(self.mic, self.noise, start_wait=5.0)
+            rest = transcribe(samples, self.brain.keys()) if samples is not None else ""
+            rest = name_then_request(rest) or rest
+        if phone_presence.said_home(rest or ""):
+            self.phone.report("home", "voice")
+            return rest
+        log("woken, but his phone says he's out: staying quiet ({!r})".format(rest or ""))
+        return None
 
     def converse(self, first=None):
         """After his name: a real conversation. He keeps listening FOLLOW_UP seconds after each reply,
@@ -1969,8 +2012,9 @@ class Hub:
         threading.Thread(target=self.calendar.loop, daemon=True, name="calendar").start()
         pihole = hub_tasks.PiholeWatcher(self.brain.keys, self.activity, self.ping)
         threading.Thread(target=pihole.loop, daemon=True, name="pihole-watch").start()
+        threading.Thread(target=self.phone.loop, daemon=True, name="phone-presence").start()
         phone_api.start(self.brain.keys(), os.path.join(HUB_DIR, "phone_token"), self.answer, log,
-                        stats=self.stats, live=self.live, pc_alive=self.pc.heard_from)
+                        stats=self.stats, live=self.live, pc_alive=self.pc.heard_from, presence=self.phone)
         while True:
             chunk = self.mic.read()
             sound = chunk.any()
@@ -2002,6 +2046,13 @@ class Hub:
                 if rest is None and re.search(DADDY_HOME, _clean(heard)):
                     rest = heard  # "Wake up, daddy's home" starts the home routine without his name
                 woken = is_name(heard) or rest is not None
+            if woken and self.phone.gate():
+                rest = self._gated(rest)  # he's out: only "I'm home" wakes the hub
+                woken = rest is not None
+                if not woken:
+                    spotter = NameSpotter()
+                    model.reset()
+                    self.mic.flush()
             if woken and self.pc.up() and self.pc.claimed(wait=PC.CLAIM_WAIT):
                 # He's at the desk and PC Hikari heard him too: one answer, from the PC.
                 log("woken, but PC Hikari answered this one")
