@@ -714,3 +714,31 @@ def test_conversation_ends_when_pc_takes_over(monkeypatch):
     hub.pc = type("P", (), {"claimed": lambda self, wait=0.0: True})()
     hub.converse()
     assert said == ["It's 9 PM, sir."]
+
+
+def test_claim_wait_only_when_he_may_be_at_the_desk():
+    """Dec 7: the 1.2 s wait for PC Hikari's claim ran on every hub wake, even from bed."""
+    nano = _nano()
+    hub = nano.Hub.__new__(nano.Hub)
+    for zone, wait in ((None, nano.PC.CLAIM_WAIT), ("desk", nano.PC.CLAIM_WAIT), ("room", 0.0), ("away", 0.0)):
+        hub.desk = type("D", (), {"zone": lambda self, z=zone: z})()
+        assert hub.claim_wait() == wait
+    hub.desk = None
+    assert hub.claim_wait() == nano.PC.CLAIM_WAIT
+
+
+def test_groq_whisper_429_rests_and_uses_the_local_model(monkeypatch):
+    nano = _nano()
+    calls = []
+
+    class R:
+        ok, status_code, text, headers = False, 429, "rate limit", {"retry-after": "30"}
+
+    monkeypatch.setattr(nano.requests, "post", lambda *a, **k: calls.append(1) or R())
+    monkeypatch.setattr(nano, "_local_stt_ok", lambda: True)
+    monkeypatch.setattr(nano, "_stt_rest", [0.0])
+    import numpy as np
+    nano.transcribe(np.zeros(1600), {"GROQ_API_KEY": "k"})
+    assert calls == [1] and nano._stt_rest[0] > time.time() + 20
+    nano.transcribe(np.zeros(1600), {"GROQ_API_KEY": "k"})
+    assert calls == [1]   # resting: straight to the local model
