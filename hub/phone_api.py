@@ -13,6 +13,8 @@ else to the free brains: the same path as talking to it in the room.
   POST /pc-alive          PC Hikari's heartbeat every 15 s (header X-Hub-Token: the pairing token);
                           {"woke": true} = PC Hikari just heard its wake word, so the hub stays quiet
   GET /live               right-now hub status for /stats.html (same header; cheap, polled every 3 s)
+  POST /presence {"state": "home"|"away"}  from the iPhone's arrive/leave-home Shortcut automations
+                          (same header); {"ok": true, "state": ..}
 
 Only home-network and Tailscale (100.64.0.0/10) addresses get in, and every /ask needs
 the token. The token is PHONE_TOKEN in keys.env, or one made on first start and saved
@@ -72,7 +74,7 @@ def load_token(keys, path):
     return tok
 
 
-def make_handler(token, answer, log, stats=None, live=None, pc_alive=None):
+def make_handler(token, answer, log, stats=None, live=None, pc_alive=None, presence=None):
     class Handler(http.server.BaseHTTPRequestHandler):
         def _send(self, obj, code=200):
             data = json.dumps(obj).encode()
@@ -149,7 +151,8 @@ def make_handler(token, answer, log, stats=None, live=None, pc_alive=None):
                 tok, ip = self.headers.get("X-Hub-Token", ""), self.client_address[0]
                 ok = bool(pc_alive) and (pc_alive(tok, ip, woke=True) if woke else pc_alive(tok, ip))
                 return self._send({"ok": True}) if ok else self._send({"error": "not paired"}, 401)
-            if self.path.partition("?")[0] != "/ask":
+            path = self.path.partition("?")[0]
+            if path not in ("/ask", "/presence"):
                 return self.send_error(404)
             if not self._authorized():
                 return self._send({"error": "wrong token"}, 401)
@@ -162,6 +165,22 @@ def make_handler(token, answer, log, stats=None, live=None, pc_alive=None):
                 data = None
             if not isinstance(data, dict):
                 return self.send_error(400)
+            if path == "/presence":  # arrive/leave-home Shortcut
+                state = str(data.get("state", "")).strip().lower()
+                if state in ("arrive", "arrived", "home"):
+                    state = "home"
+                elif state in ("leave", "left", "away"):
+                    state = "away"
+                else:
+                    return self._send({"error": "state must be home or away"}, 400)
+                if presence:
+                    presence.report(state, "shortcut")
+                return self._send({"ok": True, "state": state})
+            if presence:
+                try:
+                    presence.phone_request(self.client_address[0])  # asked over the home Wi-Fi = he's home
+                except Exception as e:
+                    log("presence: {}".format(e))
             text = str(data.get("text", "")).strip()[:2000]
             if not text:
                 return self._send({"reply": ""})
@@ -185,12 +204,12 @@ class _Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
     allow_reuse_address = True
 
 
-def start(keys, token_path, answer, log, port=None, stats=None, live=None, pc_alive=None):
+def start(keys, token_path, answer, log, port=None, stats=None, live=None, pc_alive=None, presence=None):
     """Serve in the background. The server, or None if the port is taken."""
     token = load_token(keys, token_path)
     port = int(port if port is not None else keys.get("PHONE_PORT") or PORT)
     try:
-        srv = _Server(("0.0.0.0", port), make_handler(token, answer, log, stats, live, pc_alive))
+        srv = _Server(("0.0.0.0", port), make_handler(token, answer, log, stats, live, pc_alive, presence))
     except OSError as e:
         log("phone API: couldn't open port {}: {}".format(port, e))
         return None

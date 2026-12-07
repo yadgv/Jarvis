@@ -14,7 +14,8 @@ Talk to Hikari from the iPhone (Siri Shortcut or home-screen web app). The hub a
 ## Routes (port 47332, `PHONE_PORT` overrides)
 - `GET /` web app (`hub/phone_web/index.html`), `GET /manifest.json`, `GET /icon.svg`: no token
 - `GET /ping` → `{"hikari": true}`
-- `POST /ask {"text": ..}` → `{"reply": ..}`, header `Authorization: Bearer <PHONE_TOKEN>`
+- `POST /ask {"text": ..}` → `{"reply": ..}`, header `Authorization: Bearer <PHONE_TOKEN>` (from a home-LAN address it also marks him home)
+- `POST /presence {"state": "home"|"away"}` (same header): arrive/leave-home Shortcut automations → [[hub-phone_presence]]
 
 Only private/loopback and Tailscale (100.64.0.0/10) addresses. Token: `PHONE_TOKEN` in keys.env, else made once and saved in `~/.jarvis-hub/phone_token` (printed in the log). Python 3.8, stdlib only.
 
