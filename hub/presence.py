@@ -42,6 +42,8 @@ HOLD = 30 * 60     # a light command by him pauses the auto light this long
 NIGHT_HOLD = 4 * 3600
 NIGHT_ROUTINES = ("sleep", "movie", "mood", "party", "leaving")
 RESTORE_WITHIN = 12 * 3600  # don't turn on a light we turned off longer ago than this
+NIGHT_HOUR = 4      # away from the desk across 4 AM (or "good night" said) = he slept, not "away"
+SLEPT_WITHIN = 16 * 3600  # a "good night" counts this long
 
 
 def _env_min(name, default):
@@ -329,12 +331,14 @@ class Desk:
       desk (HUB_PRESENCE_DESK_CM, 40): OLED awake/dim/off, desk time, desk questions, a debrief when he sits down
     Every hook is optional and every failure is logged, never raised.
     light(action) -> reply; speak(text); ping(text) (Telegram); screen(level) "on"/"dim"/"off";
-    debrief() -> what's new to tell him, or "" / None."""
+    debrief() -> what's new to tell him, or "" / None.
+    morning() -> a short good-morning briefing: said instead of the welcome back / debrief on his first
+    return after sleeping (ziad, Dec 7: waking up isn't coming back from being away)."""
     def __init__(self, hub_dir, light=None, speak=None, ping=None, screen=None, log=print, presence=None,
-                 debrief=None, home=None):
+                 debrief=None, home=None, morning=None):
         self.path = os.path.join(hub_dir, "desk.jsonl")
         self.light, self.speak, self.ping, self.screen, self.log = light, speak, ping, screen, log
-        self.debrief = debrief
+        self.debrief, self.morning = debrief, morning
         self.home = home  # (lat, lon): the light only comes on by itself after sunset / before sunrise
         desk_cm = float(os.getenv("HUB_PRESENCE_DESK_CM", "40") or 0) or None
         room_cm = float(os.getenv("HUB_PRESENCE_ROOM_CM", "") or os.getenv("HUB_PRESENCE_MAX_CM", "") or 300) or None
@@ -359,6 +363,12 @@ class Desk:
         self.held = []           # reminders waiting for him
         self.level = "on"
         self.source = None
+        m = os.getenv("HUB_MORNING", "5-13").split("-")
+        self.morning_hours = (int(m[0]), int(m[1])) if len(m) == 2 and all(x.strip().isdigit() for x in m) \
+            else (5, 13)
+        self.slept_at = None     # he said good night
+        self.desk_left = None    # when he last got up from the desk
+        self.greeted_at = None   # last good morning (by us or his "good morning" routine)
 
     def feed(self, readings, now=None):
         """Sensor readings (parse() dicts) for both zones."""
@@ -371,6 +381,36 @@ class Desk:
         now = time.time() if now is None else now
         self.hold_until = now + (NIGHT_HOLD if routine in NIGHT_ROUTINES else HOLD)
         self.off_by_us = None
+
+    def went_to_sleep(self, now=None):
+        """His "good night" routine: the next return in the morning gets a good morning, not a welcome back."""
+        self.slept_at = time.time() if now is None else now
+
+    def said_good_morning(self, now=None):
+        """He said good morning himself (or we did): no second one today."""
+        self.greeted_at = time.time() if now is None else now
+        self.slept_at = None
+
+    def morning_due(self, now):
+        """True on his first return of the morning after sleeping."""
+        d = datetime.fromtimestamp(now)
+        a, b = self.morning_hours
+        if not self.morning or not a <= d.hour < b:
+            return False
+        if self.greeted_at and datetime.fromtimestamp(self.greeted_at).date() == d.date():
+            return False
+        if self.slept_at and now - self.slept_at < SLEPT_WITHIN:
+            return True
+        night = d.replace(hour=NIGHT_HOUR, minute=0, second=0, microsecond=0).timestamp()
+        left = self.desk_left or self.presence.since  # (since: the hub restarted overnight)
+        return left is not None and left < night <= now
+
+    def _good_morning(self, now):
+        self.said_good_morning(now)
+        self.log("presence: first return after sleeping, good morning")
+        say = [self._call(self.morning) or "Good morning, sir."] + self.held
+        self.held = []
+        self._call(self.speak, " ".join(say))
 
     def remind(self, text, now=None):
         """A reminder came due: say it now, or keep it until he's back in the room."""
@@ -528,6 +568,9 @@ class Desk:
             self.log("presence: back in the room, light on")
             self._call(self.light, "on")
         self.off_by_us = None
+        if came_back and away >= self.welcome_after and self.morning_due(now):
+            self._good_morning(now)
+            return
         say = []
         if came_back and away >= self.welcome_after and (self.welcome_at_night or not quiet):
             say.append("Welcome back, sir.")
@@ -546,12 +589,17 @@ class Desk:
                 away = now - (self.presence.last_seen_before or now) if self.was is False else 0
                 self.session = now
                 self._set_screen("on")
-                if self.debrief and away >= self.debrief_after and not self._quiet_hours(now):
+                if self.morning_due(now):
+                    self._good_morning(now)
+                elif self.greeted_at and self.greeted_at >= now - away:
+                    pass  # said good morning since he left the desk: that was the debrief
+                elif self.debrief and away >= self.debrief_after and not self._quiet_hours(now):
                     news = self._call(self.debrief)
                     if news:
                         self._call(self.speak, news)
             elif self.was:  # left, or the sensor stopped while he was here
-                self._close_session(self.presence.last_seen or now)
+                self.desk_left = self.presence.last_seen or now
+                self._close_session(self.desk_left)
             if p is None:
                 self._set_screen("on")  # no sensor: everything as before
             self.was = p

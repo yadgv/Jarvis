@@ -5,7 +5,7 @@ path: skills/email_reader.py
 summary: "Read and summarise new Gmail (read-only, over IMAP)"
 aliases: [email_reader.py]
 tags: [code, skills]
-updated: 2026-12-01
+updated: 2026-12-07
 ---
 # skills/email_reader.py
 
@@ -33,3 +33,5 @@ in a later turn.
 256
 
 Part of [[Skills]]
+
+Dec 7: results are ranked by root `mail_rank.py` (shared with the hub's `email_note`): IMPORTANT (people asking/replying, school, deadlines, money, security) with a 400-char snippet, ROUTINE with 80, NOISE (bulk/no-reply promos) only counted, plus `HOW_TO_SAY` (short; detail only the important ones; offer more). No model call. Tests: `tests/test_mail_rank.py`.
