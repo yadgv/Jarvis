@@ -73,3 +73,5 @@ updated: 2026-12-07
 | 2026-12-07 | Hub mic never lags more than 2 s: older audio is dropped, and audio heard while thinking/speaking is flushed |
 | 2026-12-07 | Home/away from the iPhone (BLE RSSI impossible on iPhone): arrive/leave Shortcuts POST `/presence` are the main signal, home Wi-Fi ping/ARP the backup (sighting = home; silence = away only without Shortcuts). Unknown = home. While out the hub answers only "I'm home" in the room; reminders go to Telegram. `HUB_PHONE_GATE=0` turns it off |
 | 2026-12-07 | Hub speed: skip the 1.2 s PC-claim wait when the desk sensor says he's in bed/across the room or away; Groq Whisper 429 backs off to local Whisper; yes/no judge capped at 2.5 s |
+| 2026-12-07 | After sleeping (good night said, or desk left before 4 AM), his first return 5 AM-1 PM gets a short good-morning briefing, not "Welcome back" + debrief (ziad) |
+| 2026-12-07 | Emails are read ranked (`mail_rank.py`, no model call): detail only on important ones, one line for routine, promos just counted, then offer more (ziad: too long, not deep enough on important ones) |

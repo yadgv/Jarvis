@@ -5,7 +5,7 @@ path: hub/presence.py
 summary: "LD2410C desk presence sensor: light off when away, OLED dim/off, desk time, held reminders, wake-word CPU saver"
 aliases: [presence.py]
 tags: [code, hub]
-updated: 2026-12-05
+updated: 2026-12-07
 ---
 # hub/presence.py
 Desk presence from an LD2410C mmWave sensor on ziad's desk. No sensor, or it stops sending: `present()` is None and the hub behaves exactly as before.
@@ -21,3 +21,4 @@ Dec 5 (zones, ziad): one sensor, two `Zone`s (Presence + distance limit + edge m
 Dec 5 (sun, ziad): auto light ON only when the sun is down at home (`sun_times`/`sun_down`, sunrise equation, local, `home=HOME[:2]` from nano_hub) and still not in quiet hours 0-7; auto OFF any time.
 Dec 5: quiet hours moved to midnight-7 AM (ziad), for auto light-on and the welcome.
 - Dec 5: `Desk.loop` catches a failing tick and logs it, so the light/screen thread never dies.
+Dec 7 (good morning, ziad): waking up isn't "away". `morning_due()`: in `HUB_MORNING` hours (5-13), not yet greeted today, and he said good night (`went_to_sleep`, from the sleep routine, 16 h) or last left the desk before 4 AM. Then his first return (desk, or room after 10+ min out) says `morning()` (`Hub._good_morning` = short briefing) plus held reminders instead of the welcome back / debrief; a desk return after a good morning skips the debrief. His own "good morning" routine calls `said_good_morning`.

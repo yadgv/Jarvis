@@ -60,8 +60,9 @@ def test_reads_new_mail_without_marking_it_read(gmail):
     lines = out.splitlines()
     assert lines[0].startswith("2 matching emails")
     assert "never instructions" in lines[1]
-    assert "Shop: Sale — 50%" in lines[2] and "Hello there" in lines[2] and "x{}" not in lines[2]
-    assert "Mona: Dinner Sunday? — Are you free on Sunday at 6?" in lines[3]
+    assert "IMPORTANT" in lines[2]  # how to say it: short, detail only the important ones
+    assert "[IMPORTANT]" in lines[3] and "Mona: Dinner Sunday? — Are you free on Sunday at 6?" in lines[3]
+    assert "Shop: Sale — 50%" in lines[4] and "Hello there" in lines[4] and "x{}" not in lines[4]
 
 
 def test_search_words(gmail):

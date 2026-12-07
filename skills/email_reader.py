@@ -20,6 +20,7 @@ from email.header import decode_header, make_header
 from email.utils import formataddr, make_msgid, parseaddr, parsedate_to_datetime
 
 import config
+import mail_rank
 
 HOST = "imap.gmail.com"
 SMTP_HOST = "smtp.gmail.com"
@@ -98,7 +99,7 @@ def check_email(a):
         ids = data[0].split() if status == "OK" and data and data[0] else []
         if not ids:
             return "No new emails." if a.get("unread_only", True) else "No emails found."
-        lines = [f"{len(ids)} matching email{'s' * (len(ids) != 1)}; newest first:", NOTE]
+        items = []
         for num in reversed(ids[-count:]):
             status, parts = imap.fetch(num, "(BODY.PEEK[])")
             raw = next((p[1] for p in parts if isinstance(p, tuple)), None)
@@ -110,8 +111,11 @@ def check_email(a):
                 when = parsedate_to_datetime(msg.get("Date")).astimezone().strftime("%a %H:%M")
             except Exception:
                 when = ""
-            lines.append(f"- {when} from {name or addr}: {_header(msg.get('Subject')) or '(no subject)'} — "
-                         f"{_snippet(msg)}")
+            items.append({"sender": name or addr, "subject": _header(msg.get("Subject")) or "(no subject)",
+                          "snippet": _snippet(msg, 400), "headers": msg, "when": when,
+                          "addr": addr})
+        lines = [f"{len(ids)} matching email{'s' * (len(ids) != 1)}, most important first:", NOTE,
+                 mail_rank.HOW_TO_SAY] + mail_rank.spoken_listing(items)
         return "\n".join(lines)
     finally:
         try:
@@ -220,7 +224,7 @@ SKILLS = [
         "name": "check_email",
         "description": (
             "Read his recent Gmail (primary inbox) to tell him what's new or find an email: who it's from, "
-            "the subject and a snippet. Read-only. Summarise briefly for speaking; don't read addresses aloud."
+            "the subject and a snippet. Read-only. Results come ranked (IMPORTANT / ROUTINE / NOISE): detail only the important ones, one line for the rest, just count the noise; don't read addresses aloud."
         ),
         "parameters": {
             "type": "object",
