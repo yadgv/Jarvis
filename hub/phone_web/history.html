@@ -33,6 +33,7 @@
   .turn .a { margin-top:3px; padding-left:8px; border-left:1px solid var(--accent); white-space:pre-wrap; word-break:break-word;
              display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
   .turn.open .a { display:block; }
+  .council { margin-top:6px; opacity:.85; font-size:.92em; } .council summary { color:var(--accent); cursor:pointer; }
   .muted { color:var(--muted); font-size:13px; }
   mark { background:#3a3546; color:var(--text); }
   #err { color:var(--bad); } #err:empty { display:none; }
@@ -82,7 +83,9 @@
       if (label !== day) { day = label; html += '<div class="day">' + esc(label) + "</div>"; }
       html += '<div class="turn"><div class="q"><span>' + hl(e.q, q) + "</span><span>" +
         d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + " · " + esc(e.src || "voice") +
-        '</span></div><div class="a">' + hl(e.a, q) + "</div></div>";
+        '</span></div><div class="a">' + hl(e.a, q) +
+        (e.detail ? '<details class="council"><summary>The council\'s debate</summary>' + hl(e.detail, q) + "</details>" : "") +
+        "</div></div>";
     });
     $("list").innerHTML = html;
   }

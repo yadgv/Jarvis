@@ -2,7 +2,7 @@
 type: moc
 tags: [moc, skills]
 summary: "Every skill in skills/, grouped, one line each"
-updated: 2026-12-01
+updated: 2026-12-08
 ---
 # Skills
 
@@ -65,6 +65,7 @@ Tools the model can call. Registered in [[skills-registry]] (`skills/__init__.py
 ## Make & build
 - [[skills-cad]]: 3D printable parts: 'Hikari, make me a phone stand' writes an OpenSCAD file
 - [[skills-viewer3d]]: Hikari's own 3D viewer: shows the parts he designs in a holographic window
+- [[skills-council]]: Council of AIs: 'ask the council ...', free models debate anonymously, a chair decides (Claude only if he says so)
 - [[skills-claude_code]]: Claude Code by voice: coding jobs, new apps, and 'think hard' (hard question on his Claude plan, asks first)
 - [[skills-arduino]]: Talking to an Arduino over USB (works the same on Windows and the Pi)
 - [[skills-background]]: Long jobs run in the background, so he can talk to Hikari meanwhile

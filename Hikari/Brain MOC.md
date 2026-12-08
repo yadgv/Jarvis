@@ -2,7 +2,7 @@
 type: moc
 tags: [moc, brain]
 summary: "How Hikari thinks: model choice, memory, safety, settings."
-updated: 2026-12-01
+updated: 2026-12-08
 ---
 # Brain MOC
 
@@ -23,4 +23,5 @@ How Hikari thinks: model choice, memory, safety, settings.
 - [[brain-settings]]: Settings he can change by voice ('talk faster', 'be more casual', 'call me Ziad') or in the orb's right-click Settings window
 - [[brain-textfix]]: Clean up text before it's drawn or spoken
 - [[brain-usage]]: Counts the tokens Hikari sends to the AI models, so savings can be measured
+- [[council]]: Council of AIs: several free models answer, rank each other blind, a chair decides
 - [[brain-vision]]: Free picture understanding: Gemini (or GitHub Models) looks at a screenshot before Claude is ever asked
