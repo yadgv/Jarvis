@@ -32,7 +32,8 @@ GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 # Govee light cloud key (free; only if LAN Control is off). See govee.py.
 GOVEE_API_KEY = os.getenv("GOVEE_API_KEY")
 if not (ANTHROPIC_API_KEY or GROQ_API_KEY or os.getenv("OPENROUTER_API_KEY") or os.getenv("CEREBRAS_API_KEY")
-        or os.getenv("GEMINI_API_KEY") or os.getenv("MISTRAL_API_KEY") or os.getenv("GITHUB_MODELS_TOKEN")):
+        or os.getenv("GEMINI_API_KEY") or os.getenv("MISTRAL_API_KEY") or os.getenv("GITHUB_MODELS_TOKEN")
+        or os.getenv("NVIDIA_API_KEY") or os.getenv("ZAI_API_KEY")):
     print("[setup] No brain is set up, so Hikari can't think.\n"
           "        Put this line in a file called .env in the jarvis folder (free key from console.groq.com):\n"
           "        GROQ_API_KEY=gsk_...")
@@ -40,7 +41,7 @@ if not (ANTHROPIC_API_KEY or GROQ_API_KEY or os.getenv("OPENROUTER_API_KEY") or 
 # credit, down) is rested and the next one answers. Claude is paid, so it's
 # last; screen control and looking at the screen always use Claude.
 # Free brains first (each used only if its key is in .env), Claude last (it asks first).
-BRAIN_ORDER = ["groq", "cerebras", "gemini", "mistral", "github", "openrouter", "claude"]
+BRAIN_ORDER = ["groq", "cerebras", "gemini", "mistral", "github", "nvidia", "zai", "cohere", "openrouter", "claude"]
 # More free model providers to fall back on when Groq's free limits run out. All optional:
 CEREBRAS_API_KEY = os.getenv("CEREBRAS_API_KEY")        # cloud.cerebras.ai: very fast, about 1M free tokens a day
 CEREBRAS_MODELS = ["gpt-oss-120b", "qwen-3-235b-a22b-instruct-2507"]
@@ -50,6 +51,12 @@ MISTRAL_API_KEY = os.getenv("MISTRAL_API_KEY")          # console.mistral.ai (fr
 MISTRAL_MODELS = ["mistral-medium-latest", "mistral-small-latest"]
 GITHUB_MODELS_TOKEN = os.getenv("GITHUB_MODELS_TOKEN")  # github.com/settings/tokens: fine-grained, "Models: read"
 GITHUB_MODELS = ["openai/gpt-4.1-mini"]
+# More free providers (Dec 8, for the council of AIs and as backups). All optional, OpenAI-style APIs:
+NVIDIA_API_KEY = os.getenv("NVIDIA_API_KEY")            # build.nvidia.com > Get API Key (nvapi-...), free credits
+NVIDIA_MODELS = ["nvidia/nemotron-3-ultra-550b-a55b", "meta/llama-3.3-70b-instruct"]
+ZAI_API_KEY = os.getenv("ZAI_API_KEY")                  # z.ai (Zhipu GLM) > API Keys: GLM Flash models are free
+ZAI_MODELS = ["glm-4.7-flash", "glm-4.5-flash"]
+COHERE_MODELS = ["command-a-03-2025"]                  # COHERE_API_KEY (below) also works as a chat brain
 # Free picture understanding ("what's in this photo?") before Claude: tried in this order.
 FREE_VISION = ["gemini", "github"]
 # Browser for links and searches: "" = Windows' default browser; or "brave", "chrome", "edge", "firefox".

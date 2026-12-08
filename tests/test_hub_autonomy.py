@@ -200,3 +200,12 @@ def test_failed_unsubscribe_is_retried(tmp_path):
         assert pc.run(now=datetime(2026, 12, 9), imap_cls=FakeImap) == ["Shop (4 emails, never opened)"]
     finally:
         autonomy.unsubscribe = orig
+
+
+def test_council_can_skip_a_calendar_add(tmp_path):
+    answer = "1|event|2026-12-10|14:30|45|Dentist appointment\n2|task|2026-12-11 due|60|Lab report"
+    cal, added, removed, pings = _auto(tmp_path, [], answer)
+    asked = []
+    cal.decide = lambda q, options, default, need=0.5: asked.append(q) or ("skip" if "Dentist" in q else "add")
+    got = cal.from_emails([("Clinic", "Appointment", "x"), ("Prof", "Lab", "due Friday")], now=NOW)
+    assert got == ["Lab report Thursday at 4 PM"] and len(asked) == 2

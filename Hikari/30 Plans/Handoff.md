@@ -11,7 +11,8 @@ Overwrite this when you stop working. Keep it short.
 - **Agent:** Claude
 - **Task (thread ax4yte):** Dec 8: council of AIs (`council.py`, [[council]], [[skills-council]], `Hub.council`): "ask the council ..." -> free models answer, rank each other blind, a chair decides; "with Claude" = Claude chairs.
 - **Branch / PR:** claude/project-thread-ax4yte
-- **Next:** ziad: restart PC Hikari + "Hikari, update yourself" on the hub, then try "ask the council: ...". More free keys (Cerebras, Gemini, Mistral) = more varied council.
+- **Dec 8 (2):** council votes on hub autonomy calls, Hikari offers the council, + NVIDIA/Z.ai/Cohere providers, guide [[Free AI keys]].
+- **Next:** ziad: add free keys ([[Free AI keys]]), restart PC Hikari + "Hikari, update yourself" on the hub, then try "ask the council: ...". More free keys (Cerebras, Gemini, Mistral) = more varied council.
 - **Task:** Dec 8: hub autonomy, `hub/autonomy.py`: auto-unsubscribe from never-opened promo senders, auto-add gym/runs and dated email items to iCloud ("Hikari:" titles), voice undo/stop controls.
 - **Branch / PR:** claude/project-thread-yhhx3m
 - **Next:** ziad: "Hikari, update yourself" on the hub. Watch the first daily runs (7 AM habits, 11 AM promos) in "update me" / Telegram. Tune habit defaults via `habits.json`.

@@ -16,6 +16,7 @@ ziad (Dec 8): "do more things on his own ... all by himself". No yes needed; eve
   - `from_emails()`: `EmailWatcher(on_important=...)` hands it important mail; Groq extracts dated events (added at their time unless already on the calendar) and due-dated tasks (time before the due date in a free 4-10 PM slot, 1-3 days before). Only dates within 3 weeks; max 3 per batch; never the same title+day twice.
   - `habits_today()`: daily at `HUB_HABIT_HOUR` (7). Default gym Mon/Wed/Fri 75 min 4-9 PM, run Tue/Thu/Sat 40 min 4-8 PM (weekends from 10 AM); `~/.jarvis-hub/habits.json` overrides. Skipped if a gym/run event is already that day or the day has 9 h+ booked.
   - `undo()`: removes the last thing it added (last 2 days) via `nano_hub.icloud_delete`.
+- **Council** (`council_decider`, Dec 8): a quick [[council]] vote (3 members) on each judgement call, logged as kind `council` with the tally. Clear unsubscribes and email calendar adds go ahead unless the majority says keep/skip; borderline senders (opened once in 8+ mails) are unsubscribed only if all agree. Kept senders are never asked again. `HUB_COUNCIL_AUTO=0` = old rules only.
 - `Autonomy.answer()` (checked first in `Hub._answer`): "undo that" / "take it off my calendar", "stop/start adding gym|runs|things", "stop/keep unsubscribing", "which emails did you unsubscribe me from".
 - State: `calendar_auto.json`, `unsubscribed.json`, `habits.json` in `~/.jarvis-hub/`. Free models only; email text is data. Python 3.8.
 

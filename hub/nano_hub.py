@@ -93,6 +93,9 @@ FREE = [
      ["gemini-flash-latest", "gemini-flash-lite-latest"]),
     ("MISTRAL_API_KEY", "https://api.mistral.ai/v1/chat/completions", ["mistral-small-latest"]),
     ("GITHUB_MODELS_TOKEN", "https://models.github.ai/inference/chat/completions", ["openai/gpt-4.1-mini"]),
+    ("NVIDIA_API_KEY", "https://integrate.api.nvidia.com/v1/chat/completions", ["meta/llama-3.3-70b-instruct"]),
+    ("ZAI_API_KEY", "https://api.z.ai/api/paas/v4/chat/completions", ["glm-4.7-flash"]),
+    ("COHERE_API_KEY", "https://api.cohere.ai/compatibility/v1/chat/completions", ["command-a-03-2025"]),
     ("OPENROUTER_API_KEY", "https://openrouter.ai/api/v1/chat/completions", ["nvidia/nemotron-3.5-super-vl:free"]),
 ]
 def _persona_file(name):
@@ -116,7 +119,7 @@ SYSTEM = ("You are HIKARI, Ziad's friend, answering from the speaker in his room
           "You can't control the PC or music right now; if he asks, say the PC is off. His calendar and new "
           "emails are given below when he asks about them; if they aren't, say you couldn't read them. "
           "If he speaks Arabic, you are Nour: reply in Arabic. "
-          "Never make things up. " + PERSONA.replace("{", "{{").replace("}", "}}") + " Now: {now}.{extra} "
+          "Never make things up. " + council.OFFER_HINT + " " + PERSONA.replace("{", "{{").replace("}", "}}") + " Now: {now}.{extra} "
           + PERSONA_REMINDER.replace("{", "{{").replace("}", "}}"))
 MIC_ALERT = {"dead": "Mic off", "deaf": "Mic can't hear"}  # OLED alert screen + phone banner
 ERROR_TTL = 600  # an error stays on the alert screen for 10 minutes
@@ -1949,6 +1952,10 @@ class Hub:
         if hub_tasks.REPORT_ASK.search(_clean(text)):
             tools.append("report")
             return self.report()
+        offer, self._council_offer = getattr(self, "_council_offer", None), None
+        if offer and time.time() - offer[1] < 180 and council.is_yes(_clean(text)):
+            tools.append("council")  # his yes to "Want me to ask the council?"
+            return self.council("council: " + offer[0])
         if council.wants(_clean(text)):  # "ask the council ...": whole, never split on "and"
             tools.append("council")
             return self.council(text)
@@ -2043,6 +2050,8 @@ class Hub:
                     getattr(self, "tools", []).append("claude")
                     return reply
             reply = self.brain.think(text)
+            if reply and council.offered(reply):
+                self._council_offer = (text, time.time())
             if not reply:
                 alerts.set("error", "Free brains all failed", ttl=ERROR_TTL)
             reply = reply or "Sorry sir, the free brains are all busy. Try me again in a minute."

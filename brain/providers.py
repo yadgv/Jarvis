@@ -3,7 +3,7 @@
   groq        Groq's free API (console.groq.com): fast open models with tool use.
               Each model has its own free limits, so when one is rate-limited
               the next in GROQ_MODELS takes over.
-  cerebras, gemini, mistral, github
+  cerebras, gemini, mistral, github, nvidia, zai, cohere
               More free APIs with the same OpenAI-style format, each used only
               when its key is in .env (see FREE below).
   openrouter  OpenRouter's free models (50 requests a day).
@@ -27,6 +27,9 @@ FREE = {
                "GEMINI_MODELS"),
     "mistral": ("https://api.mistral.ai/v1/chat/completions", "MISTRAL_API_KEY", "MISTRAL_MODELS"),
     "github": ("https://models.github.ai/inference/chat/completions", "GITHUB_MODELS_TOKEN", "GITHUB_MODELS"),
+    "nvidia": ("https://integrate.api.nvidia.com/v1/chat/completions", "NVIDIA_API_KEY", "NVIDIA_MODELS"),
+    "zai": ("https://api.z.ai/api/paas/v4/chat/completions", "ZAI_API_KEY", "ZAI_MODELS"),
+    "cohere": ("https://api.cohere.ai/compatibility/v1/chat/completions", "COHERE_API_KEY", "COHERE_MODELS"),
 }
 _empty = {}    # key -> how many empty replies in a row (rests grow: 2 min, 8 min, 32 min, 1 h)
 _resting = {}  # name or model -> time.monotonic() when it may be tried again

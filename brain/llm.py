@@ -7,6 +7,7 @@ from datetime import datetime
 import anthropic
 
 import config
+import council
 from brain import auto_memory, backup, cache, local_llm, memory, network, offline, paid, providers, settings, usage
 import skills
 
@@ -59,7 +60,7 @@ def _system_prompt(about: str = "") -> str:
         next_prayer = " " + prayer.prompt_line()
     except Exception:
         next_prayer = ""
-    prompt = (f"{config.SYSTEM_PROMPT} {language.prompt_line()} {settings.prompt_lines()}{_HISTORY_NOTE}"
+    prompt = (f"{config.SYSTEM_PROMPT} {council.OFFER_HINT} {language.prompt_line()} {settings.prompt_lines()}{_HISTORY_NOTE}"
               f"\nCurrent local date and time: {stamp} ({now.tzname()}).{next_prayer.rstrip()}")
     facts = memory.load_facts()
     # Many facts: only the ones that matter for what he just said (and the last reply).
@@ -961,7 +962,9 @@ def _think_stream(user_text: str, followup: bool = False, note: str = "", exclud
         if not network.online():
             yield from _offline_turn(user_text, asked, said, tools_used, exclude, followup)
             return
-        hard = (skills.THINK.search(request) or skills.council.council.wants(request)
+        council_yes = (council.is_yes(request) and len(_history) >= 2
+                       and council.offered(_history[-1]["content"].split(" [tools used:")[0]))
+        hard = (skills.THINK.search(request) or council.wants(request) or council_yes
                 or skills.claude_code.think_waiting()
                 or skills.claude_code.draft_waiting())
         if not paid.straight_to_claude() and light and not hard:
@@ -982,6 +985,8 @@ def _think_stream(user_text: str, followup: bool = False, note: str = "", exclud
                     raise
                 local_llm.failed(e)
         plan = skills.route(request)   # the steps that don't depend on the model choosing well
+        if council_yes:   # his yes to "Want me to ask the council?": the question he'd asked before
+            plan["direct"].insert(0, ("ask_council", {"question": "council: " + _history[-2]["content"]}))
         exclude = tuple(exclude) + tuple(plan["exclude"])
         if plan.get("note"):
             asked = plan["note"] + asked
@@ -1007,8 +1012,8 @@ def _think_stream(user_text: str, followup: bool = False, note: str = "", exclud
                 said.append(answer)
                 yield answer
                 return
-            if name == "ask_council" and result.startswith(skills.council.council.DONE):
-                answer = result[len(skills.council.council.DONE):].strip()   # already written to be spoken
+            if name == "ask_council" and result.startswith(council.DONE):
+                answer = result[len(council.DONE):].strip()   # already written to be spoken
                 source["kind"] = "council"
                 said.append(answer)
                 yield answer

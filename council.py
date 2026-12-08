@@ -43,10 +43,14 @@ TABLE = [
      ["gemini-flash-latest"]),
     ("Mistral", "MISTRAL_API_KEY", "https://api.mistral.ai/v1/chat/completions", ["mistral-medium-latest"]),
     ("GitHub", "GITHUB_MODELS_TOKEN", "https://models.github.ai/inference/chat/completions", ["openai/gpt-4.1-mini"]),
+    ("NVIDIA", "NVIDIA_API_KEY", "https://integrate.api.nvidia.com/v1/chat/completions",
+     ["nvidia/nemotron-3-ultra-550b-a55b", "meta/llama-3.3-70b-instruct"]),
+    ("Z.ai", "ZAI_API_KEY", "https://api.z.ai/api/paas/v4/chat/completions", ["glm-4.7-flash", "glm-4.5-flash"]),
+    ("Cohere", "COHERE_API_KEY", "https://api.cohere.ai/compatibility/v1/chat/completions", ["command-a-03-2025"]),
     ("OpenRouter", "OPENROUTER_API_KEY", "https://openrouter.ai/api/v1/chat/completions",
-     ["nvidia/nemotron-3.5-super-vl:free"]),
+     ["meta-llama/llama-3.3-70b-instruct:free", "nvidia/nemotron-3.5-super-vl:free"]),
 ]
-MAX_MEMBERS = int(os.getenv("COUNCIL_MEMBERS", "4"))
+MAX_MEMBERS = int(os.getenv("COUNCIL_MEMBERS", "5"))
 MIN_SEATS = 3          # filled with extra samples of the best model when fewer providers have keys
 STAGE_TIMEOUT = 30     # seconds for each of opinions and review
 CHAIR_TIMEOUT = 40
@@ -322,6 +326,65 @@ def convene(question, members, chair=None, context="", now=None, log=print, rand
     result["spoken"] = spoken(result)
     log("council: {} members, chair {}, {} s, votes {}".format(len(seats), result["chair"], result["seconds"], votes))
     return result
+
+
+VOTE = ("You are one member of a council of AI advisers deciding something for Ziad on his behalf, while he "
+        "isn't asked. Be careful: when unsure, choose the safer option. Today is {now}.\n"
+        "Reply in under 60 words: your reason first, then a last line 'PICK: <exactly one of: {options}>'.")
+
+
+def _match(pick, options):
+    n = _norm(pick)
+    for o in options:
+        if n and (_norm(o) == n or _norm(o) in n.split() or _norm(o) in n):
+            return o
+    return None
+
+
+def vote(question, options, members, default, need=0.5, min_votes=2, now=None, log=print):
+    """A quick council for things Hikari decides on his own (no review, no chair: independent votes).
+    An option other than `default` wins only with more than `need` of the votes that came back (need=1.0
+    means everyone) and at least `min_votes` votes; otherwise `default` (the safe choice) stands.
+    Returns {"choice", "votes": {option: n}, "n", "reasons": [...]}. Never raises."""
+    now = now or time.strftime("%A %d %B %Y")
+    msgs = [{"role": "system", "content": VOTE.format(now=now, options=" / ".join(options))},
+            {"role": "user", "content": question}]
+    got = _parallel({i: (lambda m=m: m["ask"](msgs)) for i, m in enumerate(members or [])}, STAGE_TIMEOUT)
+    votes, reasons = {o: 0 for o in options}, []
+    for r in got.values():
+        if not isinstance(r, str):
+            continue
+        o = _match(pick_of(r), options)
+        if o:
+            votes[o] += 1
+            reasons.append(body_of(r).split("\n")[0][:160])
+    n = sum(votes.values())
+    choice = default
+    if n >= min_votes:
+        best = max(options, key=lambda o: (votes[o], o == default))
+        share = votes[best] / float(n)
+        if best == default or (share > need if need < 1 else votes[best] == n):
+            choice = best
+    log("council vote: {} -> {} {}".format(question[:80], choice, votes))
+    return {"choice": choice, "votes": votes, "n": n, "reasons": reasons}
+
+
+OFFER = re.compile(r"\bask the council\b[^.?!]*\?", re.I)
+_YES = re.compile(r"^\W*(?:(?:hikari|nour)\W+)?(?:yes|yeah|yep|yup|sure|ok(?:ay)?|go ahead|do it|please|"
+                  r"go for it|why not|ask them|ask it)\b", re.I)
+
+
+def offered(reply):
+    """Hikari's reply offered the council ("Want me to ask the council?")."""
+    return bool(OFFER.search(reply or ""))
+
+
+def is_yes(text):
+    return bool(_YES.search(text or "")) and len((text or "").split()) <= 6
+
+
+OFFER_HINT = ("If he's torn between real options on a decision that matters, you may end with one short offer: "
+              "'Want me to ask the council?' (several AIs weigh in). Not for small or factual questions.")
 
 
 def spoken(r):
