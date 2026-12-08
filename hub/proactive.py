@@ -295,6 +295,7 @@ class Planner:
         self.headsup = int(os.getenv("HUB_EVENT_HEADSUP", "10") or 0)
         self.buffer = int(os.getenv("HUB_LEAVE_BUFFER", "10") or 10)
         self._events, self._got = None, 0.0
+        self.extra = []  # more jobs: fn(now, nudger) (mail_watch.MailWatch.tick, ...)
 
     def events(self, now):
         if self._events is None or time.time() - self._got > 600:
@@ -312,6 +313,11 @@ class Planner:
         for job in (self.upcoming, self.evening_preview, self.study, self.digest):
             try:
                 job(now, events)
+            except Exception as e:
+                quiet("proactive", e)
+        for job in self.extra:
+            try:
+                job(now, self.nudger)
             except Exception as e:
                 quiet("proactive", e)
 
