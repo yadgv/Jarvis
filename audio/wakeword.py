@@ -3,6 +3,7 @@ and for just "Hikari" (WAKE_ON_NAME) with a two-step check: a short word said
 on its own, with a pause before and after, is transcribed locally and wakes
 him only if it was his name. Ordinary talking never gets transcribed."""
 import collections
+import difflib
 import os
 import re
 import time
@@ -195,16 +196,47 @@ class NameSpotter:
         return np.concatenate(([pad] if pad is not None else []) + word)
 
 
+# Common short words that only look like his names on paper: never a second opinion for him.
+_NOT_NAMES = {"no", "now", "know", "new", "knew", "near", "nah", "more", "four", "for", "door", "car", "sorry",
+              "carry", "hey", "hi", "okay", "ok", "oh", "yeah", "yes", "hello", "here", "sure", "right", "cool"}
+_NAME_SOUNDS = ("hikari", "heykari", "hikary", "nour", "noor", "yanour", "heynour", "jarvis", "heyjarvis")
+
+
+def sounds_like_his_name(text: str) -> bool:
+    """Loose check for the no-hint second reading: his name, or close to it ("Hi Kari", "Noor", "Nora"),
+    but not an everyday word like "no" or "now"."""
+    if is_name(text):
+        return True
+    t = _clean(text)
+    if not t or len(t.split()) > 3 or t in _NOT_NAMES:
+        return False
+    glued = t.replace(" ", "")
+    return any(difflib.SequenceMatcher(None, glued, n).ratio() >= 0.7 for n in _NAME_SOUNDS)
+
+
+last_wake = "model"  # how the last wake happened: "model" (Hey Hikari / Hey Jarvis) or "name" (just "Hikari")
+
+
 def _heard_name(audio, quiet: bool = False) -> bool:
     """quiet: while he's talking the mic hears his own voice too ("Certainly,
-    sir."); those checks aren't logged unless it really was his name."""
+    sir."); those checks aren't logged unless it really was his name.
+    Two readings: with his names as the hint (spells them right), then, if that
+    says it was his name, once more with no hint. The hint alone turned noise,
+    "Hmm" and TV words into "Nour." and "Hikari." (Dec 8 log: about 15 false
+    wakes a day), so both readings must agree."""
     from audio.stt import transcribe
-    text = transcribe(audio.astype(np.float32) / 32768.0, hints=False, name_check=True)
+    clip = audio.astype(np.float32) / 32768.0
+    text = transcribe(clip, hints=False, name_check=True)
     named = is_name(text)
+    plain = ""
+    if named:
+        plain = transcribe(clip, hints=False, name_check=True, name_hint=False)
+        named = sounds_like_his_name(plain)
     if named:
         _switch_for(name_language(text))
     if config.WAKE_DEBUG or (text and (named or not quiet)):
-        print(f"[wake] short word heard: {text!r}")
+        second = f" (without the hint: {plain!r}{'' if named else ', not his name'})" if is_name(text) else ""
+        print(f"[wake] short word heard: {text!r}{second}")
     return named
 
 
@@ -212,6 +244,7 @@ def wait_for_wake_word(stream, poll=None):
     """Blocks until the wake word is heard in WAKE_CONSECUTIVE_FRAMES frames in a row.
     Requiring a few frames filters out one-off spikes from TV, music or coughs.
     If poll() returns something (e.g. a message typed in the window), returns that."""
+    global last_wake
     _model.reset()
     hits = 0
     spotter = NameSpotter() if config.WAKE_ON_NAME else None
@@ -230,6 +263,7 @@ def wait_for_wake_word(stream, poll=None):
             if word is not None and _heard_name(word):
                 print("[wake] heard his name")
                 _model.reset()
+                last_wake = "name"
                 return
         scores = _model.predict(data[:, 0])
         best = max(scores, key=scores.get)
@@ -239,6 +273,7 @@ def wait_for_wake_word(stream, poll=None):
         if score > config.WAKE_THRESHOLD:
             hits += 1
             if hits >= config.WAKE_CONSECUTIVE_FRAMES:
+                last_wake = "model"
                 _switch_for(model_language(best))
                 _model.reset()
                 return

@@ -833,8 +833,14 @@ FOLLOWUP_NOTE = (
     "[Heard without the wake word while you and he are in a conversation. Treat it as meant "
     "for you (a question, a request, more detail, a correction, or a reply to what you just "
     "said), even if it's short or doesn't name you. Only if it is plainly not for you (him "
-    "talking to another person by name, a phone call, or unrelated chatter from someone else "
-    "in the room) answer with exactly [ignore] and nothing else.]\n"
+    "talking to another person, a phone call or hold message, a video or the TV, or unrelated chatter "
+    "that doesn't follow from what you two were saying) answer with exactly [ignore] and nothing else.]\n"
+)
+NAME_WAKE_NOTE = (
+    "[He just said your name, then this. A name heard in passing is sometimes a false alarm (a TV, a call, "
+    "someone else talking), so: if this is a question or request for you, answer it. If it is plainly "
+    "not meant for you (talk to someone else, a phone call, a video, half a sentence of chatter), "
+    "answer with exactly [ignore] and nothing else.]\n"
 )
 IGNORE = "[ignore]"
 
@@ -928,7 +934,7 @@ def _think_stream(user_text: str, followup: bool = False, note: str = "", exclud
     skills.new_turn()
     _trim()
     request = paid.answer(user_text)   # a yes to "Shall I use Claude?" brings back what he asked
-    asked = (FOLLOWUP_NOTE if followup else "") + note + request
+    asked = (NAME_WAKE_NOTE if followup == "name" else FOLLOWUP_NOTE if followup else "") + note + request
     # Overheard chatter must never be able to switch him off.
     exclude = tuple(exclude_tools) + (("shut_down",) if followup or not _OFF_WORDS.search(request) else ())
     light = _light_note(note)

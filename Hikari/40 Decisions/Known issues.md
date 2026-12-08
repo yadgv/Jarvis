@@ -35,6 +35,7 @@ Fix plan for these and the Dec 3 critiques: [[Issues and fix plan]].
 - [ ] Dec 1-2: PC default mic reads pure silence (level 0) and sometimes 'no driver installed' (MME error 6); check_mic now switches to a mic that hears; Dec 3: also at runtime via [[mic_health]]. [[audio-recorder]]
 
 Daily log review runs at 9 PM in its own thread.
+- [ ] Dec 8: false name wakes ('Nour.' from noise/TV/calls) fixed with a second no-hint reading + a check on what follows; watch jarvis.log for `without the hint` lines. If real 'Nour' calls get dropped, loosen `_NOT_NAMES`/ratio in audio/wakeword.py. Mute button needs ziad to wire it (pin 7 + 17, 10k to GND) and set HUB_MUTE_GPIO=216. [[audio-wakeword]], [[hub-mute]]
 - [ ] Dec 2: hub follow-up window + talking-to-me check untested on the Nano; ziad to try a back-and-forth and someone talking nearby. [[hub-nano_hub]]
 - [ ] Dec 5: desk sensor ([[hub-presence]]) untested on the Nano; ziad to wire it (pins 2/6/8/10), run `sudo systemctl disable --now nvgetty`, and check the log says "presence sensor on /dev/ttyTHS1". Range may reach the bed: set `HUB_PRESENCE_MAX_CM` if so.
 - [ ] Persona v2 not yet checked live: the cloud can't reach Groq; ziad to say if Hikari sounds human now.

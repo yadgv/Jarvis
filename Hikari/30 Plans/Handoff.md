@@ -19,4 +19,7 @@ Overwrite this when you stop working. Keep it short.
 - **Task:** Dec 8: proactive Hikari (hub/proactive.py): nudger + why log + digest, evening preview, leave-now, study nudges. Next PRs in the same thread: email bills/deadlines/packages, health nudges + routine learning + follow-ups.
 - **Branch / PR:** claude/project-thread-pdstxw
 - **Next:** ziad: "Hikari, update yourself" on the hub. Optional keys.env: HUB_EVENING, HUB_STUDY_HOUR, HUB_NUDGE_QUIET, HUB_NUDGES_PER_HOUR, HUB_EVENT_HEADSUP.
+- **Other task (thread nivusr):** Dec 8: "know when he's addressed". PC: name wake needs a second no-hint Whisper reading; bare-name wake -> first sentence judged ([ignore] allowed), no "didn't catch that" after a silent false wake; follow-up 10 s. Hub: `woke_for_me` judge after bare-name wake; `hub/mute.py` (button on GPIO, "mute"/"stop listening", phone/Telegram "unmute").
+- **Branch / PR:** claude/project-thread-nivusr
+- **Next:** ziad: restart PC Hikari, "Hikari, update yourself" for the hub; wire mute button (pin 7 + pin 17, 10k pin 7 -> GND) and add `HUB_MUTE_GPIO=216` to keys.env. Check jarvis.log `without the hint` lines for dropped real calls.
 - **Watch out:** 7 tests fail in the cloud container on main too (calendar/canvas/pdf deps). Gemini/Jules PRs: don't auto-merge; Claude reviews.
