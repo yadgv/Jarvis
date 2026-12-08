@@ -2,7 +2,7 @@
 type: decision
 tags: [decision, log]
 summary: "Dated list of product decisions ziad made; check before changing behaviour"
-updated: 2026-12-07
+updated: 2026-12-08
 ---
 # Decisions log
 
@@ -76,3 +76,4 @@ updated: 2026-12-07
 | 2026-12-07 | After sleeping (good night said, or desk left before 4 AM), his first return 5 AM-1 PM gets a short good-morning briefing, not "Welcome back" + debrief (ziad) |
 | 2026-12-07 | Emails are read ranked (`mail_rank.py`, no model call): detail only on important ones, one line for routine, promos just counted, then offer more (ziad: too long, not deep enough on important ones) |
 | 2026-12-07 | Speech-to-text: Groq free `whisper-large-v3` first on PC too (was local `small`; large is far more accurate and usually quicker), local Whisper only offline/over quota (`STT_ENGINE=local` keeps audio on the PC). Hub moved turbo -> large-v3 (same free quota). Arabic re-heard by Cohere's free Arabic model when `COHERE_API_KEY` set (~30% fewer Arabic errors than Whisper; trial key ~1000/month) |
+| 2026-12-08 | Phone app redesign (ziad): less purple (neutral grey + soft lavender), smaller scale, talk/history/stats switch, Stats tabs with interactive charts, richer desk time, hub chat history (`chat.jsonl`) with search and .txt download |

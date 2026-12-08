@@ -101,3 +101,28 @@ def test_web_app_static_routes_and_404(tmp_path):
 def test_hub_starts_it():
     with open(os.path.join(ROOT, "hub", "nano_hub.py")) as f:
         assert "phone_api.start(" in f.read()
+
+
+def test_chat_history_and_download(tmp_path):
+    """Dec 8 (ziad): the hub keeps chat history; the app shows it and can download it as text."""
+    m = _mod()
+    import chat_log  # loaded by phone_api from hub/
+    path = str(tmp_path / "chat.jsonl")
+    chat_log.record(path, "what's the weather", "Sunny, sir.", "voice")
+    chat_log.record(path, "lights on", "Done, sir.", "phone")
+    assert [e["q"] for e in chat_log.load(path, query="sunny")] == ["what's the weather"]
+    srv = m.start({"PHONE_TOKEN": "tok"}, str(tmp_path / "t"), lambda t: "", lambda *a: None, port=0,
+                  history=lambda days, q: chat_log.load(path, days, query=q))
+    port = srv.server_address[1]
+    try:
+        def get(q):
+            req = urllib.request.Request("http://127.0.0.1:{}/history?{}".format(port, q),
+                                         headers={"Authorization": "Bearer tok"})
+            with urllib.request.urlopen(req, timeout=5) as r:
+                return r.headers, r.read().decode()
+        _h, body = get("days=7")
+        assert [e["src"] for e in json.loads(body)["turns"]] == ["voice", "phone"]
+        h, body = get("days=7&format=txt")
+        assert "attachment" in h["Content-Disposition"] and "You (phone): lights on" in body and "Hikari: Sunny" in body
+    finally:
+        srv.shutdown()

@@ -5,7 +5,7 @@ path: hub/nano_hub.py
 summary: "Hikari room hub: runs on the Jetson Nano (or a Pi) with a USB speakerphone"
 aliases: [nano_hub.py]
 tags: [code, hub]
-updated: 2026-12-07
+updated: 2026-12-08
 ---
 # hub/nano_hub.py
 
@@ -95,3 +95,4 @@ Dec 7 (phone presence): `Hub.phone` ([[hub-phone_presence]]); `Hub._gated()` kee
 Dec 7 (speed): `Hub.claim_wait()` waits the 1.2 s for the PC's claim only when the desk sensor says he may be at the desk (or there's no sensor); Groq Whisper 429 rests Groq (retry-after, 10-600 s) and uses local faster-whisper if installed; talking-to-me judge timeout 2.5 s (was 4).
 
 STT (Dec 7): Groq `whisper-large-v3` (key `HUB_STT_MODEL` overrides), Arabic re-heard by Cohere when `COHERE_API_KEY` is in keys (paired from the PC), local `tiny.en` offline.
+Dec 8: `Hub.answer(text, src="voice")` also writes every turn to `~/.jarvis-hub/chat.jsonl` ([[hub-chat_log]]); phone passes `phone`, Telegram `telegram`. `history_for(days, query)` feeds `/history`. `stats()` adds `prev`.

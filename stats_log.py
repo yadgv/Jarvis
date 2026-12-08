@@ -106,13 +106,14 @@ def summarize(entries, top=10, now=None):
         for name in e.get("tools") or []:
             tools[name] += 1
         when = datetime.fromtimestamp(e.get("t", 0))
-        d = days.setdefault(when.strftime("%Y-%m-%d"), {"requests": 0, "tokens": 0, "claude": 0})
+        d = days.setdefault(when.strftime("%Y-%m-%d"), {"requests": 0, "tokens": 0, "claude": 0, "ms": 0, "free": 0})
         d["requests"] += 1
         devices[e.get("dev", "pc")] += 1
         hours[when.hour] += 1
         weekdays[when.weekday()] += 1
         ms = int(e.get("ms", 0) or 0)
         times.append(ms)
+        d["ms"] += ms
         if any("claude" in name.lower() for name in (e.get("models") or {})):
             claude_reqs += 1
         for name, io in (e.get("models") or {}).items():
@@ -126,11 +127,14 @@ def summarize(entries, top=10, now=None):
                 d["claude"] += n
         if e.get("nomodel"):
             nomodel += 1
+            d["free"] += 1
         k = _key(e.get("q"))
         if k:
             faq[k] += 1
             example.setdefault(k, e.get("q"))
         slow.append((e.get("ms", 0), e.get("q", "")))
+    for d in days.values():  # per day: average answer time; "free" = answered without a model
+        d["ms"] = int(d["ms"] / d["requests"]) if d["requests"] else 0
     slow.sort(reverse=True)
     times.sort()
     today = datetime.fromtimestamp(now or time.time())

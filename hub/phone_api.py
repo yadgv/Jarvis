@@ -12,6 +12,7 @@ else to the free brains: the same path as talking to it in the room.
   GET /stats              usage numbers for /stats.html (same header)
   POST /pc-alive          PC Hikari's heartbeat every 15 s (header X-Hub-Token: the pairing token);
                           {"woke": true} = PC Hikari just heard its wake word, so the hub stays quiet
+  GET /history            chat history for /history.html: ?days=N&q=search&format=json|txt (txt = download)
   GET /live               right-now hub status for /stats.html (same header; cheap, polled every 3 s)
   POST /presence {"state": "home"|"away"}  from the iPhone's arrive/leave-home Shortcut automations
                           (same header); {"ok": true, "state": ..}
@@ -28,6 +29,12 @@ import re
 import secrets
 import socketserver
 import threading
+import time
+import sys
+import urllib.parse
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import chat_log  # noqa: E402  (chat history, /history)
 
 PORT = 47332
 MAX_BODY = 16 * 1024
@@ -41,6 +48,7 @@ _STATIC = {
     "/icon-512.png": ("icon-512.png", "image/png"),
     "/stats.html": ("stats.html", "text/html; charset=utf-8"),
     "/orb.js": ("orb.js", "text/javascript; charset=utf-8"),
+    "/history.html": ("history.html", "text/html; charset=utf-8"),
 }
 
 
@@ -74,7 +82,7 @@ def load_token(keys, path):
     return tok
 
 
-def make_handler(token, answer, log, stats=None, live=None, pc_alive=None, presence=None):
+def make_handler(token, answer, log, stats=None, live=None, pc_alive=None, presence=None, history=None):
     class Handler(http.server.BaseHTTPRequestHandler):
         def _send(self, obj, code=200):
             data = json.dumps(obj).encode()
@@ -133,6 +141,26 @@ def make_handler(token, answer, log, stats=None, live=None, pc_alive=None, prese
                 except Exception as e:
                     log("stats failed: {}: {}".format(type(e).__name__, e))
                     return self._send({"error": "stats failed"}, 500)
+            if path == "/history":  # chat history: ?days=N&q=text&format=json|txt (txt = download)
+                if not self._authorized():
+                    return self._send({"error": "wrong token"}, 401)
+                try:
+                    qs = urllib.parse.parse_qs(self.path.partition("?")[2])
+                    days = min(max(int((qs.get("days") or ["7"])[0] or 7), 1), 3650)
+                    turns = history(days, (qs.get("q") or [""])[0][:100]) if history else []
+                    if (qs.get("format") or [""])[0] != "txt":
+                        return self._send({"turns": turns[-2000:]})
+                    data = chat_log.as_text(turns).encode("utf-8")
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/plain; charset=utf-8")
+                    self.send_header("Content-Disposition", 'attachment; filename="hikari-chat-{}.txt"'.format(
+                        time.strftime("%Y-%m-%d")))
+                    self.send_header("Content-Length", str(len(data)))
+                    self.end_headers()
+                    return self.wfile.write(data)
+                except Exception as e:
+                    log("history failed: {}: {}".format(type(e).__name__, e))
+                    return self._send({"error": "history failed"}, 500)
             static = _STATIC.get(path)
             if static is not None:
                 return self._send_file(static[0], static[1])
@@ -204,12 +232,12 @@ class _Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
     allow_reuse_address = True
 
 
-def start(keys, token_path, answer, log, port=None, stats=None, live=None, pc_alive=None, presence=None):
+def start(keys, token_path, answer, log, port=None, stats=None, live=None, pc_alive=None, presence=None, history=None):
     """Serve in the background. The server, or None if the port is taken."""
     token = load_token(keys, token_path)
     port = int(port if port is not None else keys.get("PHONE_PORT") or PORT)
     try:
-        srv = _Server(("0.0.0.0", port), make_handler(token, answer, log, stats, live, pc_alive, presence))
+        srv = _Server(("0.0.0.0", port), make_handler(token, answer, log, stats, live, pc_alive, presence, history))
     except OSError as e:
         log("phone API: couldn't open port {}: {}".format(port, e))
         return None

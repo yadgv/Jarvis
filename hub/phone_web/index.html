@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Hikari">
-  <meta name="theme-color" content="#06020a">
+  <meta name="theme-color" content="#0b0b0d">
   <title>Hikari</title>
   <link rel="manifest" href="/manifest.json">
   <link rel="apple-touch-icon" href="/icon-180.png">
@@ -15,12 +15,12 @@
   <style>
     /* Same tokens as theme.py: violet #9400d3 ramp, gold accent used sparingly. */
     :root {
-      --bg: #06020a;
-      --line: #2e0f45;
-      --glow: #b44dff;
+      --bg:#0b0b0d;
+      --line:#26242b;
+      --glow:#9b8ac4;
       --gold: #ffc94d;
-      --text: #efe2ff;
-      --muted: #8d72a8;
+      --text:#ecebf0;
+      --muted:#8c8995;
       --error: #ff3d6e;
       --mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
     }
@@ -32,7 +32,7 @@
       height: 100%;
       background: var(--bg);
       color: var(--text);
-      font: 16px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      font: 14px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
       overscroll-behavior: none;
     }
 
@@ -64,7 +64,18 @@
       color: var(--text);
     }
 
-    nav { display: flex; gap: 16px; }
+    nav { display: flex; gap: 12px; align-items: center; }
+    .switch { display: flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+    nav .switch a { padding: 4px 10px; font-size: 12px; }
+    nav .switch a.on { background: var(--line); color: var(--text); }
+    #tokenBtn { font-size: 18px; padding: 0 4px; }
+    .widgets a { color: inherit; text-decoration: none; transition: border-color .15s ease, transform .1s ease; }
+    .widgets a:active { transform: scale(0.97); border-color: var(--glow); }
+    .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
+    .chips button { background: none; border: 1px solid var(--line); border-radius: 999px; color: var(--text);
+      padding: 6px 10px; font-size: 12px; cursor: pointer; }
+    .chips button:active { border-color: var(--glow); }
+    .empty-hint { text-align: center; }
     nav a, nav button {
       background: none;
       border: 0;
@@ -80,14 +91,14 @@
       flex-direction: column;
       align-items: center;
       flex-shrink: 0;
-      padding-top: 30px;
-      gap: 34px;
+      padding-top: 14px;
+      gap: 20px;
     }
 
     .orb-wrap {
       position: relative;
-      width: 148px;
-      height: 148px;
+      width: 112px;
+      height: 112px;
       cursor: pointer;
     }
 
@@ -101,9 +112,9 @@
 
     /* Three live widgets from /live: where he is (desk sensor), PC Hikari, the hub. */
     .widgets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
-    .widgets div { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; text-align: center; min-width: 0; }
+    .widgets > * { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; text-align: center; min-width: 0; }
     .widgets i { display: block; font: 10px var(--mono); color: var(--muted); font-style: normal; text-transform: uppercase; letter-spacing: 0.08em; }
-    .widgets b { display: block; font: 600 15px var(--mono); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .widgets b { display: block; font: 600 13px var(--mono); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .widgets span { display: block; font: 11px var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .widgets .good b { color: var(--gold); }
     .widgets .bad { border-color: var(--error); } .widgets .bad b { color: var(--error); }
@@ -139,7 +150,7 @@
 
     .msg {
       max-width: 88%;
-      font-size: 15px;
+      font-size: 14px;
       white-space: pre-wrap;
       word-break: break-word;
     }
@@ -197,7 +208,7 @@
 
     .mic-btn {
       width: 100%;
-      padding: 14px;
+      padding: 11px;
       border: 1px solid var(--line);
       border-radius: 4px;
       background: transparent;
@@ -219,7 +230,7 @@
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(6, 2, 10, 0.92);
+      background: rgba(11, 11, 13, 0.92);
       display: none;
       align-items: center;
       justify-content: center;
@@ -268,12 +279,12 @@
   <main class="app">
     <header>
       <div class="brand">HIKARI</div>
-      <nav><a href="/stats.html">stats</a><button type="button" id="tokenBtn">token</button></nav>
+      <nav><span class="switch"><a class="on" href="/">talk</a><a href="/history.html">history</a><a href="/stats.html">stats</a></span><button type="button" id="tokenBtn" title="Phone token" aria-label="Settings">&#9881;</button></nav>
     </header>
     <div class="widgets" id="widgets" role="status">
-      <div id="wYou"><i>you</i><b>-</b><span>&nbsp;</span></div>
-      <div id="wPc"><i>pc</i><b>-</b><span>&nbsp;</span></div>
-      <div id="wHub"><i>hub</i><b>-</b><span>&nbsp;</span></div>
+      <a href="/stats.html#desk" id="wYou"><i>you</i><b>-</b><span>&nbsp;</span></a>
+      <a href="/stats.html#hub" id="wPc"><i>pc</i><b>-</b><span>&nbsp;</span></a>
+      <a href="/stats.html#hub" id="wHub"><i>hub</i><b>-</b><span>&nbsp;</span></a>
     </div>
 
     <section class="orb-stage">
@@ -285,7 +296,15 @@
 
     <section class="chat" id="chatLog" aria-live="polite">
       <div class="empty-hint" id="emptyHint">
-        Hold the button to talk, or type.
+        Hold the button to talk, or type. Tap a card above for details.
+        <div class="chips" id="chips">
+          <button type="button">how long have I been at my desk</button>
+          <button type="button">what's the weather</button>
+          <button type="button">what's on my calendar today</button>
+          <button type="button">any new emails</button>
+          <button type="button">turn the light on</button>
+          <button type="button">update me</button>
+        </div>
       </div>
     </section>
 
@@ -380,7 +399,13 @@
         tokenErr.textContent = "";
       }
 
-      function appendMessage(kind, text) {
+      // Chat on this phone is kept (last 60 lines) so it's still there when the app reopens.
+      var CHAT_KEY = "hikari_chat";
+      function saved() { try { return JSON.parse(localStorage.getItem(CHAT_KEY) || "[]"); } catch (e) { return []; } }
+      function appendMessage(kind, text, restoring) {
+        if (!restoring && kind !== "error") {
+          try { localStorage.setItem(CHAT_KEY, JSON.stringify(saved().concat([[kind, text]]).slice(-60))); } catch (e) {}
+        }
         if (emptyHint && emptyHint.parentNode) {
           emptyHint.parentNode.removeChild(emptyHint);
         }
@@ -501,6 +526,11 @@
           pendingText = "";
           askHikari(retry);
         }
+      });
+
+      // Quick questions: tap one to ask it (also keeps a few at hand after the chat starts).
+      document.getElementById("chips").addEventListener("click", function (e) {
+        if (e.target.tagName === "BUTTON") askHikari(e.target.textContent);
       });
 
       composeForm.addEventListener("submit", function (e) {
@@ -660,6 +690,8 @@
       checkAlerts();
       setInterval(checkAlerts, 3000);  // cheap: the widgets are live
       document.addEventListener("visibilitychange", checkAlerts);
+
+      saved().forEach(function (m) { appendMessage(m[0], m[1], true); });
 
       if (!getToken()) {
         openTokenModal("");

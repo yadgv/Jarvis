@@ -8,11 +8,11 @@
   if (!wrap || !canvas) return;
   var ctx = canvas.getContext("2d");
   function hex(h) { return [parseInt(h.substr(1, 2), 16), parseInt(h.substr(3, 2), 16), parseInt(h.substr(5, 2), 16)]; }
-  var IDLE = hex("#9400d3"), HOT = hex("#f5e6ff"), GOLD = hex("#ffc94d"), EMBER = [24, 4, 40];
+  var IDLE = hex("#6f5a9e"), HOT = hex("#f5e6ff"), GOLD = hex("#ffc94d"), EMBER = [24, 4, 40];
   var DOTS = 120, FRAGS = 44, RIM = 24;
   var STATES = {  // colour, spin, swirl, ripple (same numbers as gui.py)
-    idle: [IDLE, 0.2, 0.0, 0.02], listening: [hex("#b44dff"), 0.4, 0.0, 0.04],
-    thinking: [hex("#ff3df0"), 1.4, 1.0, 0.05], speaking: [hex("#e0b0ff"), 0.45, 0.0, 0.04],
+    idle: [IDLE, 0.2, 0.0, 0.02], listening: [hex("#9b8ac4"), 0.4, 0.0, 0.04],
+    thinking: [hex("#b98ad0"), 1.4, 1.0, 0.05], speaking: [hex("#d6cce6"), 0.45, 0.0, 0.04],
     off: [hex("#a8203f"), 0.03, 0.0, 0.0]
   };
   function mix(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }

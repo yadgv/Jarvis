@@ -4,161 +4,411 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Hikari stats</title>
 <style>
-  /* theme.py tokens: violet lines, gold only for Claude (paid) */
-  :root { --bg:#06020a; --line:#2e0f45; --text:#efe2ff; --muted:#8d72a8; --accent:#b44dff; --claude:#ffc94d;
-          --mono:"SF Mono", ui-monospace, Menlo, Consolas, monospace; }
-  * { box-sizing:border-box; }
-  body { margin:0 auto; max-width:640px; padding:max(14px, env(safe-area-inset-top)) 16px 32px; background:var(--bg); color:var(--text);
-         font:15px/1.4 -apple-system, system-ui, sans-serif; }
-  header { display:flex; align-items:center; justify-content:space-between; padding-bottom:8px; border-bottom:1px solid var(--line); }
-  h1 { font:600 13px var(--mono); letter-spacing:.2em; margin:0; } a { color:var(--muted); text-decoration:none; font:13px var(--mono); }
-  select { background:transparent; color:var(--muted); border:0; font:13px var(--mono); }
-  .tiles { display:grid; grid-template-columns:repeat(3,1fr); gap:16px 10px; margin:16px 0; }
-  .tile b { display:block; font:600 20px var(--mono); } .tile span, .muted { color:var(--muted); font-size:12px; }
-  .card { padding:14px 0 6px; border-top:1px solid var(--line); }
-  .card h2 { font:12px var(--mono); letter-spacing:.08em; color:var(--muted); margin:0 0 10px; text-transform:lowercase; }
-  .row { display:flex; align-items:center; gap:8px; margin:6px 0; font-size:13px; }
-  .row .name { flex:0 0 42%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .row .bar { flex:1; height:4px; background:var(--line); }
-  .row .bar i { display:block; height:100%; background:var(--accent); }
-  .row .n { flex:0 0 52px; text-align:right; color:var(--muted); font-family:var(--mono); }
-  .cols { display:flex; align-items:flex-end; gap:2px; height:80px; }
-  .cols div { flex:1; background:var(--accent); min-height:1px; position:relative; }
-  .cols div.claude { background:var(--claude); }
-  .axis { display:flex; justify-content:space-between; color:var(--muted); font:11px var(--mono); margin-top:4px; }
-  #err { color:#ff3d6e; }
+  /* theme.py tokens: violet lines, gold only for Claude (paid) and "you're here" */
+  :root { --bg:#0b0b0d; --line:#26242b; --text:#ecebf0; --muted:#8c8995; --accent:#9b8ac4; --claude:#ffc94d;
+          --good:#8fd4a8; --bad:#e0607a; --mono:"SF Mono", ui-monospace, Menlo, Consolas, monospace; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0 auto; max-width:640px; padding:0 16px 40px; background:var(--bg); color:var(--text);
+         font:14px/1.4 -apple-system, system-ui, sans-serif; }
+  .top { position:sticky; top:0; z-index:5; background:var(--bg); padding:max(12px, env(safe-area-inset-top)) 0 0; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .switch { display:flex; border:1px solid var(--line); border-radius:999px; overflow:hidden; }
+  .switch a, .switch button { padding:5px 10px; font:12px var(--mono); color:var(--muted); background:none; border:0;
+           text-decoration:none; cursor:pointer; }
+  .switch .on { background:var(--line); color:var(--text); }
+  .tabs { display:flex; gap:4px; margin:12px 0 0; border-bottom:1px solid var(--line); overflow-x:auto; }
+  .tabs button { flex:1; background:none; border:0; border-bottom:2px solid transparent; color:var(--muted);
+                 padding:8px 4px; font:600 12px var(--mono); letter-spacing:.06em; cursor:pointer; }
+  .tabs button.on { color:var(--text); border-bottom-color:var(--accent); }
+  .pane { display:none; animation:fade .18s ease; } .pane.on { display:block; }
+  @keyframes fade { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:none; } }
+  h3 { font:12px var(--mono); letter-spacing:.08em; color:var(--muted); margin:0 0 10px; text-transform:uppercase; }
+  .card { padding:16px 0 10px; border-top:1px solid var(--line); }
+  .pane > .card:first-child { border-top:0; }
+  .tiles { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin:14px 0; }
+  .tiles.three { grid-template-columns:repeat(3,1fr); }
+  .tile { border:1px solid var(--line); border-radius:10px; padding:8px 10px; min-width:0; }
+  .tile b { display:block; font:600 18px var(--mono); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .tile span { display:block; color:var(--muted); font-size:12px; }
+  .tile em { font:normal 11px var(--mono); margin-left:4px; } .up { color:var(--good); } .down { color:var(--bad); }
+  .tiles.three .tile b { font-size:14px; }
+  a.tile { color:inherit; text-decoration:none; }
+  .muted { color:var(--muted); font-size:13px; }
+  .big { font:600 32px var(--mono); margin:4px 0 0; } .big small { font-size:14px; color:var(--muted); font-weight:400; }
+  .row { display:flex; align-items:center; gap:8px; margin:8px 0; font-size:13px; }
+  .row .name { flex:0 0 44%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .row .bar { flex:1; height:6px; background:var(--line); border-radius:3px; overflow:hidden; }
+  .row .bar i { display:block; height:100%; background:var(--accent); border-radius:3px; }
+  .row .n { flex:0 0 84px; white-space:nowrap; text-align:right; color:var(--muted); font-family:var(--mono); }
+  .more { background:none; border:0; color:var(--accent); font:12px var(--mono); padding:4px 0; cursor:pointer; }
+  /* bar charts: tap or drag a finger along to read each bar */
+  .chart { position:relative; }
+  .readout { font:13px var(--mono); min-height:20px; color:var(--muted); margin-bottom:6px; }
+  .readout b { color:var(--text); }
+  .plot { display:flex; gap:6px; }
+  .yaxis { display:flex; flex-direction:column; justify-content:space-between; font:10px var(--mono); color:var(--muted);
+           text-align:right; min-width:30px; height:100px; }
+  .area { flex:1; position:relative; height:100px; touch-action:pan-y; cursor:crosshair;
+          background:linear-gradient(var(--line) 1px, transparent 1px) 0 0/100% 50%; border-bottom:1px solid var(--line); }
+  .bars { position:absolute; inset:0; display:flex; align-items:flex-end; gap:2px; }
+  .bars div { flex:1; background:var(--accent); min-height:1px; border-radius:2px 2px 0 0; opacity:.75; transition:opacity .1s; }
+  .bars div.claude { background:var(--claude); }
+  .bars div.sel { opacity:1; outline:1px solid var(--text); }
+  .bars div.today { opacity:1; }
+  .avg { position:absolute; left:0; right:0; border-top:1px dashed var(--muted); pointer-events:none; }
+  .avg span { position:absolute; right:0; top:-15px; font:10px var(--mono); color:var(--muted); }
+  .xaxis { display:flex; justify-content:space-between; color:var(--muted); font:10px var(--mono); margin:4px 0 0 36px; }
+  .seg { display:inline-flex; border:1px solid var(--line); border-radius:6px; overflow:hidden; margin-bottom:8px; }
+  .seg button { background:none; border:0; color:var(--muted); font:12px var(--mono); padding:5px 10px; cursor:pointer; }
+  .seg button.on { background:var(--line); color:var(--text); }
+  /* today's desk timeline: 24 h strip */
+  .timeline { position:relative; height:28px; background:var(--line); border-radius:6px; overflow:hidden; cursor:pointer; }
+  .timeline i { position:absolute; top:0; bottom:0; background:var(--accent); min-width:2px; }
+  .timeline i.sel { background:var(--claude); }
+  .timeline .nowmark { position:absolute; top:-2px; bottom:-2px; width:2px; background:var(--text); }
+  .ticks { display:flex; justify-content:space-between; font:10px var(--mono); color:var(--muted); margin-top:4px; }
+  .note { border-left:2px solid var(--claude); padding:6px 10px; margin:10px 0; font-size:13px; }
+  #err { color:var(--bad); margin:8px 0 0; }
+  #err:empty { display:none; }
+  .foot { text-align:center; margin-top:20px; }
+  .foot button { background:none; border:1px solid var(--line); border-radius:6px; color:var(--muted); font:12px var(--mono); padding:6px 12px; }
 </style>
 </head>
 <body>
-<header>
-  <a href="/">&larr; back</a>
-  <h1>STATS</h1>
-  <select id="days"><option value="1">Today</option><option value="7" selected>7 days</option><option value="30">30 days</option></select>
-</header>
-<p id="err"></p>
-<div class="card" id="liveCard"><h2>Right now</h2><div class="tiles" id="live" style="margin:0"></div>
-  <p class="muted" id="pcWhy"></p><div id="timers"></div></div>
-<div class="tiles">
-  <div class="tile"><b id="reqs">-</b><span>requests</span></div>
-  <div class="tile"><b id="today">-</b><span>today</span></div>
-  <div class="tile"><b id="freePct">-</b><span>answered free</span></div>
-  <div class="tile"><b id="avg">-</b><span>avg answer (median <i id="med">-</i>)</span></div>
-  <div class="tile"><b id="streak">-</b><span>day streak</span></div>
-  <div class="tile"><b id="perReq">-</b><span>tokens per request</span></div>
-  <div class="tile"><b id="toks">-</b><span>tokens (est.)</span></div>
-  <div class="tile"><b id="claude">-</b><span>Claude tokens (paid)</span></div>
-  <div class="tile"><b id="free">-</b><span>answered without AI</span></div>
+<div class="top">
+  <header>
+    <nav class="switch"><a href="/">talk</a><a href="/history.html">history</a><a class="on" href="/stats.html">stats</a></nav>
+    <nav class="switch" id="range"><button data-d="1">today</button><button data-d="7">7d</button><button data-d="30">30d</button></nav>
+  </header>
+  <div class="tabs" id="tabs">
+    <button data-t="overview">OVERVIEW</button><button data-t="desk">DESK</button>
+    <button data-t="usage">USAGE</button><button data-t="hub">HUB</button>
+  </div>
 </div>
-<div class="card" id="deskCard" style="display:none"><h2>Desk time</h2><p class="muted" id="deskNote"></p>
-  <div class="cols" id="desk"></div><div class="axis" id="deskAxis"></div></div>
-<div class="card"><h2>Tokens per day</h2><div class="cols" id="daily"></div><div class="axis" id="dailyAxis"></div>
-  <p class="muted">Gold days used Claude (paid).</p></div>
-<div class="card"><h2>Models used</h2><div id="models"></div></div>
-<div class="card"><h2>Tokens by model</h2><div id="modelTokens"></div></div>
-<div class="card"><h2>Speed by model</h2><div id="modelSpeed"></div></div>
-<div class="card"><h2>Asked from</h2><div id="devices"></div></div>
-<div class="card"><h2>Time of day</h2><div class="cols" id="hours"></div><div class="axis"><span>12am</span><span>6am</span><span>12pm</span><span>6pm</span><span>11pm</span></div></div>
-<div class="card"><h2>Day of week</h2><div class="cols" id="weekdays"></div><div class="axis"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
-  <p class="muted" id="busiest"></p></div>
-<div class="card"><h2>Frequently asked</h2><div id="faq"></div></div>
-<div class="card"><h2>Slowest answers</h2><div id="slow"></div></div>
-<div class="card"><h2>Where the time goes (typical)</h2><div id="stages"></div>
-  <p class="muted">reply = end of your speech to Hikari's first word.</p></div>
-<div class="card"><h2>Tools used</h2><div id="tools"></div></div>
+<p id="err"></p>
+
+<section class="pane" id="p-overview">
+  <div class="tiles" id="hero"></div>
+  <div class="card"><h3>Requests per day</h3><div id="ovDaily"></div></div>
+  <div class="card"><h3>Right now</h3><div class="tiles three" id="ovLive"></div></div>
+</section>
+
+<section class="pane" id="p-desk">
+  <div class="card" id="deskNone" style="display:none"><p class="muted">No desk sensor data yet. Once the LD2410C on the hub sees you, your desk time shows here.</p></div>
+  <div id="deskBody">
+    <div class="card"><h3>Today at the desk</h3>
+      <div class="big" id="deskToday">-</div><p class="muted" id="deskNow"></p>
+      <div class="readout" id="tlRead">Tap the bar to see each stretch.</div>
+      <div class="timeline" id="timeline"></div>
+      <div class="ticks"><span>12am</span><span>6am</span><span>12pm</span><span>6pm</span><span>12am</span></div>
+      <div class="tiles three" id="deskTodayTiles"></div>
+      <div id="deskTip"></div>
+    </div>
+    <div class="card" id="deskDaysCard"><h3>Desk time per day</h3><div id="deskDays"></div></div>
+    <div class="card"><h3>When you sit (average minutes per hour)</h3><div id="deskHours"></div></div>
+    <div class="card"><h3>This period</h3><div class="tiles three" id="deskPeriod"></div></div>
+  </div>
+</section>
+
+<section class="pane" id="p-usage">
+  <div class="card"><h3>Per day</h3>
+    <div class="seg" id="metric"><button data-m="requests">requests</button><button data-m="tokens">tokens</button><button data-m="ms">answer time</button></div>
+    <div id="usDaily"></div><p class="muted" id="usDailyNote"></p></div>
+  <div class="card"><h3>Time of day</h3><div id="usHours"></div></div>
+  <div class="card"><h3>Day of week</h3><div id="usWeek"></div><p class="muted" id="busiest"></p></div>
+  <div class="card"><h3>Models used</h3><div id="models"></div></div>
+  <div class="card"><h3>Tokens by model</h3><div id="modelTokens"></div></div>
+  <div class="card"><h3>Speed by model (avg answer)</h3><div id="modelSpeed"></div></div>
+  <div class="card"><h3>Where the time goes (typical)</h3><div id="stages"></div>
+    <p class="muted">reply = end of your speech to Hikari's first word. Bar = typical, number in brackets = slow (90%).</p></div>
+  <div class="card"><h3>Asked from</h3><div id="devices"></div></div>
+  <div class="card"><h3>Tools used</h3><div id="tools"></div></div>
+  <div class="card"><h3>Frequently asked</h3><div id="faq"></div></div>
+  <div class="card"><h3>Slowest answers</h3><div id="slow"></div></div>
+</section>
+
+<section class="pane" id="p-hub">
+  <div class="card"><h3>Right now</h3><div class="tiles three" id="live"></div>
+    <p class="muted" id="pcWhy"></p></div>
+  <div class="card"><h3>Timers</h3><div id="timers"></div></div>
+</section>
+
+<div class="foot"><p class="muted" id="updated">Not updated yet</p><button id="refresh">refresh</button></div>
+
 <script>
 (function () {
   var token = localStorage.getItem("hikari_phone_token") || "";
+  var days = +(localStorage.getItem("hikari_stats_days") || 7);
+  var metric = localStorage.getItem("hikari_stats_metric") || "requests";
+  var last = null, hubVersion = "";
+  var WD = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], MO = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   function $(id) { return document.getElementById(id); }
-  function k(n) { return n >= 10000 ? Math.round(n / 1000) + "k" : n >= 1000 ? (n / 1000).toFixed(1) + "k" : String(n); }
   function esc(s) { var d = document.createElement("div"); d.textContent = String(s); return d.innerHTML; }
-  function rows(el, list, fmt) {
-    var max = Math.max.apply(null, list.map(function (r) { return r[1]; }).concat([1]));
-    el.innerHTML = list.length ? list.map(function (r) {
-      return '<div class="row"><span class="name">' + esc(r[0]) + '</span><span class="bar"><i style="width:' +
-        (100 * r[1] / max) + '%"></i></span><span class="n">' + (fmt ? fmt(r[1]) : r[1]) + "</span></div>";
-    }).join("") : '<p class="muted">Nothing yet.</p>';
-  }
-  function cols(el, values, claude) {
-    var max = Math.max.apply(null, values.concat([1]));
-    el.innerHTML = values.map(function (v, i) {
-      return '<div' + (claude && claude[i] ? ' class="claude"' : "") + ' style="height:' + (100 * v / max) +
-        '%" title="' + v + '"></div>';
-    }).join("");
-  }
-  var hubVersion = "";
+  function k(n) { n = n || 0; return n >= 10000 ? Math.round(n / 1000) + "k" : n >= 1000 ? (n / 1000).toFixed(1) + "k" : String(Math.round(n)); }
   function secs(ms) { return ms ? (ms / 1000).toFixed(1) + "s" : "-"; }
+  function mins(m) { m = Math.round(m || 0); if (m >= 600) return (m / 60).toFixed(m >= 6000 ? 0 : 1) + "h"; return m >= 60 ? Math.floor(m / 60) + "h " + (m % 60) + "m" : m + "m"; }
   function dur(s) {
     if (s < 60) return s + "s";
     var d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
     return d ? d + "d " + h + "h" : h ? h + "h " + m + "m" : m + "m";
   }
-  function showLive(l) {
-    if (!l) { $("liveCard").style.display = "none"; return; }
-    var pc = l.pc_online ? "online" : "off";
-    if (!l.pc_online && l.pc_seen_s != null) pc += " (seen " + dur(l.pc_seen_s) + " ago)";
-    var t = [["PC Hikari", pc], ["Hub up", dur(l.hub_up_s || 0)]];
-    (l.alerts || []).forEach(function (a) { t.unshift(["Alert", a]); });
-    hubVersion = l.version || hubVersion;
-    if (l.temp_c != null) t.push(["Hub temp", l.temp_c + "\u00b0C"]);
-    if (l.mem_pct != null) t.push(["Hub memory", l.mem_pct + "%"]);
-    if (l.disk_free_gb != null) t.push(["Disk free", l.disk_free_gb + " GB"]);
-    if (l.load != null) t.push(["CPU load", l.load]);
-    if (l.playing) t.push(["Playing", l.playing]);
-    if (l.desk) t.push(["Desk", l.desk]);
-    if (l.presence && l.presence.dist_cm != null) t.push(["Distance", l.presence.dist_cm + " cm"]);
-    $("live").innerHTML = t.map(function (x) {
-      return '<div class="tile"><b style="font-size:16px">' + esc(x[1]) + "</b><span>" + esc(x[0]) + "</span></div>";
+  function dayName(iso, long) {   // "2026-12-05" -> "Sat 5" / "Sat, Dec 5"
+    var p = iso.split("-"), d = new Date(+p[0], +p[1] - 1, +p[2]);
+    return WD[(d.getDay() + 6) % 7] + (long ? ", " + MO[d.getMonth()] + " " : " ") + d.getDate();
+  }
+  function hourName(h) { return (h % 12 || 12) + (h < 12 ? "am" : "pm"); }
+  function clock(minOfDay) { var h = Math.floor(minOfDay / 60) % 24, m = minOfDay % 60;
+    return (h % 12 || 12) + ":" + (m < 10 ? "0" : "") + m + (h < 12 ? " am" : " pm"); }
+  function delta(now, before, lowerIsBetter) {   // little up/down arrow vs the period before
+    if (!before || now == null) return "";
+    var p = Math.round(100 * (now - before) / before);
+    if (!p) return '<em class="muted">=</em>';
+    var good = lowerIsBetter ? p < 0 : p > 0;
+    return '<em class="' + (good ? "up" : "down") + '">' + (p > 0 ? "▲" : "▼") + Math.abs(p) + "%</em>";
+  }
+  function tiles(el, list) {   // [value, label, extraHtml, href]
+    el.innerHTML = list.map(function (t) {
+      var tag = t[3] ? 'a href="' + t[3] + '"' : "div";
+      return "<" + tag + ' class="tile"><b>' + esc(t[0]) + (t[2] || "") + "</b><span>" + esc(t[1]) + "</span></" + tag.split(" ")[0] + ">";
     }).join("");
+  }
+  // Horizontal bar list with a "show all" toggle for long lists.
+  function rows(el, list, fmt, top) {
+    top = top || 6;
+    var max = Math.max.apply(null, list.map(function (r) { return r[1]; }).concat([1]));
+    function draw(all) {
+      var show = all ? list : list.slice(0, top);
+      el.innerHTML = list.length ? show.map(function (r) {
+        return '<div class="row"><span class="name" title="' + esc(r[0]) + '">' + esc(r[0]) + '</span><span class="bar"><i style="width:' +
+          (100 * r[1] / max) + '%"></i></span><span class="n">' + (fmt ? fmt(r[1], r) : r[1]) + "</span></div>";
+      }).join("") + (list.length > top ? '<button class="more">' + (all ? "show less" : "show all " + list.length) + "</button>" : "")
+        : '<p class="muted">Nothing yet.</p>';
+      var b = el.querySelector(".more");
+      if (b) b.onclick = function () { draw(!all); };
+    }
+    draw(false);
+  }
+  // Column chart: y axis, gridline, dashed average, x labels; tap or drag along it to read a bar.
+  // opts: labels[], fmt(v), long[] (readout names), gold[] (Claude days), xlabels [[i, text]], avg (bool), hint
+  function chart(el, values, opts) {
+    var max = Math.max.apply(null, values.concat([0]));
+    var top = max > 0 ? max : 1, fmt = opts.fmt || k, n = values.length;
+    var avg = n ? values.reduce(function (a, b) { return a + b; }, 0) / n : 0;
+    var html = '<div class="readout">' + (opts.hint || "Tap a bar for its value.") + '</div><div class="plot"><div class="yaxis"><span>' +
+      fmt(top) + "</span><span>" + fmt(top / 2) + "</span><span>0</span></div><div class=\"area\"><div class=\"bars\">" +
+      values.map(function (v, i) {
+        return '<div class="' + (opts.gold && opts.gold[i] ? "claude " : "") + (opts.today === i ? "today" : "") +
+          '" style="height:' + (100 * v / top) + '%"></div>';
+      }).join("") + "</div>" +
+      (opts.avg && max > 0 ? '<div class="avg" style="bottom:' + (100 * avg / top) + '%"><span>avg ' + fmt(avg) + "</span></div>" : "") +
+      '</div></div><div class="xaxis">' + (opts.xlabels || []).map(function (x) { return "<span>" + esc(x) + "</span>"; }).join("") + "</div>";
+    el.innerHTML = html;
+    var area = el.querySelector(".area"), bars = el.querySelectorAll(".bars div"), read = el.querySelector(".readout");
+    function pick(e) {
+      var r = area.getBoundingClientRect(), i = Math.floor((e.clientX - r.left) / r.width * n);
+      if (i < 0 || i >= n) return;
+      for (var j = 0; j < bars.length; j++) bars[j].classList.toggle("sel", j === i);
+      read.innerHTML = esc(opts.long ? opts.long[i] : opts.labels[i]) + ": <b>" + esc(fmt(values[i])) + "</b>" +
+        (opts.extra ? " " + esc(opts.extra(i)) : "");
+    }
+    area.addEventListener("pointerdown", pick);
+    area.addEventListener("pointermove", function (e) { if (e.buttons || e.pointerType === "mouse") pick(e); });
+  }
+  function edges(labels) {   // first, middle and last label under a chart
+    if (!labels.length) return [];
+    return labels.length < 3 ? labels : [labels[0], labels[Math.floor((labels.length - 1) / 2)], labels[labels.length - 1]];
+  }
+
+  // ---------- tabs and range (remembered; #desk etc. links straight to a tab) ----------
+  var TABS = ["overview", "desk", "usage", "hub"];
+  function tab(name, push) {
+    if (TABS.indexOf(name) < 0) name = "overview";
+    TABS.forEach(function (t) {
+      $("p-" + t).classList.toggle("on", t === name);
+      document.querySelector('[data-t="' + t + '"]').classList.toggle("on", t === name);
+    });
+    if (push !== false) history.replaceState(null, "", "#" + name);
+    window.scrollTo(0, 0);
+  }
+  $("tabs").addEventListener("click", function (e) { if (e.target.dataset.t) tab(e.target.dataset.t); });
+  window.addEventListener("hashchange", function () { tab(location.hash.slice(1), false); });
+  // swipe left/right to change tab
+  var sx = null, sy = null;
+  document.addEventListener("touchstart", function (e) {
+    if (e.target.closest(".area, .timeline")) { sx = null; return; }
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+  document.addEventListener("touchend", function (e) {
+    if (sx == null) return;
+    var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    if (Math.abs(dx) > 70 && Math.abs(dx) > 2 * Math.abs(dy)) {
+      var i = TABS.indexOf(location.hash.slice(1) || "overview") + (dx < 0 ? 1 : -1);
+      if (i >= 0 && i < TABS.length) tab(TABS[i]);
+    }
+    sx = null;
+  }, { passive: true });
+  function markRange() {
+    [].forEach.call($("range").children, function (b) { b.classList.toggle("on", +b.dataset.d === days); });
+  }
+  $("range").addEventListener("click", function (e) {
+    if (!e.target.dataset.d) return;
+    days = +e.target.dataset.d; localStorage.setItem("hikari_stats_days", days); markRange(); load();
+  });
+  function markMetric() {
+    [].forEach.call($("metric").children, function (b) { b.classList.toggle("on", b.dataset.m === metric); });
+  }
+  $("metric").addEventListener("click", function (e) {
+    if (!e.target.dataset.m) return;
+    metric = e.target.dataset.m; localStorage.setItem("hikari_stats_metric", metric); markMetric();
+    if (last) showUsage(last);
+  });
+
+  // ---------- live ----------
+  function liveTiles(l) {
+    var pc = l.pc_online ? "online" : "off";
+    if (!l.pc_online && l.pc_seen_s != null) pc += " (" + dur(l.pc_seen_s) + " ago)";
+    var t = [];
+    (l.alerts || []).forEach(function (a) { t.push([a, "Alert"]); });
+    if (l.presence) {
+      var z = l.presence.zone || (l.presence.present ? "desk" : "away");
+      t.push([dur(l.presence.for_s || 0), z === "desk" ? "You: at desk" : z === "room" ? "You: in room" : "You: away", "", "#desk"]);
+    }
+    t.push([pc, "PC Hikari"], [dur(l.hub_up_s || 0), "Hub up"]);
+    if (l.temp_c != null) t.push([l.temp_c + "°C", "Hub temp"]);
+    if (l.mem_pct != null) t.push([l.mem_pct + "%", "Hub memory"]);
+    if (l.disk_free_gb != null) t.push([l.disk_free_gb + " GB", "Disk free"]);
+    if (l.load != null) t.push([l.load, "CPU load"]);
+    if (l.playing) t.push([l.playing, "Playing"]);
+    if (l.presence && l.presence.dist_cm != null) t.push([l.presence.dist_cm + " cm", "Distance"]);
+    return t;
+  }
+  function showLive(l) {
+    if (!l) return;
+    hubVersion = l.version || hubVersion;
+    var t = liveTiles(l);
+    tiles($("live"), t);
+    tiles($("ovLive"), t.slice(0, 6));
     $("pcWhy").textContent = !l.pc_online && l.pc_reason ? "PC Hikari: " + l.pc_reason + "." : "";
-    $("timers").innerHTML = (l.timers || []).length ? '<p class="muted">Timers</p>' +
-      l.timers.map(function (x) { return '<div class="row"><span class="name">' + esc(x[0]) +
-        '</span><span class="n" style="flex:1">' + dur(x[1]) + " left</span></div>"; }).join("") : "";
+    $("timers").innerHTML = (l.timers || []).length ? l.timers.map(function (x) {
+      return '<div class="row"><span class="name">' + esc(x[0]) + '</span><span class="n" style="flex:1">' + dur(x[1]) + " left</span></div>";
+    }).join("") : '<p class="muted">No timers running.</p>';
   }
-  function mins(m) { return m >= 60 ? Math.floor(m / 60) + "h " + (m % 60) + "m" : m + "m"; }
+
+  // ---------- desk ----------
   function showDesk(d) {
-    $("deskCard").style.display = d ? "" : "none";
+    $("deskNone").style.display = d ? "none" : "";
+    $("deskBody").style.display = d ? "" : "none";
     if (!d) return;
-    $("deskNote").textContent = "Today " + mins(d.today_min) + ", average " + mins(d.avg_min) + " a day" +
-      (d.now_min != null ? ", at the desk now for " + mins(d.now_min) : "") + ".";
-    cols($("desk"), d.days.map(function (r) { return r[1]; }));
-    $("deskAxis").innerHTML = d.days.length ? "<span>" + d.days[0][0].slice(5) + "</span><span>" +
-      d.days[d.days.length - 1][0].slice(5) + "</span>" : "";
+    var t = d.today || {};
+    $("deskToday").innerHTML = mins(d.today_min) + " <small>today</small>";
+    $("deskNow").textContent = d.now_min != null ? "At the desk right now, for " + mins(d.now_min) + "." :
+      t.last ? "Last got up at " + clock(+t.last.slice(0, 2) * 60 + +t.last.slice(3)) + "." : "";
+    // timeline
+    var tl = t.timeline || [], el = $("timeline"), now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes();
+    el.innerHTML = tl.map(function (s, i) {
+      return '<i data-i="' + i + '" style="left:' + (100 * s[0] / 1440) + "%;width:" + (100 * (s[1] - s[0]) / 1440) + '%"></i>';
+    }).join("") + '<span class="nowmark" style="left:' + (100 * nowMin / 1440) + '%"></span>';
+    el.onclick = function (e) {
+      var r = el.getBoundingClientRect(), m = (e.clientX - r.left) / r.width * 1440, best = -1, gap = 1e9;
+      tl.forEach(function (s, i) { var g = m < s[0] ? s[0] - m : m > s[1] ? m - s[1] : 0; if (g < gap) { gap = g; best = i; } });
+      [].forEach.call(el.querySelectorAll("i"), function (x) { x.classList.toggle("sel", +x.dataset.i === best); });
+      $("tlRead").innerHTML = best < 0 ? "No desk time yet today." : "<b>" + clock(tl[best][0]) + " – " + clock(tl[best][1]) +
+        "</b> · " + mins(tl[best][1] - tl[best][0]) + " (stretch " + (best + 1) + " of " + tl.length + ")";
+    };
+    if (!tl.length) $("tlRead").textContent = "No desk time yet today.";
+    tiles($("deskTodayTiles"), [
+      [t.first ? clock(+t.first.slice(0, 2) * 60 + +t.first.slice(3)) : "-", "first sat down"],
+      [t.stretches || 0, "stretches"], [mins(t.longest_min), "longest sit"],
+      [t.breaks || 0, "breaks"], [t.breaks ? mins(t.longest_break_min) : "-", "longest break"],
+      [mins(d.avg_min), "your daily avg"]]);
+    var tip = "";
+    if (d.now_min != null && d.now_min >= 60) tip = "You've been sitting for " + mins(d.now_min) + ". Good time to stand up and stretch.";
+    else if (d.today_min > d.avg_min * 1.3 && d.avg_min > 0) tip = "Busier than usual: " + mins(d.today_min - d.avg_min) + " above your daily average.";
+    $("deskTip").innerHTML = tip ? '<div class="note">' + esc(tip) + "</div>" : "";
+    // per day
+    var rowsD = d.days || [];
+    $("deskDaysCard").style.display = rowsD.length > 1 ? "" : "none";
+    var labels = rowsD.map(function (r) { return dayName(r[0]); });
+    chart($("deskDays"), rowsD.map(function (r) { return r[1]; }), {
+      labels: labels, long: rowsD.map(function (r) { return dayName(r[0], true); }), fmt: mins, avg: true,
+      today: rowsD.length - 1, xlabels: edges(labels), hint: "Tap or drag across the bars." });
+    var hrs = d.hours || [];
+    chart($("deskHours"), hrs, { labels: hrs.map(function (_, h) { return hourName(h) + "–" + hourName((h + 1) % 24); }),
+      fmt: function (v) { return Math.round(v) + "m"; }, xlabels: ["12am", "6am", "12pm", "6pm", "11pm"],
+      today: now.getHours() });
+    tiles($("deskPeriod"), [
+      [mins(d.total_min), "total", delta(d.total_min, d.prev_total_min)],
+      [d.best_day ? dayName(d.best_day[0]) : "-", d.best_day ? "best day (" + mins(d.best_day[1]) + ")" : "best day"],
+      [d.stretches || 0, "stretches"],
+      [mins(d.avg_stretch_min), "avg stretch"], [mins(d.longest_min), "longest stretch"],
+      [d.long_sits || 0, "sits over 1 hour"]]);
   }
-  function show(s) {
-    showLive(s.live);
-    showDesk(s.desk);
-    $("today").textContent = s.today || 0;
-    $("freePct").textContent = (s.free_pct == null ? 100 : s.free_pct) + "%";
-    $("avg").textContent = secs(s.avg_ms); $("med").textContent = secs(s.median_ms);
-    $("streak").textContent = s.streak || 0; $("perReq").textContent = k(s.tokens_per_request || 0);
+
+  // ---------- usage ----------
+  function showUsage(s) {
+    var ds = s.days || [], labels = ds.map(function (d) { return dayName(d.day); });
+    var pick = metric === "tokens" ? function (d) { return d.tokens; } : metric === "ms" ? function (d) { return d.ms || 0; } :
+      function (d) { return d.requests; };
+    chart($("usDaily"), ds.map(pick), {
+      labels: labels, long: ds.map(function (d) { return dayName(d.day, true); }), avg: true,
+      fmt: metric === "ms" ? secs : k, gold: metric === "tokens" ? ds.map(function (d) { return d.claude > 0; }) : null,
+      xlabels: edges(labels), today: ds.length - 1,
+      extra: function (i) { var d = ds[i]; return "(" + d.requests + " req, " + k(d.tokens) + " tok" +
+        (d.claude ? ", " + k(d.claude) + " Claude" : "") + ")"; } });
+    $("usDailyNote").textContent = metric === "tokens" ? "Gold days used Claude (paid)." : ds.length < 2 ? "Pick 7d or 30d to see days side by side." : "";
+    chart($("usHours"), s.hours || [], { labels: (s.hours || []).map(function (_, h) { return hourName(h); }),
+      xlabels: ["12am", "6am", "12pm", "6pm", "11pm"], today: new Date().getHours() });
+    chart($("usWeek"), s.weekdays || [0, 0, 0, 0, 0, 0, 0], { labels: WD, xlabels: WD,
+      today: (new Date().getDay() + 6) % 7 });
+    $("busiest").textContent = s.busiest_day ? "Busiest day: " + dayName(s.busiest_day[0], true) + " (" + s.busiest_day[1] +
+      " requests), active " + s.active_days + " days, " + (s.streak || 0) + "-day streak." : "";
+    var total = s.requests || 1;
+    var pct = function (v) { return Math.round(100 * v / total) + "%"; };
+    rows($("models"), s.models || [], function (v) { return v + " · " + pct(v); });
     rows($("modelTokens"), s.model_tokens || [], k);
     rows($("modelSpeed"), s.model_speed || [], secs);
-    cols($("weekdays"), s.weekdays || [0, 0, 0, 0, 0, 0, 0]);
-    $("busiest").textContent = s.busiest_day ? "Busiest day: " + s.busiest_day[0] + " (" + s.busiest_day[1] +
-      " requests), active " + s.active_days + " days." : "";
-    $("reqs").textContent = s.requests; $("toks").textContent = k(s.tokens);
-    $("claude").textContent = k(s.days.reduce(function (a, d) { return a + d.claude; }, 0));
-    $("free").textContent = s.no_model;
-    cols($("daily"), s.days.map(function (d) { return d.tokens; }), s.days.map(function (d) { return d.claude > 0; }));
-    $("dailyAxis").innerHTML = s.days.length ? "<span>" + s.days[0].day.slice(5) + "</span><span>" +
-      s.days[s.days.length - 1].day.slice(5) + "</span>" : "";
-    rows($("models"), s.models); rows($("devices"), s.devices); cols($("hours"), s.hours);
-    rows($("faq"), s.faq);
-    rows($("slow"), s.slowest, function (ms) { return (ms / 1000).toFixed(1) + "s"; });
-    rows($("stages"), (s.stages || []).map(function (r) {
-      return [r[0] + " (slow " + secs(r[2]) + ")", r[1]]; }), secs);
+    rows($("stages"), (s.stages || []).map(function (r) { return [r[0], r[1], r[2]]; }),
+         function (v, r) { return secs(v) + " (" + secs(r[2]) + ")"; });
+    rows($("devices"), s.devices || [], function (v) { return v + " · " + pct(v); });
     rows($("tools"), s.tools || []);
+    rows($("faq"), s.faq || [], function (v) { return v + "×"; });
+    rows($("slow"), s.slowest || [], secs, 5);
+  }
+
+  // ---------- overview ----------
+  function showOverview(s) {
+    var p = s.prev || {}, d = s.desk;
+    var claude = (s.days || []).reduce(function (a, x) { return a + x.claude; }, 0);
+    var list = [
+      [s.requests || 0, days === 1 ? "requests (24 h)" : "requests", delta(s.requests, p.requests), "#usage"],
+      [(s.free_pct == null ? 100 : s.free_pct) + "%", "answered free", delta(s.free_pct, p.free_pct), "#usage"],
+      [secs(s.avg_ms), "avg answer (median " + secs(s.median_ms) + ")", delta(s.avg_ms, p.avg_ms, true), "#usage"],
+      [k(s.tokens), "tokens · " + k(claude) + " Claude", delta(s.tokens, p.tokens, true), "#usage"],
+      [s.no_model || 0, "answered without AI", "", "#usage"],
+      [(s.streak || 0) + "d", "streak · " + (s.today || 0) + " today", "", "#usage"]];
+    if (d) list.unshift([mins(d.today_min), d.now_min != null ? "desk today · sitting " + mins(d.now_min) : "desk today \u00b7 avg " + mins(d.avg_min),
+      "", "#desk"]);
+    if (d) list.splice(1, 0, [mins(d.total_min), "desk this period", delta(d.total_min, d.prev_total_min), "#desk"]);
+    tiles($("hero"), list);
+    var ds = s.days || [], labels = ds.map(function (x) { return dayName(x.day); });
+    chart($("ovDaily"), ds.map(function (x) { return x.requests; }), { labels: labels, avg: true, xlabels: edges(labels),
+      long: ds.map(function (x) { return dayName(x.day, true); }), today: ds.length - 1 });
+  }
+
+  function show(s) {
+    last = s;
+    showLive(s.live); showDesk(s.desk); showOverview(s); showUsage(s);
   }
   function get(path, done) {
-    if (!token) { $("err").textContent = "Add your token on the main page first."; return; }
+    if (!token) { $("err").textContent = "Add your token on the talk page first."; return; }
     fetch(path + (path.indexOf("?") < 0 ? "?" : "&") + "_=" + Date.now(),
           { cache: "no-store", headers: { Authorization: "Bearer " + token } })
       .then(function (r) { if (!r.ok) throw new Error(r.status === 401 ? "Wrong token." : "Hub error " + r.status); return r.json(); })
       .then(function (s) {
         $("err").textContent = ""; done(s);
-        $("updated").textContent = "Last updated " + new Date().toLocaleTimeString() + (hubVersion ? " \u00b7 hub " + hubVersion : "");
+        $("updated").textContent = "Updated " + new Date().toLocaleTimeString() + (hubVersion ? " · hub " + hubVersion : "");
       })
       .catch(function (e) {
         // A hub that hasn't restarted since this page changed has no /live: say so instead of looking frozen.
@@ -166,15 +416,16 @@
           "The hub is running old code. Say \"Hikari, update yourself\" or restart it." : (e.message || "Couldn't reach the hub.");
       });
   }
-  function load() { get("/stats?days=" + $("days").value, show); }
+  // Charts only redraw every 30 s (or on a tap) so a value you're reading doesn't vanish under your finger.
+  function load() { get("/stats?days=" + days, show); }
   function loadLive() { get("/live", showLive); }
-  $("days").addEventListener("change", load);
-  setInterval(function () { if (!document.hidden) loadLive(); }, 3000);   // right-now card
-  setInterval(function () { if (!document.hidden) load(); }, 10000);      // numbers and charts
+  $("refresh").addEventListener("click", load);
+  markRange(); markMetric(); tab(location.hash.slice(1), false);
+  setInterval(function () { if (!document.hidden) loadLive(); }, 3000);
+  setInterval(function () { if (!document.hidden) load(); }, 30000);
   document.addEventListener("visibilitychange", function () { if (!document.hidden) load(); });
   window.addEventListener("pageshow", load);  // iOS reopens home-screen apps without reloading
 })();
 </script>
-<p class="muted" id="updated" style="text-align:center;margin-top:16px">Not updated yet</p>
 </body>
 </html>
