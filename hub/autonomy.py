@@ -126,13 +126,19 @@ def _public_https(url):
         return True
 
 
-def unsubscribe(headers, keys, post=requests.post, smtp_cls=smtplib.SMTP_SSL):
-    """Unsubscribe the safe way. Returns "one-click", "email" or None (no safe way)."""
+def _base(domain):
+    return ".".join((domain or "").lower().strip(". >").split(".")[-2:])
+
+
+def unsubscribe(headers, keys, post=requests.post, smtp_cls=smtplib.SMTP_SSL, sender=""):
+    """Unsubscribe the safe way. Returns "one-click", "email" or None (no safe way). Raises on a temporary error.
+    A mailto: goes out only to the sender's own domain (or its List-Id domain), so a header can't make the hub
+    email anyone else as him."""
     links = re.findall(r"<([^>]+)>", headers.get("List-Unsubscribe") or "")
     https = [x.strip() for x in links if _public_https(x.strip())]
     if https and "one-click" in (headers.get("List-Unsubscribe-Post") or "").lower():
         r = post(https[0], data={"List-Unsubscribe": "One-Click"}, timeout=15, allow_redirects=False)
-        if r.status_code < 400:
+        if 200 <= r.status_code < 300:  # a redirect or error isn't a confirmed unsubscribe
             return "one-click"
     mailto = next((x.strip() for x in links if x.strip().lower().startswith("mailto:")), None)
     addr, pw = keys.get("GMAIL_ADDRESS"), (keys.get("GMAIL_APP_PASSWORD") or "").replace(" ", "")
@@ -141,6 +147,10 @@ def unsubscribe(headers, keys, post=requests.post, smtp_cls=smtplib.SMTP_SSL):
         to = unquote(u.path).strip()
         q = parse_qs(u.query)
         if not re.match(r"^[^@\s,;]+@[^@\s,;]+\.[a-z]{2,}$", to, re.I):
+            return None
+        list_id = re.search(r"<?[^<>\s]*?([\w-]+\.[\w-]+)>?\s*$", headers.get("List-Id") or "")
+        allowed = {_base(sender.rpartition("@")[2])} | ({_base(list_id.group(1))} if list_id else set())
+        if _base(to.rpartition("@")[2]) not in allowed - {""}:
             return None
         msg = EmailMessage()
         msg["From"], msg["To"] = addr, to
@@ -202,11 +212,16 @@ class PromoCleaner:
         done = data.setdefault("senders", {})
         names = []
         for who, newest, n in candidates(mails, done)[:MAX_PER_DAY]:
+            tries = data.setdefault("tries", {})
             try:
-                how = unsubscribe(newest["headers"], keys, post, smtp_cls)
-            except Exception as e:
+                how = unsubscribe(newest["headers"], keys, post, smtp_cls, sender=who)
+            except Exception as e:  # temporary (network, SMTP): try again tomorrow, give up after 3
                 quiet("autonomy", e)
+                tries[who] = tries.get(who, 0) + 1
+                if tries[who] < 3:
+                    continue
                 how = None
+            tries.pop(who, None)
             done[who] = {"t": time.time(), "how": how or "no safe way", "name": newest["sender"][:60]}
             if how:
                 names.append("{} ({} emails, never opened)".format(newest["sender"][:40], n))
@@ -472,4 +487,5 @@ class Autonomy:
                     try:
                         job()
                     except Exception as exc:
+                        last.pop(name, None)  # try again in 5 min (still that hour)
                         print("[hub] {} failed ({}: {})".format(name, type(exc).__name__, exc), flush=True)
