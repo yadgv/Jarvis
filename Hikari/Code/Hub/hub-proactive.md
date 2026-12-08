@@ -18,5 +18,7 @@ Hikari acting before he's asked (ziad, Dec 8). No model calls; free Open-Meteo +
   - heads-up `HUB_EVENT_HEADSUP` (10, 0 = off) min before other timed events.
   - evening preview at `HUB_EVENING` (21:00): tomorrow's first events, bedtime for 8 h sleep, Canvas/deadline items, weather.
   - study at `HUB_STUDY_HOUR` (16): Canvas/deadline events due within 2 days, once a day each.
+- `Health` (desk sensor only): stand up after `HUB_STAND_MIN` (50) sitting, water every `HUB_WATER_MIN` (120) in the room 10-21, "it's late" once at `HUB_LATE_HOUR` (1 AM) at the desk. Dropped while he's out.
+- `Hub._phone_moved`: phone says he left → light + music off; home after dark → light on (`HUB_AWAY_LIGHTS=0` off). Why-logged.
 
-Tests: `tests/test_hub_proactive.py`. Wired in [[hub-nano_hub]]. Part of [[Room hub]].
+Tests: `tests/test_hub_proactive.py`, `tests/test_hub_routines.py`. Wired in [[hub-nano_hub]]. Part of [[Room hub]].

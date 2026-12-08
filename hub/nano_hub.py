@@ -59,6 +59,7 @@ import autonomy  # noqa: E402  (fully on its own: unsubscribes ignored promos, a
 import presence  # noqa: E402  (LD2410C desk sensor: lights, screen, desk time, held reminders)
 import phone_presence  # noqa: E402  (is he home? his iPhone: arrive/leave Shortcuts + home Wi-Fi)
 import mail_watch  # noqa: E402  (bills, deadlines, packages picked out of new emails)
+import routines  # noqa: E402  (learning his habits, following up on what he said he'd do)
 import proactive  # noqa: E402  (speaking up first: evening preview, leave-now, study, why log, digest)
 from quiet import quiet  # noqa: E402  (ignored errors, printed with HIKARI_DEBUG=1)
 
@@ -1630,6 +1631,16 @@ class Hub:
         self.planner = proactive.Planner(HUB_DIR, self.brain.keys, week_events, self.nudger, HOME[:2])
         self.mail = mail_watch.MailWatch(HUB_DIR, self.activity)
         self.planner.extra.append(self.mail.tick)
+        self.routines = routines.RoutineLearner(HUB_DIR)
+        self.followups = routines.FollowUps(HUB_DIR)
+        self.health = proactive.Health(self.desk)
+        self.planner.extra += [self.followups.tick, self.health.tick,
+                               lambda now, n: self.routines.tick(now, n, self._run_quiet,
+                                                                 home=lambda: not self.phone.away())]
+
+    def _run_quiet(self, text):
+        """Run a learned command ("focus mode", "turn on the lights") the way he'd say it. The reply."""
+        return self._local(text)[0]
 
     def _desk_log(self, *a):
         """The desk sensor's log, plus a "why" line when it changed the light on its own."""
@@ -1642,11 +1653,28 @@ class Hub:
             self.why.add("turned your light back on", "you came back after dark and I'd turned it off")
 
     def _phone_moved(self, state, via, after):
-        """He got home or left (his phone said so): note it for "update me"."""
+        """He got home or left (his phone said so): note it for "update me". Leaving: lights and music off;
+        home after dark: lights on (HUB_AWAY_LIGHTS=0 turns that off)."""
         if state == "home":
             self.activity.add("presence", "You got home at {}".format(datetime.now().strftime("%I:%M %p").lstrip("0")))
         else:
             self.activity.add("presence", "You left home at {}".format(datetime.now().strftime("%I:%M %p").lstrip("0")))
+        if via == "voice" or os.getenv("HUB_AWAY_LIGHTS", "1") == "0":
+            return  # his "I'm leaving" / "I'm home" routines already do it
+        key = self.brain.keys().get("GOVEE_API_KEY")
+        try:
+            if state == "away":
+                if music.now_playing():
+                    music.stop_music()
+                    self.why.add("stopped the music", "your phone said you left home")
+                if key:
+                    govee.control("off", None, key)
+                    self.why.add("turned your light off", "your phone said you left home")
+            elif key and presence.sun_down(time.time(), HOME[0], HOME[1]):
+                govee.control("on", None, key)
+                self.why.add("turned your light on", "your phone said you got home and it's dark out")
+        except Exception as e:
+            log("leave/arrive lights: {}".format(e))
 
     def ping(self, text):
         """A Telegram message to him (important email and the like)."""
@@ -1707,6 +1735,7 @@ class Hub:
         the first audio has played, so its line has the per-stage timings."""
         marks, self.turn_marks = getattr(self, "turn_marks", None), None
         t0, self.brain.used, self.via_pc, self.tools = time.time(), {}, False, []
+        self._learn(text)
         reply = self._answer(text)
         if text and reply:
             chat_log.record(CHAT_FILE, text, reply, src, t0)
@@ -1724,6 +1753,19 @@ class Hub:
             else:
                 stats_log.record(STATS_FILE, entry)
         return reply
+
+    def _learn(self, text):
+        """Note his light / routine commands (habits) and "I need to ..." (follow-ups). Never raises."""
+        try:
+            learner = getattr(self, "routines", None)
+            if learner:
+                name = which_macro(text)
+                learner.saw("routine:" + name if name else routines.command_key(_clean(text)))
+            follow = getattr(self, "followups", None)
+            if follow:
+                follow.heard(text)
+        except Exception as e:
+            quiet("hub", e)
 
     def claim_wait(self):
         """How long to wait for PC Hikari to claim a wake. The full CLAIM_WAIT only when he may be at the
@@ -1833,6 +1875,11 @@ class Hub:
         if reply:
             tools.append("mail-watch")
             return reply
+        for helper in (getattr(self, "routines", None), getattr(self, "followups", None)):
+            reply = helper and helper.answer(_clean(text))  # yes/no to "want me to do it?", "what's on my list"
+            if reply:
+                tools.append("routines")
+                return reply
         nudger = getattr(self, "nudger", None)
         reply = nudger and nudger.mute(_clean(text))  # "stop nudging me", "be quiet for an hour"
         if reply:

@@ -18,6 +18,7 @@ Code that runs on the Jetson Nano room hub. See [[Room hub]].
 - [[hub-phone_presence]]: is he home? (iPhone arrive/leave Shortcuts, home Wi-Fi); hub quiet in the room while he's out
 - [[hub-proactive]]: speaking up first (evening preview, leave-now, study nudges, why log, digest, mute)
 - [[hub-mail_watch]]: bills, deadlines and packages from new emails (reminders, "where are my packages")
+- [[hub-routines]]: learns his routines and offers to automate them; follows up on "I need to ..."
 - [[hub-presence]]: LD2410C desk sensor: light off when away, OLED dim, desk time, held reminders
 - [[hub-chat_log]]: chat history for the phone app's History page and download
 - [[hub-phone_api]]: Talk to Hikari from the iPhone: Siri Shortcut + home-screen web app (port 47332)
