@@ -248,14 +248,9 @@ def load_sessions(path, days=30, now=None):
     return out
 
 
-def desk_summary(sessions, now=None, days=7, current=None):
-    """Minutes at the desk per day (split at midnight), today, and the stretch going on now."""
-    now = now or time.time()
-    spans = [(s["start"], s["end"]) for s in sessions] + ([(current, now)] if current else [])
-    per_day = {}
-    today = datetime.fromtimestamp(now).date()
-    for d in range(days - 1, -1, -1):
-        per_day[(today - timedelta(days=d)).isoformat()] = 0.0
+def _per_day(spans, first, n):
+    """Minutes per day for n days starting at date `first` (spans split at midnight)."""
+    per_day = {(first + timedelta(days=d)).isoformat(): 0.0 for d in range(n)}
     for a, b in spans:
         while a < b:
             day = datetime.fromtimestamp(a).date()
@@ -263,10 +258,52 @@ def desk_summary(sessions, now=None, days=7, current=None):
             if day.isoformat() in per_day:
                 per_day[day.isoformat()] += (cut - a) / 60.0
             a = cut
-    rows = [[k, int(round(v))] for k, v in sorted(per_day.items())]
+    return [[k, int(round(v))] for k, v in sorted(per_day.items())]
+
+
+def _hhmm(t):
+    return datetime.fromtimestamp(t).strftime("%H:%M")
+
+
+def desk_summary(sessions, now=None, days=7, current=None):
+    """Desk time for the Stats page: minutes per day (split at midnight), today, the stretch going on now,
+    plus (Dec 8) today's timeline, stretches, breaks, hour-of-day pattern and the previous period."""
+    now = now or time.time()
+    spans = sorted([(s["start"], s["end"]) for s in sessions] + ([(current, now)] if current else []))
+    today = datetime.fromtimestamp(now).date()
+    first = today - timedelta(days=days - 1)
+    rows = _per_day(spans, first, days)
+    prev = _per_day(spans, first - timedelta(days=days), days)
+    start_ts = datetime.combine(first, datetime.min.time()).timestamp()
+    midnight = datetime.combine(today, datetime.min.time()).timestamp()
+    in_range = [(max(a, start_ts), b) for a, b in spans if b > start_ts]
+    lengths = [(b - a) / 60.0 for a, b in in_range]
+    # today's stretches as [start minute of day, end minute of day] for the timeline bar
+    tl = [(max(a, midnight), b) for a, b in spans if b > midnight]
+    breaks = [(tl[i + 1][0] - tl[i][1]) / 60.0 for i in range(len(tl) - 1)]
+    # average desk minutes in each hour of the day, over the days in range
+    hours = [0.0] * 24
+    for a, b in in_range:
+        while a < b:
+            cut = min(b, (int(a // 3600) + 1) * 3600)
+            hours[datetime.fromtimestamp(a).hour] += (cut - a) / 60.0
+            a = cut
+    total = sum(r[1] for r in rows)
+    best = max(rows, key=lambda r: r[1]) if rows and total else None
     return {"days": rows, "today_min": rows[-1][1] if rows else 0,
-            "avg_min": int(round(sum(r[1] for r in rows) / len(rows))) if rows else 0,
-            "now_min": int((now - current) / 60) if current else None}
+            "avg_min": int(round(total / len(rows))) if rows else 0,
+            "now_min": int((now - current) / 60) if current else None,
+            "total_min": total, "prev_total_min": sum(r[1] for r in prev),
+            "best_day": best,
+            "stretches": len(lengths), "longest_min": int(round(max(lengths))) if lengths else 0,
+            "avg_stretch_min": int(round(sum(lengths) / len(lengths))) if lengths else 0,
+            "long_sits": sum(1 for x in lengths if x >= 60),   # an hour or more without getting up
+            "hours": [round(h / max(1, days), 1) for h in hours],
+            "today": {"timeline": [[int((a - midnight) / 60), int((b - midnight) / 60)] for a, b in tl],
+                      "first": _hhmm(tl[0][0]) if tl else None, "last": _hhmm(tl[-1][1]) if tl else None,
+                      "stretches": len(tl), "breaks": len(breaks),
+                      "longest_min": int(round(max((b - a) / 60.0 for a, b in tl))) if tl else 0,
+                      "longest_break_min": int(round(max(breaks))) if breaks else 0}}
 
 
 # ---------- what the hub does with it ----------
@@ -496,7 +533,7 @@ class Desk:
     def summary(self, days=7, now=None):
         if self.presence.present(now) is None and not os.path.exists(self.path):
             return None  # no sensor, ever: the Stats page leaves the card out
-        return desk_summary(load_sessions(self.path, days + 1, now), now, days, self.session)
+        return desk_summary(load_sessions(self.path, 2 * days + 1, now), now, days, self.session)
 
     # --- the loop ---
     def _call(self, fn, *a):

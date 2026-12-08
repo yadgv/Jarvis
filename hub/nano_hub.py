@@ -48,6 +48,7 @@ import phone_api  # noqa: E402  (the iPhone: Siri Shortcut / web app)
 import oled  # noqa: E402  (the little screen, if there is one)
 import updater  # noqa: E402  (new releases from GitHub, rollback; shared with PC Hikari)
 import alerts  # noqa: E402  (mic off / errors for the OLED and phone)
+import chat_log  # noqa: E402  (chat history for the phone app)
 import mic_health  # noqa: E402
 import mail_rank  # noqa: E402  (important emails first; shared with PC Hikari)
 import quick_replies  # noqa: E402  (time/date/hello replies shared with PC Hikari)  (notices a dead or deaf mic; shared with PC Hikari)
@@ -65,6 +66,7 @@ HUB_DIR = os.path.expanduser("~/.jarvis-hub")
 STATE = os.path.join(HUB_DIR, "hub.json")
 UPDATE_STATE = os.path.join(HUB_DIR, "update_state.json")
 STATS_FILE = os.path.join(HUB_DIR, "requests.jsonl")
+CHAT_FILE = os.path.join(HUB_DIR, "chat.jsonl")  # chat history (phone app History page)
 UPDATE_HOUR = 3  # nightly update check, 3 AM
 SOAK = 24 * 3600  # the nightly update only takes releases a day old: the PC tries them first
 HEALTHY_AFTER = 600  # a new release that restarts 3 times within 10 min (crash or hang) is rolled back
@@ -1661,13 +1663,16 @@ class Hub:
                 except Exception as e:
                     log("update failed: {}".format(e))
 
-    def answer(self, text):
-        """Answer one request and log it for the Stats page (PC-answered ones are logged on the PC).
+    def answer(self, text, src="voice"):
+        """Answer one request and log it for the Stats page (PC-answered ones are logged on the PC)
+        and the chat history (all of them; src = voice / phone / telegram).
         A spoken turn (self.turn_marks = {"speech_end", "stt"} times) is written by spoke() once
         the first audio has played, so its line has the per-stage timings."""
         marks, self.turn_marks = getattr(self, "turn_marks", None), None
         t0, self.brain.used, self.via_pc, self.tools = time.time(), {}, False, []
         reply = self._answer(text)
+        if text and reply:
+            chat_log.record(CHAT_FILE, text, reply, src, t0)
         self._pending = None
         if not self.via_pc:
             entry = {"t": t0, "dev": "hub", "q": (text or "")[:120], "models": dict(self.brain.used),
@@ -1727,11 +1732,20 @@ class Hub:
             log("[time] " + ", ".join("{} {:.1f}s".format(k, v / 1000.0) for k, v in st.items()))
         stats_log.record(STATS_FILE, entry)
 
+    def history_for(self, days=7, query=""):
+        """Chat turns for the phone's History page and download."""
+        return chat_log.load(CHAT_FILE, days, query=query)
+
     def stats(self, days=7):
         """For the phone's Stats page: the hub's requests plus the PC's (when it's on)."""
-        since = time.time() - days * 86400
-        pc = [e for e in self._pc_entries() if isinstance(e, dict) and e.get("t", 0) >= since]
-        s = stats_log.summarize(stats_log.merge(stats_log.load(STATS_FILE, days), pc))
+        now = time.time()
+        since, before = now - days * 86400, now - 2 * days * 86400
+        pc = [e for e in self._pc_entries() if isinstance(e, dict) and e.get("t", 0) >= before]
+        both = stats_log.merge(stats_log.load(STATS_FILE, 2 * days), pc)
+        s = stats_log.summarize([e for e in both if e.get("t", 0) >= since])
+        old = stats_log.summarize([e for e in both if e.get("t", 0) < since])
+        s["prev"] = {"requests": old["requests"], "tokens": old["tokens"], "avg_ms": old["avg_ms"],
+                     "free_pct": old["free_pct"]}  # the period before, for the up/down arrows
         s["live"] = self.live()
         desk = getattr(self, "desk", None)
         s["desk"] = desk.summary(days) if desk else None
@@ -2070,14 +2084,15 @@ class Hub:
         budget = SpotBudget()  # TV chatter: don't send every short phrase to Groq Whisper
         was_busy = False
         threading.Thread(target=hub_telegram.loop, daemon=True,
-                         args=(self.brain.keys, self.pc.up, self.answer, log, GROQ_STT)).start()
+                         args=(self.brain.keys, self.pc.up, lambda t: self.answer(t, "telegram"), log, GROQ_STT)).start()
         watcher = hub_tasks.EmailWatcher(HUB_DIR, self.activity, self.brain.keys, self.ping, log)
         threading.Thread(target=watcher.loop, daemon=True, name="email-watch").start()
         threading.Thread(target=self.calendar.loop, daemon=True, name="calendar").start()
         pihole = hub_tasks.PiholeWatcher(self.brain.keys, self.activity, self.ping)
         threading.Thread(target=pihole.loop, daemon=True, name="pihole-watch").start()
         threading.Thread(target=self.phone.loop, daemon=True, name="phone-presence").start()
-        phone_api.start(self.brain.keys(), os.path.join(HUB_DIR, "phone_token"), self.answer, log,
+        phone_api.start(self.brain.keys(), os.path.join(HUB_DIR, "phone_token"),
+                        lambda t: self.answer(t, "phone"), log, history=self.history_for,
                         stats=self.stats, live=self.live, pc_alive=self.pc.heard_from, presence=self.phone)
         while True:
             chunk = self.mic.read()

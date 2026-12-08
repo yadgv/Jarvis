@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Hikari history</title>
+<style>
+  /* same tokens as stats.html */
+  :root { --bg:#0b0b0d; --line:#26242b; --text:#ecebf0; --muted:#8c8995; --accent:#9b8ac4; --bad:#e0607a;
+          --mono:"SF Mono", ui-monospace, Menlo, Consolas, monospace; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0 auto; max-width:640px; padding:0 16px 40px; background:var(--bg); color:var(--text);
+         font:14px/1.4 -apple-system, system-ui, sans-serif; }
+  .top { position:sticky; top:0; z-index:5; background:var(--bg); padding:max(12px, env(safe-area-inset-top)) 0 10px;
+         border-bottom:1px solid var(--line); }
+  header { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .switch { display:flex; border:1px solid var(--line); border-radius:999px; overflow:hidden; }
+  .switch a, .switch button { padding:5px 10px; font:12px var(--mono); color:var(--muted); background:none; border:0;
+           text-decoration:none; cursor:pointer; }
+  .switch .on { background:var(--line); color:var(--text); }
+  .bar { display:flex; gap:8px; margin-top:10px; align-items:center; }
+  .bar input { flex:1; min-width:0; background:transparent; border:1px solid var(--line); border-radius:8px; color:var(--text);
+               padding:7px 10px; font-size:16px; outline:none; }   /* 16px: iOS doesn't zoom in on focus */
+  .bar input:focus { border-color:var(--accent); }
+  .bar button { background:none; border:1px solid var(--line); border-radius:8px; color:var(--text); font:12px var(--mono);
+                padding:8px 10px; cursor:pointer; white-space:nowrap; }
+  .day { font:11px var(--mono); letter-spacing:.08em; color:var(--muted); text-transform:uppercase; margin:18px 0 6px; }
+  .turn { padding:8px 0; border-bottom:1px solid var(--line); cursor:pointer; }
+  .turn .q { color:var(--muted); display:flex; justify-content:space-between; gap:10px; }
+  .turn .q span:last-child { font:11px var(--mono); white-space:nowrap; }
+  .turn .a { margin-top:3px; padding-left:8px; border-left:1px solid var(--accent); white-space:pre-wrap; word-break:break-word;
+             display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+  .turn.open .a { display:block; }
+  .muted { color:var(--muted); font-size:13px; }
+  mark { background:#3a3546; color:var(--text); }
+  #err { color:var(--bad); } #err:empty { display:none; }
+</style>
+</head>
+<body>
+<div class="top">
+  <header>
+    <nav class="switch"><a href="/">talk</a><a class="on" href="/history.html">history</a><a href="/stats.html">stats</a></nav>
+    <nav class="switch" id="range"><button data-d="1">today</button><button data-d="7">7d</button><button data-d="30">30d</button><button data-d="3650">all</button></nav>
+  </header>
+  <div class="bar">
+    <input id="q" type="search" placeholder="Search history" autocomplete="off">
+    <button id="dl" title="Download as a text file">download</button>
+  </div>
+</div>
+<p id="err"></p>
+<p class="muted" id="count"></p>
+<div id="list"></div>
+<script>
+(function () {
+  var token = localStorage.getItem("hikari_phone_token") || "";
+  var days = +(localStorage.getItem("hikari_history_days") || 7), timer = null;
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { var d = document.createElement("div"); d.textContent = String(s); return d.innerHTML; }
+  function hl(s, q) {   // highlight the search words
+    s = esc(s);
+    if (!q) return s;
+    var e = esc(q).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return s.replace(new RegExp(e, "gi"), function (m) { return "<mark>" + m + "</mark>"; });
+  }
+  function dayLabel(d) {
+    var t = new Date(), y = new Date(); y.setDate(t.getDate() - 1);
+    if (d.toDateString() === t.toDateString()) return "Today";
+    if (d.toDateString() === y.toDateString()) return "Yesterday";
+    return d.toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
+  }
+  function url(fmt) {
+    return "/history?days=" + days + "&q=" + encodeURIComponent($("q").value.trim()) + (fmt ? "&format=" + fmt : "") + "&_=" + Date.now();
+  }
+  function show(turns) {
+    var q = $("q").value.trim(), html = "", day = "";
+    $("count").textContent = turns.length ? turns.length + (turns.length === 1 ? " message" : " messages") +
+      " · tap one to see all of it" : (q ? "Nothing matches “" + q + "”." : "No chats in this range yet.");
+    turns.slice().reverse().forEach(function (e) {   // newest first
+      var d = new Date(e.t * 1000), label = dayLabel(d);
+      if (label !== day) { day = label; html += '<div class="day">' + esc(label) + "</div>"; }
+      html += '<div class="turn"><div class="q"><span>' + hl(e.q, q) + "</span><span>" +
+        d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + " · " + esc(e.src || "voice") +
+        '</span></div><div class="a">' + hl(e.a, q) + "</div></div>";
+    });
+    $("list").innerHTML = html;
+  }
+  function load() {
+    if (!token) { $("err").textContent = "Add your token on the talk page first."; return; }
+    fetch(url(), { cache: "no-store", headers: { Authorization: "Bearer " + token } })
+      .then(function (r) {
+        if (r.status === 404) throw new Error("The hub is running old code. Say \"Hikari, update yourself\" or restart it.");
+        if (!r.ok) throw new Error(r.status === 401 ? "Wrong token." : "Hub error " + r.status);
+        return r.json();
+      })
+      .then(function (d) { $("err").textContent = ""; show(d.turns || []); })
+      .catch(function (e) { $("err").textContent = e.message || "Couldn't reach the hub."; });
+  }
+  // Download: fetch with the token, then the iPhone share sheet (Save to Files) or a plain file download.
+  $("dl").addEventListener("click", function () {
+    if (!token) return;
+    var name = "hikari-chat-" + new Date().toISOString().slice(0, 10) + ".txt";
+    fetch(url("txt"), { cache: "no-store", headers: { Authorization: "Bearer " + token } })
+      .then(function (r) { if (!r.ok) throw new Error("Hub error " + r.status); return r.blob(); })
+      .then(function (blob) {
+        var file = window.File ? new File([blob], name, { type: "text/plain" }) : null;
+        if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+          return navigator.share({ files: [file], title: "Hikari chat history" }).catch(function () {});
+        }
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob); a.download = name;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+      })
+      .catch(function (e) { $("err").textContent = e.message || "Download failed."; });
+  });
+  $("list").addEventListener("click", function (e) {
+    var t = e.target.closest(".turn");
+    if (t) t.classList.toggle("open");
+  });
+  $("q").addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(load, 300); });
+  function markRange() {
+    [].forEach.call($("range").children, function (b) { b.classList.toggle("on", +b.dataset.d === days); });
+  }
+  $("range").addEventListener("click", function (e) {
+    if (!e.target.dataset.d) return;
+    days = +e.target.dataset.d; localStorage.setItem("hikari_history_days", days); markRange(); load();
+  });
+  markRange();
+  window.addEventListener("pageshow", load);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) load(); });
+})();
+</script>
+</body>
+</html>

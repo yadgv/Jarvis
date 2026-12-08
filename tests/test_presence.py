@@ -318,3 +318,18 @@ def test_no_good_morning_without_a_night_or_twice(tmp_path):
     assert speak.calls == [("Welcome back, sir.",), ("news",)]
     d.said_good_morning(now=T0 + _at(9, 2, day=6))
     assert not d.morning_due(T0 + _at(10, day=6))
+
+
+def test_desk_summary_more_numbers():
+    """Dec 8 (ziad): today's timeline, stretches, breaks, hour pattern, previous period."""
+    mid = datetime(2026, 12, 5).timestamp()
+    h = 3600
+    sessions = [{"start": mid - 86400 + 10 * h, "end": mid - 86400 + 11 * h},          # yesterday 1 h
+                {"start": mid + 9 * h, "end": mid + 10.5 * h},                          # today 90 min
+                {"start": mid + 11 * h, "end": mid + 11.5 * h}]                         # break 30, then 30
+    s = presence.desk_summary(sessions, now=mid + 12 * h, days=1)
+    t = s["today"]
+    assert t["timeline"] == [[540, 630], [660, 690]] and t["first"] == "09:00" and t["last"] == "11:30"
+    assert t["stretches"] == 2 and t["breaks"] == 1 and t["longest_break_min"] == 30 and t["longest_min"] == 90
+    assert s["prev_total_min"] == 60 and s["total_min"] == 120 and s["long_sits"] == 1
+    assert s["hours"][9] == 60 and s["hours"][10] == 30 and s["best_day"] == ["2026-12-05", 120]

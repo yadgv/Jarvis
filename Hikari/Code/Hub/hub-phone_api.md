@@ -5,7 +5,7 @@ path: hub/phone_api.py
 summary: "Talk to Hikari from the iPhone: Siri Shortcut + home-screen web app, served by the hub on port 47332"
 aliases: [phone_api.py]
 tags: [code, hub, phone]
-updated: 2026-12-07
+updated: 2026-12-08
 ---
 # hub/phone_api.py
 
@@ -39,3 +39,4 @@ Dec 5: main page presence card (desk sensor, [[hub-presence]]) from /live `prese
 Dec 5 (widgets): main page has exactly three live widgets from /live every 3 s: YOU (at desk / in room / away + time, distance), PC (on/off, last seen), HUB (ok + uptime/temp, or alerts in red, or offline). They replace the alert banner and presence card.
 
 Dec 7: `POST /pc-alive` body `{"woke": true}` = PC's wake claim; calls `pc_alive(token, ip, woke=True)`.
+Dec 8: `GET /history?days=N&q=search&format=json|txt` (token) = chat history from [[hub-chat_log]]; txt is a download (Content-Disposition). Serves `/history.html`. `start(..., history=)`.
