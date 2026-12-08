@@ -12,4 +12,11 @@ Overwrite this when you stop working. Keep it short.
 - **Task:** Dec 8: hub autonomy, `hub/autonomy.py`: auto-unsubscribe from never-opened promo senders, auto-add gym/runs and dated email items to iCloud ("Hikari:" titles), voice undo/stop controls.
 - **Branch / PR:** claude/project-thread-yhhx3m
 - **Next:** ziad: "Hikari, update yourself" on the hub. Watch the first daily runs (7 AM habits, 11 AM promos) in "update me" / Telegram. Tune habit defaults via `habits.json`.
+- **Other task (thread 7f0vbd):** Dec 8: hub talks to Claude with the PC off ([[hub-hub_claude]], `hub/install_claude_hub.sh`: Claude Code in Docker on the subscription, API key fallback, 60/month cap).
+- **Branch / PR:** claude/project-thread-7f0vbd
+- **Next:** ziad runs `claude setup-token` on the PC, then `bash ~/Jarvis/hub/install_claude_hub.sh` on the hub (Claude couldn't run the install itself: auto mode blocked installing an agent on the hub). Then test "Hikari, think hard ..." with the PC off.
+- **Watch out:** container is ~900 MB RAM cap on a 2 GB Nano; if the hub gets slow, lower it or switch to the API key.
+- **Task:** Dec 8: proactive Hikari (hub/proactive.py): nudger + why log + digest, evening preview, leave-now, study nudges. Next PRs in the same thread: email bills/deadlines/packages, health nudges + routine learning + follow-ups.
+- **Branch / PR:** claude/project-thread-pdstxw
+- **Next:** ziad: "Hikari, update yourself" on the hub. Optional keys.env: HUB_EVENING, HUB_STUDY_HOUR, HUB_NUDGE_QUIET, HUB_NUDGES_PER_HOUR, HUB_EVENT_HEADSUP.
 - **Watch out:** 7 tests fail in the cloud container on main too (calendar/canvas/pdf deps). Gemini/Jules PRs: don't auto-merge; Claude reviews.
