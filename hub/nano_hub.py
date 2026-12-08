@@ -56,6 +56,7 @@ import stats_log  # noqa: E402  (one line per request, for the Stats page; share
 import hub_tasks  # noqa: E402  (what it does on its own: activity log, email watcher)
 import presence  # noqa: E402  (LD2410C desk sensor: lights, screen, desk time, held reminders)
 import phone_presence  # noqa: E402  (is he home? his iPhone: arrive/leave Shortcuts + home Wi-Fi)
+import proactive  # noqa: E402  (speaking up first: evening preview, leave-now, study, why log, digest)
 from quiet import quiet  # noqa: E402  (ignored errors, printed with HIKARI_DEBUG=1)
 
 RATE = 16000
@@ -590,6 +591,8 @@ def week_events(keys, now=None, days=8):
     start = now.replace(hour=0, minute=0, second=0, microsecond=0)
     end = start + timedelta(days=days)
     events, texts = [], []
+    canvas_urls = set((keys.get("CANVAS_CALENDAR_FEED") or "").split())
+    canvas_texts = set()  # ids of the Canvas feed's texts: its events are deadlines (study nudges)
     if keys.get("ICLOUD_USERNAME") and keys.get("ICLOUD_APP_PASSWORD"):
         try:
             from datetime import timezone
@@ -603,6 +606,8 @@ def week_events(keys, now=None, days=8):
             r = requests.get(re.sub(r"^webcal://", "https://", url), timeout=10)
             r.raise_for_status()
             texts.append(r.content)
+            if url in canvas_urls:
+                canvas_texts.add(id(r.content))
         except Exception as e:
             log("calendar link failed: {}: {}".format(type(e).__name__, e))
 
@@ -617,7 +622,8 @@ def week_events(keys, now=None, days=8):
                 s_, all_day = local(ev.get("DTSTART").dt)
                 e_ = local(ev.get("DTEND").dt)[0] if ev.get("DTEND") else s_ + timedelta(hours=0 if all_day else 1)
                 events.append({"start": s_, "end": max(e_, s_), "title": str(ev.get("SUMMARY", "(no title)")),
-                               "all_day": all_day})
+                               "all_day": all_day, "where": str(ev.get("LOCATION") or "").strip(),
+                               "canvas": id(text_ics) in canvas_texts})
         except Exception as e:
             log("calendar link failed: {}: {}".format(type(e).__name__, e))
     log("calendar: {} events in the next {} days from {} calendars".format(len(events), days - 1, len(texts)))
@@ -1598,11 +1604,24 @@ class Hub:
         self.activity = hub_tasks.ActivityLog(HUB_DIR)
         self.calendar = hub_tasks.CalendarHelper(HUB_DIR, self.activity, self.brain.keys, week_events, icloud_add,
                                                  self.ping)
+        self.why = proactive.WhyLog(HUB_DIR)
         self.desk = presence.Desk(HUB_DIR, light=lambda action: govee.control(action, None, self.brain.keys().get(
-            "GOVEE_API_KEY")), speak=self.voice.say, ping=self.ping, screen=oled.presence, log=log,
+            "GOVEE_API_KEY")), speak=self.voice.say, ping=self.ping, screen=oled.presence, log=self._desk_log,
             debrief=self._debrief, home=HOME[:2], morning=self._good_morning)
         self.phone = phone_presence.PhonePresence(HUB_DIR, self.brain.keys, log, on_change=self._phone_moved)
         self.brain.where = self.phone.note
+        self.nudger = proactive.Nudger(HUB_DIR, self._remind, self.ping, self.why, out=self.phone.away)
+        self.planner = proactive.Planner(HUB_DIR, self.brain.keys, week_events, self.nudger, HOME[:2])
+
+    def _desk_log(self, *a):
+        """The desk sensor's log, plus a "why" line when it changed the light on its own."""
+        log(*a)
+        text = " ".join(str(x) for x in a)
+        m = re.search(r"out of the room (\d+) min, light off", text)
+        if m:
+            self.why.add("turned your light off", "you'd been out of the room {} minutes".format(m.group(1)))
+        elif "back in the room, light on" in text:
+            self.why.add("turned your light back on", "you came back after dark and I'd turned it off")
 
     def _phone_moved(self, state, via, after):
         """He got home or left (his phone said so): note it for "update me"."""
@@ -1786,6 +1805,16 @@ class Hub:
 
     def _answer(self, text):
         tools = getattr(self, "tools", [])
+        why = getattr(self, "why", None)
+        reply = why and why.answer(_clean(text))  # "why did you do that?"
+        if reply:
+            tools.append("why")
+            return reply
+        nudger = getattr(self, "nudger", None)
+        reply = nudger and nudger.mute(_clean(text))  # "stop nudging me", "be quiet for an hour"
+        if reply:
+            tools.append("nudges")
+            return reply
         if UPDATE_ASK.search(_clean(text)):
             tools.append("update")
             return self.update_now(restart_in=6) or "I'm already up to date, sir."
@@ -2091,6 +2120,7 @@ class Hub:
         pihole = hub_tasks.PiholeWatcher(self.brain.keys, self.activity, self.ping)
         threading.Thread(target=pihole.loop, daemon=True, name="pihole-watch").start()
         threading.Thread(target=self.phone.loop, daemon=True, name="phone-presence").start()
+        threading.Thread(target=self.planner.loop, daemon=True, name="proactive").start()
         phone_api.start(self.brain.keys(), os.path.join(HUB_DIR, "phone_token"),
                         lambda t: self.answer(t, "phone"), log, history=self.history_for,
                         stats=self.stats, live=self.live, pc_alive=self.pc.heard_from, presence=self.phone)

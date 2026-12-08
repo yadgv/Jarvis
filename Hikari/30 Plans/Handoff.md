@@ -9,7 +9,7 @@ updated: 2026-12-08
 Overwrite this when you stop working. Keep it short.
 
 - **Agent:** Claude
-- **Task:** Dec 8: phone app redesign: Stats tabs + interactive charts, richer desk time, toned-down colors, smaller scale, nav switch, chat history page + .txt download (hub `chat_log.py`, `/history`).
-- **Branch / PR:** claude/project-thread-pn25k9
-- **Next:** ziad: update the hub ("Hikari, update yourself"), reopen the home-screen app. History starts filling from the update on (older chats weren't saved). Maybe: PC-only chats into history.
+- **Task:** Dec 8: proactive Hikari (hub/proactive.py): nudger + why log + digest, evening preview, leave-now, study nudges. Next PRs in the same thread: email bills/deadlines/packages, health nudges + routine learning + follow-ups.
+- **Branch / PR:** claude/project-thread-pdstxw
+- **Next:** ziad: "Hikari, update yourself" on the hub. Optional keys.env: HUB_EVENING, HUB_STUDY_HOUR, HUB_NUDGE_QUIET, HUB_NUDGES_PER_HOUR, HUB_EVENT_HEADSUP.
 - **Watch out:** 7 tests fail in the cloud container on main too (calendar/canvas/pdf deps). Gemini/Jules PRs: don't auto-merge; Claude reviews.
