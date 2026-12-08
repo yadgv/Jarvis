@@ -9,6 +9,8 @@ updated: 2026-12-08
 ---
 # hub/nano_hub.py
 
+Dec 8: after a bare-name wake the first sentence goes through `woke_for_me` (rules, then free Groq yes/no with `WAKE_JUDGE_PROMPT`); mute via [[hub-mute]] (wake loop skips everything while muted; `answer()` handles mute/unmute from voice, phone, Telegram).
+
 Hikari room hub: runs on the Jetson Nano (or a Pi) with a USB speakerphone.
 
 ## Docstring (more)

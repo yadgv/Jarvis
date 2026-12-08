@@ -2,7 +2,7 @@
 type: moc
 tags: [moc, hub]
 summary: "Code that runs on the Jetson Nano room hub. See [[Room hub]]."
-updated: 2026-12-07
+updated: 2026-12-08
 ---
 # Hub code MOC
 
@@ -14,6 +14,7 @@ Code that runs on the Jetson Nano room hub. See [[Room hub]].
 - [[hub-nano_hub]]: Hikari room hub: runs on the Jetson Nano (or a Pi) with a USB speakerphone
 - [[hub-oled]]: The little 128x64 OLED on the room hub (SSD1306 or SH1106 over I2C)
 - [[hub-phone_presence]]: is he home? (iPhone arrive/leave Shortcuts, home Wi-Fi); hub quiet in the room while he's out
+- [[hub-mute]]: mute button / 'stop listening'; phone or Telegram 'unmute'
 - [[hub-presence]]: LD2410C desk sensor: light off when away, OLED dim, desk time, held reminders
 - [[hub-chat_log]]: chat history for the phone app's History page and download
 - [[hub-phone_api]]: Talk to Hikari from the iPhone: Siri Shortcut + home-screen web app (port 47332)

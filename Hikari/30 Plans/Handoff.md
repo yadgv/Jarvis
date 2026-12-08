@@ -9,7 +9,7 @@ updated: 2026-12-08
 Overwrite this when you stop working. Keep it short.
 
 - **Agent:** Claude
-- **Task:** Dec 8: phone app redesign: Stats tabs + interactive charts, richer desk time, toned-down colors, smaller scale, nav switch, chat history page + .txt download (hub `chat_log.py`, `/history`).
-- **Branch / PR:** claude/project-thread-pn25k9
-- **Next:** ziad: update the hub ("Hikari, update yourself"), reopen the home-screen app. History starts filling from the update on (older chats weren't saved). Maybe: PC-only chats into history.
+- **Task:** Dec 8: "know when he's addressed". PC: name wake needs a second no-hint Whisper reading; bare-name wake -> first sentence judged ([ignore] allowed), no "didn't catch that" after a silent false wake; follow-up 10 s. Hub: `woke_for_me` judge after bare-name wake; `hub/mute.py` (button on GPIO, "mute"/"stop listening", phone/Telegram "unmute").
+- **Branch / PR:** claude/project-thread-nivusr
+- **Next:** ziad: restart PC Hikari, "Hikari, update yourself" for the hub; wire mute button (pin 7 + pin 17, 10k pin 7 -> GND) and add `HUB_MUTE_GPIO=216` to keys.env. Check jarvis.log `without the hint` lines for dropped real calls.
 - **Watch out:** 7 tests fail in the cloud container on main too (calendar/canvas/pdf deps). Gemini/Jules PRs: don't auto-merge; Claude reviews.

@@ -55,7 +55,14 @@ import room_context  # noqa: E402
 
 watch_for_interrupt = None
 if config.MODE == "wake":
+    from audio import wakeword
     from audio.wakeword import wait_for_wake_word, watch_for_interrupt
+
+
+def woke_by_name(kind) -> bool:
+    """Woken by just "Hikari"/"Nour" heard in passing (not "Hey Hikari", not typed, not interrupted):
+    the likeliest false wake, so what follows is checked before he answers it."""
+    return kind == "wake" and config.MODE == "wake" and getattr(wakeword, "last_wake", "model") == "name"
 
 # After trimming filler words ("okay", "please", "Hikari"...) from both ends,
 # the whole sentence has to be one of these, so "don't shut down the PC"
@@ -482,6 +489,7 @@ def main():
         conv_until = 0.0  # in a conversation until then: no wake word needed
         already_woken = False  # you said "Hey Hikari" (or pressed Stop) to interrupt him
         named_last = False     # he just said "Hikari" and paused: the rest is coming
+        name_wake = False      # this turn started from just his name: may be overheard, so judged first
         while True:
             typed = None
             if need_wake:
@@ -504,6 +512,7 @@ def main():
                     conv_until = time.time() + conversation_seconds()
                     continue
                 room = room_context.start() if kind == "wake" else None
+                name_wake = woke_by_name(kind)
                 if kind == "wake":
                     room_hub.claim_wake()  # the room hub heard it too: it stays quiet
                 if kind != "text":
@@ -553,7 +562,7 @@ def main():
             else:
                 text = wake_reply.strip_echo(transcribe(audio)) if len(audio) else ""
                 usage.mark("stt")
-                if need_wake:  # he woke us: hearing nothing again and again means the mic is off
+                if need_wake and not name_wake:  # he woke us: hearing nothing again and again means the mic is off
                     problem = mic_health.shared.turn(text)
                     if problem:
                         wake_reply.clear()
@@ -563,8 +572,9 @@ def main():
             if not text:
                 if typed is None and len(audio):
                     print("[heard sound but couldn't make out words]")
-                    if need_wake:
+                    if need_wake and not name_wake:
                         # He woke Hikari and said something: don't just drop it.
+                        # (After just his name heard in passing it was likely a false wake: stay quiet.)
                         say("Sorry, sir, I didn't catch that.")
                         conv_until = time.time() + conversation_seconds()
                     need_wake = conv_until <= time.time() or config.FOLLOWUP_SECONDS <= 0
@@ -609,6 +619,9 @@ def main():
             action = followup_action(said, answering, addressed) if in_conversation else "answer"
             # Said to him by name, it's never overheard chatter.
             followup = in_conversation and not addressed
+            if need_wake and name_wake and not addressed and typed is None:
+                followup = "name"  # woken by his name alone: answer only if this was said to him
+            name_wake = False
             if action == "name":
                 action = "quiet"
             if action == "close":
@@ -635,6 +648,8 @@ def main():
                 continue
 
             extra = followup_options(followup) if not answering else {"note": ANSWER_NOTE}
+            if followup == "name":
+                extra = {"followup": "name"}
             if not followup and briefing.is_first_hello(said):
                 extra["note"] = briefing.NOTE  # first hello of the day: give the morning briefing
                 briefing.mark_briefed()

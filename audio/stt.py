@@ -134,9 +134,14 @@ def _pick_language(info):
 NAME_PROMPT = "Hikari? Nour? Hey Hikari. Ya Nour."
 
 
-def transcribe(audio, hints: bool = True, name_check: bool = False) -> str:
+NAME_MAX_NO_SPEECH = 0.6  # Whisper's own "that was probably not speech" above this: not his name
+
+
+def transcribe(audio, hints: bool = True, name_check: bool = False, name_hint: bool = True) -> str:
     """hints=False for the "was that his name?" check, where hinting "Hikari"
-    would make other short words sound like it."""
+    would make other short words sound like it. name_hint=False reads the same
+    short word with no hint at all (the second opinion: the hint alone made
+    noise and other words come out as "Nour." / "Hikari." in Dec 8's log)."""
     if len(audio) == 0:
         return ""
     if not _ready.is_set():
@@ -157,9 +162,13 @@ def transcribe(audio, hints: bool = True, name_check: bool = False) -> str:
         # (with no hint and auto language, a lone "Hikari" was heard as
         # Japanese, "Hi Carrie" or "Ikari").
         opts["language"] = "en"
-        opts["initial_prompt"] = NAME_PROMPT
+        if name_hint:
+            opts["initial_prompt"] = NAME_PROMPT
         try:
             segments, _ = _model.transcribe(audio, **opts)
+            segments = list(segments)
+            if any((getattr(s, "no_speech_prob", 0) or 0) > NAME_MAX_NO_SPEECH for s in segments):
+                return ""
             return " ".join(s.text.strip() for s in segments).strip()
         except TypeError:
             segments, _ = _model.transcribe(audio, language="en", beam_size=1, vad_filter=True)

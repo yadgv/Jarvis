@@ -100,10 +100,10 @@ def test_answers_to_his_question_go_through():
 def test_old_saved_window_moves_to_new_default(monkeypatch, tmp_path):
     from brain import memory, settings
     monkeypatch.setattr(config, "MEMORY_DIR", str(tmp_path))
-    monkeypatch.setattr(config, "FOLLOWUP_SECONDS", 12)
+    monkeypatch.setattr(config, "FOLLOWUP_SECONDS", 10)
     memory._write(settings.FILE, {"followup_seconds": 5})
     settings.apply()
-    assert config.FOLLOWUP_SECONDS == 12
+    assert config.FOLLOWUP_SECONDS == 10
     memory._write(settings.FILE, dict(memory._read(settings.FILE, {}), followup_seconds=5))
     settings.apply()                     # he chose 5 himself after that: kept
     assert config.FOLLOWUP_SECONDS == 5

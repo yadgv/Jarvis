@@ -321,7 +321,7 @@ WAKE_DEBUG = False                       # print wake-word scores to help tuning
 BARGE_IN = True                          # say "Hey Hikari" while he's talking to cut him off
 BARGE_IN_ON_NAME = True                  # just "Hikari" (said on its own) cuts him off too
 BARGE_IN_THRESHOLD = 0.6                 # stricter than WAKE_THRESHOLD (the mic hears his voice too)
-FOLLOWUP_SECONDS = 12                    # conversation: after each reply, keep listening without the wake word
+FOLLOWUP_SECONDS = 10                    # conversation: after each reply, keep listening without the wake word
                                          # until he's quiet this long or says "thanks"/"that's all" (0 = off)
 WAKE_VAD_THRESHOLD = 0.5                 # wake only if a voice detector also hears speech (0 = off; cuts TV/music wakes)
 WAKE_NOISE_SUPPRESSION = ON_PI           # Speex noise suppression for the wake word (Linux only: pip install speexdsp-ns)

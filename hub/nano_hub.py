@@ -54,6 +54,7 @@ import mail_rank  # noqa: E402  (important emails first; shared with PC Hikari)
 import quick_replies  # noqa: E402  (time/date/hello replies shared with PC Hikari)  (notices a dead or deaf mic; shared with PC Hikari)
 import stats_log  # noqa: E402  (one line per request, for the Stats page; shared with PC Hikari)
 import hub_tasks  # noqa: E402  (what it does on its own: activity log, email watcher)
+import mute  # noqa: E402  (mute button / "stop listening")
 import presence  # noqa: E402  (LD2410C desk sensor: lights, screen, desk time, held reminders)
 import phone_presence  # noqa: E402  (is he home? his iPhone: arrive/leave Shortcuts + home Wi-Fi)
 from quiet import quiet  # noqa: E402  (ignored errors, printed with HIKARI_DEBUG=1)
@@ -1263,12 +1264,34 @@ def talking_to_me(text, last_reply="", keys=None, ask=None):
     return verdict
 
 
-def _judge(text, last_reply, keys):
+WAKE_JUDGE_PROMPT = ("A voice assistant called Hikari (also Nour) thought it heard its name in Ziad's room, then "
+                     "heard the sentence below. Was that sentence said TO Hikari (a request or question for it), "
+                     "or is it talk to someone else, a phone call, a video or the TV (a false alarm)? "
+                     "Answer with one word: yes or no.")
+
+
+def woke_for_me(text, keys=None, ask=None):
+    """Woken by just his name (the likeliest false wake): is what followed really for Hikari?
+    Free rules first, then the same free yes/no check. No key or no internet: yes."""
+    if not addressed(text):
+        return False
+    if name_then_request(text) is not None or request_then_name(text) is not None:
+        return True
+    verdict = (ask or _wake_judge)(text, keys or {})
+    return True if verdict is None else verdict
+
+
+def _wake_judge(text, keys):
+    return _judge(text, "", keys, prompt=WAKE_JUDGE_PROMPT)
+
+
+def _judge(text, last_reply, keys, prompt=None):
     key = keys.get("GROQ_API_KEY")
     if not key:
         return None
+    system = prompt or JUDGE_PROMPT.format(last=(last_reply or "")[:200])
     body = {"model": JUDGE[1], "max_tokens": 2, "temperature": 0,
-            "messages": [{"role": "system", "content": JUDGE_PROMPT.format(last=(last_reply or "")[:200])},
+            "messages": [{"role": "system", "content": system},
                          {"role": "user", "content": text[:300]}]}
     try:
         r = requests.post(JUDGE[0], json=body, timeout=(2, 2.5), headers={"Authorization": "Bearer " + key})
@@ -1603,6 +1626,19 @@ class Hub:
             debrief=self._debrief, home=HOME[:2], morning=self._good_morning)
         self.phone = phone_presence.PhonePresence(HUB_DIR, self.brain.keys, log, on_change=self._phone_moved)
         self.brain.where = self.phone.note
+        self.mute = mute.Mute(os.path.join(HUB_DIR, "muted.json"), on_change=self._mute_changed)
+        self._mute_changed(self.mute.active())
+
+    def _mute_changed(self, on):
+        """Muted: the OLED and the phone app say so (alerts), until he unmutes."""
+        if on:
+            alerts.set("muted", "Muted (press button)")
+        else:
+            alerts.clear("muted")
+
+    def muted(self):
+        m = getattr(self, "mute", None)
+        return bool(m and m.active())
 
     def _phone_moved(self, state, via, after):
         """He got home or left (his phone said so): note it for "update me"."""
@@ -1670,7 +1706,8 @@ class Hub:
         the first audio has played, so its line has the per-stage timings."""
         marks, self.turn_marks = getattr(self, "turn_marks", None), None
         t0, self.brain.used, self.via_pc, self.tools = time.time(), {}, False, []
-        reply = self._answer(text)
+        m = getattr(self, "mute", None)
+        reply = (m.handle(text) if m else None) or self._answer(text)
         if text and reply:
             chat_log.record(CHAT_FILE, text, reply, src, t0)
         self._pending = None
@@ -2015,6 +2052,11 @@ class Hub:
             if not following and not addressed(text, last):
                 log("(not for me)")
                 return
+            if not following and getattr(self, "name_wake", False):
+                self.name_wake = False
+                if not woke_for_me(text, self.brain.keys()):
+                    log("(woken by my name, but that wasn't for me: back to waiting)")
+                    return
             rest = name_then_request(text)
             if rest == "":  # just his name again: he's still there, greet and listen
                 self.voice.reply()
@@ -2044,6 +2086,8 @@ class Hub:
             if stale >= 1.0:
                 log("(dropped {:.1f}s of audio heard while busy)".format(stale))
             self.mic.drain(0.5)  # skip the tail of his own voice from the speaker
+            if self.muted():  # "mute" / "stop listening": done until he unmutes
+                return
             if self.pc.claimed():  # he turned to PC Hikari meanwhile: let it answer alone
                 log("(PC Hikari woke: hub stops listening)")
                 return
@@ -2079,6 +2123,13 @@ class Hub:
             if k.startswith(("HUB_OLED", "HUB_PRESENCE", "HUB_LIGHTS_AWAY", "HUB_SCREEN_", "HUB_EMPTY")):
                 os.environ.setdefault(k, v)
         oled.start(song=music.now_playing, log=log)
+        button = env_keys().get("HUB_MUTE_GPIO") or os.getenv("HUB_MUTE_GPIO")
+        if button:
+            def pressed(on):
+                self.voice.say("Muted, sir." if on else "Listening, sir.")
+            threading.Thread(target=self.mute.watch_button, args=(int(button), log), kwargs={"on_press": pressed},
+                             daemon=True, name="mute-button").start()
+        was_muted = False
         self.desk.start()  # no sensor: it just keeps looking, and nothing else changes
         gate = presence.WakeGate(self.desk.room_empty)
         budget = SpotBudget()  # TV chatter: don't send every short phrase to Groq Whisper
@@ -2109,10 +2160,19 @@ class Hub:
                 model.reset()
                 spotter = NameSpotter()
                 self.mic.flush()
+            if self.mute.active():  # muted: hear nothing, send nothing anywhere
+                was_muted = True
+                continue
+            if was_muted:
+                was_muted = False
+                model.reset()
+                spotter = NameSpotter()
+                self.mic.flush()
             # quiet + nobody at the desk for a while (working sensor only): skip the wake model
             scores = gate.scores(model.predict, chunk, loudness(chunk) > max(300.0, self.noise * 2))
             woken = max(scores.values() or [0]) >= threshold
             rest = None
+            self.name_wake = False
             word = spotter.feed(chunk, loudness(chunk) > max(400.0, self.noise * 3))
             if word is not None and not woken and budget.ok():
                 heard = transcribe(word, self.brain.keys())
@@ -2125,6 +2185,8 @@ class Hub:
                 if rest is None and re.search(DADDY_HOME, _clean(heard)):
                     rest = heard  # "Wake up, daddy's home" starts the home routine without his name
                 woken = is_name(heard) or rest is not None
+                # just his name (no request with it): checked again once he says what he wants
+                self.name_wake = woken and not rest
             if woken and self.phone.gate():
                 rest = self._gated(rest)  # he's out: only "I'm home" wakes the hub
                 woken = rest is not None
