@@ -9,6 +9,7 @@ updated: 2026-12-08
 Code that runs on the Jetson Nano room hub. See [[Room hub]].
 
 - [[hub-alerts]]: Mic off / errors right now, for the OLED alert screen and phone banner
+- [[hub-autonomy]]: Fully on its own: unsubscribes ignored promos, adds gym/runs/email dates to his calendar (undo by voice)
 - [[hub-hub_claude]]: Claude while the PC is off (Claude Code in Docker or the API, monthly cap)
 - [[hub-hub_tasks]]: What the hub does on its own: activity log, 'update me' / 'I'm home' report, email watcher, calendar organizer
 - [[hub-hub_telegram]]: Text Hikari on Telegram while the PC is off: the room hub answers instead

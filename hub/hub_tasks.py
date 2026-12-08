@@ -211,7 +211,8 @@ def triage(mails, keys):
 
 
 class EmailWatcher:
-    def __init__(self, folder, log, get_keys, ping, say_log, on_mails=None):
+    def __init__(self, folder, log, get_keys, ping, say_log, on_important=None, on_mails=None):
+        self.on_important = on_important  # autonomy: dated things in important mail go on his calendar
         self.on_mails = on_mails  # also hand new mails to this (mail_watch: bills, deadlines, packages)
         self.seen_path = os.path.join(folder, "mail_seen.json")
         self.told_path = os.path.join(folder, "mail_failed_told")  # told him once; cleared when it works again
@@ -257,6 +258,8 @@ class EmailWatcher:
         for s, summ in important:
             self.log.add("email", "{}: {}".format(s, summ), important=True)
             self.ping("Important email from {}: {}".format(s, summ))
+        if important and self.on_important:
+            self.on_important([(m[1], m[2], m[3]) for m, x in zip(mails, sorted_) if x[2] == "important"])
         rest = [s for s, _, label, _ in sorted_ if label == "normal"]
         junk = sum(1 for x in sorted_ if x[2] == "junk")
         if rest or junk:

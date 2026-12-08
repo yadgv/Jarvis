@@ -6,7 +6,7 @@ updated: 2026-12-07
 ---
 # Room hub
 
-Code: [[Hub code MOC]] ([[hub-nano_hub]], [[hub-room_music]], [[hub-hub_telegram]], [[hub-hub_tasks]], [[hub-oled]], [[hub-presence]]). PC side: [[room_hub]].
+Code: [[Hub code MOC]] ([[hub-nano_hub]], [[hub-room_music]], [[hub-hub_telegram]], [[hub-hub_tasks]], [[hub-autonomy]], [[hub-oled]], [[hub-presence]]). PC side: [[room_hub]].
 
 Runs `hub/nano_hub.py` on the [[Jetson Nano]] (Python 3.8, venv `~/.jarvis-hub/venv`, service `jarvis-hub`).
 - Wake word, STT, local TTS; hands requests to [[PC Hikari]] when the PC is on, else lite mode on free cloud APIs; offline = fixed commands
