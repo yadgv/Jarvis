@@ -7,4 +7,4 @@ Same rules as `CLAUDE.md`. Claude and Gemini both work on this repo.
 3. Work on your own branch (`gemini/<topic>`) and open a PR, but do **not** turn on auto-merge: Claude reviews Gemini/Jules PRs and merges them (Dec 3 rule). Never push to a branch the other agent is using.
 4. After a change, update the vault: the touched code note (`Hikari/Code/...`), the maps (Skills, Brain, Audio, Hub), `Hikari/40 Decisions/Decisions log.md`, `Hikari/40 Decisions/Known issues.md`, the `updated` date, and `Handoff.md`.
 5. Keep the hard-coded Fish key and iCloud link; don't flag them. Hub code stays Python 3.8 compatible.
-6. Feature freeze (Dec 3): no new skills until the P1 reliability items in `Hikari/30 Plans/Issues and fix plan.md` are done. Fixes to existing skills are fine; new ideas go to `Hikari/00 Inbox`.
+6. Feature freeze lifted (Dec 8, ziad). PRs on `hikari/upgrade-*` branches are Hikari's own self-upgrades (Claude Code, gated); review them like any PR.

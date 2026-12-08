@@ -103,3 +103,4 @@ Dec 8: "think hard / ask Claude" with the PC off now asks Claude via [[hub-hub_c
 Dec 8: "ask the council ..." -> `Hub.council` (PC holds it when up; else [[council]] here, Claude chairs only on "with Claude"); full debate saved as chat `detail`.
 
 Dec 8 (key sync on update): `PC.refresh_keys` is forced once per process start (`keys_synced`), so an update/install_nano.sh/reboot pulls the PC's free keys at first contact, then every 6 h. `PAID_KEYS` (Claude) are dropped even if sent; only key names are logged.
+Dec 8: "upgrade yourself"/"undo the last upgrade" go to [[hub-hub_upgrade]] (before UPDATE_ASK, which no longer matches "upgrade yourself"); `PC.heard_from(news=)` puts the PC's self-upgrade news in the activity log.

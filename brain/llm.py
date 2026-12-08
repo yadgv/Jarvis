@@ -1018,6 +1018,12 @@ def _think_stream(user_text: str, followup: bool = False, note: str = "", exclud
                 said.append(answer)
                 yield answer
                 return
+            if result.startswith(skills.self_upgrade.DONE):
+                answer = result[len(skills.self_upgrade.DONE):].strip()   # self-upgrade: spoken as is, no model
+                source["kind"] = "self-upgrade"
+                said.append(answer)
+                yield answer
+                return
         try:
             yield from _chain(_already_done(asked, tools_used) if brief_now else asked, system, said, tools_used,
                               exclude)

@@ -40,7 +40,7 @@ FREE_KEYS = ("GROQ_API_KEY", "CEREBRAS_API_KEY", "GEMINI_API_KEY", "MISTRAL_API_
              "OPENROUTER_API_KEY", "GOVEE_API_KEY", "GMAIL_ADDRESS", "GMAIL_APP_PASSWORD", "CALENDAR_ICS_URLS",
              "CANVAS_CALENDAR_FEED", "ICLOUD_USERNAME", "ICLOUD_APP_PASSWORD", "ICLOUD_CALENDAR",
              "TELEGRAM_BOT_TOKEN", "TELEGRAM_ALLOWED_IDS", "COHERE_API_KEY", "NVIDIA_API_KEY",
-             "ZAI_API_KEY")
+             "ZAI_API_KEY", "HUB_GITHUB_TOKEN")
 MAX_BODY = 20_000
 HEARTBEAT_EVERY = 15
 HUB_PHONE_PORT = 47332
@@ -125,16 +125,34 @@ def hub_address() -> str:
     return os.getenv("HUB_ADDRESS") or str(getattr(config, "HUB_ADDRESS", "") or "") or _load().get("hub", "")
 
 
+_news: list = []          # short lines for the hub's activity log ("update me"), sent with the next heartbeat
+_news_lock = threading.Lock()
+
+
+def push_news(text: str):
+    """Something the PC did on its own (a self-upgrade): the hub adds it to its activity log."""
+    with _news_lock:
+        _news.append(str(text)[:300])
+        del _news[:-10]
+
+
 def heartbeat_once(woke: bool = False) -> bool:
     """Tell the hub we're on. True if it heard us. woke=True: we just heard the wake word."""
     saved, hub = _load(), hub_address()
     if not (saved.get("token") and hub):
         return False
     body = {"port": port(), "woke": True} if woke else {"port": port()}
+    with _news_lock:
+        news = list(_news)
+    if news:
+        body["news"] = news
     req = urllib.request.Request(f"http://{hub}:{HUB_PHONE_PORT}/pc-alive", data=json.dumps(body).encode(),
                                  headers={"X-Hub-Token": saved["token"], "Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=3) as r:
+            if r.status == 200 and news:
+                with _news_lock:
+                    del _news[:len(news)]
             return r.status == 200
     except (OSError, ValueError):
         return False

@@ -50,6 +50,7 @@ GEMINI_MODELS = ["gemini-flash-latest", "gemini-flash-lite-latest"]
 MISTRAL_API_KEY = os.getenv("MISTRAL_API_KEY")          # console.mistral.ai (free "Experiment" plan)
 MISTRAL_MODELS = ["mistral-medium-latest", "mistral-small-latest"]
 GITHUB_MODELS_TOKEN = os.getenv("GITHUB_MODELS_TOKEN")  # github.com/settings/tokens: fine-grained, "Models: read"
+HUB_GITHUB_TOKEN = os.getenv("HUB_GITHUB_TOKEN")  # self-upgrade from the hub when the PC is off: fine-grained, this repo, Contents + Pull requests read/write (synced to the hub)
 GITHUB_MODELS = ["openai/gpt-4.1-mini"]
 # More free providers (Dec 8, for the council of AIs and as backups). All optional, OpenAI-style APIs:
 NVIDIA_API_KEY = os.getenv("NVIDIA_API_KEY")            # build.nvidia.com > Get API Key (nvapi-...), free credits
@@ -204,7 +205,12 @@ SELF_SUGGEST = True                     # weekly ideas for upgrading himself (sk
 SELF_SUGGEST_DAY = 6                    # 0 = Monday ... 6 = Sunday
 SELF_SUGGEST_HOUR = 20                  # 8 PM
 SELF_SUGGEST_MAX = 5                    # new ideas a week at most; the top 3 go to his phone
-SELF_SUGGEST_FIXES_ONLY = True          # feature freeze (Dec 3): suggest fixes only, no new features
+SELF_UPGRADE = True                     # "upgrade yourself" + he notices he's doing badly (skills/self_upgrade.py)
+SELF_UPGRADE_MAX = 2                    # upgrades per run, each its own Claude Code job, branch and PR
+SELF_UPGRADE_AUTO_HOURS = 24            # at most one run on his own this often (runs silently, then tells him)
+SELF_UPGRADE_AUTO_SCORE = 3             # how bad things must be (sum of signal weights) before he runs on his own
+SELF_UPGRADE_DAILY_RUNS = 3             # runs a day at most, asked for or not (saves his Claude plan)
+SELF_UPGRADE_AUTO_MERGE = True          # upgrade PRs merge once tests + CI pass; "undo the last upgrade" reverts
 HABIT_CHECKINS = True                   # evening "did you do your habits?" + weekly recap
 HABIT_CHECKIN_TIME = "21:00"
 HABIT_RECAP_DAY = "sunday"

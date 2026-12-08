@@ -173,11 +173,18 @@ def make_handler(token, answer, log, stats=None, live=None, pc_alive=None, prese
                 n = int(self.headers.get("Content-Length") or 0)
                 body = self.rfile.read(min(n, MAX_BODY)) if n else b""
                 try:
-                    woke = bool(json.loads(body or b"{}").get("woke"))  # PC Hikari just heard its wake word
-                except (ValueError, AttributeError):
-                    woke = False
+                    data = json.loads(body or b"{}")
+                    woke = bool(data.get("woke"))  # PC Hikari just heard its wake word
+                    news = [str(x)[:300] for x in (data.get("news") or [])[:10]]  # e.g. its self-upgrades
+                except (ValueError, AttributeError, TypeError):
+                    woke, news = False, []
                 tok, ip = self.headers.get("X-Hub-Token", ""), self.client_address[0]
-                ok = bool(pc_alive) and (pc_alive(tok, ip, woke=True) if woke else pc_alive(tok, ip))
+                kw = {}
+                if woke:
+                    kw["woke"] = True
+                if news:
+                    kw["news"] = news
+                ok = bool(pc_alive) and pc_alive(tok, ip, **kw)
                 return self._send({"ok": True}) if ok else self._send({"error": "not paired"}, 401)
             path = self.path.partition("?")[0]
             if path not in ("/ask", "/presence"):

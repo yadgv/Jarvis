@@ -2,7 +2,7 @@
 type: plan
 tags: [plan, issues]
 summary: "Every issue from the Dec 3 code + ideas critiques and Known issues, each with a fix plan, effort and priority"
-updated: 2026-12-03
+updated: 2026-12-08
 ---
 # Issues and fix plan
 
@@ -48,7 +48,7 @@ Theme: **make what exists reliable before adding more.**
 
 | # | Issue | Fix plan | Effort | Pri |
 |---|---|---|---|---|
-| D1 | Growing wider than reliable (61 skill files, ~42k lines) while Known issues stay open | Feature freeze: no new skills until A1-A3, C2, C3 are done. New ideas go to [[Inbox]]. | S | P1 |
+| D1 | (Lifted Dec 8 by ziad.) Growing wider than reliable (61 skill files, ~42k lines) while Known issues stay open | Feature freeze: no new skills until A1-A3, C2, C3 are done. New ideas go to [[Inbox]]. | S | P1 |
 | D2 | Overbuilt skill groups | Merge, one group per PR, keeping tool names as aliases: (1) screen + sight; (2) computer, ui_automation, quick_actions, pc_control, pointer, browser_bridge → `pc` + `pointer`; (3) whiteboard, diagram, visuals, hud, hudwin → `visuals`; (4) reminders, timers, jobs, sticky, suggestions → `reminders`; (5) three phone channels → web app + Telegram (drop the third if unused). Do this after C4 data, so unused ones are deleted instead of merged. | L | P2 |
 | D3 | ✅ Dropped Dec 3 (systemd + Tegra watchdog instead). Pi 3 watchdog | Drop: the Nano runs systemd restart already. | S | P3 |
 | ~~D4~~ | (Skipped Dec 3: ziad keeps both names and bare wake words.) Two names + four wake words → false triggers; Arabic Whisper weak on the Nano | Measure first: count false wakes per day per word for a week. Drop the worst two (likely the bare names, keep "Hey Nour"/"Hey Hikari"). Arabic STT goes to the PC when on; on the hub, Arabic requests use a cloud STT or say "ask me on the PC". | M | P2 |

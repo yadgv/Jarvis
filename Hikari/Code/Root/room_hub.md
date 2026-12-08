@@ -53,3 +53,4 @@ Dec 2 (heartbeat): every 15 s POSTs `/pc-alive` to the hub's phone API (47332) w
 Dec 3: `/ask` answers `{"ignored": true}` when the text is the PC's own recent speech ([[audio-echo]]).
 
 Dec 8: `FREE_KEYS` gains `ICLOUD_CALENDAR`; a test keeps every `*_API_KEY`/`*_TOKEN` in .env.example (except Claude/Fish) in `FREE_KEYS`.
+Dec 8: `push_news(text)`: lines sent with the next heartbeat (`news`) for the hub's activity log (self-upgrade results). `HUB_GITHUB_TOKEN` added to FREE_KEYS.

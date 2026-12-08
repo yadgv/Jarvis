@@ -63,6 +63,7 @@ import mail_watch  # noqa: E402  (bills, deadlines, packages picked out of new e
 import routines  # noqa: E402  (learning his habits, following up on what he said he'd do)
 import proactive  # noqa: E402  (speaking up first: evening preview, leave-now, study, why log, digest)
 import council  # noqa: E402  (council of AIs: free models answer, rank each other, a chair decides; shared with PC)
+import hub_upgrade  # noqa: E402  ("upgrade yourself": to the PC, or Claude Code here if the PC stays off)
 from quiet import quiet  # noqa: E402  (ignored errors, printed with HIKARI_DEBUG=1)
 
 RATE = 16000
@@ -78,7 +79,9 @@ COUNCIL_FILE = os.path.join(HUB_DIR, "council.jsonl")  # each council's full deb
 UPDATE_HOUR = 3  # nightly update check, 3 AM
 SOAK = 24 * 3600  # the nightly update only takes releases a day old: the PC tries them first
 HEALTHY_AFTER = 600  # a new release that restarts 3 times within 10 min (crash or hang) is rolled back
-UPDATE_ASK = re.compile(r"\b(update|upgrade) (yourself|the hub|the room hub|hikari)\b|\bcheck for updates?\b")
+# "upgrade yourself" is hub_upgrade (Claude Code changes his code), not this (download the newest version)
+UPDATE_ASK = re.compile(r"\bupdate (yourself|the hub|the room hub|hikari)\b|\bupgrade (?:the )?(?:room )?hub\b|"
+                        r"\bcheck for updates?\b")
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PC_PORT = 47330
 HOME = (43.91, -78.74, "Courtice")  # weather for the free brains
@@ -217,7 +220,7 @@ class PC:
 
     HEARTBEAT_OK = 40  # seconds: PC Hikari reports in every 15 s
 
-    def heard_from(self, token, ip, woke=False):
+    def heard_from(self, token, ip, woke=False, news=None):
         """PC Hikari's heartbeat (POST /pc-alive on the phone API). It works even when the PC's
         firewall blocks the hub's pings, and it moves the hub to the PC's new address.
         woke=True: the PC just heard its wake word (he's at the desk), so the hub stays quiet."""
@@ -234,6 +237,10 @@ class PC:
         self.is_up, self.misses, self.reason = True, 0, "reported in"
         if woke:
             self.woke_at = now
+        on_news = getattr(self, "on_news", None)
+        for line in (news or [])[:10]:  # what the PC did on its own (self-upgrades): into the activity log
+            if on_news:
+                on_news(str(line)[:300])
         return True
 
     CLAIM_WAIT = 1.2    # seconds to wait for the PC's "I heard it" before the hub answers
@@ -1657,6 +1664,9 @@ class Hub:
         self.mic = Mic(mic_dev)
         self.noise = 300.0
         self.activity = hub_tasks.ActivityLog(HUB_DIR)
+        self.pc.on_news = lambda text: self.activity.add("upgrade", text, important=True)
+        self.upgrader = hub_upgrade.HubUpgrader(HUB_DIR, self.activity, self.brain.keys, self.ping, self._pc_up,
+                                                self.pc.ask, log, STATS_FILE)
         self.calendar = hub_tasks.CalendarHelper(HUB_DIR, self.activity, self.brain.keys, week_events, icloud_add,
                                                  self.ping)
         self.auto = autonomy.Autonomy(HUB_DIR, self.activity, self.brain.keys, week_events, icloud_add, icloud_delete,
@@ -1939,6 +1949,11 @@ class Hub:
         reply = nudger and nudger.mute(_clean(text))  # "stop nudging me", "be quiet for an hour"
         if reply:
             tools.append("nudges")
+            return reply
+        upgrader = getattr(self, "upgrader", None)
+        reply = upgrader and upgrader.answer(_clean(text))  # "upgrade yourself" / "undo the last upgrade"
+        if reply:
+            tools.append("upgrade")
             return reply
         if UPDATE_ASK.search(_clean(text)):
             tools.append("update")
@@ -2293,6 +2308,7 @@ class Hub:
         if note:
             self.voice.say(note)
         threading.Thread(target=self.nightly_updates, daemon=True).start()
+        threading.Thread(target=self.upgrader.loop, daemon=True, name="upgrade-queue").start()
         for k, v in env_keys().items():  # HUB_OLED_SH1106=1 and friends can live in keys.env
             if k.startswith(("HUB_OLED", "HUB_PRESENCE", "HUB_LIGHTS_AWAY", "HUB_SCREEN_", "HUB_EMPTY")):
                 os.environ.setdefault(k, v)

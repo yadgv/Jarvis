@@ -2,12 +2,15 @@
 type: log
 tags: [history]
 summary: "Every merged change by date, newest first (from git log)"
-updated: 2026-12-01
+updated: 2026-12-08
 ---
 # Change history
 
 Generated from `git log`. Refresh by re-running the export.
 
+
+## 2026-12-08
+- Self-upgrade: "upgrade yourself" / doing badly -> council picks -> Claude Code gated PRs, hub fallback, undo; feature freeze lifted.
 
 ## 2026-12-01
 - Add Nightcore and Nasheed YouTube playlists (#173)
