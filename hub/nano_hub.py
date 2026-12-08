@@ -180,11 +180,15 @@ def fish_settings():
 
 # ---------- the PC ----------
 
+PAID_KEYS = ("ANTHROPIC_API_KEY",)  # never taken from the PC, even if it sent one
+
+
 class PC:
     def __init__(self, state):
         self.state = state
         self.addr = os.getenv("HUB_PC") or state.get("pc")
         self.port = PC_PORT
+        self.keys_synced = False  # every start (an update, install_nano.sh, a reboot) re-syncs keys at first contact
 
     def _url(self, path):
         return "http://{}:{}{}".format(self.addr, self.port, path)
@@ -274,7 +278,7 @@ class PC:
         while True:
             try:
                 if self.check():
-                    self.refresh_keys()  # new keys on the PC (Gmail, iCloud...) reach the hub within 6 h
+                    self.refresh_keys()  # right after a start/update, then every 6 h
             except Exception as e:
                 log("PC check failed: {}".format(e))
             time.sleep(10)
@@ -304,7 +308,7 @@ class PC:
                               json={"id": self.state["id"], "name": socket.gethostname()})
             if r.status_code == 200 and r.json().get("token"):
                 self.state["token"] = r.json()["token"]
-                self.state["keys"] = r.json().get("keys") or {}
+                self.state["keys"] = {k: v for k, v in (r.json().get("keys") or {}).items() if k not in PAID_KEYS}
                 self.state["facts"] = r.json().get("facts") or []
                 save_state(self.state)
                 log("paired with PC Hikari; free brain keys saved for when it's off")
@@ -344,16 +348,24 @@ class PC:
             return []
 
     def refresh_keys(self):
-        if time.time() - self.state.get("keys_at", 0) < 6 * 3600:
+        """Fetch the PC's free keys (never Claude). Forced once per start, so an update brings new keys
+        at once; later every 6 h. PC off = keep the saved keys and try again next contact. Values never logged."""
+        if self.keys_synced and time.time() - self.state.get("keys_at", 0) < 6 * 3600:
             return
         try:
             r = requests.post(self._url("/keys"), json={}, timeout=3,
                               headers={"X-Hub-Token": self.state.get("token", "")})
             if r.ok:
-                self.state["keys"] = r.json().get("keys") or {}
+                keys = {k: v for k, v in (r.json().get("keys") or {}).items() if v and k not in PAID_KEYS}
+                new = sorted(k for k in keys if self.state.get("keys", {}).get(k) != keys[k])
+                self.state["keys"] = keys
                 self.state["facts"] = r.json().get("facts") or self.state.get("facts") or []
                 self.state["keys_at"] = time.time()
                 save_state(self.state)
+                if not self.keys_synced or new:
+                    log("synced {} keys from PC Hikari{}".format(
+                        len(keys), " (new/changed: {})".format(", ".join(new)) if new else ""))
+                self.keys_synced = True
         except (requests.RequestException, ValueError) as exc:
             print("[hub] couldn't fetch keys from the PC ({}: {})".format(type(exc).__name__, exc), flush=True)
 

@@ -8,7 +8,7 @@ updated: 2026-12-08
 
 Every key is optional and free. Each one adds a backup brain and a seat on the [[council]] (up to 5 seats; set `COUNCIL_MEMBERS`).
 
-**Where to put them:** on the PC, add `NAME=value` lines to `.env` in the Jarvis folder, then restart Hikari. The hub gets them from the PC when they pair (every 6 h). To add one straight on the hub, put it in `~/.jarvis-hub/keys.env` and run `sudo systemctl restart jarvis-hub`.
+**Where to put them:** on the PC, add `NAME=value` lines to `.env` in the Jarvis folder, then restart Hikari. The hub gets them from the PC on pairing, right after each hub update/restart, and every 6 h (never the Claude key). To add one straight on the hub, put it in `~/.jarvis-hub/keys.env` and run `sudo systemctl restart jarvis-hub`.
 
 | Key | Where to get it | Free limit (Dec 2026) | Council model |
 |---|---|---|---|
