@@ -48,5 +48,5 @@ Daily log review runs at 9 PM in its own thread.
 - [ ] Dec 5: Windows OCR fails with "TypeError: Invalid parameter count" (skills/sight.py ocr_image), so read_screen read nothing. Likely a winrt package version change on the PC; needs checking on Windows.
 - [x] Dec 5: PC and room hub both answered the same wake. Fixed Dec 7: PC sends a wake claim to the hub, hub stays quiet. [[room_hub]], [[hub-nano_hub]]
 - [x] Dec 7: hub heard requests late, then kept answering for a while (arecord backlog replayed old speech and its own voice). Fixed: mic reader thread caps backlog at 2 s, flush after every reply. [[hub-nano_hub]]
-- [ ] Hub Claude not installed yet: run `hub/install_claude_hub.sh` on the Nano with a `claude setup-token` token ([[hub-hub_claude]]).
+- [x] Hub Claude installed Dec 8 (Docker, ~10 s per answer).
 - [ ] Dec 8: proactive hub features (nudges, leave-now, mail watch, routines, health) untested on the Nano; vague event places may geocode wrong (OSM). Check the first week of nudges in the log review. [[hub-proactive]]
