@@ -46,7 +46,7 @@ from brain import language
 from brain.llm import clip_last_reply, reset, think_stream
 from brain import usage  # noqa: E402  (per-stage timings for the Stats page)
 import mic_health  # noqa: E402
-from skills import briefing, habits, jobs, mcp_tools, modes, prayer, reminders, self_suggest, system, timers
+from skills import briefing, habits, jobs, mcp_tools, modes, prayer, reminders, self_suggest, self_upgrade, system, timers
 import skills  # noqa: E402
 import telegram_bot  # noqa: E402
 import room_hub  # noqa: E402
@@ -460,6 +460,7 @@ def main():
     habits.start()  # evening habit check-in and weekly recap
     prayer.start()  # weekly prayer-time fetch, reminder before each prayer
     self_suggest.start()  # weekly ideas for upgrading himself, sent to his phone
+    self_upgrade.start()  # hourly: doing badly? the council picks upgrades, Claude Code makes them
     jobs.start()  # standing jobs and watches from memory/jobs.json
     threading.Thread(target=_start_extras, daemon=True, name="startup-extras").start()
     print("HIKARI online.")

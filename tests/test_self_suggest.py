@@ -117,19 +117,16 @@ def test_usage_takes_a_datetime(tmp_path, monkeypatch):
     assert ss.usage(datetime(2026, 12, 6, 20))[0] == "0 requests this week"
 
 
-def test_feature_freeze_asks_for_fixes_only(note, monkeypatch):
-    """C5 (Dec 3): during the freeze the prompt asks for fixes, and no GitHub feature ideas are fetched."""
-    import config
-    monkeypatch.setattr(config, "SELF_SUGGEST_FIXES_ONLY", True)
+def test_no_feature_freeze_any_more(note, monkeypatch):
+    """Dec 8: ziad lifted the feature freeze: features are suggested again and GitHub ideas are fetched."""
     prompts, sent = [], []
     ss.run(datetime(2026, 12, 6, 20), complete=lambda system, user, n: prompts.append(system) or "Restart dead microphone | x | S",
            notify=sent.append, path=note)
-    assert "FIXES" in prompts[0] and "No new features" in prompts[0]
-    assert sent[0].startswith("Fixes I could make")
-    monkeypatch.undo()
-    monkeypatch.setattr(config, "SELF_SUGGEST_FIXES_ONLY", True)
+    assert "FIXES" not in prompts[0]
+    assert sent[0].startswith("Ideas for upgrading myself")
+    monkeypatch.undo()  # the note fixture stubs evidence()
     called = []
     monkeypatch.setattr(ss, "usage", lambda now=None: [])
     monkeypatch.setattr(ss, "open_issues", lambda: [])
-    monkeypatch.setattr(ss, "github_ideas", lambda get=None, now=None: called.append(1) or [])
-    assert ss.evidence()["repos"] == [] and called == []
+    monkeypatch.setattr(ss, "github_ideas", lambda get=None, now=None: called.append(1) or ["x/y: z (5 stars)"])
+    assert ss.evidence()["repos"] == ["x/y: z (5 stars)"] and called == [1]

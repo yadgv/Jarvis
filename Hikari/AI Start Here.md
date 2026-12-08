@@ -2,7 +2,7 @@
 type: index
 tags: [index, ai]
 summary: "Read first: rules, where to look for any task, vault conventions"
-updated: 2026-12-03
+updated: 2026-12-08
 ---
 # AI Start Here
 
@@ -12,7 +12,8 @@ For Claude, Gemini (or any agent) working on Hikari. Read this and [[Handoff]], 
 - Be brief; ziad is token-limited.
 - Free models first, Claude last, and ask before any paid call. [[Cost first]]
 - Keep the hard-coded Fish key and iCloud link in the repo; don't flag them.
-- **Feature freeze (Dec 3):** no new skills until the P1 items in [[Issues and fix plan]] are done; fixes to existing skills are fine, new ideas go to `00 Inbox`.
+- Feature freeze lifted (Dec 8, ziad): new features are fine again.
+- Self-upgrade PRs (`hikari/upgrade-*`, made by Claude Code on his PC/hub) auto-merge after Hikari's gate + CI; see [[skills-self_upgrade]].
 - PRs: Claude PRs auto-merge once CI is green. Gemini/Jules PRs don't turn on auto-merge; Claude reviews and merges them. CI must pass on Windows + Ubuntu + hub py3.8.
 - Merging: right after opening a PR, turn on GitHub auto-merge (squash), then finish. Don't wait for CI or re-check it yourself.
   - gh CLI (PC, Gemini): `gh pr merge <n> --auto --squash`
@@ -25,6 +26,7 @@ For Claude, Gemini (or any agent) working on Hikari. Read this and [[Handoff]], 
 | Task | Start at |
 |---|---|
 | Add/fix a skill | [[Skills]] → the skill note → [[skills-registry]] |
+| Self-upgrade (council + Claude Code PRs) | [[skills-self_upgrade]], [[upgrade_core]], [[hub-hub_upgrade]] |
 | Model choice, cost, prompts | [[Brain MOC]], [[LLM routing]], [[brain-llm]] |
 | Wake word, mic, voice | [[Audio MOC]] |
 | Room hub / Nano | [[Room hub]], [[Hub code MOC]], [[Jetson Nano]] |

@@ -2,7 +2,7 @@
 type: reference
 tags: [memory, data]
 summary: "What each file in memory/ holds (git-ignored runtime data)"
-updated: 2026-12-02
+updated: 2026-12-08
 ---
 # Memory files
 
@@ -26,4 +26,5 @@ updated: 2026-12-02
 | reminders.json, macros, habits | per-skill saves | [[skills-reminders]], [[skills-macros]], [[skills-habits]] |
 | smart-turn-*.onnx, voice_clips, wake_replies | models and audio | [[audio-smart_turn]], [[audio-wake_reply]] |
 
-On the Nano (`~/.jarvis-hub/`): `activity.jsonl` + `activity_seen.json` (what it did on its own, when he last asked) and `mail_seen.json` (email already seen), `calendar_pending.json` (study blocks offered / declined): [[hub-hub_tasks]]. `calendar_auto.json` (events it added on its own, for undo), `unsubscribed.json`, `habits.json` (optional gym/run override): [[hub-autonomy]]. `council.jsonl` (each council's full debate, newest 200; also `memory/council.jsonl` on the PC): [[council]].
+On the Nano (`~/.jarvis-hub/`): `activity.jsonl` + `activity_seen.json` (what it did on its own, when he last asked) and `mail_seen.json` (email already seen), `calendar_pending.json` (study blocks offered / declined): [[hub-hub_tasks]]. `calendar_auto.json` (events it added on its own, for undo), `unsubscribed.json`, `habits.json` (optional gym/run override): [[hub-autonomy]]. `council.jsonl` (each council's full debate, newest 200; also `memory/council.jsonl` on the PC): [[council]]. `upgrade_queue.json` ("upgrade yourself" waiting for the PC), `upgrades/` (work copies), `claude-work` + `git-askpass.sh`: [[hub-hub_upgrade]].
+PC self-upgrade: `memory/upgrades.jsonl` (proposals, council votes, results, undos), `memory/self_upgrade.json` (last auto run, runs today), `memory/upgrades/` (work copies): [[skills-self_upgrade]].

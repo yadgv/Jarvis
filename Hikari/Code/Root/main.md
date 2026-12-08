@@ -5,7 +5,7 @@ path: main.py
 summary: "HIKARI - Phase 1: wake word -> listen -> think -> speak"
 aliases: [main.py]
 tags: [code, root]
-updated: 2026-12-07
+updated: 2026-12-08
 ---
 # main.py
 
@@ -43,3 +43,4 @@ Dec 3: marks `usage.mark('speech_end'/'stt'/'first_audio')` around each voice tu
 Dec 3: `mic_problem(kind, stream)` for [[mic_health]]: check_mic, reopen the stream on a new device, speak once an hour.
 
 Dec 7: on a voice wake, calls `room_hub.claim_wake()` so the room hub doesn't answer too.
+Dec 8: starts `self_upgrade.start()` (hourly "doing badly?" check).

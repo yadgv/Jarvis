@@ -66,6 +66,7 @@ from skills import prayer  # noqa: E402
 from skills import lecture_notes  # noqa: E402
 from skills import my_files  # noqa: E402
 from skills import council  # noqa: E402
+from skills import self_upgrade  # noqa: E402
 import updater  # noqa: E402  (update_hikari, roll_back_update)
 
 MODULES = [
@@ -123,6 +124,7 @@ MODULES = [
     quran,
     updater,
     council,
+    self_upgrade,
 ]
 # Counts conversation turns, so a tool can tell "he said yes" (a later turn)
 # from the model confirming its own draft in the same turn.
@@ -222,6 +224,7 @@ BUILD = _re.compile(r"\b(?:ask|tell|get|have|use) (?:claude|him)(?: code)? to (?
 # Words a cut-off request ends on ("Can you ask Claude to make me a"): ask him to finish, don't send it.
 _CUT_OFF = _re.compile(r"\b(?:a|an|the|to|my|your|for|of|and|or|with|about|some|like|make|build|create|write|"
                        r"ask|tell|me a|me an)\W*$", _re.I)
+UPGRADE_TOOLS = ("upgrade_yourself", "undo_last_upgrade", "upgrade_status")
 APP_TOOLS = ("plan_new_app", "plan_claude_code_task", "start_claude_code_task", "claude_code_status")
 # A tool used last turn that needs another one when he says yes.
 FOLLOW_UPS = {"plan_new_app": ("start_claude_code_task",), "plan_claude_code_task": ("start_claude_code_task",),
@@ -444,6 +447,20 @@ def route(text: str) -> dict:
     t = text or ""
     yes = bool(_THINK_YES.search(t)) and not _THINK_NO.search(t) and "?" not in t and len(t.split()) <= 8
     build = BUILD.search(t) or _APPS.search(t)
+    # "Upgrade yourself" (Claude Code changes his code) is never "update yourself" (download the newest version).
+    if self_upgrade.UNDO.search(t):
+        plan["direct"].append(("undo_last_upgrade", {}))
+        plan["exclude"] |= set(UPGRADE_TOOLS) | {"update_hikari", "roll_back_update"}
+        return plan
+    if self_upgrade.STATUS.search(t):
+        plan["direct"].append(("upgrade_status", {}))
+        plan["exclude"] |= set(UPGRADE_TOOLS) | {"update_hikari"}
+        return plan
+    if self_upgrade.UPGRADE.search(t):
+        claude_code.drop_think()
+        plan["direct"].append(("upgrade_yourself", {"details": t}))
+        plan["exclude"] |= set(UPGRADE_TOOLS) | {"update_hikari", "think_hard"}
+        return plan
     if council.council.wants(t):
         # "Ask the council ...": several free models decide (Claude chairs only if he says so)
         claude_code.drop_think()

@@ -35,5 +35,6 @@ Top-level scripts in the repo root.
 - [[try_voices]]: Hear the offline voices (used when there's no internet) and pick one
 - [[ui_events]]: A tiny bridge between the voice loop and any window (gui.py)
 - [[council]]: Council of AIs engine, shared by PC and hub
+- [[upgrade_core]]: Self-upgrade signals, council pick, Claude Code task, diff gate (PC + hub)
 - [[updater]]: Hikari keeps himself up to date from GitHub releases, and rolls back a bad one
 
