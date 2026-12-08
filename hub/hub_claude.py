@@ -25,7 +25,7 @@ API_MODEL = "claude-sonnet-5-5"
 # Rough $ per million tokens (in, out) for the budget guard; override with HUB_CLAUDE_PRICE="3,15".
 API_PRICE = (3.0, 15.0)
 SYSTEM = ("You are Hikari, Ziad's home assistant, answering out loud through his room speaker. "
-          "Call him sir. Reply in at most four short spoken sentences: no markdown, lists or code.")
+          "He reached you by saying 'think hard' or 'ask Claude': just answer the question. Call him sir. Reply in at most four short spoken sentences: no markdown, lists or code.")
 
 
 def _month():
@@ -83,7 +83,7 @@ def over_cap(keys, u=None, kind=None):
 def _cli(prompt, runner, timeout):
     p = subprocess.run([runner, "-p", prompt, "--append-system-prompt", SYSTEM, "--output-format", "text",
                         "--disallowedTools", "Bash,Edit,Write,NotebookEdit,WebFetch"],
-                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout)
+                       stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout)
     out = p.stdout.decode("utf-8", "replace").strip()
     if p.returncode != 0 or not out:
         raise RuntimeError("claude exited {}: {}".format(p.returncode, p.stderr.decode("utf-8", "replace")[-300:]))
