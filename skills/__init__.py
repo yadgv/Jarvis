@@ -65,6 +65,7 @@ from skills import habits  # noqa: E402
 from skills import prayer  # noqa: E402
 from skills import lecture_notes  # noqa: E402
 from skills import my_files  # noqa: E402
+from skills import council  # noqa: E402
 import updater  # noqa: E402  (update_hikari, roll_back_update)
 
 MODULES = [
@@ -121,6 +122,7 @@ MODULES = [
     translate,
     quran,
     updater,
+    council,
 ]
 # Counts conversation turns, so a tool can tell "he said yes" (a later turn)
 # from the model confirming its own draft in the same turn.
@@ -442,7 +444,12 @@ def route(text: str) -> dict:
     t = text or ""
     yes = bool(_THINK_YES.search(t)) and not _THINK_NO.search(t) and "?" not in t and len(t.split()) <= 8
     build = BUILD.search(t) or _APPS.search(t)
-    if THINK.search(t) or build:
+    if council.council.wants(t):
+        # "Ask the council ...": several free models decide (Claude chairs only if he says so)
+        claude_code.drop_think()
+        plan["direct"].append(("ask_council", {"question": t}))
+        plan["exclude"] |= {"ask_council", "think_hard"}
+    elif THINK.search(t) or build:
         # A new request replaces whatever was waiting for his yes (a stale "yes" once ran the old question).
         claude_code.drop_think()
         plan["exclude"].add("think_hard")

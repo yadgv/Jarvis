@@ -961,7 +961,8 @@ def _think_stream(user_text: str, followup: bool = False, note: str = "", exclud
         if not network.online():
             yield from _offline_turn(user_text, asked, said, tools_used, exclude, followup)
             return
-        hard = (skills.THINK.search(request) or skills.claude_code.think_waiting()
+        hard = (skills.THINK.search(request) or skills.council.council.wants(request)
+                or skills.claude_code.think_waiting()
                 or skills.claude_code.draft_waiting())
         if not paid.straight_to_claude() and light and not hard:
             # Simple commands (timers, the time, volume, media keys, opening apps, clearing the board)
@@ -1003,6 +1004,12 @@ def _think_stream(user_text: str, followup: bool = False, note: str = "", exclud
                 # between that could drop it (a 429 once turned it into "Done, sir.").
                 answer = result[len(skills.claude_code.THINK_DONE):].strip()
                 source["kind"] = "claude code"
+                said.append(answer)
+                yield answer
+                return
+            if name == "ask_council" and result.startswith(skills.council.council.DONE):
+                answer = result[len(skills.council.council.DONE):].strip()   # already written to be spoken
+                source["kind"] = "council"
                 said.append(answer)
                 yield answer
                 return

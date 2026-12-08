@@ -1,6 +1,6 @@
 """Chat history (Dec 8, ziad): every question the hub answers and its reply, for the phone app's
 History page and a downloadable file. One JSON line per turn in ~/.jarvis-hub/chat.jsonl:
-{"t": unix time, "src": "voice"|"phone"|"telegram", "q": question, "a": reply}. Newest KEEP lines kept.
+{"t": unix time, "src": "voice"|"phone"|"telegram", "q": question, "a": reply, "detail": optional}. Newest KEEP lines kept.
 Python 3.8, stdlib only. Never raises."""
 import json
 import os
@@ -12,10 +12,13 @@ KEEP = 5000
 _lock = threading.Lock()
 
 
-def record(path, q, a, src="voice", t=None):
+def record(path, q, a, src="voice", t=None, detail=None):
+    """detail: optional longer text shown folded under the reply (the council's full debate)."""
     try:
-        line = json.dumps({"t": round(t or time.time(), 1), "src": src, "q": str(q or "")[:2000],
-                           "a": str(a or "")[:4000]}, ensure_ascii=False)
+        entry = {"t": round(t or time.time(), 1), "src": src, "q": str(q or "")[:2000], "a": str(a or "")[:4000]}
+        if detail:
+            entry["detail"] = str(detail)[:12000]
+        line = json.dumps(entry, ensure_ascii=False)
         with _lock:
             os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
             with open(path, "a", encoding="utf-8") as f:
@@ -62,4 +65,6 @@ def as_text(turns):
             lines += ["", "== " + d.strftime("%A, %B %d, %Y") + " =="]
         lines.append("[{}] You ({}): {}".format(d.strftime("%H:%M"), e.get("src", "voice"), e.get("q", "")))
         lines.append("        Hikari: {}".format(e.get("a", "")))
+        if e.get("detail"):
+            lines.append("        " + e["detail"].replace("\n", "\n        "))
     return ("Hikari chat history\n" + "\n".join(lines)).strip() + "\n"

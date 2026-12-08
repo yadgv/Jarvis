@@ -62,6 +62,7 @@ import phone_presence  # noqa: E402  (is he home? his iPhone: arrive/leave Short
 import mail_watch  # noqa: E402  (bills, deadlines, packages picked out of new emails)
 import routines  # noqa: E402  (learning his habits, following up on what he said he'd do)
 import proactive  # noqa: E402  (speaking up first: evening preview, leave-now, study, why log, digest)
+import council  # noqa: E402  (council of AIs: free models answer, rank each other, a chair decides; shared with PC)
 from quiet import quiet  # noqa: E402  (ignored errors, printed with HIKARI_DEBUG=1)
 
 RATE = 16000
@@ -73,6 +74,7 @@ STATE = os.path.join(HUB_DIR, "hub.json")
 UPDATE_STATE = os.path.join(HUB_DIR, "update_state.json")
 STATS_FILE = os.path.join(HUB_DIR, "requests.jsonl")
 CHAT_FILE = os.path.join(HUB_DIR, "chat.jsonl")  # chat history (phone app History page)
+COUNCIL_FILE = os.path.join(HUB_DIR, "council.jsonl")  # each council's full debate
 UPDATE_HOUR = 3  # nightly update check, 3 AM
 SOAK = 24 * 3600  # the nightly update only takes releases a day old: the PC tries them first
 HEALTHY_AFTER = 600  # a new release that restarts 3 times within 10 min (crash or hang) is rolled back
@@ -1771,11 +1773,12 @@ class Hub:
         the first audio has played, so its line has the per-stage timings."""
         marks, self.turn_marks = getattr(self, "turn_marks", None), None
         t0, self.brain.used, self.via_pc, self.tools = time.time(), {}, False, []
+        self.src, self.detail = src, None
         self._learn(text)
         m = getattr(self, "mute", None)
         reply = (m.handle(text) if m else None) or self._answer(text)
         if text and reply:
-            chat_log.record(CHAT_FILE, text, reply, src, t0)
+            chat_log.record(CHAT_FILE, text, reply, src, t0, detail=self.detail)
         self._pending = None
         if not self.via_pc:
             entry = {"t": t0, "dev": "hub", "q": (text or "")[:120], "models": dict(self.brain.used),
@@ -1946,6 +1949,9 @@ class Hub:
         if hub_tasks.REPORT_ASK.search(_clean(text)):
             tools.append("report")
             return self.report()
+        if council.wants(_clean(text)):  # "ask the council ...": whole, never split on "and"
+            tools.append("council")
+            return self.council(text)
         whole = self.macro(text) or (music.handle(text) if music.PLAY.match(music._words(text)) else None)
         if whole:  # "play rock and roll" is one song, not two commands
             tools.append("music")
@@ -1984,6 +1990,43 @@ class Hub:
         if reply:
             tools.append("fixed")
         return reply, False
+
+    def council(self, text):
+        """The council of AIs: the PC holds it when it's on (same code); else the free brains here,
+        with Claude as chair only when he says "with Claude" (counts toward the monthly cap)."""
+        if self.pc.up():
+            reply = self.pc.ask(text)
+            if reply is not None:
+                self.via_pc = True
+                return reply
+        if not online():
+            return OFFLINE
+        q = council.question_of(text)
+        if not q:
+            return "What should the council decide, sir?"
+        keys = self.brain.keys()
+        members = council.members_from_keys(keys)
+        if not members:
+            return "The council can't meet, sir: no free model keys on the hub."
+        chair = None
+        if council.wants_claude(text) and hub_claude.way(keys):
+            def ask(messages, keys=keys):
+                reply, why = hub_claude.ask("\n\n".join(m["content"] for m in messages), keys, log=log)
+                if not reply:
+                    raise RuntimeError(why or "no answer")
+                return reply
+            chair = {"name": "Claude", "ask": ask}
+        if getattr(self, "src", "voice") == "voice":
+            threading.Thread(target=self.voice.say, args=("Calling the council, sir. A few seconds.",),
+                             daemon=True).start()
+        oled.show("thinking", "Council...")
+        r = council.convene(q, members, chair=chair, log=log)
+        council.save(COUNCIL_FILE, r)
+        self.detail = council.detail(r)
+        for name in [s["name"] for s in r["members"]] + [r.get("chair") or ""]:
+            if name:
+                self.brain.used[name] = self.brain.used.get(name, [0, 0])
+        return r["spoken"]
 
     def _remote(self, text):
         getattr(self, "tools", []).append("chat")

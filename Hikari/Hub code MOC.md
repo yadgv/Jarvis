@@ -21,6 +21,7 @@ Code that runs on the Jetson Nano room hub. See [[Room hub]].
 - [[hub-routines]]: learns his routines and offers to automate them; follows up on "I need to ..."
 - [[hub-mute]]: mute button / 'stop listening'; phone or Telegram 'unmute'
 - [[hub-presence]]: LD2410C desk sensor: light off when away, OLED dim, desk time, held reminders
+- Council of AIs: `Hub.council` in [[hub-nano_hub]] (engine [[council]]); PC holds it when on
 - [[hub-chat_log]]: chat history for the phone app's History page and download
 - [[hub-phone_api]]: Talk to Hikari from the iPhone: Siri Shortcut + home-screen web app (port 47332)
 - [[hub-wifi_driver_check]]: Boot check that rebuilds the Nano's RTL8851BU Wi-Fi driver if a kernel update removed it
