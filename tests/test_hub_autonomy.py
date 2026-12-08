@@ -64,9 +64,18 @@ def test_unsubscribe_one_click_then_mailto_never_plain_links():
             pass
     keys = {"GMAIL_ADDRESS": "me@gmail.com", "GMAIL_APP_PASSWORD": "ab cd"}
     h = {"List-Unsubscribe": "<https://shop.com/u>, <mailto:out@shop.com?subject=Remove%20me>"}  # no one-click
-    assert autonomy.unsubscribe(h, keys, post=None, smtp_cls=Smtp) == "email"
+    assert autonomy.unsubscribe(h, keys, post=None, smtp_cls=Smtp, sender="deals@news.shop.com") == "email"
     assert sent[0]["To"] == "out@shop.com" and sent[0]["Subject"] == "Remove me"
     assert autonomy.unsubscribe({"List-Unsubscribe": "<https://shop.com/u>"}, keys, post=None) is None
+    # a header can't make the hub email someone else as him
+    other = {"List-Unsubscribe": "<mailto:boss@work.com?subject=hi>"}
+    assert autonomy.unsubscribe(other, keys, post=None, smtp_cls=Smtp, sender="deals@shop.com") is None
+    listid = {"List-Unsubscribe": "<mailto:u@esp-mail.com>", "List-Id": "Deals <deals.esp-mail.com>"}
+    assert autonomy.unsubscribe(listid, keys, post=None, smtp_cls=Smtp, sender="deals@shop.com") == "email"
+    assert len(sent) == 2
+    # a redirect isn't a confirmed one-click unsubscribe
+    redirect = {"List-Unsubscribe": "<https://shop.com/u>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"}
+    assert autonomy.unsubscribe(redirect, {}, post=lambda url, **k: Resp(302)) is None
     bad = {"List-Unsubscribe": "<https://10.0.0.1/u>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"}
     assert autonomy.unsubscribe(bad, {}, post=None) is None
 
@@ -105,7 +114,7 @@ def test_promo_cleaner_logs_and_pings(tmp_path):
     pc = autonomy.PromoCleaner(str(tmp_path), log, lambda: keys, pings.append)
     import smtplib
     orig = autonomy.unsubscribe
-    autonomy.unsubscribe = lambda h, k, p, s: "email"
+    autonomy.unsubscribe = lambda h, k, p, s, sender="": "email"
     try:
         assert pc.run(now=datetime(2026, 12, 9), imap_cls=FakeImap) == ["Shop (4 emails, never opened)"]
         assert pc.run(now=datetime(2026, 12, 9), imap_cls=FakeImap) == []  # once per sender
@@ -173,3 +182,21 @@ def test_spoken_controls(tmp_path):
     assert a.answer("which emails did you unsubscribe me from").startswith("I haven't")
     for said in ("stop the music", "keep running", "start a timer"):
         assert a.answer(said) is None, said
+
+
+def test_failed_unsubscribe_is_retried(tmp_path):
+    log = hub_tasks.ActivityLog(str(tmp_path))
+    keys = {"GMAIL_ADDRESS": "me@gmail.com", "GMAIL_APP_PASSWORD": "x"}
+    pc = autonomy.PromoCleaner(str(tmp_path), log, lambda: keys, print)
+    orig = autonomy.unsubscribe
+
+    def boom(*a, **k):
+        raise OSError("network down")
+    autonomy.unsubscribe = boom
+    try:
+        assert pc.run(now=datetime(2026, 12, 9), imap_cls=FakeImap) == []
+        assert "deals@shop.com" not in pc.state.load()["senders"]  # still a candidate tomorrow
+        autonomy.unsubscribe = lambda *a, **k: "one-click"
+        assert pc.run(now=datetime(2026, 12, 9), imap_cls=FakeImap) == ["Shop (4 emails, never opened)"]
+    finally:
+        autonomy.unsubscribe = orig

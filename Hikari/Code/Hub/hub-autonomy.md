@@ -11,12 +11,14 @@ updated: 2026-12-08
 
 ziad (Dec 8): "do more things on his own ... all by himself". No yes needed; everything is logged (read back by "update me" / "I'm home") and pinged on Telegram.
 
-- `PromoCleaner`: daily at `HUB_TIDY_HOUR` (11). Scans 30 days of INBOX (headers + `\Seen` flags only, read-only). `candidates()`: a sender with 4+ mails over 7+ days, all with `List-Unsubscribe`, none opened, none `mail_rank` IMPORTANT, and nothing matching `PROTECTED` (banks, school/Canvas, receipts/orders/shipping, accounts/security, gov, Apple/Google/GitHub/Microsoft, health, jobs). `unsubscribe()`: RFC 8058 one-click POST (public https only, no redirects) or a `mailto:` email via Gmail SMTP; plain links are never visited. Max 3 a day, each sender once (`unsubscribed.json`).
+- `PromoCleaner`: daily at `HUB_TIDY_HOUR` (11). Scans 30 days of INBOX (headers + `\Seen` flags only, read-only). `candidates()`: a sender with 4+ mails over 7+ days, all with `List-Unsubscribe`, none opened, none `mail_rank` IMPORTANT, and nothing matching `PROTECTED` (banks, school/Canvas, receipts/orders/shipping, accounts/security, gov, Apple/Google/GitHub/Microsoft, health, jobs). `unsubscribe()`: RFC 8058 one-click POST (public https only, no redirects) (2xx only; a redirect doesn't count) or a `mailto:` email via Gmail SMTP, only to the sender's own domain or its List-Id domain; plain links are never visited. Temporary errors retry the next day (3 tries). Max 3 a day, each sender once (`unsubscribed.json`).
 - `CalendarAuto` (titles start "Hikari: "):
   - `from_emails()`: `EmailWatcher(on_important=...)` hands it important mail; Groq extracts dated events (added at their time unless already on the calendar) and due-dated tasks (time before the due date in a free 4-10 PM slot, 1-3 days before). Only dates within 3 weeks; max 3 per batch; never the same title+day twice.
   - `habits_today()`: daily at `HUB_HABIT_HOUR` (7). Default gym Mon/Wed/Fri 75 min 4-9 PM, run Tue/Thu/Sat 40 min 4-8 PM (weekends from 10 AM); `~/.jarvis-hub/habits.json` overrides. Skipped if a gym/run event is already that day or the day has 9 h+ booked.
   - `undo()`: removes the last thing it added (last 2 days) via `nano_hub.icloud_delete`.
 - `Autonomy.answer()` (checked first in `Hub._answer`): "undo that" / "take it off my calendar", "stop/start adding gym|runs|things", "stop/keep unsubscribing", "which emails did you unsubscribe me from".
 - State: `calendar_auto.json`, `unsubscribed.json`, `habits.json` in `~/.jarvis-hub/`. Free models only; email text is data. Python 3.8.
+
+A daily job that throws is retried every 5 min within its hour.
 
 Tests: `tests/test_hub_autonomy.py`.
