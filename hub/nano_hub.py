@@ -51,6 +51,7 @@ import alerts  # noqa: E402  (mic off / errors for the OLED and phone)
 import chat_log  # noqa: E402  (chat history for the phone app)
 import mic_health  # noqa: E402
 import mail_rank  # noqa: E402  (important emails first; shared with PC Hikari)
+import hub_claude  # noqa: E402  (Claude while the PC is off)
 import quick_replies  # noqa: E402  (time/date/hello replies shared with PC Hikari)  (notices a dead or deaf mic; shared with PC Hikari)
 import stats_log  # noqa: E402  (one line per request, for the Stats page; shared with PC Hikari)
 import hub_tasks  # noqa: E402  (what it does on its own: activity log, email watcher)
@@ -1881,12 +1882,18 @@ class Hub:
                 self.via_pc = True
                 return reply
         if online():
+            why = ""
+            if THINK_HARD.search(text):  # he asked for Claude by name: that's his yes for this one
+                reply, why = hub_claude.ask(text, self.brain.keys(), log=log)
+                if reply:
+                    getattr(self, "tools", []).append("claude")
+                    return reply
             reply = self.brain.think(text)
             if not reply:
                 alerts.set("error", "Free brains all failed", ttl=ERROR_TTL)
             reply = reply or "Sorry sir, the free brains are all busy. Try me again in a minute."
-            if THINK_HARD.search(text):  # Claude Code lives on the PC
-                reply = "Your PC is off, so I can't think hard with Claude. My best with the free brain: " + reply
+            if why:
+                reply = why + " My best with the free brain: " + reply
             return reply
         alerts.set("error", "No internet", ttl=ERROR_TTL)
         return OFFLINE

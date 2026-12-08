@@ -2,13 +2,14 @@
 type: moc
 tags: [moc, hub]
 summary: "Code that runs on the Jetson Nano room hub. See [[Room hub]]."
-updated: 2026-12-07
+updated: 2026-12-08
 ---
 # Hub code MOC
 
 Code that runs on the Jetson Nano room hub. See [[Room hub]].
 
 - [[hub-alerts]]: Mic off / errors right now, for the OLED alert screen and phone banner
+- [[hub-hub_claude]]: Claude while the PC is off (Claude Code in Docker or the API, monthly cap)
 - [[hub-hub_tasks]]: What the hub does on its own: activity log, 'update me' / 'I'm home' report, email watcher, calendar organizer
 - [[hub-hub_telegram]]: Text Hikari on Telegram while the PC is off: the room hub answers instead
 - [[hub-nano_hub]]: Hikari room hub: runs on the Jetson Nano (or a Pi) with a USB speakerphone
