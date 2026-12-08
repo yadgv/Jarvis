@@ -8,5 +8,5 @@ updated: 2026-12-08
 
 Order: Groq (free) → other free providers → local Ollama `llama3.2:3b` for easy stuff → Claude last.
 Hikari must ask before any paid Claude call. See [[Cost first]].
-Council of AIs ([[council]]): only when he asks; free members, Claude chairs only on "with Claude".
+Council of AIs ([[council]]): when he asks or says yes to Hikari's offer, and for the hub's own judgement calls ([[hub-autonomy]]); free members, Claude chairs only on "with Claude".
 Code: `brain/llm.py`, `brain/providers.py`, `brain/paid.py`, `brain/local_llm.py`.

@@ -183,3 +183,91 @@ def test_hub_holds_the_council_when_pc_is_off(tmp_path, monkeypatch):
     assert hub.council("council: bike or bus today") == "The council of 1 says: bike."
     assert "Bike." in hub.detail and os.path.exists(str(tmp_path / "c.jsonl"))
     assert hub.council("ask the council") == "What should the council decide, sir?"
+
+
+# ---------- Dec 8 (2): voting on his behalf, offering the council, more free providers ----------
+
+def _voter(name, pick):
+    return {"name": name, "ask": lambda m: "Because.\nPICK: " + pick}
+
+
+def test_vote_majority_veto_and_unanimous_rule():
+    keep2 = [_voter("a", "keep"), _voter("b", "keep"), _voter("c", "unsubscribe")]
+    r = council.vote("q", ["unsubscribe", "keep"], keep2, "unsubscribe", log=lambda *a: None)
+    assert r["choice"] == "keep" and r["votes"] == {"unsubscribe": 1, "keep": 2}
+    # borderline: needs everyone
+    r = council.vote("q", ["unsubscribe", "keep"], keep2[1:] + [_voter("d", "unsubscribe")], "keep", need=1.0,
+                     log=lambda *a: None)
+    assert r["choice"] == "keep"
+    allu = [_voter(x, "Unsubscribe.") for x in "abc"]
+    assert council.vote("q", ["unsubscribe", "keep"], allu, "keep", need=1.0, log=lambda *a: None)["choice"] == \
+        "unsubscribe"
+    # too few votes or a tie: the safe default stands
+    assert council.vote("q", ["add", "skip"], [_voter("a", "skip")], "add", log=lambda *a: None)["choice"] == "add"
+    tie = [_voter("a", "skip"), _voter("b", "add")]
+    assert council.vote("q", ["add", "skip"], tie, "add", log=lambda *a: None)["choice"] == "add"
+
+
+def test_offer_and_yes():
+    assert council.offered("Tough call, sir. Want me to ask the council?")
+    assert not council.offered("I asked the council yesterday.")
+    assert council.is_yes("yeah go ahead") and council.is_yes("Hikari, yes please")
+    assert not council.is_yes("no thanks") and not council.is_yes("yes but first tell me the weather in Toronto")
+
+
+def test_new_free_providers_everywhere():
+    import config
+    from brain import providers
+    import room_hub
+    for key in ("NVIDIA_API_KEY", "ZAI_API_KEY", "COHERE_API_KEY"):
+        assert key in room_hub.FREE_KEYS and any(k == key for _, k, _, _ in council.TABLE)
+        assert any(v[1] == key for v in providers.FREE.values())
+    assert {"nvidia", "zai", "cohere"} <= set(config.BRAIN_ORDER)
+    nano = _nano()
+    assert {"NVIDIA_API_KEY", "ZAI_API_KEY", "COHERE_API_KEY"} <= {k for k, _, _ in nano.FREE}
+
+
+def test_hub_runs_council_after_its_own_offer(monkeypatch, tmp_path):
+    nano = _nano()
+    hub = nano.Hub.__new__(nano.Hub)
+    asked = []
+    monkeypatch.setattr(hub, "council", lambda text: asked.append(text) or "The council says: bike.", raising=False)
+    hub._council_offer = ("should I bike or take the bus", nano.time.time())
+    hub.tools = []
+    for attr in ("why", "mail", "routines", "followups", "nudger", "auto", "calendar", "desk"):
+        setattr(hub, attr, None)
+    assert hub._answer("yeah go ahead") == "The council says: bike."
+    assert asked == ["council: should I bike or take the bus"] and hub._council_offer is None
+
+
+def test_autonomy_council_vetoes_and_borderline(tmp_path):
+    import sys
+    sys.path.insert(0, os.path.join(ROOT, "hub"))
+    import autonomy
+    from datetime import datetime, timedelta
+    now = datetime(2026, 12, 7, 7, 0)
+
+    def m(addr, d, seen=False):
+        return {"uid": addr + str(d), "addr": addr, "sender": addr.split("@")[0], "subject": "sale", "seen": seen,
+                "date": now - timedelta(days=d), "headers": {"List-Unsubscribe": "<mailto:x@shop.com>"}}
+    clear = [m("deals@shop.com", d) for d in (1, 5, 9, 14)]
+    border = [m("news@mag.com", d, seen=(d == 3)) for d in range(1, 17, 2)]
+    assert [c[0] for c in autonomy.candidates(clear + border)] == ["deals@shop.com"]
+    assert [c[0] for c in autonomy.candidates(clear + border, borderline=True)] == ["news@mag.com"]
+
+    class Log:
+        items = []
+
+        def add(self, kind, text, **k):
+            self.items.append((kind, text))
+    log = Log()
+    decide = autonomy.council_decider(lambda: {}, log, members=lambda: [_voter("a", "keep"), _voter("b", "keep"),
+                                                                       _voter("c", "unsubscribe")])
+    pc = autonomy.PromoCleaner(str(tmp_path), log, lambda: {}, lambda t: None, decide=decide)
+    assert not pc._judged("deals@shop.com", clear[0], 4, False, clear)   # council vetoed
+    assert not pc._judged("news@mag.com", border[0], 8, True, border)    # not unanimous
+    assert log.items and log.items[0][0] == "council" and "keep (1-2)" in log.items[0][1]
+    assert autonomy.PromoCleaner(str(tmp_path), log, lambda: {}, lambda t: None)._judged(
+        "deals@shop.com", clear[0], 4, False, clear)                     # no council: old rule
+    off = autonomy.council_decider(lambda: {"HUB_COUNCIL_AUTO": "0"}, log, members=lambda: [_voter("a", "keep")] * 3)
+    assert off("q", ["unsubscribe", "keep"], "unsubscribe") == "unsubscribe"

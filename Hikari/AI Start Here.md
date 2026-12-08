@@ -30,7 +30,7 @@ For Claude, Gemini (or any agent) working on Hikari. Read this and [[Handoff]], 
 | Room hub / Nano | [[Room hub]], [[Hub code MOC]], [[Jetson Nano]] |
 | Phone | [[Phone app]], [[telegram_bot]], [[skills-phone]] |
 | GUI / orb / settings window | [[gui]], [[settings_window]], [[brain-settings]] |
-| Settings & keys | [[Config keys]], [[Env keys]] |
+| Settings & keys | [[Config keys]], [[Env keys]], [[Free AI keys]] |
 | Saved state | [[Memory files]] |
 | Tests / CI / releases | [[Testing]], [[CI and updates]] |
 | What's broken | [[Known issues]] |

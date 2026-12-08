@@ -5,7 +5,7 @@ path: brain/providers.py
 summary: "Which brain answers, cheapest first (config.BRAIN_ORDER)"
 aliases: [providers.py]
 tags: [code, brain]
-updated: 2026-12-01
+updated: 2026-12-08
 ---
 # brain/providers.py
 
@@ -15,7 +15,7 @@ Which brain answers, cheapest first (config.BRAIN_ORDER).
 groq        Groq's free API (console.groq.com): fast open models with tool use.
               Each model has its own free limits, so when one is rate-limited
               the next in GROQ_MODELS takes over.
-  cerebras, gemini, mistral, github
+  cerebras, gemini, mistral, github, nvidia, zai, cohere (Dec 8)
               More free APIs with the same OpenAI-style format, each used only
               when its key is in .env (see FREE below).
   openrouter  OpenRouter's free models (50 requests a day).
