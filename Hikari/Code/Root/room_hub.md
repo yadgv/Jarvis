@@ -5,7 +5,7 @@ path: room_hub.py
 summary: "The PC side of the room hub (the Jetson Nano speaker, hub/nano_hub.py)"
 aliases: [room_hub.py]
 tags: [code, root]
-updated: 2026-12-07
+updated: 2026-12-08
 ---
 # room_hub.py
 
@@ -51,3 +51,5 @@ Dec 2: `/pair` and `/keys` also send `facts` (last 300 saved facts) so the hub k
 Dec 2 (heartbeat): every 15 s POSTs `/pc-alive` to the hub's phone API (47332) with the pairing token. Hub address learned from its requests or UDP broadcast (`remember_hub`, saved in room_hub.json as `hub`), or `HUB_ADDRESS`.
 
 Dec 3: `/ask` answers `{"ignored": true}` when the text is the PC's own recent speech ([[audio-echo]]).
+
+Dec 8: `FREE_KEYS` gains `ICLOUD_CALENDAR`; a test keeps every `*_API_KEY`/`*_TOKEN` in .env.example (except Claude/Fish) in `FREE_KEYS`.

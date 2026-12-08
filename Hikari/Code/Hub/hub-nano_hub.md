@@ -101,3 +101,5 @@ Dec 8: `Hub.answer(text, src="voice")` also writes every turn to `~/.jarvis-hub/
 
 Dec 8: "think hard / ask Claude" with the PC off now asks Claude via [[hub-hub_claude]] (falls back to the free brain and says why).
 Dec 8: "ask the council ..." -> `Hub.council` (PC holds it when up; else [[council]] here, Claude chairs only on "with Claude"); full debate saved as chat `detail`.
+
+Dec 8 (key sync on update): `PC.refresh_keys` is forced once per process start (`keys_synced`), so an update/install_nano.sh/reboot pulls the PC's free keys at first contact, then every 6 h. `PAID_KEYS` (Claude) are dropped even if sent; only key names are logged.

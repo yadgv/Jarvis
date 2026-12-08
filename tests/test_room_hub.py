@@ -742,3 +742,45 @@ def test_groq_whisper_429_rests_and_uses_the_local_model(monkeypatch):
     assert calls == [1] and nano._stt_rest[0] > time.time() + 20
     nano.transcribe(np.zeros(1600), {"GROQ_API_KEY": "k"})
     assert calls == [1]   # resting: straight to the local model
+
+
+def test_hub_update_syncs_keys_from_pc_at_once(monkeypatch, capsys):
+    """After an update/restart the hub pulls the PC's free keys right away, not 6 h later;
+    paid keys are dropped, values are never logged, and a PC that's off keeps the old keys."""
+    nano = _nano()
+    monkeypatch.setattr(nano, "save_state", lambda s: None)
+    state = {"token": "t", "keys": {"GROQ_API_KEY": "old"}, "keys_at": time.time()}  # synced 1 min before the update
+
+    class R:
+        ok = True
+
+        def json(self):
+            return {"keys": {"GROQ_API_KEY": "gsk_new", "NVIDIA_API_KEY": "nv_secret", "ANTHROPIC_API_KEY": "sk-ant"}}
+
+    calls = []
+    monkeypatch.setattr(nano.requests, "post", lambda *a, **k: calls.append(1) or R())
+    pc = nano.PC(state)
+    pc.addr = "1.2.3.4"
+    pc.refresh_keys()
+    assert state["keys"] == {"GROQ_API_KEY": "gsk_new", "NVIDIA_API_KEY": "nv_secret"}
+    out = capsys.readouterr().out
+    assert "NVIDIA_API_KEY" in out and "nv_secret" not in out and "gsk_new" not in out
+    pc.refresh_keys()  # synced this run: waits 6 h again
+    assert len(calls) == 1
+
+    def off(*a, **k):
+        raise nano.requests.ConnectionError("off")
+    pc2 = nano.PC(state)
+    pc2.addr = "1.2.3.4"
+    monkeypatch.setattr(nano.requests, "post", off)
+    pc2.refresh_keys()
+    assert state["keys"]["GROQ_API_KEY"] == "gsk_new" and not pc2.keys_synced
+
+
+def test_pc_sends_every_free_key_in_env_example_but_never_paid():
+    """Each provider key in .env.example reaches the hub, except the paid Claude one."""
+    with open(os.path.join(ROOT, ".env.example"), encoding="utf-8") as f:
+        names = set(re.findall(r"^#?\s*([A-Z_]+(?:_API_KEY|_TOKEN))=", f.read(), re.M))
+    paid = {"ANTHROPIC_API_KEY", "FISH_API_KEY"}  # Fish: the hub takes it from config.py
+    assert names - paid <= set(room_hub.FREE_KEYS)
+    assert not paid & set(room_hub.FREE_KEYS)
