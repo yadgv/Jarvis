@@ -48,3 +48,4 @@ Daily log review runs at 9 PM in its own thread.
 - [x] Dec 5: PC and room hub both answered the same wake. Fixed Dec 7: PC sends a wake claim to the hub, hub stays quiet. [[room_hub]], [[hub-nano_hub]]
 - [x] Dec 7: hub heard requests late, then kept answering for a while (arecord backlog replayed old speech and its own voice). Fixed: mic reader thread caps backlog at 2 s, flush after every reply. [[hub-nano_hub]]
 - [ ] Hub Claude not installed yet: run `hub/install_claude_hub.sh` on the Nano with a `claude setup-token` token ([[hub-hub_claude]]).
+- [ ] Dec 8: proactive hub features (nudges, leave-now, mail watch, routines, health) untested on the Nano; vague event places may geocode wrong (OSM). Check the first week of nudges in the log review. [[hub-proactive]]

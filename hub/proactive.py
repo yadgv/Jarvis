@@ -410,3 +410,48 @@ class Planner:
         while True:
             self.tick()
             sleep(60)
+
+
+# ---------- health nudges (desk sensor) ----------
+
+class Health:
+    """Stand up after HUB_STAND_MIN (50) sitting, water every HUB_WATER_MIN (120) while he's in the room
+    (10 AM-9 PM), and once a night "it's late" when he's still at the desk at HUB_LATE_HOUR (1 AM).
+    Needs the desk sensor: desk.zone() "desk"/"room"/"away"/None, desk.session = when he sat down.
+    0 turns one off."""
+    def __init__(self, desk):
+        self.desk = desk
+        self.stand = int(os.getenv("HUB_STAND_MIN", "50") or 0)
+        self.water = int(os.getenv("HUB_WATER_MIN", "120") or 0)
+        self.late = int(os.getenv("HUB_LATE_HOUR", "1") or 0)
+        self.in_room_since = None
+
+    def tick(self, now, nudger):
+        stamp = now.timestamp()
+        zone = self.desk.zone(stamp)
+        if zone in ("desk", "room"):
+            self.in_room_since = self.in_room_since or stamp
+        else:
+            self.in_room_since = None
+        if zone is None:
+            return
+        sat = getattr(self.desk, "session", None)
+        if zone == "desk" and sat and self.stand:
+            mins = (stamp - sat) / 60.0
+            n = int(mins // self.stand)
+            if n >= 1:
+                nudger.send("stand:{}:{}".format(int(sat), n),
+                            "You've been sitting for {} minutes, sir. Stand up and stretch for a minute.".format(
+                                int(mins)), "the desk sensor saw you sitting {} minutes straight".format(int(mins)),
+                            here_only=True)
+        if self.water and self.in_room_since and 10 <= now.hour < 21:
+            slot = int((stamp - self.in_room_since) // (self.water * 60))
+            if slot >= 1:
+                nudger.send("water:{}:{}".format(now.date(), now.hour * 60 // self.water),
+                            "Quick one, sir: have some water.",
+                            "you've been in your room a couple of hours", every=self.water * 60 - 60, here_only=True)
+        if self.late and zone == "desk" and now.hour == self.late:
+            nudger.send("late:" + str(now.date()),
+                        "It's past {}, sir. Wrap it up soon? You'll thank yourself tomorrow.".format(
+                            clock(now.replace(minute=0)).replace(" AM", "")),
+                        "you were still at your desk after {} AM".format(self.late), urgent=True)
