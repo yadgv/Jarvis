@@ -56,8 +56,11 @@ import quick_replies  # noqa: E402  (time/date/hello replies shared with PC Hika
 import stats_log  # noqa: E402  (one line per request, for the Stats page; shared with PC Hikari)
 import hub_tasks  # noqa: E402  (what it does on its own: activity log, email watcher)
 import mute  # noqa: E402  (mute button / "stop listening")
+import autonomy  # noqa: E402  (fully on its own: unsubscribes ignored promos, adds gym/runs/email dates to calendar)
 import presence  # noqa: E402  (LD2410C desk sensor: lights, screen, desk time, held reminders)
 import phone_presence  # noqa: E402  (is he home? his iPhone: arrive/leave Shortcuts + home Wi-Fi)
+import mail_watch  # noqa: E402  (bills, deadlines, packages picked out of new emails)
+import routines  # noqa: E402  (learning his habits, following up on what he said he'd do)
 import proactive  # noqa: E402  (speaking up first: evening preview, leave-now, study, why log, digest)
 from quiet import quiet  # noqa: E402  (ignored errors, printed with HIKARI_DEBUG=1)
 
@@ -552,7 +555,7 @@ def icloud_events(keys, start, end):
     return out
 
 
-def icloud_add(keys, start, minutes, title):
+def icloud_add(keys, start, minutes, title, uid=None):
     """Add one event to his iCloud calendar (ICLOUD_CALENDAR, else the first). What to say."""
     if not (keys.get("ICLOUD_USERNAME") and keys.get("ICLOUD_APP_PASSWORD")):
         raise LookupError("I need ICLOUD_USERNAME and ICLOUD_APP_PASSWORD in the PC's .env to add events")
@@ -560,7 +563,7 @@ def icloud_add(keys, start, minutes, title):
     want = (keys.get("ICLOUD_CALENDAR") or "").lower()
     cals = [c for c in cals if not re.search(r"remind|task|inbox|outbox", c[0] + c[1], re.I)] or cals
     url, name = next((c for c in cals if want and c[1].lower() == want), cals[0])
-    uid = uuid.uuid4().hex
+    uid = uid or uuid.uuid4().hex
     fmt = "%Y%m%dT%H%M%S"
     end = start + timedelta(minutes=minutes)
     ics = ("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Hikari//Room hub//EN\r\nBEGIN:VEVENT\r\n"
@@ -573,6 +576,17 @@ def icloud_add(keys, start, minutes, title):
                      headers={"Content-Type": "text/calendar; charset=utf-8", "If-None-Match": "*"})
     r.raise_for_status()
     return name
+
+
+def icloud_delete(keys, uid):
+    """Remove an event Hikari added (by its uid) from whichever iCloud calendar has it."""
+    _, _, cals = _icloud(keys)
+    auth = (keys["ICLOUD_USERNAME"], keys["ICLOUD_APP_PASSWORD"])
+    for url, _ in cals:
+        r = requests.delete(url.rstrip("/") + "/" + uid + ".ics", auth=auth, timeout=15)
+        if r.status_code < 300:
+            return True
+    raise LookupError("I couldn't find it on your calendar anymore")
 
 
 def week_events(keys, now=None, days=8):
@@ -1628,6 +1642,8 @@ class Hub:
         self.activity = hub_tasks.ActivityLog(HUB_DIR)
         self.calendar = hub_tasks.CalendarHelper(HUB_DIR, self.activity, self.brain.keys, week_events, icloud_add,
                                                  self.ping)
+        self.auto = autonomy.Autonomy(HUB_DIR, self.activity, self.brain.keys, week_events, icloud_add, icloud_delete,
+                                      self.ping)
         self.why = proactive.WhyLog(HUB_DIR)
         self.desk = presence.Desk(HUB_DIR, light=lambda action: govee.control(action, None, self.brain.keys().get(
             "GOVEE_API_KEY")), speak=self.voice.say, ping=self.ping, screen=oled.presence, log=self._desk_log,
@@ -1638,6 +1654,18 @@ class Hub:
         self.planner = proactive.Planner(HUB_DIR, self.brain.keys, week_events, self.nudger, HOME[:2])
         self.mute = mute.Mute(os.path.join(HUB_DIR, "muted.json"), on_change=self._mute_changed)
         self._mute_changed(self.mute.active())
+        self.mail = mail_watch.MailWatch(HUB_DIR, self.activity)
+        self.planner.extra.append(self.mail.tick)
+        self.routines = routines.RoutineLearner(HUB_DIR)
+        self.followups = routines.FollowUps(HUB_DIR)
+        self.health = proactive.Health(self.desk)
+        self.planner.extra += [self.followups.tick, self.health.tick,
+                               lambda now, n: self.routines.tick(now, n, self._run_quiet,
+                                                                 home=lambda: not self.phone.away())]
+
+    def _run_quiet(self, text):
+        """Run a learned command ("focus mode", "turn on the lights") the way he'd say it. The reply."""
+        return self._local(text)[0]
 
     def _desk_log(self, *a):
         """The desk sensor's log, plus a "why" line when it changed the light on its own."""
@@ -1661,11 +1689,28 @@ class Hub:
         return bool(m and m.active())
 
     def _phone_moved(self, state, via, after):
-        """He got home or left (his phone said so): note it for "update me"."""
+        """He got home or left (his phone said so): note it for "update me". Leaving: lights and music off;
+        home after dark: lights on (HUB_AWAY_LIGHTS=0 turns that off)."""
         if state == "home":
             self.activity.add("presence", "You got home at {}".format(datetime.now().strftime("%I:%M %p").lstrip("0")))
         else:
             self.activity.add("presence", "You left home at {}".format(datetime.now().strftime("%I:%M %p").lstrip("0")))
+        if via == "voice" or os.getenv("HUB_AWAY_LIGHTS", "1") == "0":
+            return  # his "I'm leaving" / "I'm home" routines already do it
+        key = self.brain.keys().get("GOVEE_API_KEY")
+        try:
+            if state == "away":
+                if music.now_playing():
+                    music.stop_music()
+                    self.why.add("stopped the music", "your phone said you left home")
+                if key:
+                    govee.control("off", None, key)
+                    self.why.add("turned your light off", "your phone said you left home")
+            elif key and presence.sun_down(time.time(), HOME[0], HOME[1]):
+                govee.control("on", None, key)
+                self.why.add("turned your light on", "your phone said you got home and it's dark out")
+        except Exception as e:
+            log("leave/arrive lights: {}".format(e))
 
     def ping(self, text):
         """A Telegram message to him (important email and the like)."""
@@ -1726,6 +1771,7 @@ class Hub:
         the first audio has played, so its line has the per-stage timings."""
         marks, self.turn_marks = getattr(self, "turn_marks", None), None
         t0, self.brain.used, self.via_pc, self.tools = time.time(), {}, False, []
+        self._learn(text)
         m = getattr(self, "mute", None)
         reply = (m.handle(text) if m else None) or self._answer(text)
         if text and reply:
@@ -1744,6 +1790,19 @@ class Hub:
             else:
                 stats_log.record(STATS_FILE, entry)
         return reply
+
+    def _learn(self, text):
+        """Note his light / routine commands (habits) and "I need to ..." (follow-ups). Never raises."""
+        try:
+            learner = getattr(self, "routines", None)
+            if learner:
+                name = which_macro(text)
+                learner.saw("routine:" + name if name else routines.command_key(_clean(text)))
+            follow = getattr(self, "followups", None)
+            if follow:
+                follow.heard(text)
+        except Exception as e:
+            quiet("hub", e)
 
     def claim_wait(self):
         """How long to wait for PC Hikari to claim a wake. The full CLAIM_WAIT only when he may be at the
@@ -1848,6 +1907,16 @@ class Hub:
         if reply:
             tools.append("why")
             return reply
+        mail = getattr(self, "mail", None)
+        reply = mail and mail.answer(_clean(text))  # bills, deadlines, packages from his email
+        if reply:
+            tools.append("mail-watch")
+            return reply
+        for helper in (getattr(self, "routines", None), getattr(self, "followups", None)):
+            reply = helper and helper.answer(_clean(text))  # yes/no to "want me to do it?", "what's on my list"
+            if reply:
+                tools.append("routines")
+                return reply
         nudger = getattr(self, "nudger", None)
         reply = nudger and nudger.mute(_clean(text))  # "stop nudging me", "be quiet for an hour"
         if reply:
@@ -1856,6 +1925,11 @@ class Hub:
         if UPDATE_ASK.search(_clean(text)):
             tools.append("update")
             return self.update_now(restart_in=6) or "I'm already up to date, sir."
+        auto = getattr(self, "auto", None)
+        reply = auto and auto.answer(_clean(text))  # undo / stop adding gym / stop unsubscribing
+        if reply:
+            tools.append("calendar")
+            return reply
         calendar = getattr(self, "calendar", None)
         reply = calendar and calendar.answer(_clean(text))  # his yes/no to adding study time
         if reply:
@@ -2172,7 +2246,9 @@ class Hub:
         was_busy = False
         threading.Thread(target=hub_telegram.loop, daemon=True,
                          args=(self.brain.keys, self.pc.up, lambda t: self.answer(t, "telegram"), log, GROQ_STT)).start()
-        watcher = hub_tasks.EmailWatcher(HUB_DIR, self.activity, self.brain.keys, self.ping, log)
+        watcher = hub_tasks.EmailWatcher(HUB_DIR, self.activity, self.brain.keys, self.ping, log,
+                                         on_important=self.auto.on_important, on_mails=self.mail.on_mails)
+        threading.Thread(target=self.auto.loop, daemon=True, name="autonomy").start()
         threading.Thread(target=watcher.loop, daemon=True, name="email-watch").start()
         threading.Thread(target=self.calendar.loop, daemon=True, name="calendar").start()
         pihole = hub_tasks.PiholeWatcher(self.brain.keys, self.activity, self.ping)

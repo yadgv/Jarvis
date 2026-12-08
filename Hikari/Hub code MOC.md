@@ -9,6 +9,7 @@ updated: 2026-12-08
 Code that runs on the Jetson Nano room hub. See [[Room hub]].
 
 - [[hub-alerts]]: Mic off / errors right now, for the OLED alert screen and phone banner
+- [[hub-autonomy]]: Fully on its own: unsubscribes ignored promos, adds gym/runs/email dates to his calendar (undo by voice)
 - [[hub-hub_claude]]: Claude while the PC is off (Claude Code in Docker or the API, monthly cap)
 - [[hub-hub_tasks]]: What the hub does on its own: activity log, 'update me' / 'I'm home' report, email watcher, calendar organizer
 - [[hub-hub_telegram]]: Text Hikari on Telegram while the PC is off: the room hub answers instead
@@ -16,6 +17,8 @@ Code that runs on the Jetson Nano room hub. See [[Room hub]].
 - [[hub-oled]]: The little 128x64 OLED on the room hub (SSD1306 or SH1106 over I2C)
 - [[hub-phone_presence]]: is he home? (iPhone arrive/leave Shortcuts, home Wi-Fi); hub quiet in the room while he's out
 - [[hub-proactive]]: speaking up first (evening preview, leave-now, study nudges, why log, digest, mute)
+- [[hub-mail_watch]]: bills, deadlines and packages from new emails (reminders, "where are my packages")
+- [[hub-routines]]: learns his routines and offers to automate them; follows up on "I need to ..."
 - [[hub-mute]]: mute button / 'stop listening'; phone or Telegram 'unmute'
 - [[hub-presence]]: LD2410C desk sensor: light off when away, OLED dim, desk time, held reminders
 - [[hub-chat_log]]: chat history for the phone app's History page and download

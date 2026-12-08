@@ -8,6 +8,8 @@ updated: 2026-12-08
 
 Fix plan for these and the Dec 3 critiques: [[Issues and fix plan]].
 
+- [ ] Dec 8: hub autonomy (auto-unsubscribe, gym/run + email items on calendar) untested on the real inbox/calendar. Default habit days/times are guesses; ziad can change them in `~/.jarvis-hub/habits.json` or say "stop adding gym". [[hub-autonomy]]
+
 - [ ] Dec 7: voice recognition upgrade (cloud large Whisper first, Cohere Arabic). Needs ziad: free Cohere key in `.env` as `COHERE_API_KEY` (optional, Arabic only), then update PC + hub. Not checked against his logs (PC offline). Each PC request now uses Groq STT quota (free: 2000 requests / 8 audio-hours a day, shared with the hub). [[audio-stt]]
 
 - [ ] Phone presence (Dec 7): needs ziad's one-time Shortcut/Wi-Fi setup (`hub/PHONE.md` step 5). While out, every hub wake costs one Groq STT call to listen for "I'm home". [[hub-phone_presence]]
@@ -47,3 +49,4 @@ Daily log review runs at 9 PM in its own thread.
 - [x] Dec 5: PC and room hub both answered the same wake. Fixed Dec 7: PC sends a wake claim to the hub, hub stays quiet. [[room_hub]], [[hub-nano_hub]]
 - [x] Dec 7: hub heard requests late, then kept answering for a while (arecord backlog replayed old speech and its own voice). Fixed: mic reader thread caps backlog at 2 s, flush after every reply. [[hub-nano_hub]]
 - [ ] Hub Claude not installed yet: run `hub/install_claude_hub.sh` on the Nano with a `claude setup-token` token ([[hub-hub_claude]]).
+- [ ] Dec 8: proactive hub features (nudges, leave-now, mail watch, routines, health) untested on the Nano; vague event places may geocode wrong (OSM). Check the first week of nudges in the log review. [[hub-proactive]]
