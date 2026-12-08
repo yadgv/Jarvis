@@ -58,6 +58,7 @@ import hub_tasks  # noqa: E402  (what it does on its own: activity log, email wa
 import autonomy  # noqa: E402  (fully on its own: unsubscribes ignored promos, adds gym/runs/email dates to calendar)
 import presence  # noqa: E402  (LD2410C desk sensor: lights, screen, desk time, held reminders)
 import phone_presence  # noqa: E402  (is he home? his iPhone: arrive/leave Shortcuts + home Wi-Fi)
+import mail_watch  # noqa: E402  (bills, deadlines, packages picked out of new emails)
 import proactive  # noqa: E402  (speaking up first: evening preview, leave-now, study, why log, digest)
 from quiet import quiet  # noqa: E402  (ignored errors, printed with HIKARI_DEBUG=1)
 
@@ -1627,6 +1628,8 @@ class Hub:
         self.brain.where = self.phone.note
         self.nudger = proactive.Nudger(HUB_DIR, self._remind, self.ping, self.why, out=self.phone.away)
         self.planner = proactive.Planner(HUB_DIR, self.brain.keys, week_events, self.nudger, HOME[:2])
+        self.mail = mail_watch.MailWatch(HUB_DIR, self.activity)
+        self.planner.extra.append(self.mail.tick)
 
     def _desk_log(self, *a):
         """The desk sensor's log, plus a "why" line when it changed the light on its own."""
@@ -1824,6 +1827,11 @@ class Hub:
         reply = why and why.answer(_clean(text))  # "why did you do that?"
         if reply:
             tools.append("why")
+            return reply
+        mail = getattr(self, "mail", None)
+        reply = mail and mail.answer(_clean(text))  # bills, deadlines, packages from his email
+        if reply:
+            tools.append("mail-watch")
             return reply
         nudger = getattr(self, "nudger", None)
         reply = nudger and nudger.mute(_clean(text))  # "stop nudging me", "be quiet for an hour"
@@ -2141,7 +2149,7 @@ class Hub:
         threading.Thread(target=hub_telegram.loop, daemon=True,
                          args=(self.brain.keys, self.pc.up, lambda t: self.answer(t, "telegram"), log, GROQ_STT)).start()
         watcher = hub_tasks.EmailWatcher(HUB_DIR, self.activity, self.brain.keys, self.ping, log,
-                                         on_important=self.auto.on_important)
+                                         on_important=self.auto.on_important, on_mails=self.mail.on_mails)
         threading.Thread(target=self.auto.loop, daemon=True, name="autonomy").start()
         threading.Thread(target=watcher.loop, daemon=True, name="email-watch").start()
         threading.Thread(target=self.calendar.loop, daemon=True, name="calendar").start()

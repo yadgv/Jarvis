@@ -211,8 +211,9 @@ def triage(mails, keys):
 
 
 class EmailWatcher:
-    def __init__(self, folder, log, get_keys, ping, say_log, on_important=None):
+    def __init__(self, folder, log, get_keys, ping, say_log, on_important=None, on_mails=None):
         self.on_important = on_important  # autonomy: dated things in important mail go on his calendar
+        self.on_mails = on_mails  # also hand new mails to this (mail_watch: bills, deadlines, packages)
         self.seen_path = os.path.join(folder, "mail_seen.json")
         self.told_path = os.path.join(folder, "mail_failed_told")  # told him once; cleared when it works again
         self.log, self.get_keys, self.ping, self.say_log = log, get_keys, ping, say_log
@@ -247,6 +248,11 @@ class EmailWatcher:
         if first:  # what was already unread before he turned this on isn't news
             self.log.add("email", "Started watching your inbox ({} already unread).".format(len(mails)))
             return len(mails)
+        if self.on_mails:
+            try:
+                self.on_mails(mails)
+            except Exception as e:
+                quiet("hub-tasks", e)
         sorted_ = triage(mails, keys)
         important = [(s, summ) for s, _, label, summ in sorted_ if label == "important"]
         for s, summ in important:
