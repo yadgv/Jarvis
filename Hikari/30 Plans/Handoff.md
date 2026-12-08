@@ -9,7 +9,7 @@ updated: 2026-12-08
 Overwrite this when you stop working. Keep it short.
 
 - **Agent:** Claude
-- **Task:** Dec 8: phone app redesign: Stats tabs + interactive charts, richer desk time, toned-down colors, smaller scale, nav switch, chat history page + .txt download (hub `chat_log.py`, `/history`).
-- **Branch / PR:** claude/project-thread-pn25k9
-- **Next:** ziad: update the hub ("Hikari, update yourself"), reopen the home-screen app. History starts filling from the update on (older chats weren't saved). Maybe: PC-only chats into history.
+- **Task:** Dec 8: hub autonomy, `hub/autonomy.py`: auto-unsubscribe from never-opened promo senders, auto-add gym/runs and dated email items to iCloud ("Hikari:" titles), voice undo/stop controls.
+- **Branch / PR:** claude/project-thread-yhhx3m
+- **Next:** ziad: "Hikari, update yourself" on the hub. Watch the first daily runs (7 AM habits, 11 AM promos) in "update me" / Telegram. Tune habit defaults via `habits.json`.
 - **Watch out:** 7 tests fail in the cloud container on main too (calendar/canvas/pdf deps). Gemini/Jules PRs: don't auto-merge; Claude reviews.

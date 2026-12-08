@@ -54,6 +54,7 @@ import mail_rank  # noqa: E402  (important emails first; shared with PC Hikari)
 import quick_replies  # noqa: E402  (time/date/hello replies shared with PC Hikari)  (notices a dead or deaf mic; shared with PC Hikari)
 import stats_log  # noqa: E402  (one line per request, for the Stats page; shared with PC Hikari)
 import hub_tasks  # noqa: E402  (what it does on its own: activity log, email watcher)
+import autonomy  # noqa: E402  (fully on its own: unsubscribes ignored promos, adds gym/runs/email dates to calendar)
 import presence  # noqa: E402  (LD2410C desk sensor: lights, screen, desk time, held reminders)
 import phone_presence  # noqa: E402  (is he home? his iPhone: arrive/leave Shortcuts + home Wi-Fi)
 from quiet import quiet  # noqa: E402  (ignored errors, printed with HIKARI_DEBUG=1)
@@ -549,7 +550,7 @@ def icloud_events(keys, start, end):
     return out
 
 
-def icloud_add(keys, start, minutes, title):
+def icloud_add(keys, start, minutes, title, uid=None):
     """Add one event to his iCloud calendar (ICLOUD_CALENDAR, else the first). What to say."""
     if not (keys.get("ICLOUD_USERNAME") and keys.get("ICLOUD_APP_PASSWORD")):
         raise LookupError("I need ICLOUD_USERNAME and ICLOUD_APP_PASSWORD in the PC's .env to add events")
@@ -557,7 +558,7 @@ def icloud_add(keys, start, minutes, title):
     want = (keys.get("ICLOUD_CALENDAR") or "").lower()
     cals = [c for c in cals if not re.search(r"remind|task|inbox|outbox", c[0] + c[1], re.I)] or cals
     url, name = next((c for c in cals if want and c[1].lower() == want), cals[0])
-    uid = uuid.uuid4().hex
+    uid = uid or uuid.uuid4().hex
     fmt = "%Y%m%dT%H%M%S"
     end = start + timedelta(minutes=minutes)
     ics = ("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Hikari//Room hub//EN\r\nBEGIN:VEVENT\r\n"
@@ -570,6 +571,17 @@ def icloud_add(keys, start, minutes, title):
                      headers={"Content-Type": "text/calendar; charset=utf-8", "If-None-Match": "*"})
     r.raise_for_status()
     return name
+
+
+def icloud_delete(keys, uid):
+    """Remove an event Hikari added (by its uid) from whichever iCloud calendar has it."""
+    _, _, cals = _icloud(keys)
+    auth = (keys["ICLOUD_USERNAME"], keys["ICLOUD_APP_PASSWORD"])
+    for url, _ in cals:
+        r = requests.delete(url.rstrip("/") + "/" + uid + ".ics", auth=auth, timeout=15)
+        if r.status_code < 300:
+            return True
+    raise LookupError("I couldn't find it on your calendar anymore")
 
 
 def week_events(keys, now=None, days=8):
@@ -1598,6 +1610,8 @@ class Hub:
         self.activity = hub_tasks.ActivityLog(HUB_DIR)
         self.calendar = hub_tasks.CalendarHelper(HUB_DIR, self.activity, self.brain.keys, week_events, icloud_add,
                                                  self.ping)
+        self.auto = autonomy.Autonomy(HUB_DIR, self.activity, self.brain.keys, week_events, icloud_add, icloud_delete,
+                                      self.ping)
         self.desk = presence.Desk(HUB_DIR, light=lambda action: govee.control(action, None, self.brain.keys().get(
             "GOVEE_API_KEY")), speak=self.voice.say, ping=self.ping, screen=oled.presence, log=log,
             debrief=self._debrief, home=HOME[:2], morning=self._good_morning)
@@ -1789,6 +1803,11 @@ class Hub:
         if UPDATE_ASK.search(_clean(text)):
             tools.append("update")
             return self.update_now(restart_in=6) or "I'm already up to date, sir."
+        auto = getattr(self, "auto", None)
+        reply = auto and auto.answer(_clean(text))  # undo / stop adding gym / stop unsubscribing
+        if reply:
+            tools.append("calendar")
+            return reply
         calendar = getattr(self, "calendar", None)
         reply = calendar and calendar.answer(_clean(text))  # his yes/no to adding study time
         if reply:
@@ -2085,7 +2104,9 @@ class Hub:
         was_busy = False
         threading.Thread(target=hub_telegram.loop, daemon=True,
                          args=(self.brain.keys, self.pc.up, lambda t: self.answer(t, "telegram"), log, GROQ_STT)).start()
-        watcher = hub_tasks.EmailWatcher(HUB_DIR, self.activity, self.brain.keys, self.ping, log)
+        watcher = hub_tasks.EmailWatcher(HUB_DIR, self.activity, self.brain.keys, self.ping, log,
+                                         on_important=self.auto.on_important)
+        threading.Thread(target=self.auto.loop, daemon=True, name="autonomy").start()
         threading.Thread(target=watcher.loop, daemon=True, name="email-watch").start()
         threading.Thread(target=self.calendar.loop, daemon=True, name="calendar").start()
         pihole = hub_tasks.PiholeWatcher(self.brain.keys, self.activity, self.ping)

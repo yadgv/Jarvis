@@ -2,11 +2,13 @@
 type: issue
 tags: [issue]
 summary: "Open problems as of Dec 2 2026; update when fixed"
-updated: 2026-12-07
+updated: 2026-12-08
 ---
 # Known issues
 
 Fix plan for these and the Dec 3 critiques: [[Issues and fix plan]].
+
+- [ ] Dec 8: hub autonomy (auto-unsubscribe, gym/run + email items on calendar) untested on the real inbox/calendar. Default habit days/times are guesses; ziad can change them in `~/.jarvis-hub/habits.json` or say "stop adding gym". [[hub-autonomy]]
 
 - [ ] Dec 7: voice recognition upgrade (cloud large Whisper first, Cohere Arabic). Needs ziad: free Cohere key in `.env` as `COHERE_API_KEY` (optional, Arabic only), then update PC + hub. Not checked against his logs (PC offline). Each PC request now uses Groq STT quota (free: 2000 requests / 8 audio-hours a day, shared with the hub). [[audio-stt]]
 

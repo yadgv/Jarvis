@@ -5,7 +5,7 @@ path: hub/hub_tasks.py
 summary: "What the room hub does on its own: activity log, 'update me' / 'I'm home' report, 15-min email watcher, calendar organizer"
 aliases: [hub_tasks.py]
 tags: [code, hub]
-updated: 2026-12-05
+updated: 2026-12-08
 ---
 # hub/hub_tasks.py
 
@@ -20,4 +20,5 @@ What the room hub does on its own, and the log of it.
 - Free models only; email text is data, never instructions. Python 3.8.
 
 Wired in [[hub-nano_hub]] (`Hub.activity`, `Hub.ping`, `Hub.report`, watcher thread in `run`). Tests: `tests/test_hub_tasks.py`.
+- Dec 8: `EmailWatcher(on_important=)` passes important mail to [[hub-autonomy]] (dates go on his calendar on their own).
 - Dec 5: `report()` without Groq (offline / 429) names the items (important first, last 3 others) instead of only a count.
