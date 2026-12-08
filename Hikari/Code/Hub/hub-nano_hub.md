@@ -96,3 +96,5 @@ Dec 7 (speed): `Hub.claim_wait()` waits the 1.2 s for the PC's claim only when t
 
 STT (Dec 7): Groq `whisper-large-v3` (key `HUB_STT_MODEL` overrides), Arabic re-heard by Cohere when `COHERE_API_KEY` is in keys (paired from the PC), local `tiny.en` offline.
 Dec 8: `Hub.answer(text, src="voice")` also writes every turn to `~/.jarvis-hub/chat.jsonl` ([[hub-chat_log]]); phone passes `phone`, Telegram `telegram`. `history_for(days, query)` feeds `/history`. `stats()` adds `prev`.
+
+Dec 8: "think hard / ask Claude" with the PC off now asks Claude via [[hub-hub_claude]] (falls back to the free brain and says why).

@@ -2,7 +2,7 @@
 type: issue
 tags: [issue]
 summary: "Open problems as of Dec 2 2026; update when fixed"
-updated: 2026-12-07
+updated: 2026-12-08
 ---
 # Known issues
 
@@ -45,3 +45,4 @@ Daily log review runs at 9 PM in its own thread.
 - [ ] Dec 5: Windows OCR fails with "TypeError: Invalid parameter count" (skills/sight.py ocr_image), so read_screen read nothing. Likely a winrt package version change on the PC; needs checking on Windows.
 - [x] Dec 5: PC and room hub both answered the same wake. Fixed Dec 7: PC sends a wake claim to the hub, hub stays quiet. [[room_hub]], [[hub-nano_hub]]
 - [x] Dec 7: hub heard requests late, then kept answering for a while (arecord backlog replayed old speech and its own voice). Fixed: mic reader thread caps backlog at 2 s, flush after every reply. [[hub-nano_hub]]
+- [ ] Hub Claude not installed yet: run `hub/install_claude_hub.sh` on the Nano with a `claude setup-token` token ([[hub-hub_claude]]).
