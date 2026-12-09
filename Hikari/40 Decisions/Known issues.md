@@ -8,6 +8,7 @@ updated: 2026-12-09
 
 Fix plan for these and the Dec 3 critiques: [[Issues and fix plan]].
 
+- [x] Dec 9: "upgrade yourself" got "can't tweak the code from here": short asks went to the local model (and could hit the answer cache) before `skills.route`. Fixed: upgrade/undo/status asks count as `hard` in `brain/llm.py`. [[skills-self_upgrade]]
 - [ ] Dec 9: [[mind]] untested on the real Nano/helper: helper `/mind` speed with Gemma 3 1B (a 1B model may write weak journal summaries), sync over the home network, Obsidian edits on the PC. A thinker job holds the helper's model up to ~3 min (offline answers wait). Sync newest-wins relies on clocks; the Nano has no RTC (NTP needed). `HUB_MIND_CLOUD` defaults on: journals may go to free cloud brains.
 - [ ] Dec 9: new PC control ([[skills-windows_control]]) untested on the real PC: window focus can be refused by Windows' foreground lock; Wi-Fi/Bluetooth uses the WinRT Radios PowerShell script (may need Settings > Privacy > Radios allowed); winget must be installed; needs `pip install psutil`. Gmail `email_action`/`send_email` and `move_calendar_event` untested on his real accounts.
 

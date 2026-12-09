@@ -284,3 +284,22 @@ def test_room_hub_sends_news_with_the_heartbeat(monkeypatch):
     assert room_hub.heartbeat_once()
     assert sent[0]["news"] == ["PR 301 is up"]
     assert room_hub.heartbeat_once() and "news" not in sent[1]
+
+
+def test_short_upgrade_ask_skips_local_model_and_cache(monkeypatch):
+    """Dec 9 bug: 'upgrade yourself' is short, so the local model answered ("can't tweak the code from here")."""
+    from brain import cache, llm, local_llm, network
+    monkeypatch.setattr(network, "online", lambda: True)
+    monkeypatch.setattr(local_llm, "should_use", lambda *a, **k: True)
+    monkeypatch.setattr(cache, "get_answer", lambda t: "I can't tweak my code from here, sir.")
+
+    def no_local(*a, **k):
+        raise AssertionError("local model must not answer this")
+        yield
+    monkeypatch.setattr(llm, "_local_turn", no_local)
+    ran = []
+    monkeypatch.setattr(skills, "run", lambda name, args: ran.append(name) or su.DONE + " On it, sir.")
+    monkeypatch.setattr(llm.auto_memory, "run_in_background", lambda *a: None)
+    monkeypatch.setattr(llm.memory, "save_history", lambda h: None)
+    out = list(llm.think_stream("upgrade yourself"))
+    assert ran == ["upgrade_yourself"] and out == ["On it, sir."]

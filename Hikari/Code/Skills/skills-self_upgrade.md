@@ -5,7 +5,7 @@ path: skills/self_upgrade.py
 summary: "'Upgrade yourself' / doing badly: the council picks upgrades, Claude Code makes them as gated PRs; undo"
 aliases: [self_upgrade.py]
 tags: [code, skills]
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 # skills/self_upgrade.py
 
@@ -23,3 +23,4 @@ Reports: `tell()` = voice + Telegram + `room_hub.push_news` (hub activity log, "
 Logs: `memory/upgrades.jsonl` (proposal with council verdict/votes, result, undo), `memory/self_upgrade.json`, council debate in `memory/council.jsonl`.
 Tests: `tests/test_self_upgrade.py`.
 Part of [[Skills]]
+Dec 9: these asks are `hard` in [[brain-llm]] (skip local model, quick commands and the answer cache), or the local model answered them itself.
