@@ -105,10 +105,26 @@ def private_files(monkeypatch, tmp_path):
 
 @pytest.fixture(autouse=True)
 def no_windows(monkeypatch):
-    """Nothing a test does opens a real browser window."""
+    """Nothing a test does opens a real browser tab, file or Explorer window. (Dec 9: the self-upgrade
+    gate runs the suite on his Windows PC, where os.startfile is real, and it opened a pile of tabs.)"""
+    import subprocess
+    import webbrowser
     from skills import whiteboard
     monkeypatch.setattr(whiteboard, "_app_browser", lambda: None)
-    monkeypatch.setattr(whiteboard.webbrowser, "open", lambda *a, **k: True)
+    for name in ("open", "open_new", "open_new_tab"):
+        monkeypatch.setattr(webbrowser, name, lambda *a, **k: True)
+    monkeypatch.setattr(os, "startfile", lambda *a, **k: None, raising=False)
+    real_popen = subprocess.Popen
+
+    class _Popen(real_popen):
+        """Explorer and browser windows are never started; everything else runs as usual."""
+        def __init__(self, args, *a, **k):
+            first = args[0] if isinstance(args, (list, tuple)) and args else str(args).split(" ")[0]
+            exe = os.path.basename(str(first)).lower()
+            if exe.split(".")[0] in ("explorer", "chrome", "msedge", "brave", "firefox", "opera", "start"):
+                args = [sys.executable, "-c", "pass"]
+            super().__init__(args, *a, **k)
+    monkeypatch.setattr(subprocess, "Popen", _Popen)
     monkeypatch.setattr(whiteboard, "_board", {"version": 0, "title": "", "svg": "", "steps": [], "step": 0,
                                                "topic": "", "spec": None, "closed": False})
 
