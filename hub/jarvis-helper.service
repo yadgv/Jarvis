@@ -1,0 +1,20 @@
+# Hikari's helper on the second Nano: starts on boot, restarts if it stops. install_helper.sh fills this in.
+[Unit]
+Description=Hikari helper Nano (local brain, speech-to-text, standby)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=__USER__
+WorkingDirectory=__DIR__/hub
+# Daily restart picks up the newest release (tested on the PC and main hub first); a failed fetch is fine.
+ExecStartPre=-/bin/sh -c 'cd __DIR__ && timeout 30 git fetch -q --tags origin && T=$$(git describe --tags --abbrev=0 --match "v*" origin/main) && git merge -q --ff-only "$$T"'
+ExecStart=__VENV__/bin/python -u __DIR__/hub/helper_node.py
+Restart=always
+RestartSec=5
+RuntimeMaxSec=1d
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

@@ -2,7 +2,7 @@
 type: reference
 tags: [reference, keys, brain, council]
 summary: "Where to get each free AI key and where to put it (PC .env, hub keys.env); more keys = bigger council"
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 # Free AI keys
 
@@ -19,6 +19,8 @@ Every key is optional and free. Each one adds a backup brain and a seat on the [
 | `GITHUB_MODELS_TOKEN` | github.com/settings/personal-access-tokens > fine-grained, Models: Read-only | 50-150/day | GPT-4.1 mini |
 | `NVIDIA_API_KEY` | build.nvidia.com > sign in > Get API Key (`nvapi-...`) | free credits, ~40 req/min | Nemotron 3 Ultra / Llama 3.3 70B |
 | `ZAI_API_KEY` | z.ai > sign in > API Keys | GLM Flash models free | GLM-4.7 Flash |
+| `SAMBANOVA_API_KEY` | cloud.sambanova.ai > API Keys | free tier, rate-limited, very fast | gpt-oss-120b |
+| `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` | dash.cloudflare.com > AI > Workers AI > Use REST API (token + account ID) | 10,000 neurons/day | gpt-oss-120b |
 | `COHERE_API_KEY` | dashboard.cohere.com > API Keys (trial) | ~1,000 calls/month, shared with Arabic speech | Command A |
 | `OPENROUTER_API_KEY` | openrouter.ai/keys (`sk-or-...`) | 50/day on `:free` models | Llama 3.3 70B free |
 

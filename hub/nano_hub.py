@@ -7,6 +7,8 @@
        PC Hikari is on   -> the PC answers (all its tools, memory and music)
        PC is off         -> the free cloud brains (keys copied from the PC when they paired; never Claude)
        no internet       -> fixed commands only (time, date, timers, the Govee light)
+     The helper Nano (second board, helper_link.py), if there is one, adds a local brain when the internet
+     is down or every free brain fails, and local speech-to-text.
      "Lights on/off", "dim the light to 30", "make the light blue" are always done right
      here (govee.py), with no brain, whether the PC is on or not.
   4. Speaks the reply (Fish Audio, the same Hikari voice; tried twice; short replies are kept on disk so they
@@ -64,6 +66,8 @@ import mail_watch  # noqa: E402  (bills, deadlines, packages picked out of new e
 import routines  # noqa: E402  (learning his habits, following up on what he said he'd do)
 import proactive  # noqa: E402  (speaking up first: evening preview, leave-now, study, why log, digest)
 import council  # noqa: E402  (council of AIs: free models answer, rank each other, a chair decides; shared with PC)
+import free_brains  # noqa: E402  (the free cloud brains, hedged; shared with the helper Nano)
+import helper_link  # noqa: E402  (the second Nano: local brain, speech-to-text, standby)
 import hub_upgrade  # noqa: E402  ("upgrade yourself": to the PC, or Claude Code here if the PC stays off)
 from quiet import quiet  # noqa: E402  (ignored errors, printed with HIKARI_DEBUG=1)
 
@@ -89,19 +93,10 @@ HOME = (43.91, -78.74, "Courtice")  # weather for the free brains
 GROQ_STT = "https://api.groq.com/openai/v1/audio/transcriptions"
 FISH_URL = "https://api.fish.audio/v1/tts"
 WAKE_REPLIES = ("Sir?", "Yes, sir?")  # short: ziad asked for just these
-# Free brains, tried in order (OpenAI-style). Claude is never used here: it's paid.
-FREE = [
-    ("GROQ_API_KEY", "https://api.groq.com/openai/v1/chat/completions", ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]),
-    ("CEREBRAS_API_KEY", "https://api.cerebras.ai/v1/chat/completions", ["gpt-oss-120b"]),
-    ("GEMINI_API_KEY", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-     ["gemini-flash-latest", "gemini-flash-lite-latest"]),
-    ("MISTRAL_API_KEY", "https://api.mistral.ai/v1/chat/completions", ["mistral-small-latest"]),
-    ("GITHUB_MODELS_TOKEN", "https://models.github.ai/inference/chat/completions", ["openai/gpt-4.1-mini"]),
-    ("NVIDIA_API_KEY", "https://integrate.api.nvidia.com/v1/chat/completions", ["meta/llama-3.3-70b-instruct"]),
-    ("ZAI_API_KEY", "https://api.z.ai/api/paas/v4/chat/completions", ["glm-4.7-flash"]),
-    ("COHERE_API_KEY", "https://api.cohere.ai/compatibility/v1/chat/completions", ["command-a-03-2025"]),
-    ("OPENROUTER_API_KEY", "https://openrouter.ai/api/v1/chat/completions", ["nvidia/nemotron-3.5-super-vl:free"]),
-]
+# Free brains, tried in order (OpenAI-style), hedged for speed: hub/free_brains.py. Claude is never used there.
+FREE = free_brains.FREE
+
+
 def _persona_file(name):
     """Shared persona text (persona/*.txt in the repo): the same words PC Hikari uses (B1, Dec 3)."""
     path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "persona", name)
@@ -800,7 +795,7 @@ class FreeBrain:
         # keys.env can't keep a stale Gmail app password alive after he fixes it on the PC
         keys = env_keys()
         keys.update({k: v for k, v in (self.state.get("keys") or {}).items() if v})
-        for name, _, _ in FREE:
+        for name in free_brains.KEY_NAMES:
             if os.getenv(name):
                 keys[name] = os.getenv(name)
         return keys
@@ -824,31 +819,11 @@ class FreeBrain:
         self.last_used = time.time()
         messages = [{"role": "system", "content": SYSTEM.format(now=now, extra=extra)}]
         messages += self.history[-10:] + [{"role": "user", "content": text}]
-        for key_name, url, models in FREE:
-            if not keys.get(key_name):
-                continue
-            for model in models:
-                if time.time() < self.rest.get(model, 0):
-                    continue
-                body = {"model": model, "messages": messages, "max_tokens": 400}
-                if "gpt-oss" in model or "gemini" in model:
-                    body["reasoning_effort"] = "low"
-                try:
-                    r = requests.post(url, json=body, timeout=(4, 20),
-                                      headers={"Authorization": "Bearer " + keys[key_name]})
-                    if r.status_code != 200:
-                        raise RuntimeError("{} {}".format(r.status_code, r.text[:120]))
-                    reply = (r.json()["choices"][0]["message"].get("content") or "").strip()
-                    if not reply:
-                        raise RuntimeError("empty reply")
-                except Exception as e:
-                    log("brain {} failed: {}".format(model, e))
-                    self.rest[model] = time.time() + (300 if "429" in str(e) else 60)
-                    continue
-                reply = re.sub(r"[*#`_]", "", reply)
-                self.used[model] = [sum(len(m["content"]) for m in messages) // 4, len(reply) // 4]
-                self.history += [{"role": "user", "content": text}, {"role": "assistant", "content": reply}]
-                return reply
+        reply, model = free_brains.first_reply(messages, keys, self.rest, log=log)
+        if reply:
+            self.used[model] = [sum(len(m["content"]) for m in messages) // 4, len(reply) // 4]
+            self.history += [{"role": "user", "content": text}, {"role": "assistant", "content": reply}]
+            return reply
         return None
 
 
@@ -1136,6 +1111,7 @@ def to_wav(samples, rate=RATE):
 _local_whisper = None
 
 
+_HELPER = [None]  # the helper Nano (helper_link.Helper), set by Hub
 _stt_rest = [0.0]  # Groq Whisper said 429 (quota): use the local model until then, no wasted round trip
 
 
@@ -1185,6 +1161,11 @@ def transcribe(samples, keys):
                 _stt_rest[0] = time.time() + min(max(wait, 10.0), 600.0)
         except (requests.RequestException, ValueError) as e:
             log("Groq Whisper failed:", e)
+    helper = _HELPER[0]
+    if helper is not None and helper.can("stt"):  # the second Nano hears it: no model loaded here
+        text = helper.stt(to_wav(samples))
+        if text is not None:
+            return text
     global _local_whisper
     try:
         if _local_whisper is None:
@@ -1659,6 +1640,8 @@ class Hub:
             save_state(self.state)
         self.pc = PC(self.state)
         self.brain = FreeBrain(self.state)
+        self.helper = helper_link.Helper(os.path.join(HUB_DIR, "helper.json"), log, self.brain.keys, self.pc.up)
+        _HELPER[0] = self.helper
         mic_dev, spk_dev = devices()
         log("microphone", mic_dev, "| speaker", spk_dev)
         self.voice = Voice(spk_dev)
@@ -1908,6 +1891,8 @@ class Hub:
         s["live"] = self.live()
         desk = getattr(self, "desk", None)
         s["desk"] = desk.summary(days) if desk else None
+        helper = getattr(self, "helper", None)
+        s["helper"] = helper.summary() if helper else None
         return s
 
     def _pc_entries(self):
@@ -1996,6 +1981,9 @@ class Hub:
         if reply:
             tools.append("desk")
             return reply
+        if helper_link.ASK.search(_clean(text)) and getattr(self, "helper", None):  # "is the helper Nano on?"
+            tools.append("helper")
+            return self.helper.describe()
         if hub_tasks.REPORT_ASK.search(_clean(text)):
             tools.append("report")
             return self.report()
@@ -2096,7 +2084,7 @@ class Hub:
                 if reply:
                     getattr(self, "tools", []).append("claude")
                     return reply
-            reply = self.brain.think(text)
+            reply = self.brain.think(text) or self._helper_think(text)
             if reply and council.offered(reply):
                 self._council_offer = (text, time.time())
             if not reply:
@@ -2106,7 +2094,19 @@ class Hub:
                 reply = why + " My best with the free brain: " + reply
             return reply
         alerts.set("error", "No internet", ttl=ERROR_TTL)
-        return OFFLINE
+        return self._helper_think(text) or OFFLINE
+
+    def _helper_think(self, text):
+        """The helper Nano's local model (no internet, or every free brain failed); None if there's no helper."""
+        helper = getattr(self, "helper", None)
+        if helper is None or not helper.can("llm"):
+            return None
+        oled.show("thinking", "Helper...")
+        reply = helper.think(self.brain.history[-4:] + [{"role": "user", "content": text}])
+        if reply:
+            getattr(self, "tools", []).append("helper")
+            self.brain.used["helper " + str(helper.health.get("model") or "local")] = [len(text) // 4, len(reply) // 4]
+        return reply
 
     def macro(self, text):
         """A routine ("set the mood", "I'm going to sleep now"...): the reply, or None."""
@@ -2328,6 +2328,7 @@ class Hub:
         if note:
             self.voice.say(note)
         threading.Thread(target=self.nightly_updates, daemon=True).start()
+        threading.Thread(target=self.helper.loop, daemon=True, name="helper-nano").start()
         threading.Thread(target=self.upgrader.loop, daemon=True, name="upgrade-queue").start()
         for k, v in env_keys().items():  # HUB_OLED_SH1106=1 and friends can live in keys.env
             if k.startswith(("HUB_OLED", "HUB_PRESENCE", "HUB_LIGHTS_AWAY", "HUB_SCREEN_", "HUB_EMPTY")):

@@ -2,9 +2,11 @@
 type: note
 tags: [hardware, hub]
 summary: "2GB, JetPack 4, user `ziad@ziad-desktop`. Runs the [[Room hub]]."
-updated: 2026-12-04
+updated: 2026-12-09
 ---
 # Jetson Nano
+
+Dec 9: a **second Nano 2GB** can be Hikari's helper (local brain, speech-to-text, Telegram standby), linked to the main hub by an Ethernet cable: `hub/HELPER.md`, [[hub-helper_node]].
 
 2GB, JetPack 4, user `ziad@ziad-desktop`. Runs the [[Room hub]].
 - Wi-Fi: TP-Link AX900 USB (RTL8851BU), driver `rtl8851bu` built with ARCH=arm64, udev rule + usb_modeswitch
