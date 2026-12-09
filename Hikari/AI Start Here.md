@@ -25,7 +25,7 @@ For Claude, Gemini (or any agent) working on Hikari. Read this and [[Handoff]], 
 ## Where to look
 | Task | Start at |
 |---|---|
-| Add/fix a skill | [[Skills]] → the skill note → [[skills-registry]] |
+| Add/fix a skill | [[Skills]] → the skill note → [[skills-registry]]; risky actions get an `ask` ([[brain-permissions]]) |
 | Self-upgrade (council + Claude Code PRs) | [[skills-self_upgrade]], [[upgrade_core]], [[hub-hub_upgrade]] |
 | Model choice, cost, prompts | [[Brain MOC]], [[LLM routing]], [[brain-llm]] |
 | Wake word, mic, voice | [[Audio MOC]] |

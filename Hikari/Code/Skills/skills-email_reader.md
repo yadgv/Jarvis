@@ -5,7 +5,7 @@ path: skills/email_reader.py
 summary: "Read and summarise new Gmail (read-only, over IMAP)"
 aliases: [email_reader.py]
 tags: [code, skills]
-updated: 2026-12-07
+updated: 2026-12-09
 ---
 # skills/email_reader.py
 
@@ -25,6 +25,8 @@ in a later turn.
 ## Public names
 - `check_email`
 - `reply_email`
+- `email_action` (archive, mark_read/unread, star/unstar, label: safe for the newest match; trash, spam and all=true ask first)
+- `send_email` (new email; a name is looked up in his inbox/sent mail first, then it asks with the address and text)
 
 ## Tests
 `tests/test_email_reader.py`

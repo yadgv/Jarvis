@@ -2,10 +2,10 @@
 type: code
 area: skills
 path: skills/icloud_calendar.py
-summary: "Add events to your iCloud calendar (CalDAV)"
+summary: "Add, move and delete events in your iCloud calendar (CalDAV)"
 aliases: [icloud_calendar.py]
 tags: [code, skills]
-updated: 2026-12-01
+updated: 2026-12-09
 ---
 # skills/icloud_calendar.py
 
@@ -41,3 +41,5 @@ With these set, reading the calendar also uses iCloud, so every calendar
 362
 
 Part of [[Skills]]
+
+Dec 9: `move_calendar_event` (title + current date + new_start): keeps the length, bumps SEQUENCE, PUT with If-Match. Skips repeating events and events with invitees (move those in the Calendar app so invitees are told).

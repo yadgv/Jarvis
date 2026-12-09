@@ -22,6 +22,7 @@ pycaw ; sys_platform == "win32"
 # optional, only for train_my_voice.py (your-voice wake word): scikit-learn scipy tqdm
 mcp<3
 pyperclip<2
+psutil<8  # PC status and running apps (skills/windows_control.py)
 pynput<2
 send2trash<3  # file deletes go to the Recycle Bin (skills/files.py)
 pypdf<8  # reading PDFs (skills/files.py)

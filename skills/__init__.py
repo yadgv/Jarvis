@@ -67,6 +67,7 @@ from skills import lecture_notes  # noqa: E402
 from skills import my_files  # noqa: E402
 from skills import council  # noqa: E402
 from skills import self_upgrade  # noqa: E402
+from skills import windows_control  # noqa: E402
 import updater  # noqa: E402  (update_hikari, roll_back_update)
 
 MODULES = [
@@ -125,18 +126,24 @@ MODULES = [
     updater,
     council,
     self_upgrade,
+    windows_control,
 ]
 # Counts conversation turns, so a tool can tell "he said yes" (a later turn)
 # from the model confirming its own draft in the same turn.
 turn = 0
+said = (0, None)  # (turn, what he said in it): a held CONFIRM needs a yes from him, not from a job
 
 
-def new_turn():
-    global turn
+def new_turn(text=None):
+    global turn, said
     turn += 1
+    said = (turn, text)
 
 
 SKILLS = [skill for module in MODULES for skill in module.SKILLS]
+from brain import permissions as _permissions  # noqa: E402  (ask-first / never tiers)
+for _s in SKILLS:
+    _permissions.add_confirm_param(_s)
 _BY_NAME = {s["name"]: s for s in SKILLS}
 _MODULE_OF = {s["name"]: m.__name__.rsplit(".", 1)[-1] for m in MODULES for s in m.SKILLS}
 
@@ -583,6 +590,29 @@ _CONTROL = re.compile(r"\b(?:click|double.click|right.click|press|tap|type (?:in
 
 
 _ARABIC = re.compile(r"[\u0620-\u064a]")
+# Wider PC and account control (skills/windows_control.py, email/calendar actions).
+PC_WORDS = [
+    (re.compile(r"\b(?:windows?|minimi[sz]e|maximi[sz]e|snap|switch to|bring up|other (?:monitor|screen)|"
+                r"next (?:monitor|screen)|show (?:the )?desktop)\b", re.I), ("window_control",)),
+    (re.compile(r"\b(?:close|quit|kill|exit|force close)\b|\brunning apps?\b|what'?s running", re.I),
+     ("close_app", "window_control")),
+    (re.compile(r"\b(?:shut ?down|restart|reboot|sleep|hibernate|sign out|log ?off|log out)\b.*\b(?:pc|computer|"
+                r"laptop|machine)\b|\b(?:pc|computer|laptop)\b.*\b(?:shut ?down|restart|reboot|sleep|hibernate)\b|"
+                r"cancel (?:the )?shut ?down", re.I), ("pc_power",)),
+    (re.compile(r"\b(?:wi-?fi|bluetooth)\b", re.I), ("wifi_bluetooth",)),
+    (re.compile(r"\b(?:battery|disk|storage|space left|cpu|ram|memory usage|slow|uptime)\b", re.I),
+     ("pc_status", "close_app")),
+    (re.compile(r"\b(?:recycle bin|trash can)\b", re.I), ("empty_recycle_bin",)),
+    (re.compile(r"\bscreen ?shot\b", re.I), ("take_screenshot",)),
+    (re.compile(r"\b(?:install|uninstall|winget|updates? (?:my|all|the) (?:apps|programs))\b", re.I),
+     ("manage_apps",)),
+    (re.compile(r"\b(?:permissions?|allowed to|without asking|ask (?:me )?(?:first|before))\b", re.I),
+     ("my_permissions",)),
+    (re.compile(r"\b(?:e-?mails?|mail|inbox|gmail)\b", re.I), ("email_action", "send_email", "check_email")),
+    (re.compile(r"\b(?:move|reschedule|push|postpone|shift)\b.*\b(?:event|meeting|appointment|class|calendar)\b",
+                re.I), ("move_calendar_event",)),
+]
+
 ARABIC_TOOLS = ("set_language", "translate", "quran_read", "quran_search", "quran_play", "quran_stop", "play_music", "media", "set_volume", "set_reminder", "get_calendar_events",
                 "get_prayer_times", "open_app", "open_website", "set_alarm", "get_news", "pomodoro", "quiz_me")
 
@@ -681,6 +711,10 @@ def pick_tools(text, limit=12, exclude=()):
         keep |= {"start_notes", "stop_notes", "summarize_notes", "notes_status"}
     if re.search(r"\b(?:lights?|bulb|govee|lamp)\b", text or "", re.I):
         keep.add("light")
+    for pattern, tools in PC_WORDS:
+        if pattern.search(text or ""):
+            keep |= {t for t in tools if t in _BY_NAME}
+    keep |= _permissions.pending_names()   # a held CONFIRM: his "yes" must reach the same tool
     keep -= set(exclude)
     return keep | {n for n in CORE_TOOLS if n in _BY_NAME and n not in exclude}
 
@@ -815,6 +849,10 @@ def run(name: str, args: dict) -> str:
     verdict, note = _guard().check(name, args)
     if verdict == "block":
         return note
+    held = _permissions.gate(name, skill, args, turn, said[1] if said[0] == turn else "")
+    if held:
+        print(f"[permissions] {name}: {held[:120]}")
+        return held
     try:
         from brain import usage
         usage.tool(name)  # per-tool counts for the Stats page (which skills are really used)

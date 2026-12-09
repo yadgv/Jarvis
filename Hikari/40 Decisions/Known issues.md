@@ -8,6 +8,8 @@ updated: 2026-12-09
 
 Fix plan for these and the Dec 3 critiques: [[Issues and fix plan]].
 
+- [ ] Dec 9: new PC control ([[skills-windows_control]]) untested on the real PC: window focus can be refused by Windows' foreground lock; Wi-Fi/Bluetooth uses the WinRT Radios PowerShell script (may need Settings > Privacy > Radios allowed); winget must be installed; needs `pip install psutil`. Gmail `email_action`/`send_email` and `move_calendar_event` untested on his real accounts.
+
 - [ ] Dec 9: helper Nano untested on hardware. Risks: llama.cpp's arm64 Docker image may not run on the Nano's Cortex-A57 (install says so and the helper still does STT/standby); faster-whisper base.en speed on the Nano unknown (~3-6 s per sentence expected); Gemma 1B answers are short and simple. SambaNova/Cloudflare ids from their docs, untested with keys. [[hub-helper_node]]
 - [ ] Dec 8: self-upgrade untested end to end on the PC (needs `claude` and `gh` signed in) and hub (needs install_claude_hub.sh re-run + `HUB_GITHUB_TOKEN`). The PC test gate runs the whole suite twice per run (baseline + after), a few minutes. Hub upgrades skip local tests (CI only). The hub runs Claude Code in Docker as his uid with HOME=/tmp: untested on JetPack. [[skills-self_upgrade]] [[hub-hub_upgrade]]
 - [ ] Dec 8: NVIDIA/Z.ai/Cohere model ids are from their docs, untested with keys (a 404 skips to the next model). Council votes on autonomy add ~3 free calls per decision.
