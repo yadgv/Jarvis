@@ -11,6 +11,9 @@ Code that runs on the Jetson Nano room hub. See [[Room hub]].
 - [[hub-alerts]]: Mic off / errors right now, for the OLED alert screen and phone banner
 - [[hub-agency]]: Acting on his own: routine email replies (15-min undo), follow-up drafts, voice chores; hard limits, levels, undo
 - [[hub-autonomy]]: Fully on its own: unsubscribes ignored promos, adds gym/runs/email dates to his calendar (undo by voice)
+- [[hub-helper_link]]: The second Nano seen from the hub: find, pair, use its local brain + speech-to-text
+- [[hub-helper_node]]: Runs on the second Nano: local brain (llama.cpp), Whisper base.en, Telegram standby
+- [[hub-free_brains]]: Free cloud brains for the hub, hedged requests (2nd asked after 2.5 s)
 - [[hub-hub_claude]]: Claude while the PC is off (Claude Code in Docker or the API, monthly cap)
 - [[hub-hub_upgrade]]: "Upgrade yourself" at the hub: to the PC, or Claude Code here if the PC stays off 3 h
 - [[hub-hub_tasks]]: What the hub does on its own: activity log, 'update me' / 'I'm home' report, email watcher, calendar organizer

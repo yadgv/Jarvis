@@ -39,6 +39,7 @@ TABLE = [
      ["openai/gpt-oss-120b", "qwen/qwen3.8-27b"]),
     ("Cerebras", "CEREBRAS_API_KEY", "https://api.cerebras.ai/v1/chat/completions",
      ["qwen-3-235b-a22b-instruct-2507", "gpt-oss-120b"]),
+    ("SambaNova", "SAMBANOVA_API_KEY", "https://api.sambanova.ai/v1/chat/completions", ["gpt-oss-120b"]),
     ("Gemini", "GEMINI_API_KEY", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
      ["gemini-flash-latest"]),
     ("Mistral", "MISTRAL_API_KEY", "https://api.mistral.ai/v1/chat/completions", ["mistral-medium-latest"]),
@@ -46,6 +47,9 @@ TABLE = [
     ("NVIDIA", "NVIDIA_API_KEY", "https://integrate.api.nvidia.com/v1/chat/completions",
      ["nvidia/nemotron-3-ultra-550b-a55b", "meta/llama-3.3-70b-instruct"]),
     ("Z.ai", "ZAI_API_KEY", "https://api.z.ai/api/paas/v4/chat/completions", ["glm-4.7-flash", "glm-4.5-flash"]),
+    ("Cloudflare", "CLOUDFLARE_API_TOKEN",
+     "https://api.cloudflare.com/client/v4/accounts/{CLOUDFLARE_ACCOUNT_ID}/ai/v1/chat/completions",
+     ["@cf/openai/gpt-oss-120b"]),
     ("Cohere", "COHERE_API_KEY", "https://api.cohere.ai/compatibility/v1/chat/completions", ["command-a-03-2025"]),
     ("OpenRouter", "OPENROUTER_API_KEY", "https://openrouter.ai/api/v1/chat/completions",
      ["meta-llama/llama-3.3-70b-instruct:free", "nvidia/nemotron-3.5-super-vl:free"]),
@@ -149,6 +153,10 @@ def members_from_keys(keys, table=None, max_members=None, skip=()):
         key = keys.get(key_name)
         if not key or name in skip or not models:
             continue
+        if "{CLOUDFLARE_ACCOUNT_ID}" in url:  # Cloudflare needs the account id in the address
+            if not keys.get("CLOUDFLARE_ACCOUNT_ID"):
+                continue
+            url = url.replace("{CLOUDFLARE_ACCOUNT_ID}", keys["CLOUDFLARE_ACCOUNT_ID"])
         tries = [(m, openai_ask(url, key, m)) for m in models]
         out.append({"name": name, "model": models[0], "ask": _fallback_ask(tries),
                     "_again": lambda t, url=url, key=key, m=models[0]: openai_ask(url, key, m, temperature=t)})

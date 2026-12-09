@@ -29,7 +29,7 @@ For Claude, Gemini (or any agent) working on Hikari. Read this and [[Handoff]], 
 | Self-upgrade (council + Claude Code PRs) | [[skills-self_upgrade]], [[upgrade_core]], [[hub-hub_upgrade]] |
 | Model choice, cost, prompts | [[Brain MOC]], [[LLM routing]], [[brain-llm]] |
 | Wake word, mic, voice | [[Audio MOC]] |
-| Room hub / Nano | [[Room hub]], [[Hub code MOC]], [[Jetson Nano]] |
+| Room hub / Nano (and the helper Nano) | [[Room hub]], [[Hub code MOC]], [[Jetson Nano]], [[hub-helper_link]] |
 | Phone | [[Phone app]], [[telegram_bot]], [[skills-phone]] |
 | GUI / orb / settings window | [[gui]], [[settings_window]], [[brain-settings]] |
 | Settings & keys | [[Config keys]], [[Env keys]], [[Free AI keys]] |
