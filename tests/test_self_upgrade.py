@@ -303,3 +303,13 @@ def test_short_upgrade_ask_skips_local_model_and_cache(monkeypatch):
     monkeypatch.setattr(llm.memory, "save_history", lambda h: None)
     out = list(llm.think_stream("upgrade yourself"))
     assert ran == ["upgrade_yourself"] and out == ["On it, sir."]
+
+
+def test_tests_never_open_tabs_or_windows():
+    """Dec 9: the gate runs this suite on his PC; opening tabs/files/Explorer must be stubbed for every test."""
+    import subprocess
+    import webbrowser
+    assert webbrowser.open("https://example.com") is True and webbrowser.open_new_tab("https://example.com")
+    assert os.startfile("C:/x.txt") is None
+    p = subprocess.Popen(["explorer", "/select,", "C:/x.txt"])
+    assert p.wait() == 0
