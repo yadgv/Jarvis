@@ -53,3 +53,6 @@ Daily log review runs at 9 PM in its own thread.
 - [x] Dec 7: hub heard requests late, then kept answering for a while (arecord backlog replayed old speech and its own voice). Fixed: mic reader thread caps backlog at 2 s, flush after every reply. [[hub-nano_hub]]
 - [x] Hub Claude installed Dec 8 (Docker, ~10 s per answer).
 - [ ] Dec 8: proactive hub features (nudges, leave-now, mail watch, routines, health) untested on the Nano; vague event places may geocode wrong (OSM). Check the first week of nudges in the log review. [[hub-proactive]]
+- [x] Dec 7: local llama3.2 took 47 s on "Thank you" (cold start). Fixed: 12 s first-word timeout, then cloud.
+- [x] Dec 7: phone "send this to my PC" notes: use_computer refused 3x, model said "saved" anyway. Fixed: refusal says nothing was saved and to call make_file.
+- [ ] Dec 6-7: hub Whisper turns room chatter into Spanish/Russian/Japanese/Portuguese lines and Hikari answers them. Welcome-back said "Digital Systems practical at 3 pm" when today's calendar had only swim and Tajweed (stale from an earlier day).

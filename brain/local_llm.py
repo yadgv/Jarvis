@@ -84,8 +84,13 @@ def failed(e: Exception):
           f"using Claude for {RETRY_MINUTES} minutes")
 
 
+# A cold Ollama (model not in memory yet) once took 47 s to say "You're welcome" (Dec 7 log).
+# Give up after this long without a word and let the free cloud models answer instead.
+FIRST_WORD_SECONDS = 12
+
+
 def target() -> dict:
-    return {"url": URL, "model": config.LOCAL_MODEL}
+    return {"url": URL, "model": config.LOCAL_MODEL, "timeout": (4, FIRST_WORD_SECONDS)}
 
 
 def handed_off(text: str) -> bool:
