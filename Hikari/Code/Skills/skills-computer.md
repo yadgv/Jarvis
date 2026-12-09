@@ -5,7 +5,7 @@ path: skills/computer.py
 summary: "Use the computer: 'open YouTube and search for lo-fi music', 'turn on dark mode', 'find the email from Sam and open it'"
 aliases: [computer.py]
 tags: [code, skills]
-updated: 2026-12-01
+updated: 2026-12-08
 ---
 # skills/computer.py
 
@@ -42,3 +42,4 @@ Needs: pip install pillow pyautogui (Windows).
 417
 
 Part of [[Skills]]
+- Dec 7 log: a file job refused here now says "no file was saved" and names make_file; the model had told him notes were saved when nothing was.

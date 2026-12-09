@@ -352,8 +352,10 @@ def use_computer(a):
         return whiteboard.show_diagram({"topic": task})
     if _FILE_JOB.search(task):
         print("[computer] file job -> file tools")
-        return ("Don't use the screen for files: use the file tools instead (make_file, find_files, read_file, "
-                "open_file, organize_folder, file_action, undo_files).")
+        # Dec 7 log: the model tried this three times, then told him the file was saved when nothing was.
+        return ("Nothing was done and no file was saved. Don't use the screen for files: use the file tools now "
+                "instead (to write a new file: make_file with name, content and folder; also find_files, read_file, "
+                "open_file, organize_folder, file_action, undo_files). Don't say it's saved until make_file says so.")
     if ImageGrab is None:
         return "Controlling the computer needs Pillow and pyautogui: pip install pillow pyautogui"
     try:

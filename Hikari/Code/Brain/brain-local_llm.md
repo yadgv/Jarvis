@@ -5,7 +5,7 @@ path: brain/local_llm.py
 summary: "Optional: answer easy questions with a free model running on this PC (Ollama)"
 aliases: [local_llm.py]
 tags: [code, brain]
-updated: 2026-12-01
+updated: 2026-12-08
 ---
 # brain/local_llm.py
 
@@ -38,3 +38,4 @@ Setup (Windows):
 93
 
 Part of [[Brain MOC]]
+- Dec 7 log: gives up after `FIRST_WORD_SECONDS` (12 s) with no reply, so a cold Ollama falls through to the free cloud models (it once took 47 s).
