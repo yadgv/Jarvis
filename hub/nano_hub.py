@@ -58,6 +58,7 @@ import quick_replies  # noqa: E402  (time/date/hello replies shared with PC Hika
 import stats_log  # noqa: E402  (one line per request, for the Stats page; shared with PC Hikari)
 import hub_tasks  # noqa: E402  (what it does on its own: activity log, email watcher)
 import mute  # noqa: E402  (mute button / "stop listening")
+import agency  # noqa: E402  (acting on his own: routine replies, follow-ups, chores; hard limits, undo)
 import autonomy  # noqa: E402  (fully on its own: unsubscribes ignored promos, adds gym/runs/email dates to calendar)
 import presence  # noqa: E402  (LD2410C desk sensor: lights, screen, desk time, held reminders)
 import phone_presence  # noqa: E402  (is he home? his iPhone: arrive/leave Shortcuts + home Wi-Fi)
@@ -1654,6 +1655,10 @@ class Hub:
                                                  self.ping)
         self.auto = autonomy.Autonomy(HUB_DIR, self.activity, self.brain.keys, week_events, icloud_add, icloud_delete,
                                       self.ping)
+        self.agency = agency.Agency(HUB_DIR, self.activity, self.brain.keys, week_events, icloud_add, icloud_delete,
+                                    self.ping, self._run_quiet, decide=autonomy.council_decider(self.brain.keys,
+                                                                                                self.activity),
+                                    on_level=self._agency_level, other_last=self._auto_last)
         self.why = proactive.WhyLog(HUB_DIR)
         self.desk = presence.Desk(HUB_DIR, light=lambda action: govee.control(action, None, self.brain.keys().get(
             "GOVEE_API_KEY")), speak=self.voice.say, ping=self.ping, screen=oled.presence, log=self._desk_log,
@@ -1672,6 +1677,16 @@ class Hub:
         self.planner.extra += [self.followups.tick, self.health.tick,
                                lambda now, n: self.routines.tick(now, n, self._run_quiet,
                                                                  home=lambda: not self.phone.away())]
+
+    def _agency_level(self, level, prev):
+        """'Stop acting on your own' also pauses the promo cleaner and calendar adds; back on when he says so."""
+        if level == 0 or prev == 0:
+            self.auto.promos.set_off(level == 0)
+            self.auto.calendar.set("all", level != 0)
+
+    def _auto_last(self):
+        """When hub/autonomy.py last added something (so 'undo that' undoes the newest of the two)."""
+        return max([a.get("t", 0) for a in self.auto.calendar.state.load().get("added", [])] or [0])
 
     def _run_quiet(self, text):
         """Run a learned command ("focus mode", "turn on the lights") the way he'd say it. The reply."""
@@ -1943,6 +1958,11 @@ class Hub:
         if UPDATE_ASK.search(_clean(text)):
             tools.append("update")
             return self.update_now(restart_in=6) or "I'm already up to date, sir."
+        ag = getattr(self, "agency", None)
+        reply = ag and ag.answer(_clean(text))  # chores, "don't send that", "drafts only", "what did you do"
+        if reply:
+            tools.append("agency")
+            return reply
         auto = getattr(self, "auto", None)
         reply = auto and auto.answer(_clean(text))  # undo / stop adding gym / stop unsubscribing
         if reply:
@@ -2328,8 +2348,10 @@ class Hub:
         threading.Thread(target=hub_telegram.loop, daemon=True,
                          args=(self.brain.keys, self.pc.up, lambda t: self.answer(t, "telegram"), log, GROQ_STT)).start()
         watcher = hub_tasks.EmailWatcher(HUB_DIR, self.activity, self.brain.keys, self.ping, log,
-                                         on_important=self.auto.on_important, on_mails=self.mail.on_mails)
+                                         on_important=self.auto.on_important,
+                                         on_mails=lambda m: (self.agency.on_mails(m), self.mail.on_mails(m)))
         threading.Thread(target=self.auto.loop, daemon=True, name="autonomy").start()
+        threading.Thread(target=self.agency.loop, daemon=True, name="agency").start()
         threading.Thread(target=watcher.loop, daemon=True, name="email-watch").start()
         threading.Thread(target=self.calendar.loop, daemon=True, name="calendar").start()
         pihole = hub_tasks.PiholeWatcher(self.brain.keys, self.activity, self.ping)
