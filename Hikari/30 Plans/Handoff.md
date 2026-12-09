@@ -2,12 +2,12 @@
 type: log
 tags: [handoff, ai]
 summary: "Current task baton between Claude and Gemini; read first, update when you stop"
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 # Handoff
 
 Overwrite this when you stop working. Keep it short.
 
 - **Agent:** Claude
-- **Task:** Dec 8: self-upgrade loop ([[skills-self_upgrade]], [[upgrade_core]], [[hub-hub_upgrade]]): "upgrade yourself" or doing badly -> council picks 2 -> Claude Code makes gated PRs that auto-merge on CI; hub does it if the PC stays off 3 h; "undo the last upgrade". Feature freeze lifted.
-- **Next:** ziad: `claude` + `gh` signed in on the PC; for the hub, re-run `hub/install_claude_hub.sh` and add `HUB_GITHUB_TOKEN` to the PC `.env`. Then watch the first real run (`memory/upgrades.jsonl`).
+- **Task:** Dec 9: more PC + account control with permission tiers ([[brain-permissions]], [[skills-windows_control]], Gmail email_action/send_email, move_calendar_event). Done, PR open.
+- **Next:** ziad: `python3.13 -m pip install psutil` on the PC, then try "snap Chrome left", "how's my battery", "restart the PC in 10 minutes" (should ask), "archive the newest Amazon email". Watch jarvis.log for `[permissions]` lines.

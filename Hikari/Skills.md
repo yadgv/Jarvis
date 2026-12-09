@@ -2,7 +2,7 @@
 type: moc
 tags: [moc, skills]
 summary: "Every skill in skills/, grouped, one line each"
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 # Skills
 
@@ -29,6 +29,7 @@ Tools the model can call. Registered in [[skills-registry]] (`skills/__init__.py
 - [[skills-ui_automation]]: Tier 2 of PC control: read an app's buttons and boxes as text and use them by name, through Windows UI Automation (the accessibility API screen reader
 - [[skills-quick_actions]]: Tier 1 of PC control: do it directly, with no screenshots and no big model
 - [[skills-pc_control]]: Control the computer by voice: open apps, volume, media keys, lock screen
+- [[skills-windows_control]]: Windows, running apps, power, Wi-Fi/Bluetooth, Recycle Bin, screenshots, winget installs, PC status; risky ones ask first ([[brain-permissions]])
 - [[skills-browser_bridge]]: The browser tells Hikari what's on the page: no screenshots, no clicking
 - [[skills-hudwin]]: Where Hikari's own windows (whiteboard, 3D viewer, doc workspace) go
 - [[skills-clipboard_tools]]: Smart clipboard: do something with whatever he just copied
@@ -60,8 +61,8 @@ Tools the model can call. Registered in [[skills-registry]] (`skills/__init__.py
 - [[skills-stocks]]: Share and crypto prices from Yahoo Finance's public chart endpoint (no key)
 - [[skills-buzz]]: whats_the_buzz: what people have been saying about a topic over the last 30 days
 - [[skills-calendar_events]]: Read your calendar from a private iCal link (read-only, no sign-in setup)
-- [[skills-icloud_calendar]]: Add events to your iCloud calendar (CalDAV)
-- [[skills-email_reader]]: Read and summarise new Gmail (read-only, over IMAP)
+- [[skills-icloud_calendar]]: Add, move and delete events in your iCloud calendar (CalDAV)
+- [[skills-email_reader]]: Gmail: read, reply, send new, archive/star/label/trash (IMAP/SMTP; sending and trashing ask first)
 
 ## Make & build
 - [[skills-cad]]: 3D printable parts: 'Hikari, make me a phone stand' writes an OpenSCAD file

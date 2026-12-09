@@ -5,7 +5,7 @@ path: skills/files.py
 summary: "His files: make them, find and read them, and tidy his folders"
 aliases: [files.py]
 tags: [code, skills]
-updated: 2026-12-01
+updated: 2026-12-09
 ---
 # skills/files.py
 
@@ -50,3 +50,5 @@ Safety:
 757
 
 Part of [[Skills]]
+
+Dec 9: `allowed()` also refuses [[brain-permissions]] protected paths: keys/config/safety files and anything inside Hikari's own folder (which sits under Downloads).

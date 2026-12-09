@@ -5,7 +5,7 @@ path: skills/__init__.py
 summary: "Hikari's skills (tools the language model can call)"
 aliases: [__init__.py]
 tags: [code, skills]
-updated: 2026-12-02
+updated: 2026-12-09
 ---
 # skills/__init__.py
 
@@ -51,3 +51,5 @@ format Claude or an OpenAI-style API (Groq, OpenAI, Ollama...) expects.
 743
 
 Part of [[Skills]]
+
+Dec 9: `run()` calls `brain.permissions.gate()` after the loop guard; ask-tier tools get `confirmed`/`cancel` params at import. `new_turn(text)` keeps what he said (`said`) so a held CONFIRM needs his own yes. `PC_WORDS` adds the new PC/account tools to `pick_tools`, plus any tool with a held question.

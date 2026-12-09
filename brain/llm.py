@@ -932,7 +932,7 @@ def _think_stream(user_text: str, followup: bool = False, note: str = "", exclud
     last_ignored = False
     with _clip_lock:
         _turn_running, _pending_clip = True, None
-    skills.new_turn()
+    skills.new_turn(user_text)
     _trim()
     request = paid.answer(user_text)   # a yes to "Shall I use Claude?" brings back what he asked
     asked = (NAME_WAKE_NOTE if followup == "name" else FOLLOWUP_NOTE if followup else "") + note + request

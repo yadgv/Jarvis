@@ -2,7 +2,7 @@
 type: moc
 tags: [moc, brain]
 summary: "How Hikari thinks: model choice, memory, safety, settings."
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 # Brain MOC
 
@@ -18,6 +18,7 @@ How Hikari thinks: model choice, memory, safety, settings.
 - [[brain-network]]: Is the internet up? Answers in well under a second and remembers the answer for a few seconds, so Hikari never sits through a 10 second timeout to fin
 - [[brain-offline]]: The basics with no internet
 - [[brain-paid]]: Ask before using the paid AI (Claude)
+- [[brain-permissions]]: Permission tiers for tools: safe / ask first / never (keys, config, safety, own code)
 - [[brain-providers]]: Which brain answers, cheapest first (config.BRAIN_ORDER)
 - [[brain-safety]]: Safety checks borrowed from OpenJarvis (github.com/open-jarvis/OpenJarvis, Apache License 2.0, Copyright the OpenJarvis authors):
 - [[brain-settings]]: Settings he can change by voice ('talk faster', 'be more casual', 'call me Ziad') or in the orb's right-click Settings window

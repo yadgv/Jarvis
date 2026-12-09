@@ -317,6 +317,117 @@ def delete_event(a):
             "confirmed=true.")
 
 
+def _end(ics, start, all_day):
+    raw = _field(ics, "DTEND")
+    try:
+        if raw and len(raw) == 8:
+            return datetime.strptime(raw, "%Y%m%d").date()
+        if raw:
+            dt = datetime.strptime(raw[:15], "%Y%m%dT%H%M%S")
+            return dt.replace(tzinfo=timezone.utc).astimezone() if raw.endswith("Z") else dt
+    except ValueError:
+        pass
+    return start + (timedelta(days=1) if all_day else timedelta(hours=1))
+
+
+def retime_ics(ics, new_start, new_end, all_day):
+    """The same event text with DTSTART/DTEND (or DURATION) moved."""
+    if all_day:
+        when = [f"DTSTART;VALUE=DATE:{new_start:%Y%m%d}", f"DTEND;VALUE=DATE:{new_end:%Y%m%d}"]
+    else:
+        when = [f"DTSTART:{_utc(new_start)}", f"DTEND:{_utc(new_end)}"]
+    nl = "\r\n" if "\r\n" in ics else "\n"
+    unfolded = ics.replace("\r\n ", "").replace("\n ", "")
+    out, in_event, placed = [], False, False
+    for line in unfolded.splitlines():
+        key = line.split(":", 1)[0].split(";")[0].upper()
+        if line.strip() == "BEGIN:VEVENT":
+            in_event = True
+        elif line.strip() == "END:VEVENT":
+            in_event = False
+        if in_event and key in ("DTSTART", "DTEND", "DURATION"):
+            if not placed:
+                out += when
+                placed = True
+            continue
+        if in_event and key in ("SEQUENCE",):
+            try:
+                line = f"SEQUENCE:{int(line.split(':', 1)[1]) + 1}"
+            except ValueError:
+                pass
+        out.append(line)
+    return nl.join(out) + nl
+
+
+def move_event(a):
+    """Move (reschedule) one event: same length, new start. Events with
+    invitees are left to the Calendar app, so they get told properly."""
+    if not (config.ICLOUD_USERNAME and config.ICLOUD_APP_PASSWORD):
+        return "Moving events needs the iCloud sign-in (ICLOUD_USERNAME and ICLOUD_APP_PASSWORD in .env)."
+    title = (a.get("title") or "").strip().lower()
+    try:
+        day = date.fromisoformat((a.get("date") or "").strip()[:10])
+    except ValueError:
+        return "Give the event's current date as YYYY-MM-DD."
+    raw = (a.get("new_start") or "").strip()
+    try:
+        if len(raw) == 10:
+            new_start, new_all_day = date.fromisoformat(raw), True
+        else:
+            new_start, new_all_day = datetime.fromisoformat(raw), False
+            if new_start.tzinfo is None:
+                new_start = new_start.astimezone()
+    except ValueError:
+        return "Give new_start as YYYY-MM-DDTHH:MM (local) or YYYY-MM-DD."
+    t0 = datetime.combine(day, datetime.min.time()).astimezone(timezone.utc)
+    t1 = t0 + timedelta(days=1)
+    try:
+        calendars = [find_calendar(a["calendar"])] if a.get("calendar") else list_calendars()
+        found = []
+        for cal_name, url in calendars:
+            for href, etag, ics in _report_items(url, t0, t1):
+                summary = _field(ics, "SUMMARY").replace("\\,", ",").replace("\\;", ";")
+                if (title and title not in summary.lower()) or _field(ics, "RRULE"):
+                    continue
+                when, all_day = _start(ics)
+                if (when if all_day else when.date()) != day:
+                    continue
+                found.append((href, etag, ics, summary, when, all_day))
+        if not found:
+            return f"No single (non-repeating) event matching '{a.get('title') or ''}' on {day:%A %d %B}."
+        if len(found) > 1:
+            return "More than one match; ask which: " + "; ".join(f"'{f[3]}' {_say(f[4], f[5])}" for f in found)
+        href, etag, ics, summary, when, all_day = found[0]
+        if "ATTENDEE" in ics.upper():
+            return (f"'{summary}' has invitees, so move it in the Calendar app (that way they're told). "
+                    "Hikari only moves his own events.")
+        length = _end(ics, when, all_day) - when
+        if new_all_day != all_day:
+            return "Moving between all-day and timed isn't supported; give new_start in the same form."
+        new_ics = retime_ics(ics, new_start, new_start + length, all_day)
+        headers = {"Content-Type": "text/calendar; charset=utf-8"}
+        if etag:
+            headers["If-Match"] = etag
+        r = requests.put(href, data=new_ics.encode(), auth=_auth(), timeout=15, headers=headers)
+        if r.status_code == 401:
+            raise PermissionError("iCloud refused the sign-in")
+        if r.status_code == 412:
+            return "That event changed just now, so I didn't move it. Ask again."
+        r.raise_for_status()
+    except LookupError as e:
+        return str(e)
+    except PermissionError:
+        return "iCloud refused the sign-in. The app-specific password in .env is wrong."
+    except Exception as e:
+        return f"Couldn't move it: {e}"
+    try:
+        from skills import calendar_events
+        calendar_events._cache.clear()
+    except Exception:
+        pass
+    return f"Moved '{summary}' from {_say(when, all_day)} to {_say(new_start, all_day)}."
+
+
 SKILLS = [
     {
         "name": "add_calendar_event",
@@ -358,5 +469,24 @@ SKILLS = [
             },
         },
         "run": delete_event,
+    },
+    {
+        "name": "move_calendar_event",
+        "description": (
+            "Move (reschedule, push back, bring forward) one of his iCloud calendar events to a new time; it "
+            "keeps its length. title = words from its name, date = its current date, new_start = the new local "
+            "start. Say back the old and new time."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "title": {"type": "string"},
+                "date": {"type": "string", "description": "Its current local date, YYYY-MM-DD"},
+                "new_start": {"type": "string", "description": "New local start YYYY-MM-DDTHH:MM (or YYYY-MM-DD)"},
+                "calendar": {"type": "string"},
+            },
+            "required": ["title", "date", "new_start"],
+        },
+        "run": move_event,
     },
 ]

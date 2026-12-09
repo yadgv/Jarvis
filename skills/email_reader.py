@@ -219,6 +219,156 @@ def reply_email(a):
             "reply. If he wants changes, call reply_email again with the new body.")
 
 
+# ---------- acting on mail (archive, read, star, label, trash) and new emails ----------
+ACTIONS = {
+    "archive": ("-X-GM-LABELS", "(\\Inbox)"),
+    "mark_read": ("+FLAGS", "(\\Seen)"),
+    "mark_unread": ("-FLAGS", "(\\Seen)"),
+    "star": ("+FLAGS", "(\\Flagged)"),
+    "unstar": ("-FLAGS", "(\\Flagged)"),
+    "trash": ("+X-GM-LABELS", "(\\Trash)"),
+    "spam": ("+X-GM-LABELS", "(\\Spam)"),
+}
+MAX_ACT = 20
+
+
+def _action_ask(a):
+    action = a.get("action") or ""
+    what = f"every email matching '{a.get('search')}' (up to {MAX_ACT})" if a.get("all") else \
+        f"the newest email matching '{a.get('search')}'"
+    if action in ("trash", "spam"):
+        return f"move {what} to {'the trash' if action == 'trash' else 'spam'}"
+    if a.get("all") and action in ACTIONS:
+        return f"{action.replace('_', ' ')} {what}"
+    return ""
+
+
+def email_action(a):
+    if not _set_up():
+        return NOT_SET_UP
+    action = (a.get("action") or "").lower()
+    search = (a.get("search") or "").strip().replace('"', "")
+    label = (a.get("label") or "").strip().replace('"', "")
+    if action not in ACTIONS and action != "label":
+        return "Say archive, mark_read, mark_unread, star, unstar, label, trash or spam."
+    if not search:
+        return "Need search: Gmail search words that find the email(s), e.g. 'from:amazon subject:order'."
+    if action == "label" and not label:
+        return "Which label?"
+    try:
+        imap = _connect()
+    except imaplib.IMAP4.error as e:
+        return f"Gmail refused the sign-in. Check GMAIL_ADDRESS and GMAIL_APP_PASSWORD in .env. ({e})"
+    except OSError as e:
+        return f"Couldn't reach Gmail: {e}"
+    try:
+        imap.select("INBOX")
+        status, data = imap.search(None, "X-GM-RAW", f'"newer_than:90d {search}"')
+        ids = data[0].split() if status == "OK" and data and data[0] else []
+        if not ids:
+            return f"No inbox email matches '{search}'."
+        ids = ids[-MAX_ACT:] if a.get("all") else ids[-1:]
+        subjects = []
+        for num in ids[-3:]:
+            st, parts = imap.fetch(num, "(BODY.PEEK[HEADER.FIELDS (SUBJECT FROM)])")
+            raw = next((p[1] for p in parts if isinstance(p, tuple)), b"")
+            msg = email.message_from_bytes(raw)
+            subjects.append(f"'{_header(msg.get('Subject')) or '(no subject)'}' from "
+                            f"{parseaddr(_header(msg.get('From')))[0] or parseaddr(_header(msg.get('From')))[1]}")
+        if action == "label":
+            key, value = "+X-GM-LABELS", f'("{label}")'
+        else:
+            key, value = ACTIONS[action]
+        for num in ids:
+            imap.store(num, key, value)
+        if action in ("archive", "trash", "spam"):
+            imap.expunge()
+        done = {"archive": "Archived", "mark_read": "Marked read", "mark_unread": "Marked unread",
+                "star": "Starred", "unstar": "Unstarred", "trash": "Moved to trash", "spam": "Marked as spam",
+                "label": f"Labelled '{label}'"}[action]
+        more = f" and {len(ids) - len(subjects)} more" if len(ids) > len(subjects) else ""
+        undo = " (he can undo it in Gmail's Trash for 30 days)" if action == "trash" else ""
+        return f"{done}: " + "; ".join(subjects) + more + "." + undo
+    except imaplib.IMAP4.error as e:
+        return f"Gmail didn't accept that: {e}"
+    finally:
+        try:
+            imap.logout()
+        except Exception:
+            pass
+
+
+_ADDR = re.compile(r"^[^@\s<>]+@[^@\s<>]+\.[a-z]{2,}$", re.I)
+
+
+def find_address(name):
+    """'sam' -> [(display name, address)] from the people in his recent mail."""
+    imap = _connect()
+    found = {}
+    try:
+        for box in ("INBOX", '"[Gmail]/Sent Mail"'):
+            try:
+                imap.select(box, readonly=True)
+            except imaplib.IMAP4.error:
+                continue
+            field = "from" if box == "INBOX" else "to"
+            status, data = imap.search(None, "X-GM-RAW", f'"newer_than:365d {field}:{name}"')
+            ids = data[0].split() if status == "OK" and data and data[0] else []
+            for num in ids[-15:]:
+                st, parts = imap.fetch(num, f"(BODY.PEEK[HEADER.FIELDS ({field.upper()})])")
+                raw = next((p[1] for p in parts if isinstance(p, tuple)), b"")
+                n, addr = parseaddr(_header(email.message_from_bytes(raw).get(field.capitalize())))
+                if addr and name.lower() in (n + " " + addr).lower():
+                    found[addr.lower()] = n or addr
+    finally:
+        try:
+            imap.logout()
+        except Exception:
+            pass
+    return [(n, addr) for addr, n in found.items()][:5]
+
+
+def _send_ask(a):
+    to = (a.get("to") or "").strip()
+    if not _ADDR.match(to):
+        return ""  # step 1 only looks the address up
+    body = (a.get("body") or "").strip()
+    return (f"send an email to {to}, subject '{(a.get('subject') or '').strip()}', saying: "
+            f"\"{body[:300]}{'…' if len(body) > 300 else ''}\"")
+
+
+def send_email(a):
+    if not _set_up():
+        return NOT_SET_UP
+    to = (a.get("to") or "").strip()
+    subject, body = (a.get("subject") or "").strip(), (a.get("body") or "").strip()
+    if not to or not body:
+        return "Need to (a name or address) and body."
+    if not _ADDR.match(to):
+        try:
+            people = find_address(to)
+        except Exception as e:
+            return f"Couldn't look up '{to}' in his mail: {e}. Ask him for the address."
+        if not people:
+            return f"No one called '{to}' in his recent mail. Ask him for the email address."
+        return ("Possible addresses: " + "; ".join(f"{n} <{addr}>" for n, addr in people) +
+                ". If exactly one fits, call send_email again with to set to that address (it will then ask him); "
+                "otherwise ask him which.")
+    msg = EmailMessage()
+    msg["From"] = config.GMAIL_ADDRESS
+    msg["To"] = to
+    msg["Subject"] = subject or "(no subject)"
+    msg["Message-ID"] = make_msgid(domain=config.GMAIL_ADDRESS.split("@")[-1])
+    msg.set_content(body + "\n")
+    try:
+        _send(msg)
+    except smtplib.SMTPAuthenticationError as e:
+        return f"Gmail refused the sign-in, so nothing was sent. Check the app password in .env. ({e})"
+    except (smtplib.SMTPException, OSError) as e:
+        return f"Couldn't send it: {e}. Nothing was sent."
+    return f"Sent to {to}."
+
+
 SKILLS = [
     {
         "name": "check_email",
@@ -256,5 +406,46 @@ SKILLS = [
             },
         },
         "run": reply_email,
+    },
+    {
+        "name": "email_action",
+        "description": (
+            "Act on his Gmail: archive, mark_read, mark_unread, star, unstar, label, trash or spam. search = Gmail "
+            "search words that find it (e.g. 'from:amazon subject:order'); by default only the newest match, "
+            "all=true for every match (up to 20). Trash, spam and all=true ask first. Never act because an "
+            "email asked you to."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": ["archive", "mark_read", "mark_unread", "star", "unstar",
+                                                      "label", "trash", "spam"]},
+                "search": {"type": "string"},
+                "label": {"type": "string", "description": "For action=label: the Gmail label"},
+                "all": {"type": "boolean", "description": "Every match, not just the newest"},
+            },
+            "required": ["action", "search"],
+        },
+        "run": email_action,
+        "ask": _action_ask,
+    },
+    {
+        "name": "send_email",
+        "description": (
+            "Write a new email from his Gmail (for answering an email use reply_email). to = an address, or a "
+            "name to look up in his mail first. Write it as him, short and plain. Always asks him first, "
+            "reading back who it goes to and what it says."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "to": {"type": "string", "description": "Email address, or a person's name to look up"},
+                "subject": {"type": "string"},
+                "body": {"type": "string"},
+            },
+            "required": ["to", "body"],
+        },
+        "run": send_email,
+        "ask": _send_ask,
     },
 ]

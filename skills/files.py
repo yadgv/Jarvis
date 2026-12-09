@@ -75,6 +75,9 @@ def roots() -> dict:
 
 
 def allowed(path: str) -> bool:
+    from brain import permissions
+    if permissions.protected(os.path.abspath(path)):
+        return False  # keys, config, safety rules and Hikari's own folder (it may sit in Downloads)
     real = os.path.realpath(path)
     for root in roots().values():
         try:

@@ -25,6 +25,11 @@ Ones marked **(offline)** need no AI model and no internet.
 - Highlight text, then "make this more formal" / "translate this to Arabic": rewrites it in place.
 - Hold **F9** and talk: dictates into any app.
 - "Turn on dark mode", "open Bluetooth settings", "brightness 40": instant PC actions.
+- "Snap Chrome to the left", "move Word to the other monitor", "switch to Spotify", "show the desktop": window control.
+- "How's my battery?" / "how much space is left?" / "what's using my memory?": PC status.
+- "Turn Bluetooth off", "take a screenshot", "install VLC", "any app updates?".
+- "Restart the PC in 10 minutes", "close Spotify", "empty the recycle bin": he asks first, then does it after your yes. "Cancel the shutdown" stops it.
+- "What are you allowed to do without asking?": his permission tiers.
 
 ## Focus, study and school
 
@@ -58,6 +63,8 @@ Ones marked **(offline)** need no AI model and no internet.
 - "Remind me to email the prof when I get back to my PC": says it when you return.
 - "What's on today?", "put dentist on Thursday at 3:30": iCloud calendar.
 - "Any new emails?", "reply to Sam and say Sunday works" (reads it back, sends only after yes).
+- "Email Sam that I'll be late", "archive the Amazon email", "star the email from my prof", "trash all the newsletters" (sending and trashing ask first).
+- "Move the dentist to Friday at 2": reschedules an iCloud event, same length.
 - "Play some music": offers your playlists, then plays in Apple Music.
 - "What's the weather?", "what's in the news?", "what is Nvidia trading at?"
 - "Every weekday at 8, tell me the weather and my first meeting": standing jobs.
