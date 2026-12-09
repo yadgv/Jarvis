@@ -2,7 +2,7 @@
 type: decision
 tags: [decision, log]
 summary: "Dated list of product decisions ziad made; check before changing behaviour"
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 # Decisions log
 
@@ -87,3 +87,4 @@ updated: 2026-12-08
 | 2026-12-08 | Self-upgrade (ziad): "upgrade yourself" or doing badly (signals from requests + logs) -> council (free) picks max 2 -> Claude Code (`claude -p`, his plan) on its own branch/worktree -> gate outside the agent (protected files incl. keys/config/safety/updater/council/its own code, secrets, no removed/skipped tests, 800 lines, no new test failures vs main) -> PR auto-merges on CI. Auto trigger runs silently then reports (ziad chose this over asking; overrides the ask-before-paid rule for this only), max once a day, 3 runs a day. PC off 3 h after he asked at the hub -> hub does it (Docker Claude Code, HUB_GITHUB_TOKEN, CI is the test gate, counts toward 60/month). "Undo the last upgrade" closes or reverts |
 | 2026-12-08 | Feature freeze (Dec 3) lifted by ziad: `SELF_SUGGEST_FIXES_ONLY` removed; self-suggest proposes features again |
 | 2026-12-08 | Hub key sync on update (ziad): every hub start (update, install_nano.sh, reboot) forces a /keys fetch at first PC contact, then 6 h. Hub drops ANTHROPIC_API_KEY even if sent; logs key names only. ICLOUD_CALENDAR added to FREE_KEYS; test keeps every *_API_KEY/_TOKEN in .env.example (but Claude/Fish) in FREE_KEYS |
+| 2026-12-09 | More autonomy (ziad: "all"): hub/agency.py. Auto-send only routine replies (thanks / got it / yes to a free time) to people he has emailed, council unanimous, 15-min cancel window, signed "Sent by Hikari"; else Gmail Drafts. Follow-ups drafted, sent on his word. Voice chores. Hard limits never lifted: money, deleting, secrets/config. Levels 2/1/0 by voice; level 0 pauses autonomy.py too |

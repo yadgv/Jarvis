@@ -2,13 +2,14 @@
 type: moc
 tags: [moc, hub]
 summary: "Code that runs on the Jetson Nano room hub. See [[Room hub]]."
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 # Hub code MOC
 
 Code that runs on the Jetson Nano room hub. See [[Room hub]].
 
 - [[hub-alerts]]: Mic off / errors right now, for the OLED alert screen and phone banner
+- [[hub-agency]]: Acting on his own: routine email replies (15-min undo), follow-up drafts, voice chores; hard limits, levels, undo
 - [[hub-autonomy]]: Fully on its own: unsubscribes ignored promos, adds gym/runs/email dates to his calendar (undo by voice)
 - [[hub-hub_claude]]: Claude while the PC is off (Claude Code in Docker or the API, monthly cap)
 - [[hub-hub_upgrade]]: "Upgrade yourself" at the hub: to the PC, or Claude Code here if the PC stays off 3 h
