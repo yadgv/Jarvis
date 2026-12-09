@@ -168,6 +168,15 @@ class Node:
         r.raise_for_status()
         return (r.json()["choices"][0]["message"].get("content") or "").strip()
 
+    def complete(self, system, user, max_tokens=400):
+        """A one-off answer for the hub's background thinker (mind.py): its own system prompt, longer input."""
+        body = {"messages": [{"role": "system", "content": str(system)[:2000]},
+                             {"role": "user", "content": str(user)[:6000]}],
+                "max_tokens": max(16, min(int(max_tokens or 400), 600)), "temperature": 0.4}
+        r = requests.post(self.llm + "/v1/chat/completions", json=body, timeout=(3, 170))
+        r.raise_for_status()
+        return (r.json()["choices"][0]["message"].get("content") or "").strip()
+
     # --- speech-to-text ---
     def stt_ok(self):
         try:
@@ -241,6 +250,12 @@ def make_handler(node):
                     t = time.time()
                     reply = node.think(json.loads(raw.decode() or "{}").get("messages") or [])
                     log("brain: {:.1f}s".format(time.time() - t))
+                    return self._send(200, {"reply": reply})
+                if self.path == "/mind":  # the hub's background thinker (mind.py), not a conversation
+                    t = time.time()
+                    data = json.loads(raw.decode() or "{}")
+                    reply = node.complete(data.get("system", ""), data.get("user", ""), data.get("max_tokens", 400))
+                    log("mind: {:.1f}s".format(time.time() - t))
                     return self._send(200, {"reply": reply})
                 if self.path == "/stt":
                     t = time.time()

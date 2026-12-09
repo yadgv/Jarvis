@@ -181,6 +181,20 @@ class Helper:
             self._failed("brain", e)
             return None
 
+    def complete(self, system, user, max_tokens=400):
+        """The helper's local model on one background job (mind.py): text, or None."""
+        if not self.can("llm"):
+            return None
+        try:
+            r = self._post("/mind", (3, 180), json={"system": system, "user": user, "max_tokens": max_tokens})
+            if r.status_code == 404:  # an older helper: no /mind yet (it updates itself nightly)
+                return None
+            r.raise_for_status()
+            return (r.json().get("reply") or "").strip() or None
+        except (requests.RequestException, ValueError) as e:
+            self._failed("mind", e)
+            return None
+
     def stt(self, wav):
         """What he said (text, maybe ''), or None if the helper couldn't do it."""
         if not self.can("stt"):

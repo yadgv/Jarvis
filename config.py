@@ -128,6 +128,9 @@ HISTORY_MAX_AGE_HOURS = 6                # pick up the last conversation if it's
 MAX_FACTS = 100                          # long-term facts kept in memory/facts.json
 AUTO_MEMORY = True                       # after each chat, save lasting facts he mentioned without being asked
 FACTS_IN_PROMPT = 25                     # past this many saved facts, only the most relevant ones go to Claude
+MIND = True                              # his long-term mind (mind.py): notes in memory/mind, background thinker
+MIND_IN_PROMPT = 5                       # notes from the mind put in each prompt (only the relevant ones)
+MIND_EMBED_MODEL = ""                    # optional: "nomic-embed-text" (ollama pull it) for meaning-based search
 def _persona_file(name):
     """Shared persona text (persona/*.txt), read by PC Hikari and the room hub alike (B1, Dec 3)."""
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "persona", name), encoding="utf-8") as f:

@@ -19,3 +19,5 @@ updated: 2026-12-08
 
 Never paste key values into this vault.
 - `HIKARI_DEBUG=1`: print errors best-effort code ignores ([[quiet]]). `HIKARI_TEST_AUDIO`: folder for [[audio_tests]] recordings.
+
+Mind ([[mind]]): `MIND_DEEP_HOUR` (3, nightly deep pass), `HUB_MIND_CLOUD` (1; 0 = hub thinker uses only the helper's local model).

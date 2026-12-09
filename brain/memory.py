@@ -95,6 +95,11 @@ def add_fact(fact: str) -> str:
     facts = facts[-config.MAX_FACTS:]
     _write("facts.json", facts)
     print(f"[memory] remembered: {fact}")
+    try:
+        from skills import mind_tools  # the fact as a linked note in his mind too
+        mind_tools.fact_saved(fact)
+    except Exception as e:  # noqa: BLE001
+        print(f"[memory] mind note skipped ({type(e).__name__})")
     return "Saved."
 
 
