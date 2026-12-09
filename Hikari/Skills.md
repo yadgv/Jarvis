@@ -42,7 +42,7 @@ Tools the model can call. Registered in [[skills-registry]] (`skills/__init__.py
 - [[skills-prayer]]: Prayer time reminders
 - [[skills-quran]]: Quran: read, search and listen (recited by Mishary Alafasy)
 - [[skills-reminders]]: Reminders for any day and time
-- [[skills-timers]]: Timers and alarms
+- [[skills-timers]]: Timers and alarms (says the timer's exact end time)
 - [[skills-habits]]: Habits and goals, tracked by voice
 - [[skills-self_suggest]]: Weekly ideas for upgrading himself, to [[Suggestions]] and his phone
 - [[skills-self_upgrade]]: "Upgrade yourself" / doing badly: the council picks upgrades, Claude Code makes gated PRs; "undo the last upgrade"

@@ -9,6 +9,7 @@ updated: 2026-12-09
 Overwrite this when you stop working. Keep it short.
 
 - **Agent:** Claude
+- **Task:** Dec 9 self-upgrade: timers say their exact end time when set/listed ([[skills-timers]], hub fixed command in [[hub-nano_hub]]). Done, tests pass; Hikari commits.
 - **Task:** Dec 9: Hikari's mind ([[mind]], [[skills-mind_tools]], [[Hikari's mind]]): linked markdown notes, background think/watch tasks, idle thinker on the helper's local model, PC<->hub sync. PR open, auto-merge.
 - **Next (mind):** ziad updates PC + hub; try "I have an idea: ...", "think about X in the background", "what are you thinking about", "is everything okay". Watch `[mind]` log lines; open `memory/mind` in Obsidian.
 - **Task:** Dec 9: more PC + account control with permission tiers ([[brain-permissions]], [[skills-windows_control]], Gmail email_action/send_email, move_calendar_event). Done, PR open.

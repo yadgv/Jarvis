@@ -52,7 +52,13 @@ def set_timer(a):
     if "timer" not in label.lower():
         label += " timer"
     _start(label, seconds, "timer")
-    return f"Timer set: {label}, {_say_duration(seconds)}."
+    ends = _say_clock(datetime.now() + timedelta(seconds=seconds))
+    return f"Timer set: {label}, {_say_duration(seconds)}. It ends at {ends}."
+
+
+def _say_clock(dt):
+    """'3:05 PM': the end time, as spoken."""
+    return dt.strftime("%I:%M %p").lstrip("0")
 
 
 def set_alarm(a):
@@ -74,7 +80,8 @@ def list_timers(a=None):
     if not items:
         return "No timers or alarms are running."
     now = time.time()
-    return "; ".join(f"{t['label']}: {_say_duration(t['due'] - now)} left" for t in items)
+    return "; ".join(f"{t['label']}: {_say_duration(t['due'] - now)} left, ends at "
+                     f"{_say_clock(datetime.fromtimestamp(t['due']))}" for t in items)
 
 
 def cancel_timer(a):

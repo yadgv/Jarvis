@@ -437,7 +437,8 @@ def fixed_command(text, speak=None, now=None, keys=None, remind=None):
             say = "Sir, a reminder: {}.".format(what) if what else "Sir, your timer is done."
             out = (remind or speak) if t.startswith("remind me") else speak
             threading.Thread(target=_ring, args=(when, out, say), daemon=True).start()
-        return "Timer set for {}, sir.".format(_say_duration(secs))
+        return "Timer set for {}, sir. It ends at {}.".format(_say_duration(secs),
+                                                              when.strftime("%I:%M %p").lstrip("0"))
     return None
 
 

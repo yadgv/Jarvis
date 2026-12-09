@@ -79,7 +79,7 @@ def test_fixed_commands_without_a_brain():
     now = datetime(2026, 11, 30, 9, 5)
     assert nano.fixed_command("Hey Jarvis, what time is it?", now=now) == "It's 9:05 AM, sir."
     assert "Monday" in nano.fixed_command("what's the date", now=now)
-    assert nano.fixed_command("set a timer for five minutes", now=now) == "Timer set for 5 minutes, sir."
+    assert nano.fixed_command("set a timer for five minutes", now=now) == "Timer set for 5 minutes, sir. It ends at 9:10 AM."
     assert nano.duration("timer for 1 hour and 30 seconds") == 3630
     assert nano.fixed_command("cancel the timer") == "Timer cancelled, sir."
     assert nano.fixed_command("tell me a joke") is None
