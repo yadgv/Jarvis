@@ -3,7 +3,7 @@
   groq        Groq's free API (console.groq.com): fast open models with tool use.
               Each model has its own free limits, so when one is rate-limited
               the next in GROQ_MODELS takes over.
-  cerebras, gemini, mistral, github, nvidia, zai, cohere
+  cerebras, sambanova, gemini, mistral, github, nvidia, zai, cloudflare, cohere
               More free APIs with the same OpenAI-style format, each used only
               when its key is in .env (see FREE below).
   openrouter  OpenRouter's free models (50 requests a day).
@@ -23,6 +23,9 @@ GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 FREE = {
     "groq": (GROQ_URL, "GROQ_API_KEY", "GROQ_MODELS"),
     "cerebras": ("https://api.cerebras.ai/v1/chat/completions", "CEREBRAS_API_KEY", "CEREBRAS_MODELS"),
+    "sambanova": ("https://api.sambanova.ai/v1/chat/completions", "SAMBANOVA_API_KEY", "SAMBANOVA_MODELS"),
+    "cloudflare": ("https://api.cloudflare.com/client/v4/accounts/{account}/ai/v1/chat/completions",
+                   "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_MODELS"),
     "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", "GEMINI_API_KEY",
                "GEMINI_MODELS"),
     "mistral": ("https://api.mistral.ai/v1/chat/completions", "MISTRAL_API_KEY", "MISTRAL_MODELS"),
@@ -85,6 +88,8 @@ def groq_available() -> bool:
 
 
 def has_key(name) -> bool:
+    if name == "cloudflare" and not getattr(config, "CLOUDFLARE_ACCOUNT_ID", None):
+        return False
     return name in FREE and bool(getattr(config, FREE[name][1], None))
 
 
@@ -96,13 +101,14 @@ def free_targets(name, small=False, models=None):
     if not has_key(name):
         return []
     url, key_name, models_name = FREE[name]
+    url = url.replace("{account}", str(getattr(config, "CLOUDFLARE_ACCOUNT_ID", "") or ""))
     out = []
     for m in getattr(config, models_name, []):
         key = f"{name}:{m}"
         if resting(key):
             continue
         extra = {}
-        if name in ("cerebras", "gemini") and ("gpt-oss" in m or "gemini" in m):
+        if name in ("cerebras", "gemini", "sambanova", "cloudflare") and ("gpt-oss" in m or "gemini" in m):
             extra = {"reasoning_effort": "low"}   # quick answers for voice
         out.append({"url": url, "model": m, "who": f"{name.title()} {m}", "rest_key": key, "tools": True,
                     "short_tools": True, "max_tokens": 1024, "extra": extra, "drop_empty_params": name == "gemini",

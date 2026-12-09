@@ -19,7 +19,9 @@ LOG = "council.jsonl"
 
 
 def _keys():
-    return {k: getattr(config, k, None) for _, k, _, _ in council.TABLE}
+    keys = {k: getattr(config, k, None) for _, k, _, _ in council.TABLE}
+    keys["CLOUDFLARE_ACCOUNT_ID"] = getattr(config, "CLOUDFLARE_ACCOUNT_ID", None)
+    return keys
 
 
 def _claude_chair():

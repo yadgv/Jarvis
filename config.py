@@ -33,7 +33,7 @@ GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 GOVEE_API_KEY = os.getenv("GOVEE_API_KEY")
 if not (ANTHROPIC_API_KEY or GROQ_API_KEY or os.getenv("OPENROUTER_API_KEY") or os.getenv("CEREBRAS_API_KEY")
         or os.getenv("GEMINI_API_KEY") or os.getenv("MISTRAL_API_KEY") or os.getenv("GITHUB_MODELS_TOKEN")
-        or os.getenv("NVIDIA_API_KEY") or os.getenv("ZAI_API_KEY")):
+        or os.getenv("NVIDIA_API_KEY") or os.getenv("ZAI_API_KEY") or os.getenv("SAMBANOVA_API_KEY")):
     print("[setup] No brain is set up, so Hikari can't think.\n"
           "        Put this line in a file called .env in the jarvis folder (free key from console.groq.com):\n"
           "        GROQ_API_KEY=gsk_...")
@@ -41,7 +41,7 @@ if not (ANTHROPIC_API_KEY or GROQ_API_KEY or os.getenv("OPENROUTER_API_KEY") or 
 # credit, down) is rested and the next one answers. Claude is paid, so it's
 # last; screen control and looking at the screen always use Claude.
 # Free brains first (each used only if its key is in .env), Claude last (it asks first).
-BRAIN_ORDER = ["groq", "cerebras", "gemini", "mistral", "github", "nvidia", "zai", "cohere", "openrouter", "claude"]
+BRAIN_ORDER = ["groq", "cerebras", "sambanova", "gemini", "mistral", "github", "nvidia", "zai", "cloudflare", "cohere", "openrouter", "claude"]
 # More free model providers to fall back on when Groq's free limits run out. All optional:
 CEREBRAS_API_KEY = os.getenv("CEREBRAS_API_KEY")        # cloud.cerebras.ai: very fast, about 1M free tokens a day
 CEREBRAS_MODELS = ["gpt-oss-120b", "qwen-3-235b-a22b-instruct-2507"]
@@ -57,6 +57,12 @@ NVIDIA_API_KEY = os.getenv("NVIDIA_API_KEY")            # build.nvidia.com > Get
 NVIDIA_MODELS = ["nvidia/nemotron-3-ultra-550b-a55b", "meta/llama-3.3-70b-instruct"]
 ZAI_API_KEY = os.getenv("ZAI_API_KEY")                  # z.ai (Zhipu GLM) > API Keys: GLM Flash models are free
 ZAI_MODELS = ["glm-4.7-flash", "glm-4.5-flash"]
+# Dec 9: two more fast free providers (also on the hub, hub/free_brains.py):
+SAMBANOVA_API_KEY = os.getenv("SAMBANOVA_API_KEY")      # cloud.sambanova.ai > API Keys: free tier, very fast
+SAMBANOVA_MODELS = ["gpt-oss-120b"]
+CLOUDFLARE_API_TOKEN = os.getenv("CLOUDFLARE_API_TOKEN")  # dash.cloudflare.com > AI > Workers AI > REST API token
+CLOUDFLARE_ACCOUNT_ID = os.getenv("CLOUDFLARE_ACCOUNT_ID")  # same page; 10,000 free "neurons" a day
+CLOUDFLARE_MODELS = ["@cf/openai/gpt-oss-120b"]
 COHERE_MODELS = ["command-a-03-2025"]                  # COHERE_API_KEY (below) also works as a chat brain
 # Free picture understanding ("what's in this photo?") before Claude: tried in this order.
 FREE_VISION = ["gemini", "github"]
