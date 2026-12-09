@@ -24,5 +24,6 @@ How Hikari thinks: model choice, memory, safety, settings.
 - [[brain-settings]]: Settings he can change by voice ('talk faster', 'be more casual', 'call me Ziad') or in the orb's right-click Settings window
 - [[brain-textfix]]: Clean up text before it's drawn or spoken
 - [[brain-usage]]: Counts the tokens Hikari sends to the AI models, so savings can be measured
+- [[mind]]: Hikari's mind: linked notes, background thinking/watching, idle thinker, PC<->hub sync ([[Hikari's mind]])
 - [[council]]: Council of AIs: several free models answer, rank each other blind, a chair decides
 - [[brain-vision]]: Free picture understanding: Gemini (or GitHub Models) looks at a screenshot before Claude is ever asked

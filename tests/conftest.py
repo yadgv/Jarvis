@@ -76,6 +76,8 @@ def private_memory(monkeypatch, tmp_path):
     folder = tmp_path / "memory"
     folder.mkdir()
     monkeypatch.setattr(config, "MEMORY_DIR", str(folder))
+    from skills import mind_tools
+    monkeypatch.setattr(mind_tools, "_mind", None)  # his mind lives in that folder too
     return folder
 
 

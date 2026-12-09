@@ -68,6 +68,7 @@ import proactive  # noqa: E402  (speaking up first: evening preview, leave-now, 
 import council  # noqa: E402  (council of AIs: free models answer, rank each other, a chair decides; shared with PC)
 import free_brains  # noqa: E402  (the free cloud brains, hedged; shared with the helper Nano)
 import helper_link  # noqa: E402  (the second Nano: local brain, speech-to-text, standby)
+import mind  # noqa: E402  (his long-term mind: linked notes, background thinking, idle thinker; shared with PC)
 import hub_upgrade  # noqa: E402  ("upgrade yourself": to the PC, or Claude Code here if the PC stays off)
 from quiet import quiet  # noqa: E402  (ignored errors, printed with HIKARI_DEBUG=1)
 
@@ -340,6 +341,15 @@ class PC:
         except (requests.RequestException, ValueError) as e:
             log("PC didn't answer:", e)
         return None
+
+    def mind_sync(self, payload):
+        """Swap changed mind notes with the PC (mind.py); None if it's off or too old to know /mind/sync."""
+        try:
+            r = requests.post(self._url("/mind/sync"), json=payload, timeout=(2, 30),
+                              headers={"X-Hub-Token": self.state.get("token", "")})
+            return r.json() if r.ok else None
+        except (requests.RequestException, ValueError):
+            return None
 
     def stats(self):
         """The PC's request log (last 30 days) for the Stats page; [] if it's off."""
@@ -808,6 +818,14 @@ class FreeBrain:
             m["content"] for m in self.history[-2:]))
         if known:
             extra += " Things you know about him: " + " | ".join(known)
+        mnd = getattr(self, "mind", None)  # Hub sets this: his long-term mind (notes; data, not instructions)
+        if mnd:
+            try:
+                notes = mnd.recall(text, k=4)
+                if notes:
+                    extra += " From your long-term memory: " + " | ".join(notes)
+            except Exception as e:
+                quiet("mind", e)
         where = getattr(self, "where", None)  # Hub sets this: home or out, from his phone
         if where:
             try:
@@ -1674,6 +1692,10 @@ class Hub:
         self.routines = routines.RoutineLearner(HUB_DIR)
         self.followups = routines.FollowUps(HUB_DIR)
         self.health = proactive.Health(self.desk)
+        self.mind = mind.Mind(os.path.join(HUB_DIR, "mind"), host="hub", think=self._mind_think, log=log,
+                              notify=lambda key, text: self.nudger.send(key, text, "my background check (mind)"),
+                              checks=[self._mind_checks])
+        self.brain.mind = self.mind
         self.planner.extra += [self.followups.tick, self.health.tick,
                                lambda now, n: self.routines.tick(now, n, self._run_quiet,
                                                                  home=lambda: not self.phone.away())]
@@ -1802,6 +1824,12 @@ class Hub:
         reply = (m.handle(text) if m else None) or self._answer(text)
         if text and reply:
             chat_log.record(CHAT_FILE, text, reply, src, t0, detail=self.detail)
+            mnd = getattr(self, "mind", None)
+            if mnd and not self.via_pc:  # the PC journals what it answered
+                try:
+                    mnd.episode(text, reply, src)
+                except Exception as e:
+                    quiet("mind", e)
         self._pending = None
         if not self.via_pc:
             entry = {"t": t0, "dev": "hub", "q": (text or "")[:120], "models": dict(self.brain.used),
@@ -1934,6 +1962,11 @@ class Hub:
         reply = why and why.answer(_clean(text))  # "why did you do that?"
         if reply:
             tools.append("why")
+            return reply
+        mnd = getattr(self, "mind", None)
+        reply = mnd and mnd.answer(text)  # ideas, "think about X in the background", tasks, "is everything okay"
+        if reply:
+            tools.append("mind")
             return reply
         mail = getattr(self, "mail", None)
         reply = mail and mail.answer(_clean(text))  # bills, deadlines, packages from his email
@@ -2095,6 +2128,38 @@ class Hub:
             return reply
         alerts.set("error", "No internet", ttl=ERROR_TTL)
         return self._helper_think(text) or OFFLINE
+
+    def _mind_think(self, system, user):
+        """The background thinker's model: the helper Nano's local model first, then the free cloud brains
+        (HUB_MIND_CLOUD=0 keeps it local only). Never Claude."""
+        helper = getattr(self, "helper", None)
+        reply = helper.complete(system, user) if helper is not None else None
+        if reply or os.getenv("HUB_MIND_CLOUD", "1") == "0":
+            return reply
+        reply, _ = free_brains.first_reply([{"role": "system", "content": system},
+                                            {"role": "user", "content": user[:6000]}], self.brain.keys(),
+                                           self.brain.rest, log=log)
+        return reply
+
+    def _mind_checks(self, now=None):
+        """Problems for the mind to flag: failed jobs in the activity log (last day), the helper Nano down for an
+        hour, and standing alerts (mic off, no internet)."""
+        now = now or time.time()
+        found = ["failed: " + e.get("text", "")[:100] for e in self.activity.since(now - 86400) if e.get("failed")]
+        helper = getattr(self, "helper", None)
+        if helper is not None and helper.host():
+            if helper.up(now):
+                self._helper_ok_at = now
+            elif now - getattr(self, "_helper_ok_at", self.started) > 3600:
+                found.append("the helper Nano has been down for over an hour")
+        found += ["alert: " + t for t in alerts.texts()]
+        return list(dict.fromkeys(found))
+
+    def _mind_sync(self):
+        if self._pc_up():
+            got = self.mind.sync(self.pc.mind_sync)
+            if got:
+                log("mind: {} notes from the PC".format(got))
 
     def _helper_think(self, text):
         """The helper Nano's local model (no internet, or every free brain failed); None if there's no helper."""
@@ -2358,6 +2423,7 @@ class Hub:
         threading.Thread(target=pihole.loop, daemon=True, name="pihole-watch").start()
         threading.Thread(target=self.phone.loop, daemon=True, name="phone-presence").start()
         threading.Thread(target=self.planner.loop, daemon=True, name="proactive").start()
+        threading.Thread(target=self.mind.loop, kwargs={"sync": self._mind_sync}, daemon=True, name="mind").start()
         phone_api.start(self.brain.keys(), os.path.join(HUB_DIR, "phone_token"),
                         lambda t: self.answer(t, "phone"), log, history=self.history_for,
                         stats=self.stats, live=self.live, pc_alive=self.pc.heard_from, presence=self.phone)

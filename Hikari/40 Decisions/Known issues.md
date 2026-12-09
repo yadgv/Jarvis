@@ -8,6 +8,7 @@ updated: 2026-12-09
 
 Fix plan for these and the Dec 3 critiques: [[Issues and fix plan]].
 
+- [ ] Dec 9: [[mind]] untested on the real Nano/helper: helper `/mind` speed with Gemma 3 1B (a 1B model may write weak journal summaries), sync over the home network, Obsidian edits on the PC. A thinker job holds the helper's model up to ~3 min (offline answers wait). Sync newest-wins relies on clocks; the Nano has no RTC (NTP needed). `HUB_MIND_CLOUD` defaults on: journals may go to free cloud brains.
 - [ ] Dec 9: new PC control ([[skills-windows_control]]) untested on the real PC: window focus can be refused by Windows' foreground lock; Wi-Fi/Bluetooth uses the WinRT Radios PowerShell script (may need Settings > Privacy > Radios allowed); winget must be installed; needs `pip install psutil`. Gmail `email_action`/`send_email` and `move_calendar_event` untested on his real accounts.
 
 - [ ] Dec 9: helper Nano untested on hardware. Risks: llama.cpp's arm64 Docker image may not run on the Nano's Cortex-A57 (install says so and the helper still does STT/standby); faster-whisper base.en speed on the Nano unknown (~3-6 s per sentence expected); Gemma 1B answers are short and simple. SambaNova/Cloudflare ids from their docs, untested with keys. [[hub-helper_node]]

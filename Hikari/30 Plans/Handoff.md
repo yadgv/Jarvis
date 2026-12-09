@@ -9,6 +9,8 @@ updated: 2026-12-09
 Overwrite this when you stop working. Keep it short.
 
 - **Agent:** Claude
+- **Task:** Dec 9: Hikari's mind ([[mind]], [[skills-mind_tools]], [[Hikari's mind]]): linked markdown notes, background think/watch tasks, idle thinker on the helper's local model, PC<->hub sync. PR open, auto-merge.
+- **Next (mind):** ziad updates PC + hub; try "I have an idea: ...", "think about X in the background", "what are you thinking about", "is everything okay". Watch `[mind]` log lines; open `memory/mind` in Obsidian.
 - **Task:** Dec 9: more PC + account control with permission tiers ([[brain-permissions]], [[skills-windows_control]], Gmail email_action/send_email, move_calendar_event). Done, PR open.
 - **Next:** ziad: `python3.13 -m pip install psutil` on the PC, then try "snap Chrome left", "how's my battery", "restart the PC in 10 minutes" (should ask), "archive the newest Amazon email". Watch jarvis.log for `[permissions]` lines.
 - **Task (other thread):** Dec 9: more autonomy ([[hub-agency]]): routine email replies to known contacts (council + 15-min cancel), follow-up drafts, voice chores, hard limits, levels, undo. Earlier: self-upgrade loop ([[skills-self_upgrade]]).

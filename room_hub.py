@@ -43,6 +43,7 @@ FREE_KEYS = ("GROQ_API_KEY", "CEREBRAS_API_KEY", "GEMINI_API_KEY", "MISTRAL_API_
              "ZAI_API_KEY", "HUB_GITHUB_TOKEN", "SAMBANOVA_API_KEY", "CLOUDFLARE_API_TOKEN",
              "CLOUDFLARE_ACCOUNT_ID")
 MAX_BODY = 20_000
+MIND_BODY = 4_000_000  # /mind/sync carries a batch of notes
 HEARTBEAT_EVERY = 15
 HUB_PHONE_PORT = 47332
 _server = None
@@ -212,7 +213,8 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 
     def _body(self):
         n = int(self.headers.get("Content-Length") or 0)
-        if n > MAX_BODY:
+        big = self.path.startswith("/mind/") and token_ok(self.headers.get("X-Hub-Token", ""))
+        if n > (MIND_BODY if big else MAX_BODY):
             return None
         try:
             return json.loads(self.rfile.read(n) or b"{}")
@@ -243,6 +245,9 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         remember_hub(self.client_address[0])
         if path == "/keys":
             return self._send({"keys": free_keys(), "facts": facts()})
+        if path == "/mind/sync":  # the hub's mind and the PC's swap changed notes (newer wins)
+            from skills import mind_tools
+            return self._send(mind_tools.get().serve_sync(data))
         if path == "/stats":  # the hub's Stats page shows PC requests too
             import stats_log
             from brain import usage
