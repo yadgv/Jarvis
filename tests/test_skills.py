@@ -1,4 +1,5 @@
 import time
+from datetime import datetime, timedelta
 
 import config
 import skills
@@ -32,8 +33,11 @@ def test_timer_fires_and_cancel():
     said = []
     timers.announce = said.append
     skills.run("set_timer", {"seconds": 0.2, "label": "tea"})
-    skills.run("set_timer", {"seconds": 3600, "label": "pasta"})
-    assert "pasta" in skills.run("list_timers", {})
+    reply = skills.run("set_timer", {"seconds": 3600, "label": "pasta"})
+    end = (datetime.now() + timedelta(hours=1)).strftime("%I:%M %p").lstrip("0")
+    assert reply.endswith(f"It ends at {end}.")   # says the exact end time
+    listed = skills.run("list_timers", {})
+    assert "pasta" in listed and f"ends at {end}" in listed
     time.sleep(0.5)
     assert said == ["Sir, your tea timer is done."]
     assert skills.run("cancel_timer", {"label": "all"}) == "Cancelled 1."

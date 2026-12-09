@@ -5,7 +5,7 @@ path: hub/nano_hub.py
 summary: "Hikari room hub: runs on the Jetson Nano (or a Pi) with a USB speakerphone"
 aliases: [nano_hub.py]
 tags: [code, hub]
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 # hub/nano_hub.py
 
@@ -24,6 +24,8 @@ Hikari room hub: runs on the Jetson Nano (or a Pi) with a USB speakerphone.
        PC is off         -> the free cloud brains (keys copied from the PC when they paired; never Claude)
        "think hard"       -> PC on: Claude Code on the PC (asks first); PC off: free brain, says it can't use Claude
        no internet       -> fixed commands only (time, date, timers, the Govee light)
+
+Dec 9: a fixed-command timer reply also says its exact end time ("Timer set for 5 minutes, sir. It ends at 9:10 AM.").
      "Lights on/off", "dim the light to 30", "make the light blue" are always done right
      here (govee.py), with no brain, whether the PC is on or not.
   4. Speaks the reply (Fish Audio, the same Hikari voice, tried twice; short replies (<=80 chars) kept in
