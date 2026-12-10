@@ -2,7 +2,7 @@
 type: decision
 tags: [decision, log]
 summary: "Dated list of product decisions ziad made; check before changing behaviour"
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 # Decisions log
 
@@ -94,3 +94,4 @@ updated: 2026-12-09
 | 2026-12-09 | Hikari's mind (ziad: brain-like memory, background tasks, local model checking everything): [[mind]]. Store = plain Obsidian markdown notes (own vault `memory/mind`, not the dev vault), word + link search, optional PC embeddings, no vector DB (Nano 2GB). Background thinker on the helper Nano's local model (free cloud fallback, never Claude); jobs run only on the hub when paired; agency HARD_NO tasks never run; problems said once, quiet-hour messages retried; one stale idea a day. Sync newest-wins |
 | 2026-12-09 | Timers say their exact end time when set (PC skill and hub fixed command) and in the timer list (ziad asked) |
 | 2026-12-09 | Tests may only start allowlisted programs (python, git, gh, taskkill, ...); everything else, key presses, mouse/window moves and shell opens are no-ops (the self-upgrade gate runs the suite on his PC). Phone Wi-Fi presence: UDP 5353 nudge + only REACHABLE counts; MAC beats a stale PHONE_IP |
+| 2026-12-10 | Groq Whisper free limit (ziad: "he can't hear me"): 429 rest doubles on each 429 in a row (max 1 h); hub name-spots never spend a Groq call while resting and are capped 6/min + 60/h; a turn nobody could transcribe says the real reason (limit + back-at time, Telegram meanwhile) once per 30 min instead of "mic muted"; PC skips the cloud for near-silent audio |
