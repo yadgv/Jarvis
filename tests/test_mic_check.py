@@ -26,3 +26,14 @@ def test_all_silent_says_so(monkeypatch, capsys):
     monkeypatch.setattr(recorder.sd, "query_devices", raising=False, value=lambda: [{"name": "Mic", "max_input_channels": 1}])
     assert not recorder.check_mic()
     assert "Privacy" in capsys.readouterr().out
+
+
+def test_dither_only_mic_counts_as_silent(monkeypatch):
+    """Dec 10: after a driver crash the mic sent +-1 dither ('background noise 0'), which passed the
+    old 'any non-zero sample' check, and Hikari heard nothing for hours."""
+    monkeypatch.setattr(config, "MIC_DEVICE", None)
+    levels = {None: 2.0, 1: 300.0}
+    monkeypatch.setattr(recorder, "_level", lambda d, seconds=0.4: levels[d])
+    monkeypatch.setattr(recorder.sd, "query_devices", raising=False, value=lambda: [
+        {"name": "Dead mic", "max_input_channels": 1}, {"name": "Real mic", "max_input_channels": 1}])
+    assert recorder.check_mic() and config.MIC_DEVICE == 1

@@ -13,6 +13,10 @@ import re
 import time
 
 DEAD_SECONDS = 60.0   # pure zeros for this long: the device or driver is gone
+# Loudest sample (int16) at or below this = silence. Dec 10: after a driver crash the PC mic sent
+# +-1 dither, not pure zeros ("background noise 0"), so "any non-zero sample" called it working
+# and Hikari heard nothing for hours. A real room peaks well above this every few seconds.
+NEAR_SILENT = 8
 DEAF_TURNS = 4        # woken turns in a row that heard nothing usable
 SAY_EVERY = 3600.0    # tell him at most once an hour per kind
 
