@@ -24,7 +24,7 @@ DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 SAFE_TOOLS = {
     "daily_briefing", "get_weather", "get_news", "web_search", "whats_the_buzz",
     "get_calendar_events", "check_email", "stock_price", "list_reminders", "list_timers",
-    "claude_code_status", "list_price_watches",
+    "claude_code_status", "list_price_watches", "list_goals", "find_free_time",
     "suggest_action",  # queues an action for his yes (skills/suggestions.py); does nothing itself
 }
 _lock = threading.Lock()

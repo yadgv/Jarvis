@@ -99,3 +99,4 @@ updated: 2026-12-10
 | 2026-12-10 | Phone presence: 20 min unbroken on the home Wi-Fi (`HUB_PHONE_HOME_MIN`) = home even after a leave Shortcut/"I'm leaving" (it could stay "out" forever); a gated wake with the phone seen on Wi-Fi in the last 5 min = home; otherwise the hub says once an hour why it is quiet |
 | 2026-12-10 | Muse parity: image generation free only (Cloudflare FLUX schnell with his keys, then Pollinations keyless); Telegram photos go through free vision into the brain as text |
 | 2026-12-10 | Muse parity (ziad: "implement everything Muse can do"): deep research with parallel workers + price watch, free models only (`free_only`), never buys; reports go to Documents/Research |
+| 2026-12-10 | Muse parity: goals (planned steps, check-in every 3 days, phone first) and a free-time finder over his calendars; scheduled jobs may read goals, free time and price watches |

@@ -488,6 +488,7 @@ def main():
     self_suggest.start()  # weekly ideas for upgrading himself, sent to his phone
     self_upgrade.start()  # hourly: doing badly? the council picks upgrades, Claude Code makes them
     skills.shopping.start()  # price watches (skills/shopping.py)
+    skills.goals.start()  # goal check-ins every few days (skills/goals.py)
     jobs.start()  # standing jobs and watches from memory/jobs.json
     skills.mind_tools.start()  # his long-term mind: background thinking, tidying, problems (skills/mind_tools.py)
     threading.Thread(target=_start_extras, daemon=True, name="startup-extras").start()
