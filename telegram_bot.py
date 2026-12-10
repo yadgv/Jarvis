@@ -24,7 +24,8 @@ OFFLINE_CHECK_SECONDS = 15  # while the internet is down, how often to look agai
 
 API = "https://api.telegram.org"
 PHONE_NOTE = ("[Sent from his phone by Telegram: he may not be at the PC. Your reply is shown as text, "
-              "so it can be a little longer and may use short lists; no markdown symbols.]\n")
+              "so it can be a little longer and may use short lists; no markdown symbols. "
+              "A picture he asks for: make_image with to_phone.]\n")
 # Can't be undone from a phone: switching Hikari off would leave nothing to answer.
 PHONE_EXCLUDE = ("shut_down",)
 _session = requests.Session()
@@ -79,6 +80,32 @@ def send_file(path, caption="") -> bool:
         if not data.get("ok"):
             raise RuntimeError(f"Telegram sendDocument: {data.get('description', r.status_code)}")
     return True
+
+
+def _download(file_id):
+    path = _call("getFile", file_id=file_id)["file_path"]
+    r = _session.get(f"{API}/file/bot{_token()}/{path}", timeout=30)
+    r.raise_for_status()
+    return r.content
+
+
+def _photo_note(msg):
+    """What a photo he sent shows, from the free vision model, as a note for the brain ('' if none).
+    Lets him send a flyer, a receipt or a screenshot and say 'add this to my calendar'."""
+    photos = msg.get("photo") or []
+    doc = msg.get("document") or {}
+    file_id = photos[-1]["file_id"] if photos else (
+        doc.get("file_id") if str(doc.get("mime_type", "")).startswith("image/") else None)
+    if not file_id:
+        return ""
+    import base64
+    from brain import vision
+    data = base64.b64encode(_download(file_id)).decode()
+    ask = (msg.get("caption") or "").strip() or "What is this?"
+    seen = vision.look(data, "Describe this photo for an assistant who can't see it: all text in it word for word "
+                       "(dates, times, places, prices), then what it shows. He asks: " + ask,
+                       "You read photos accurately and briefly.", str(doc.get("mime_type") or "image/jpeg"))
+    return "[He sent a photo. It shows: " + (seen or "(no free vision model could read it)") + "]"
 
 
 def _voice_to_text(file_id):
@@ -216,6 +243,14 @@ def handle(update):
         if not text:
             send(chat, "I couldn't hear any words in that voice note.")
             return None
+    if msg.get("photo") or msg.get("document"):
+        try:
+            note = _photo_note(msg)
+        except Exception as e:
+            print(f"[telegram] photo failed: {e}")
+            note = ""
+        if note:
+            text = ((msg.get("caption") or "").strip() or "What's this?") + "\n" + note
     if not text:
         return None
     if text.startswith("/start"):

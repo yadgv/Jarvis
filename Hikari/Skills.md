@@ -43,6 +43,7 @@ Tools the model can call. Registered in [[skills-registry]] (`skills/__init__.py
 - [[skills-quran]]: Quran: read, search and listen (recited by Mishary Alafasy)
 - [[skills-reminders]]: Reminders for any day and time
 - [[skills-timers]]: Timers and alarms (says the timer's exact end time)
+- [[skills-goals]]: Goals: 'my goal is to...', planned steps and check-ins every few days
 - [[skills-habits]]: Habits and goals, tracked by voice
 - [[skills-self_suggest]]: Weekly ideas for upgrading himself, to [[Suggestions]] and his phone
 - [[skills-self_upgrade]]: "Upgrade yourself" / doing badly: the council picks upgrades, Claude Code makes gated PRs; "undo the last upgrade"
@@ -62,11 +63,12 @@ Tools the model can call. Registered in [[skills-registry]] (`skills/__init__.py
 - [[skills-research]]: Deep research: parallel searches, sourced report to Documents/Research and his phone; shopping/trip research too (never buys)
 - [[skills-shopping]]: Price watch: 'tell me when this drops under $200'
 - [[skills-buzz]]: whats_the_buzz: what people have been saying about a topic over the last 30 days
-- [[skills-calendar_events]]: Read your calendar from a private iCal link (read-only, no sign-in setup)
+- [[skills-calendar_events]]: Read your calendar from a private iCal link (read-only, no sign-in setup); `find_free_time` finds open gaps
 - [[skills-icloud_calendar]]: Add, move and delete events in your iCloud calendar (CalDAV)
 - [[skills-email_reader]]: Gmail: read, reply, send new, archive/star/label/trash (IMAP/SMTP; sending and trashing ask first)
 
 ## Make & build
+- [[skills-images]]: Pictures from a sentence: 'make me a picture of...' (free: Cloudflare FLUX or Pollinations)
 - [[skills-cad]]: 3D printable parts: 'Hikari, make me a phone stand' writes an OpenSCAD file
 - [[skills-viewer3d]]: Hikari's own 3D viewer: shows the parts he designs in a holographic window
 - [[skills-mind_tools]]: His mind on the PC: save ideas/people, background think/watch tasks, search memory, status

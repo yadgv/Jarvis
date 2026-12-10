@@ -69,8 +69,10 @@ from skills import council  # noqa: E402
 from skills import self_upgrade  # noqa: E402
 from skills import windows_control  # noqa: E402
 from skills import mind_tools  # noqa: E402
+from skills import images  # noqa: E402
 from skills import research  # noqa: E402
 from skills import shopping  # noqa: E402
+from skills import goals  # noqa: E402
 import updater  # noqa: E402  (update_hikari, roll_back_update)
 
 MODULES = [
@@ -131,8 +133,10 @@ MODULES = [
     self_upgrade,
     windows_control,
     mind_tools,
+    images,
     research,
     shopping,
+    goals,
 ]
 # Counts conversation turns, so a tool can tell "he said yes" (a later turn)
 # from the model confirming its own draft in the same turn.
