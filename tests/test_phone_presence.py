@@ -19,6 +19,16 @@ def _load(name):
 pp = _load("phone_presence")
 
 
+import pytest  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _no_nudge(monkeypatch):
+    """No real UDP nudge to the phone, and no 2 s wait for its ARP reply."""
+    monkeypatch.setattr(pp, "nudge", lambda ip, port=5353: None)
+    monkeypatch.setattr(pp, "NUDGE_WAIT", 0)
+
+
 class Run:
     """Fake subprocess.run: ping answers or not, `ip neigh` prints a table."""
     def __init__(self, ping=False, neigh=""):
@@ -151,3 +161,45 @@ def test_hub_reminder_goes_to_phone_when_out(tmp_path, monkeypatch):
     hub.ping = sent.append
     hub._remind("call mom")
     assert sent == ["Reminder: call mom"]
+
+
+class Sleepy:
+    """A sleeping iPhone: ignores ping; its ARP entry is STALE until a UDP nudge wakes it."""
+    def __init__(self, wakes=True, ip="192.168.1.61", mac="aa:bb:cc:dd:ee:ff"):
+        self.wakes, self.ip, self.mac, self.poked, self.pinged = wakes, ip, mac, False, []
+
+    def poke(self, ip):
+        self.poked = self.poked or (ip == self.ip)
+
+    def __call__(self, cmd, **kw):
+        class R:
+            pass
+        r = R()
+        if cmd[0] == "ping":
+            self.pinged.append(cmd[-1])
+            r.returncode, r.stdout = 1, ""
+        else:
+            state = "REACHABLE" if (self.poked and self.wakes) else "STALE"
+            r.returncode, r.stdout = 0, "{} dev wlan0 lladdr {} {}\n".format(self.ip, self.mac, state)
+        return r
+
+
+def test_sleeping_iphone_is_woken_by_a_nudge(tmp_path):
+    ph = Sleepy()
+    assert pp.phone_on_wifi("192.168.1.61", None, ph, poke=ph.poke, wait=lambda: None)
+    assert not pp.phone_on_wifi("192.168.1.61", None, Sleepy(wakes=False), poke=lambda ip: None, wait=lambda: None)
+
+
+def test_delay_or_probe_is_not_an_answer():
+    for state in ("DELAY", "PROBE", "STALE", "FAILED"):
+        neigh = "192.168.1.50 dev wlan0 lladdr aa:bb:cc:dd:ee:ff {}\n".format(state)
+        assert not pp.phone_on_wifi("192.168.1.50", None, Run(neigh=neigh), poke=lambda ip: None, wait=lambda: None)
+
+
+def test_mac_finds_phone_after_ip_change_and_old_ip_is_not_him():
+    ph = Sleepy(ip="192.168.1.77")
+    assert pp.phone_on_wifi("192.168.1.50", "AA:BB:CC:DD:EE:FF", ph, poke=ph.poke, wait=lambda: None)
+    assert "192.168.1.50" not in ph.pinged  # went straight to the phone's new address
+    other = "192.168.1.50 dev wlan0 lladdr 11:22:33:44:55:66 REACHABLE\n"  # his old IP, another device now
+    assert not pp.phone_on_wifi("192.168.1.50", "aa:bb:cc:dd:ee:ff", Run(ping=True, neigh=other),
+                                poke=lambda ip: None, wait=lambda: None)

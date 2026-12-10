@@ -9,6 +9,8 @@ updated: 2026-12-09
 Overwrite this when you stop working. Keep it short.
 
 - **Agent:** Claude
+- **Task:** Dec 9 night: bug check. PC 'opens stuff randomly' = self-upgrade test runs + PC checkout stuck on `gemini/oled-alerts` (updater skips non-main); PC put back on main, tests sandboxed harder. Hub phone presence: UDP nudge + REACHABLE only, MAC follows IP. PC mic driver error no longer kills the voice loop.
+- **Next (bug check):** ziad: update the hub; if the phone is still missed, check PHONE_IP/PHONE_MAC in `~/.jarvis-hub/keys.env` and `journalctl -u jarvis-hub | grep 'phone presence'` (Claude couldn't SSH in). Don't leave the PC checkout on a side branch: work in a worktree.
 - **Task:** Dec 9 self-upgrade: timers say their exact end time when set/listed ([[skills-timers]], hub fixed command in [[hub-nano_hub]]). Done, tests pass; Hikari commits.
 - **Task:** Dec 9: Hikari's mind ([[mind]], [[skills-mind_tools]], [[Hikari's mind]]): linked markdown notes, background think/watch tasks, idle thinker on the helper's local model, PC<->hub sync. PR open, auto-merge.
 - **Next (mind):** ziad updates PC + hub; try "I have an idea: ...", "think about X in the background", "what are you thinking about", "is everything okay". Watch `[mind]` log lines; open `memory/mind` in Obsidian.

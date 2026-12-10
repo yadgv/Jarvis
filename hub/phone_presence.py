@@ -22,6 +22,7 @@ import time
 
 TAILSCALE = ipaddress.ip_network("100.64.0.0/10")
 CHECK_EVERY = 60  # seconds between Wi-Fi checks
+NUDGE_WAIT = 2.0  # seconds for a nudged iPhone to answer ARP
 REJOIN_GAP = 600  # after he's marked away, the phone must be off the Wi-Fi this long before a sighting counts
 SAID_HOME = r"\b(?:i'?m|i am|im) (?:home|back)\b|\bdad(?:dy|die)?(?:'?s| is) (?:home|back)\b|\bdaddies home\b"
 
@@ -47,34 +48,62 @@ def _clock(t):
 
 
 def neigh_state(ip, mac=None, run=subprocess.run):
-    """("REACHABLE"/"STALE"/..., ip) for the phone from `ip neigh`; finds the IP by MAC if needed."""
+    """("REACHABLE"/"STALE"/..., ip) for the phone from `ip neigh`. With a MAC, the MAC wins: an
+    iPhone's IP can change (DHCP), and an old PHONE_IP may now belong to another device."""
     try:
         out = run(["ip", "neigh", "show"], capture_output=True, text=True, timeout=3).stdout
     except Exception:
         return None, ip
+    by_ip = None
     for line in out.splitlines():
         parts = line.split()
         if not parts:
             continue
-        hit = (ip and parts[0] == ip) or (mac and mac.lower() in line.lower())
-        if hit:
+        if mac and mac.lower() in line.lower():
             return parts[-1].upper(), parts[0]
-    return None, ip
+        if ip and not mac and parts[0] == ip and by_ip is None:
+            by_ip = parts[-1].upper()
+    return by_ip, (None if mac else ip)
 
 
-def phone_on_wifi(ip, mac=None, run=subprocess.run):
-    """True if the phone answers on the home Wi-Fi right now (ping, or an ARP reply to it)."""
-    if not ip and mac:
-        _, ip = neigh_state(None, mac, run)
+def nudge(ip, port=5353):
+    """Wake a sleeping iPhone's Wi-Fi: a tiny UDP packet to its mDNS port makes it answer ARP
+    (it ignores ping while asleep). The packet itself needs no reply."""
+    import socket
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            s.sendto(b"\x00", (ip, port))
+        finally:
+            s.close()
+    except (OSError, ValueError):
+        pass
+
+
+def phone_on_wifi(ip, mac=None, run=subprocess.run, poke=None, wait=None):
+    """True if the phone answers on the home Wi-Fi right now. Dec 9 (ziad: "the hub doesn't see my phone
+    is home"): a sleeping iPhone ignores ping, so ping, then a UDP nudge and a look at the ARP table, where
+    only REACHABLE counts (DELAY/PROBE are the kernel still asking, not an answer). The MAC finds it
+    after an IP change."""
+    poke = nudge if poke is None else poke
+    wait = (lambda: time.sleep(NUDGE_WAIT)) if wait is None else wait
+    if mac:  # set the iPhone's "Private Wi-Fi Address" to Fixed for the home network, or this misses it
+        ip = neigh_state(None, mac, run)[1] or ip
     if not ip:
         return False
-    try:
-        if run(["ping", "-c", "1", "-W", "1", ip], capture_output=True, timeout=4).returncode == 0:
+    for _ in range(2):
+        try:
+            pinged = run(["ping", "-c", "2", "-W", "2", ip], capture_output=True, timeout=8).returncode == 0
+        except Exception:
+            pinged = False
+        if pinged and (not mac or neigh_state(None, mac, run)[1] == ip):
+            return True  # with a MAC, the address that answered must still be his phone's
+        poke(ip)
+        wait()
+        state, _ = neigh_state(ip, mac, run)
+        if state == "REACHABLE":
             return True
-    except Exception:
-        pass
-    state, _ = neigh_state(ip, mac, run)  # iPhones often ignore ping but still answer ARP
-    return state in ("REACHABLE", "DELAY", "PROBE")
+    return False
 
 
 class PhonePresence:
