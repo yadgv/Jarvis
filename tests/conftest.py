@@ -121,7 +121,10 @@ def _may_run(args, shell=False):
     if shell or not isinstance(args, (list, tuple)):  # a whole command line: anything in it could open a window
         if OPENS.search(" ".join(words)):
             return False
-    exe = os.path.basename(words[0].strip('"')).lower()
+    first = words[0].strip('"')
+    if os.path.isabs(first) and os.path.realpath(first).startswith(os.path.realpath(tempfile.gettempdir())):
+        return True  # a fake program a test wrote into its own tmp_path (e.g. a stand-in `claude`)
+    exe = os.path.basename(first).lower()
     for ext in (".exe", ".cmd", ".bat"):
         exe = exe[:-len(ext)] if exe.endswith(ext) else exe
     if exe in ("cmd", "powershell", "pwsh", "sh", "bash"):  # a shell is fine unless it opens something
