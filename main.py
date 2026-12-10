@@ -496,6 +496,7 @@ def main():
     startup.mark("online")
     say("Hikari online. At your service, sir.")
     import updater
+    updater.start_watch()  # new releases while he runs, taken when he's idle (updater.py)
     note = updater.pop_note()
     if note:
         say(note)

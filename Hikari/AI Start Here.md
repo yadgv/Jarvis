@@ -2,7 +2,7 @@
 type: index
 tags: [index, ai]
 summary: "Read first: rules, where to look for any task, vault conventions"
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 # AI Start Here
 

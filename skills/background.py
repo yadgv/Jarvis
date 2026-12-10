@@ -139,6 +139,8 @@ def spoken_result(task) -> str:
     if not line or len(line) > 240:
         return ""
     label = task.label[0].lower() + task.label[1:]
+    if re.match(r"(?:i )?couldn't|could not", line, re.I):
+        return f"Sir, about {label}: {line}"   # it ran but didn't work: never "is done"
     return f"Sir, {label} is done. {line}"
 
 
