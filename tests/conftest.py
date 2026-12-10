@@ -105,21 +105,27 @@ def private_files(monkeypatch, tmp_path):
 
 
 SAFE_EXES = ("python", "python3", "python3.8", "python3.13", "pythonw", "py", "pytest", "git", "gh", "pip",
-             "ip", "ping", "where", "which", "whoami", "hostname", "echo", "true", "false", "sh", "bash", "ls",
+             "ip", "ping", "where", "which", "whoami", "hostname", "echo", "true", "false", "ls",
              "cat", "uname", "nvidia-smi", "tasklist", "taskkill", "kill", "ffmpeg", "ffprobe")
 
 
-def _may_run(args):
+OPENS = re.compile(r"\bstart\b|start-process|invoke-item|explorer|\bii\b|https?://|\.(?:html?|pdf|pptx?|docx?|xlsx?|png|jpe?g|txt|lnk|url)\b"
+                   r"|&&|\|\||;", re.I)
+
+
+def _may_run(args, shell=False):
     """Is this a command a test may really start? Programs that could put something on his screen may not."""
     words = [str(x) for x in args] if isinstance(args, (list, tuple)) else str(args).split()
     if not words:
         return True
+    if shell or not isinstance(args, (list, tuple)):  # a whole command line: anything in it could open a window
+        if OPENS.search(" ".join(words)):
+            return False
     exe = os.path.basename(words[0].strip('"')).lower()
     for ext in (".exe", ".cmd", ".bat"):
         exe = exe[:-len(ext)] if exe.endswith(ext) else exe
-    if exe in ("cmd", "powershell", "pwsh"):  # a shell is fine unless it opens something
-        rest = " ".join(words[1:]).lower()
-        return not re.search(r"\bstart\b|start-process|invoke-item|explorer|\bii\b|https?://", rest)
+    if exe in ("cmd", "powershell", "pwsh", "sh", "bash"):  # a shell is fine unless it opens something
+        return not OPENS.search(" ".join(words[1:]))
     return exe in SAFE_EXES or exe == os.path.basename(sys.executable).lower().replace(".exe", "")
 
 
@@ -134,10 +140,15 @@ def _no_input(monkeypatch):
     if user32 is not None:
         for name in ("keybd_event", "SendInput", "mouse_event", "SetCursorPos", "LockWorkStation", "ExitWindowsEx",
                      "PostMessageW", "SendMessageW", "ShowWindow", "SetForegroundWindow", "SetWindowPos",
-                     "MoveWindow", "BringWindowToTop", "SwitchToThisWindow"):
+                     "MoveWindow", "BringWindowToTop", "SwitchToThisWindow", "SendMessageTimeoutW"):
             monkeypatch.setattr(user32, name, noop, raising=False)
-        for name in ("ShellExecuteW", "ShellExecuteExW"):
+        for name in ("ShellExecuteW", "ShellExecuteExW", "SHEmptyRecycleBinW"):
             monkeypatch.setattr(shell32, name, noop, raising=False)
+    try:
+        from skills import whiteboard  # has its own user32 handle
+        monkeypatch.setattr(whiteboard, "_user32", lambda: None)
+    except Exception:
+        pass
     try:
         import pyautogui
     except Exception:
@@ -165,7 +176,7 @@ def no_windows(monkeypatch):
         browser, `cmd /c start`) runs as a no-op, so a test can't open things on his screen. (Dec 9, ziad:
         "the PC Hikari opens stuff randomly": the self-upgrade gate runs this suite on his PC.)"""
         def __init__(self, args, *a, **k):
-            if not _may_run(args):
+            if not _may_run(args, k.get("shell", False)):
                 args, k = [sys.executable, "-c", "pass"], {x: v for x, v in k.items() if x != "shell"}
             super().__init__(args, *a, **k)
     monkeypatch.setattr(subprocess, "Popen", _Popen)

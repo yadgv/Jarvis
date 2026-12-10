@@ -518,6 +518,7 @@ def main():
         already_woken = False  # you said "Hey Hikari" (or pressed Stop) to interrupt him
         named_last = False     # he just said "Hikari" and paused: the rest is coming
         name_wake = False      # this turn started from just his name: may be overheard, so judged first
+        mic_errors = 0  # audio read errors in a row
         while True:
             typed = None
             if need_wake:
@@ -530,9 +531,12 @@ def main():
                     except Exception as e:
                         if not audio_error(e):
                             raise
+                        mic_errors += 1
                         print(f"[mic] the mic stopped ({e}); reopening it")
+                        time.sleep(min(30, 2 ** min(mic_errors, 5)) if mic_errors > 1 else 0)  # a half-dead driver
                         stream = mic_problem("dead", stream, reopen=True)
                         continue
+                    mic_errors = 0
                 if kind == "mic_dead":
                     stream = mic_problem("dead", stream)
                     continue

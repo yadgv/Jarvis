@@ -51,10 +51,11 @@ def neigh_state(ip, mac=None, run=subprocess.run):
     """("REACHABLE"/"STALE"/..., ip) for the phone from `ip neigh`. With a MAC, the MAC wins: an
     iPhone's IP can change (DHCP), and an old PHONE_IP may now belong to another device."""
     try:
-        out = run(["ip", "neigh", "show"], capture_output=True, text=True, timeout=3).stdout
+        out = run(["ip", "-4", "neigh", "show"], capture_output=True, text=True, timeout=3).stdout
     except Exception:
         return None, ip
     by_ip = None
+    mac = (mac or "").replace("-", ":").lower() or None
     for line in out.splitlines():
         parts = line.split()
         if not parts:
