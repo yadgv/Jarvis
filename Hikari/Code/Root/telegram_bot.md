@@ -5,7 +5,7 @@ path: telegram_bot.py
 summary: "Talk to Hikari from your phone through a private Telegram bot"
 aliases: [telegram_bot.py]
 tags: [code, root]
-updated: 2026-12-01
+updated: 2026-12-10
 ---
 # telegram_bot.py
 
@@ -39,3 +39,5 @@ Hikari must be running on the PC for the bot to answer.
 Part of [[PC Hikari]]
 
 A getUpdates "Conflict" (the room hub polling the same bot) is logged at most once an hour.
+
+Photos (Dec 10): a photo or image file he sends is read by the free vision model ([[brain-vision]]) and passed to the brain as a note with his caption, so 'add this to my calendar' works on a flyer.

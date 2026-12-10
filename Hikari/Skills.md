@@ -2,7 +2,7 @@
 type: moc
 tags: [moc, skills]
 summary: "Every skill in skills/, grouped, one line each"
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 # Skills
 
@@ -65,6 +65,7 @@ Tools the model can call. Registered in [[skills-registry]] (`skills/__init__.py
 - [[skills-email_reader]]: Gmail: read, reply, send new, archive/star/label/trash (IMAP/SMTP; sending and trashing ask first)
 
 ## Make & build
+- [[skills-images]]: Pictures from a sentence: 'make me a picture of...' (free: Cloudflare FLUX or Pollinations)
 - [[skills-cad]]: 3D printable parts: 'Hikari, make me a phone stand' writes an OpenSCAD file
 - [[skills-viewer3d]]: Hikari's own 3D viewer: shows the parts he designs in a holographic window
 - [[skills-mind_tools]]: His mind on the PC: save ideas/people, background think/watch tasks, search memory, status

@@ -142,3 +142,14 @@ def test_voice_note_decodes_without_faster_whisper_reader(tmp_path):
     assert audio.dtype == np.float32
     assert 14000 < len(audio) < 18000  # about one second at 16 kHz
     assert 0.1 < np.abs(audio).max() <= 1.0
+
+
+def test_photos_reach_the_brain_as_text(bot, monkeypatch):
+    calls, thought, sent = bot
+    from brain import vision
+    monkeypatch.setattr(telegram_bot, "_download", lambda fid: b"jpeg")
+    monkeypatch.setattr(vision, "look", lambda data, q, s, mt="image/jpeg": "A flyer: Robotics club, Friday 5 PM")
+    msg = update(42)
+    msg["message"].update(photo=[{"file_id": "s"}, {"file_id": "big"}], caption="add this to my calendar")
+    telegram_bot.handle(msg)
+    assert thought[0].startswith("add this to my calendar\n[He sent a photo. It shows: A flyer: Robotics club")
