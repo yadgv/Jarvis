@@ -98,3 +98,4 @@ updated: 2026-12-10
 | 2026-12-10 | PC mic counts as silent when its loudest sample is <= `mic_health.NEAR_SILENT` (8), not only pure zeros: after the Dec 9 driver crash it sent +-1 dither and passed every check |
 | 2026-12-10 | Phone presence: 20 min unbroken on the home Wi-Fi (`HUB_PHONE_HOME_MIN`) = home even after a leave Shortcut/"I'm leaving" (it could stay "out" forever); a gated wake with the phone seen on Wi-Fi in the last 5 min = home; otherwise the hub says once an hour why it is quiet |
 | 2026-12-10 | Muse parity: image generation free only (Cloudflare FLUX schnell with his keys, then Pollinations keyless); Telegram photos go through free vision into the brain as text |
+| 2026-12-10 | Muse parity (ziad: "implement everything Muse can do"): deep research with parallel workers + price watch, free models only (`free_only`), never buys; reports go to Documents/Research |

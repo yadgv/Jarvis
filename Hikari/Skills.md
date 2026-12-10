@@ -59,6 +59,8 @@ Tools the model can call. Registered in [[skills-registry]] (`skills/__init__.py
 - [[skills-news]]: News headlines from Google News (free RSS, no key)
 - [[skills-web_search]]: Web search through DuckDuckGo (free, no API key)
 - [[skills-stocks]]: Share and crypto prices from Yahoo Finance's public chart endpoint (no key)
+- [[skills-research]]: Deep research: parallel searches, sourced report to Documents/Research and his phone; shopping/trip research too (never buys)
+- [[skills-shopping]]: Price watch: 'tell me when this drops under $200'
 - [[skills-buzz]]: whats_the_buzz: what people have been saying about a topic over the last 30 days
 - [[skills-calendar_events]]: Read your calendar from a private iCal link (read-only, no sign-in setup)
 - [[skills-icloud_calendar]]: Add, move and delete events in your iCloud calendar (CalDAV)
