@@ -970,7 +970,7 @@ def _think_stream(user_text: str, followup: bool = False, note: str = "", exclud
                        and council.offered(_history[-1]["content"].split(" [tools used:")[0]))
         hard = (skills.THINK.search(request) or council.wants(request) or council_yes
                 or skills.self_upgrade.UPGRADE.search(request) or skills.self_upgrade.UNDO.search(request)
-                or skills.self_upgrade.STATUS.search(request)   # never the local model or an old cached reply
+                or skills.self_upgrade.STATUS.search(request) or skills.self_upgrade.cancel_wanted(request)   # never the local model or an old cached reply
                 or skills.claude_code.think_waiting()
                 or skills.claude_code.draft_waiting())
         if not paid.straight_to_claude() and light and not hard:

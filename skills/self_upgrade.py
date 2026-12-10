@@ -46,20 +46,52 @@ UPGRADE, UNDO, STATUS = core.UPGRADE, core.UNDO, core.STATUS
 _run_lock = threading.Lock()
 _state_lock = threading.Lock()
 _started = False
+_cancel = threading.Event()     # "stop the upgrade" / a bare "no" right after it started
+_run_at = 0.0                   # when the running upgrade started
+_run_prs = []                   # PRs this run opened (closed again if he cancels at the last second)
+CANCEL = re.compile(r"\b(?:cancel|stop|abort|kill|halt|scrap|forget)\b.{0,20}\bupgrad", re.I)
+BARE_NO = re.compile(r"^\W*(?:(?:hikari|nour)\W+)?(?:no|nope|nah|stop|cancel|don'?t|never ?mind|wait|"
+                     r"forget it|not now|hold on)(?:\W+(?:that|it|this|please|sir|hikari|stop))*\W*$", re.I)
+CANCEL_WINDOW = 10 * 60         # a bare "no" counts as cancel this long after the start
 
 
 # ---------- small helpers (tests replace _sh) ----------
 
-def _sh(cmd, cwd=None, timeout=600, env=None):
-    """(returncode, stdout, stderr). Never raises."""
+def _kill(proc):
+    """Stop a process and its children (Claude Code starts its own)."""
     try:
-        out = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                             timeout=timeout, env=env)
-        return out.returncode, out.stdout or "", out.stderr or ""
-    except subprocess.TimeoutExpired:
-        return 124, "", "timed out after {} s".format(timeout)
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True, timeout=20)
+        else:
+            proc.kill()
+    except Exception:
+        pass
+
+
+def _sh(cmd, cwd=None, timeout=600, env=None):
+    """(returncode, stdout, stderr). Never raises. Stopped at once (130, "cancelled") when he cancels."""
+    try:
+        proc = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                encoding="utf-8", errors="replace", env=env)
     except Exception as e:
         return 127, "", "{}: {}".format(type(e).__name__, e)
+    end = time.monotonic() + timeout
+    while True:
+        try:
+            out, err = proc.communicate(timeout=1)
+            return proc.returncode, out or "", err or ""
+        except subprocess.TimeoutExpired:
+            if _cancel.is_set():
+                _kill(proc)
+                proc.communicate()
+                return 130, "", "cancelled"
+            if time.monotonic() > end:
+                _kill(proc)
+                proc.communicate()
+                return 124, "", "timed out after {} s".format(timeout)
+        except Exception as e:
+            _kill(proc)
+            return 127, "", "{}: {}".format(type(e).__name__, e)
 
 
 def _git(args, cwd=ROOT, timeout=300):
@@ -256,12 +288,19 @@ def upgrade_one(c, base):
             _git(["branch", "-D", branch])
         return record(res)
 
+    def stopped():
+        return _cancel.is_set()
+
+    if stopped():
+        return record(dict(res, status="cancelled", why="you said stop"))
     code, _, err = _git(["fetch", "origin", "main"], timeout=180)
     if code:
         return record(dict(res, why="git fetch failed: " + err.strip()[:200]))
     code, _, err = _git(["worktree", "add", "-b", branch, folder, "origin/main"])
     if code:
         return record(dict(res, why="couldn't make a work copy: " + err.strip()[:200]))
+    if stopped():
+        return done("cancelled", "you said stop")
     if "failed" not in base:
         ran, failed, tail = failures(folder)
         if not ran:
@@ -270,6 +309,8 @@ def upgrade_one(c, base):
     ok, summary = _claude(core.task(c, "Run the tests for what you touched: `python3.13 -m pytest -q tests/<file>`."),
                           folder)
     res["claude"] = summary[:500]
+    if stopped():
+        return done("cancelled", "you said stop")
     if not ok:
         return done("failed", "Claude Code: " + summary[:200])
     if summary.upper().startswith("NO CHANGE"):
@@ -281,6 +322,8 @@ def upgrade_one(c, base):
     if why:
         return done("blocked", why)
     ran, failed, tail = failures(folder)
+    if stopped():
+        return done("cancelled", "you said stop")
     new = sorted(failed - base.get("failed", set()))
     if not ran or new:
         return done("failed", "tests failed: " + (", ".join(new[:5]) if new else tail[-200:]))
@@ -289,6 +332,8 @@ def upgrade_one(c, base):
     code, _, err = _git(["commit", "-q", "-m", msg], cwd=folder)
     if code:
         return done("failed", "commit failed: " + err.strip()[:200])
+    if stopped():
+        return done("cancelled", "you said stop")
     code, _, err = _git(["push", "-u", "origin", branch], cwd=folder, timeout=180)
     if code:
         return done("failed", "push failed: " + err.strip()[:200])
@@ -305,14 +350,22 @@ def upgrade_one(c, base):
         _git(["worktree", "remove", "--force", folder])
         return record(res)
     res.update(pr=int(m.group(1)), url=m.group(0))
+    _run_prs.append(res["pr"])
+    if stopped():  # he said stop while the PR was being opened: close it again
+        _gh(["pr", "close", str(res["pr"]), "--delete-branch"])
+        return done("cancelled", f"you said stop, so I closed PR {res['pr']}")
     res["merge"] = _auto_merge(res["pr"])
     return done("pr")
 
 
 def run(picks, trigger):
     """Make each pick in turn (one run at a time), then tell him. Returns the results."""
+    global _run_at
     if not _run_lock.acquire(blocking=False):
         return []
+    _cancel.clear()
+    _run_at = _now()
+    del _run_prs[:]
     try:
         with _state_lock:
             s = _state()
@@ -320,15 +373,23 @@ def run(picks, trigger):
             memory._write(STATE, s)
         base, results = {}, []
         for c in picks[: getattr(config, "SELF_UPGRADE_MAX", 2)]:
+            if _cancel.is_set():
+                results.append(record({"kind": "result", "where": "pc", "title": c["title"], "status": "cancelled",
+                                       "why": "you said stop"}))
+                continue
             print(f"[upgrade] starting ({trigger}): {c['title']}")
             try:
                 results.append(upgrade_one(c, base))
             except Exception as e:  # never leave him without an answer
                 results.append(record({"kind": "result", "where": "pc", "title": c["title"], "status": "failed",
                                        "why": f"{type(e).__name__}: {e}"}))
-        tell(core.spoken(results))
+        if results and all(r.get("status") == "cancelled" for r in results):
+            tell("Upgrade stopped, sir, as you asked. Nothing was pushed.")
+        else:
+            tell(core.spoken(results))
         return results
     finally:
+        _cancel.clear()
         _run_lock.release()
 
 
@@ -460,6 +521,28 @@ def undo_last_upgrade(a):
             "It reaches me with the next update.")
 
 
+def cancel_wanted(text):
+    """ "Stop the upgrade", or a bare "no"/"stop" soon after one started (it was taken as a cancel before
+    but nothing stopped: Dec 9)."""
+    t = text or ""
+    if CANCEL.search(t):
+        return True
+    return _run_lock.locked() and _now() - _run_at < CANCEL_WINDOW and bool(BARE_NO.match(t))
+
+
+def cancel_upgrade(a):
+    """Stop the running upgrade (Claude Code and the tests are killed, the branch dropped, nothing pushed)."""
+    if _run_lock.locked():
+        _cancel.set()
+        record({"kind": "cancel", "while": "running"})
+        print("[upgrade] cancel asked")
+        return DONE + " Stopping the upgrade now, sir. Nothing will be pushed."
+    last = next((r for r in reversed(history()) if r.get("kind") == "result"), None)
+    if last and last.get("pr") and not last.get("undone") and _now() - last.get("t", 0) < 30 * 60:
+        return undo_last_upgrade(a)   # it just finished: cancelling = taking it back
+    return DONE + " There's no upgrade running, sir."
+
+
 def upgrade_status(a):
     if _run_lock.locked():
         return DONE + " I'm upgrading right now, sir; Claude Code is still working."
@@ -523,6 +606,12 @@ SKILLS = [
         "description": "Undo Hikari's last self-upgrade: closes its PR, or opens a revert if it already merged.",
         "parameters": {"type": "object", "properties": {}},
         "run": undo_last_upgrade,
+    },
+    {
+        "name": "cancel_upgrade",
+        "description": "Stop the self-upgrade that's running now (his 'stop the upgrade', or 'no' right after it started).",
+        "parameters": {"type": "object", "properties": {}},
+        "run": cancel_upgrade,
     },
     {
         "name": "upgrade_status",

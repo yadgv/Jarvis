@@ -313,3 +313,46 @@ def test_tests_never_open_tabs_or_windows():
     assert os.startfile("C:/x.txt") is None
     p = subprocess.Popen(["explorer", "/select,", "C:/x.txt"])
     assert p.wait() == 0
+
+
+def test_cancel_stops_claude_and_pushes_nothing(pc, monkeypatch):
+    """Dec 9: 'No.' right after the start got 'Cancelled' from the model, but the PR went up anyway."""
+    sh = FakeShell()
+    monkeypatch.setattr(su, "_sh", sh)
+
+    def claude(task, folder):
+        su._cancel.set()          # he says stop while Claude Code works
+        return False, "cancelled"
+    monkeypatch.setattr(su, "_claude", claude)
+    results = su.run([{"title": "A", "evidence": "a"}, {"title": "B", "evidence": "b"}], "asked")
+    assert [r["status"] for r in results] == ["cancelled", "cancelled"]
+    assert not any("push" in c for c in sh.calls) and any("branch" in c and "-D" in c for c in sh.calls)
+    assert "stopped" in pc[-1] and not su._cancel.is_set()
+
+
+def test_bare_no_cancels_only_while_running(monkeypatch):
+    assert not su.cancel_wanted("No.")
+    assert su.cancel_wanted("stop the upgrade")
+    assert su._run_lock.acquire(blocking=False)
+    try:
+        monkeypatch.setattr(su, "_run_at", time.time())
+        assert su.cancel_wanted("No.") and su.cancel_wanted("Hikari, stop")
+        assert not su.cancel_wanted("no, play some music")
+        plan = skills.route("No.")
+        assert plan["direct"] == [("cancel_upgrade", {})]
+        assert "Stopping" in su.cancel_upgrade({}) and su._cancel.is_set()
+    finally:
+        su._cancel.clear()
+        su._run_lock.release()
+    assert "no upgrade running" in su.cancel_upgrade({})
+
+
+def test_sh_kills_a_running_command_on_cancel():
+    import threading
+    threading.Timer(0.5, su._cancel.set).start()
+    t0 = time.time()
+    try:
+        code, _, err = su._sh([sys.executable, "-c", "import time; time.sleep(30)"], timeout=60)
+    finally:
+        su._cancel.clear()
+    assert code == 130 and err == "cancelled" and time.time() - t0 < 10

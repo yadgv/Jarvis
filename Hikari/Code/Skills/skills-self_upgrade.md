@@ -5,7 +5,7 @@ path: skills/self_upgrade.py
 summary: "'Upgrade yourself' / doing badly: the council picks upgrades, Claude Code makes them as gated PRs; undo"
 aliases: [self_upgrade.py]
 tags: [code, skills]
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 # skills/self_upgrade.py
 
@@ -24,3 +24,4 @@ Logs: `memory/upgrades.jsonl` (proposal with council verdict/votes, result, undo
 Tests: `tests/test_self_upgrade.py`.
 Part of [[Skills]]
 Dec 9: these asks are `hard` in [[brain-llm]] (skip local model, quick commands and the answer cache), or the local model answered them itself.
+Dec 10: real cancel. "stop/cancel the upgrade", or a bare "no"/"stop"/"never mind" within 10 min of a running start (`cancel_wanted`, also `hard` in [[brain-llm]]) -> `cancel_upgrade`: sets `_cancel`; `_sh` kills the running command tree (Claude Code, tests; taskkill /T on Windows); checkpoints drop the branch before push; a PR opened at that moment is closed; remaining picks skipped; "Nothing was pushed." Just finished (< 30 min) = undo. Hub-run upgrades have no cancel yet.
