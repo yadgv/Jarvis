@@ -122,6 +122,7 @@ SYSTEM = ("You are HIKARI, Ziad's friend, answering from the speaker in his room
           "Never make things up. " + council.OFFER_HINT + " " + PERSONA.replace("{", "{{").replace("}", "}}") + " Now: {now}.{extra} "
           + PERSONA_REMINDER.replace("{", "{{").replace("}", "}}"))
 MIC_ALERT = {"dead": "Mic off", "deaf": "Mic can't hear"}  # OLED alert screen + phone banner
+STT_SAY_EVERY = 1800.0  # "my speech recognition hit its limit": at most every 30 min
 ERROR_TTL = 600  # an error stays on the alert screen for 10 minutes
 FOLLOW_UP = float(os.getenv("HUB_FOLLOW_UP", "8"))  # seconds he keeps listening after each reply
 JUDGE = ("https://api.groq.com/openai/v1/chat/completions", "llama-3.1-8b-instant")  # free yes/no check
@@ -1131,7 +1132,10 @@ _local_whisper = None
 
 
 _HELPER = [None]  # the helper Nano (helper_link.Helper), set by Hub
-_stt_rest = [0.0]  # Groq Whisper said 429 (quota): use the local model until then, no wasted round trip
+_stt_rest = [0.0]  # Groq Whisper said 429 (quota): no Groq round trips until then when something else can hear
+_stt_strikes = [0]  # 429s in a row: each rests twice as long (capped), reset by the next good answer
+_stt_down = [False]  # the last transcribe() heard nothing because no speech-to-text worked (not silence)
+STT_REST_MAX = 3600.0
 
 
 def _local_stt_ok():
@@ -1140,6 +1144,28 @@ def _local_stt_ok():
         return importlib.util.find_spec("faster_whisper") is not None
     except Exception:
         return False
+
+
+def _groq_limited(r):
+    """Groq Whisper 429 (free quota: ~20 a minute, ~2000 a day): rest for its retry-after, doubled on
+    each 429 in a row, so a used-up daily quota isn't hit again every few seconds."""
+    try:
+        wait = float(r.headers.get("retry-after") or 60)
+    except (TypeError, ValueError):
+        wait = 60.0
+    _stt_strikes[0] += 1
+    wait = min(max(wait, 10.0) * 2 ** min(_stt_strikes[0] - 1, 6), STT_REST_MAX)
+    _stt_rest[0] = time.time() + wait
+    log("Groq Whisper rate-limited: resting {:.0f} min (until {})".format(wait / 60, stt_back_at()))
+
+
+def stt_back_at():
+    """When Groq Whisper is expected back, like "9:40 PM"."""
+    return time.strftime("%I:%M %p", time.localtime(_stt_rest[0])).lstrip("0")
+
+
+def stt_limited():
+    return time.time() < _stt_rest[0]
 
 
 COHERE_STT = "https://api.cohere.com/v2/audio/transcriptions"
@@ -1159,42 +1185,57 @@ def cohere_arabic(samples, keys):
     return ""
 
 
-def transcribe(samples, keys):
-    if keys.get("GROQ_API_KEY") and not (time.time() < _stt_rest[0] and _local_stt_ok()):
+def transcribe(samples, keys, spot=False):
+    """Groq's free Whisper, else the helper Nano, else a local Whisper (if installed).
+    spot=True (a short phrase that may be his name): never spends a Groq call while it's rate-limited.
+    Sets _stt_down when nothing could hear it, so an empty result isn't read as a muted mic."""
+    _stt_down[0] = False
+    helper = _HELPER[0]
+    helper_ok = helper is not None and helper.can("stt")
+    fallback = helper_ok or _local_stt_ok()
+    resting = stt_limited()
+    limited = resting
+    if keys.get("GROQ_API_KEY") and not (resting and (fallback or spot)):
         try:
             r = requests.post(GROQ_STT, timeout=(3, 15), headers={"Authorization": "Bearer " + keys["GROQ_API_KEY"]},
                               files={"file": ("speech.wav", to_wav(samples), "audio/wav")},
                               # language detected: Arabic works too. large-v3: fewer mistakes than turbo, same free quota
                               data={"model": keys.get("HUB_STT_MODEL") or "whisper-large-v3", "temperature": "0"})
             if r.ok:
+                _stt_strikes[0] = 0
+                _stt_rest[0] = 0.0
+                alerts.clear("stt")
                 text = (r.json().get("text") or "").strip()
                 if keys.get("COHERE_API_KEY") and re.search(u"[\u0620-\u064a]", text):
                     text = cohere_arabic(samples, keys) or text
                 return text
             log("Groq Whisper:", r.status_code, r.text[:100])
             if r.status_code == 429:
-                try:
-                    wait = float(r.headers.get("retry-after") or 60)
-                except ValueError:
-                    wait = 60.0
-                _stt_rest[0] = time.time() + min(max(wait, 10.0), 600.0)
+                _groq_limited(r)
+                limited = True
         except (requests.RequestException, ValueError) as e:
             log("Groq Whisper failed:", e)
-    helper = _HELPER[0]
-    if helper is not None and helper.can("stt"):  # the second Nano hears it: no model loaded here
+    if helper_ok:  # the second Nano hears it: no model loaded here
         text = helper.stt(to_wav(samples))
         if text is not None:
             return text
     global _local_whisper
-    try:
-        if _local_whisper is None:
-            from faster_whisper import WhisperModel
-            _local_whisper = WhisperModel("tiny.en", device="cpu", compute_type="int8")
-        segs, _ = _local_whisper.transcribe(samples.astype(np.float32) / 32768.0, language="en", beam_size=1)
-        return " ".join(s.text for s in segs).strip()
-    except Exception as e:
-        log("no local speech-to-text ({}: {}); it can only hear with a Groq key".format(type(e).__name__, e))
-        return ""
+    if _local_stt_ok():
+        try:
+            if _local_whisper is None:
+                from faster_whisper import WhisperModel
+                _local_whisper = WhisperModel("tiny.en", device="cpu", compute_type="int8")
+            segs, _ = _local_whisper.transcribe(samples.astype(np.float32) / 32768.0, language="en", beam_size=1)
+            return " ".join(s.text for s in segs).strip()
+        except Exception as e:
+            log("local Whisper failed ({}: {})".format(type(e).__name__, e))
+    if limited:
+        alerts.set("stt", "Hearing limit (Groq)", ttl=max(60.0, _stt_rest[0] - time.time()))
+    if not spot:
+        _stt_down[0] = True
+        if not keys.get("GROQ_API_KEY") and not fallback:
+            log("no speech-to-text: it can only hear with a Groq key, the helper Nano or faster-whisper")
+    return ""
 
 
 # Calling him by name: "Hikari" / "Nour" (and "Jarvis") said on its own, like on the PC.
@@ -1350,17 +1391,19 @@ def _judge(text, last_reply, keys, prompt=None):
 
 
 class SpotBudget:
-    """At most LIMIT short-phrase transcriptions a minute. A TV or a call makes dozens, which
-    used up the free Groq Whisper quota (429s) for nothing; the wake word model still listens."""
-    LIMIT, WINDOW = 8, 60.0
+    """At most LIMIT short-phrase transcriptions a minute and HOURLY an hour. A TV or a call makes
+    dozens, which used up the free Groq Whisper quota (~2000 a day: 8 a minute is gone in ~4 hours)
+    and left him unheard; the wake word model still listens."""
+    LIMIT, WINDOW = 6, 60.0
+    HOURLY = 60
 
     def __init__(self):
         self.times = []
 
     def ok(self, now=None):
         now = time.time() if now is None else now
-        self.times = [t for t in self.times if now - t < self.WINDOW]
-        if len(self.times) >= self.LIMIT:
+        self.times = [t for t in self.times if now - t < 3600.0]
+        if len(self.times) >= self.HOURLY or sum(1 for t in self.times if now - t < self.WINDOW) >= self.LIMIT:
             return False
         self.times.append(now)
         return True
@@ -1871,6 +1914,21 @@ class Hub:
             zone = None
         return PC.CLAIM_WAIT if zone in (None, "desk") else 0.0
 
+    def stt_problem(self):
+        """Nothing could turn his words into text (Groq Whisper's free limit, no helper Nano or local
+        Whisper): say so at most once every STT_SAY_EVERY, instead of the misleading "mic is muted"."""
+        now = time.time()
+        if now - getattr(self, "_stt_said", 0.0) < STT_SAY_EVERY:
+            return
+        self._stt_said = now
+        if stt_limited():
+            msg = ("Sorry sir, my free speech recognition hit its limit, so I can't understand you until "
+                   "about {}. Text me on Telegram until then.".format(stt_back_at()))
+        else:
+            msg = "Sorry sir, my speech recognition isn't working right now. Text me on Telegram meanwhile."
+        log("speech-to-text down: " + msg)
+        self.voice.say(msg)
+
     def mic_problem(self, kind):
         """Mic dead (pure zeros for a minute) or deaf (woken, then heard nothing, again and again):
         unmute and turn the speakerphone up again, restart arecord, and say so once an hour."""
@@ -2311,6 +2369,9 @@ class Hub:
                 oled.show("thinking")
                 text = transcribe(samples, keys)
                 marks = {"speech_end": t0, "stt": time.time()}
+                if _stt_down[0]:  # speech-to-text failed (Groq limit, no helper): not his mic, so say why once
+                    self.stt_problem()
+                    return
                 if not following:  # just woken: hearing nothing again and again means the mic is off
                     problem = mic_health.shared.turn(text)
                     if not mic_health.is_junk(text):
@@ -2458,7 +2519,7 @@ class Hub:
             self.name_wake = False
             word = spotter.feed(chunk, loudness(chunk) > max(400.0, self.noise * 3))
             if word is not None and not woken and budget.ok():
-                heard = transcribe(word, self.brain.keys())
+                heard = transcribe(word, self.brain.keys(), spot=True)
                 if heard:
                     log("short word heard: {!r} ({:.1f}s, level {:.0f})".format(
                         heard, len(word) / RATE, float(np.abs(word).max())))

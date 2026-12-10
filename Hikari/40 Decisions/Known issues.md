@@ -2,12 +2,13 @@
 type: issue
 tags: [issue]
 summary: "Open problems as of Dec 2 2026; update when fixed"
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 # Known issues
 
 Fix plan for these and the Dec 3 critiques: [[Issues and fix plan]].
 
+- [x] Dec 10: hub went deaf when Groq Whisper's free limit (~2000/day) ran out: no helper/local Whisper on the main Nano, so every turn came back empty and it said the mic may be muted. Now it says the limit + when it's back, rests longer on repeated 429s, and name-spots stop spending Groq calls. Install the helper Nano (or faster-whisper on the hub) for a real fallback. Not confirmed from logs (no hub journal access). [[hub-nano_hub]], [[audio-stt]]
 - [x] Dec 9 log: "No." right after "upgrade yourself" got "Cancelled" from the model but PR 270 went up anyway (no cancel). Dec 10: real cancel ([[skills-self_upgrade]]). Still open: upgrades run on the hub (PC off) can't be cancelled.
 - [x] Dec 9: "PC Hikari opens stuff randomly": the self-upgrade gate ran the test suite on the PC before #271, and the PC checkout was left on branch `gemini/oled-alerts`, so the updater (main only) never pulled #271. PC put back on `main`. Tests now also can't press keys, move the mouse/windows, lock the PC, `os.system`, or start any program except an allowlist (python, git, ...) ([[Testing]]).
 - [x] Dec 9: hub didn't see the phone as home: a sleeping iPhone ignores ping and its ARP entry goes STALE; DELAY/PROBE were counted as answers. Now a UDP nudge + REACHABLE only, and PHONE_MAC follows an IP change ([[hub-phone_presence]]). Not checked on the Nano itself (no SSH from this session): if it still misses, check `PHONE_IP`/`PHONE_MAC` in keys.env and the iPhone's Private Wi-Fi Address = Fixed.
@@ -31,7 +32,7 @@ Fix plan for these and the Dec 3 critiques: [[Issues and fix plan]].
 - [ ] Dec 7: 'he takes longer to think'. Fixed what the code showed (1.2 s PC-claim wait on every hub wake, Groq Whisper 429 retries, 4 s judge); not confirmed from logs (PC offline, no hub journal). Check the phone Stats page stage times (stt / think / first audio) to see which stage is slow. [[hub-nano_hub]]
 
 - [x] Dec 5 hub log: every Gmail check failed with "unexpected keyword argument 'timeout'" (IMAP4_SSL timeout= is 3.9+, Nano is 3.8). Fixed with `hub_tasks.open_imap`; CI now connects to Gmail on 3.8. [[hub-hub_tasks]]
-- [ ] Hub short-word spotter hears TV/background as words (Whisper hallucinations in other languages, "you", ".") and hit Groq Whisper 429s. Dec 5: capped at 8 transcriptions a minute; a real "Hikari" during heavy TV can be missed for up to a minute ("Hey Jarvis" still works). [[hub-nano_hub]]
+- [ ] Hub short-word spotter hears TV/background as words (Whisper hallucinations in other languages, "you", ".") and hit Groq Whisper 429s. Dec 5: capped at 8 transcriptions a minute; Dec 10: 6/min + 60/hour, none while Groq is rate-limited; a real "Hikari" during heavy TV can be missed for up to a minute ("Hey Jarvis" still works). [[hub-nano_hub]]
 
 - [x] Dec 3 hub log: 'make a new folder' looped on "which project?", the yes ran think_hard, the hub invented build progress, a Groq 429 mid-reply lost the answer, and the hub heard the PC's "I've updated myself" as ziad (fixed Dec 3). [[skills-claude_code]], [[audio-echo]]
 - [x] Hub: 'yes' to a notes app ran a stale think-hard question; cut-off 'ask Claude to make me a' was sent to Claude (fixed Dec 2). [[skills-claude_code]]

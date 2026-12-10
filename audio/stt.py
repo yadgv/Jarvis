@@ -248,13 +248,41 @@ _rest = {"groq": 0.0, "cohere": 0.0}   # said 429 (free quota used up): skip it 
 _LANG_NAMES = {"english": "en", "arabic": "ar", "en": "en", "ar": "ar"}
 
 
+_strikes = {"groq": 0, "cohere": 0}   # 429s in a row: each rests twice as long
+REST_MAX = 3600.0
+
+
 def _note_429(name, r):
-    if r.status_code == 429:
-        try:
-            wait = float(r.headers.get("retry-after") or 60)
-        except (TypeError, ValueError):
-            wait = 60.0
-        _rest[name] = time.time() + min(max(wait, 10.0), 600.0)
+    """A 429 (free quota used up): rest for its retry-after, doubled on each 429 in a row, so a used-up
+    daily quota isn't asked again every few seconds. Local Whisper hears him meanwhile; said once."""
+    if r.status_code != 429:
+        return
+    try:
+        wait = float(r.headers.get("retry-after") or 60)
+    except (TypeError, ValueError):
+        wait = 60.0
+    _strikes[name] += 1
+    wait = min(max(wait, 10.0) * 2 ** min(_strikes[name] - 1, 6), REST_MAX)
+    _rest[name] = time.time() + wait
+    until = time.strftime("%I:%M %p", time.localtime(_rest[name])).lstrip("0")
+    print(f"[stt] {name} speech-to-text rate-limited (free quota): using local Whisper until about {until}")
+
+
+def _ok(name):
+    _strikes[name] = 0
+
+
+QUIET_RMS = 0.004   # float audio quieter than this throughout is silence/hum: local VAD only, no cloud call
+
+
+def _quiet(audio) -> bool:
+    """Nothing but room hum: not worth a cloud call (local Whisper's VAD drops it for free)."""
+    a = np.asarray(audio, dtype=np.float32)
+    if a.size == 0:
+        return True
+    if np.abs(a).max() > 1.5:   # int16 samples
+        a = a / 32768.0
+    return float(np.sqrt(np.mean(a * a))) < QUIET_RMS and float(np.abs(a).max()) < 0.05
 
 
 def _groq(audio, prompt="", language=None):
@@ -280,6 +308,7 @@ def _groq(audio, prompt="", language=None):
             print(f"[stt] Groq Whisper {r.status_code}: {r.text[:100]}")
             _note_429("groq", r)
             return None
+        _ok("groq")
         body = r.json()
         text = (body.get("text") or "").strip()
         lang = _LANG_NAMES.get(str(body.get("language") or "").lower())
@@ -295,7 +324,7 @@ def _cloud_first(audio, prompt):
     """STT_ENGINE "cloud": Groq's free whisper-large-v3 hears far better than the
     small local model, and is usually quicker on a PC CPU. Arabic then goes to
     Cohere's Arabic model when COHERE_API_KEY is set. None = use local Whisper."""
-    if str(getattr(config, "STT_ENGINE", "cloud")).lower() != "cloud":
+    if str(getattr(config, "STT_ENGINE", "cloud")).lower() != "cloud" or _quiet(audio):
         return None
     from brain import language
     forced = None if getattr(config, "AUTO_LANGUAGE", True) else language.current()
@@ -339,6 +368,7 @@ def _cohere_arabic(audio) -> str:
             print(f"[stt] Cohere {r.status_code}: {r.text[:100]}")
             _note_429("cohere", r)
             return ""
+        _ok("cohere")
         return (r.json().get("text") or "").strip()
     except Exception as e:
         print(f"[stt] Cohere failed ({type(e).__name__})")
@@ -349,7 +379,7 @@ def _cloud_transcribe(audio) -> str:
     """Groq's whisper-large-v3-turbo (free with GROQ_API_KEY), language
     detected by it. '' when there's no key, no internet or it fails."""
     key = getattr(config, "GROQ_API_KEY", None)
-    if not key or not getattr(config, "ARABIC_CLOUD_STT", True):
+    if not key or not getattr(config, "ARABIC_CLOUD_STT", True) or time.time() < _rest["groq"]:
         return ""
     try:
         import requests
@@ -362,7 +392,9 @@ def _cloud_transcribe(audio) -> str:
                                 "temperature": "0"})
         if not r.ok:
             print(f"[stt] Groq Whisper {r.status_code}: {r.text[:100]}")
+            _note_429("groq", r)
             return ""
+        _ok("groq")
         return (r.json().get("text") or "").strip()
     except Exception as e:
         print(f"[stt] Groq Whisper failed ({type(e).__name__}); using the local result")

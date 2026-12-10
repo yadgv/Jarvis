@@ -744,6 +744,41 @@ def test_groq_whisper_429_rests_and_uses_the_local_model(monkeypatch):
     assert calls == [1]   # resting: straight to the local model
 
 
+def test_groq_limit_with_no_fallback_says_so_instead_of_mic_muted(monkeypatch):
+    """Dec 10: Groq Whisper's free limit + no helper/local Whisper = he couldn't be heard, and the
+    empty turns read as 'my microphone may be muted'. Now: spots skip Groq while resting, and a
+    real request marks speech-to-text down so the hub says the real reason (once)."""
+    nano = _nano()
+    calls = []
+
+    class R:
+        ok, status_code, text, headers = False, 429, "rate limit", {"retry-after": "30"}
+
+    monkeypatch.setattr(nano.requests, "post", lambda *a, **k: calls.append(1) or R())
+    monkeypatch.setattr(nano, "_local_stt_ok", lambda: False)
+    monkeypatch.setattr(nano, "_HELPER", [None])
+    monkeypatch.setattr(nano, "_stt_rest", [0.0])
+    monkeypatch.setattr(nano, "_stt_strikes", [0])
+    import numpy as np
+    assert nano.transcribe(np.zeros(1600), {"GROQ_API_KEY": "k"}) == ""
+    assert nano._stt_down[0] and nano.stt_limited()
+    nano.transcribe(np.zeros(1600), {"GROQ_API_KEY": "k"}, spot=True)
+    assert calls == [1]   # a maybe-his-name phrase doesn't spend a call while resting
+    hub = nano.Hub.__new__(nano.Hub)
+    said = []
+    hub.voice = type("V", (), {"say": lambda self, t: said.append(t)})()
+    hub.stt_problem()
+    hub.stt_problem()
+    assert len(said) == 1 and "limit" in said[0]
+
+
+def test_spot_budget_hourly_cap():
+    nano = _nano()
+    b = nano.SpotBudget()
+    got = sum(b.ok(now=i * 20.0) for i in range(180))   # one every 20 s for an hour
+    assert got == b.HOURLY
+
+
 def test_hub_update_syncs_keys_from_pc_at_once(monkeypatch, capsys):
     """After an update/restart the hub pulls the PC's free keys right away, not 6 h later;
     paid keys are dropped, values are never logged, and a PC that's off keeps the old keys."""

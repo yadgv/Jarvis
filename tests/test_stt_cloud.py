@@ -34,6 +34,8 @@ def setup(monkeypatch):
     monkeypatch.setattr(stt, "_model", local)
     stt._ready.set()
     monkeypatch.setattr(stt, "_rest", {"groq": 0.0, "cohere": 0.0})
+    monkeypatch.setattr(stt, "_strikes", {"groq": 0, "cohere": 0})
+    monkeypatch.setattr(stt, "_quiet", lambda audio: False)   # tests send zeros as "speech"
     monkeypatch.setattr(config, "GROQ_API_KEY", "gsk_test", raising=False)
     monkeypatch.setattr(config, "COHERE_API_KEY", None, raising=False)
     monkeypatch.setattr(config, "STT_ENGINE", "cloud", raising=False)
@@ -104,3 +106,33 @@ def test_hub_sends_arabic_to_cohere(monkeypatch):
     keys = {"GROQ_API_KEY": "gsk", "COHERE_API_KEY": "co"}
     assert nano_hub.transcribe(np.zeros(16000, np.int16), keys) == "كم الساعة؟"
     assert "cohere" in urls[1]
+
+
+def test_429_rests_longer_each_time_and_local_hears_him(setup, monkeypatch):
+    """Dec 10: Groq's free Whisper limit hit. Local Whisper hears him, and the rest doubles on
+    repeated 429s so a used-up daily quota isn't asked again every minute."""
+    import time
+    local, calls, post = setup
+    lim = R({}, status=429)
+    lim.headers = {"retry-after": "30"}
+    post([lim])
+    assert stt.transcribe(np.zeros(16000, np.float32)) == "local words"
+    first = stt._rest["groq"] - time.time()
+    assert 20 < first <= 31
+    assert stt.transcribe(np.zeros(16000, np.float32)) == "local words"
+    assert len(calls) == 1   # resting: no cloud call
+    stt._rest["groq"] = 0.0
+    lim2 = R({}, status=429)
+    lim2.headers = {"retry-after": "30"}
+    post([lim2])
+    stt.transcribe(np.zeros(16000, np.float32))
+    assert stt._rest["groq"] - time.time() > 50   # second 429 in a row: twice as long
+    assert stt._cloud_transcribe(np.zeros(16000, np.float32)) == ""   # the Arabic retry respects the rest too
+
+
+def test_room_hum_skips_the_cloud():
+    hum = (np.random.uniform(-0.002, 0.002, 16000)).astype(np.float32)
+    assert stt._quiet(hum)
+    speech = (np.sin(np.arange(16000) / 5.0) * 0.2).astype(np.float32)
+    assert not stt._quiet(speech)
+    assert not stt._quiet((speech * 32767).astype(np.int16))

@@ -5,7 +5,7 @@ path: hub/nano_hub.py
 summary: "Hikari room hub: runs on the Jetson Nano (or a Pi) with a USB speakerphone"
 aliases: [nano_hub.py]
 tags: [code, hub]
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 # hub/nano_hub.py
 
@@ -14,7 +14,7 @@ Dec 8: after a bare-name wake the first sentence goes through `woke_for_me` (rul
 Hikari room hub: runs on the Jetson Nano (or a Pi) with a USB speakerphone.
 
 ## Docstring (more)
-1. Listens for "Hikari" or "Nour" said on its own (short word, checked by Whisper; `SpotBudget` caps that at 8 a minute so TV chatter doesn't burn the Groq Whisper quota) or "Hey Jarvis" (openWakeWord).
+1. Listens for "Hikari" or "Nour" said on its own (short word, checked by Whisper; `SpotBudget` caps that at 6 a minute and 60 an hour, and `transcribe(spot=True)` never calls Groq while it is rate-limited, so TV chatter doesn't burn the Groq Whisper quota) or "Hey Jarvis" (openWakeWord).
      A short phrase (up to 4 s, between pauses) that starts or ends with his name is run straight away:
      "good morning, Hikari" runs the good morning routine. He answers his name with just "Sir?" / "Yes, sir?".
   2. Records what you say and turns it into text (Groq's free Whisper; the
@@ -106,3 +106,5 @@ Dec 8: "ask the council ..." -> `Hub.council` (PC holds it when up; else [[counc
 
 Dec 8 (key sync on update): `PC.refresh_keys` is forced once per process start (`keys_synced`), so an update/install_nano.sh/reboot pulls the PC's free keys at first contact, then every 6 h. `PAID_KEYS` (Claude) are dropped even if sent; only key names are logged.
 Dec 8: "upgrade yourself"/"undo the last upgrade" go to [[hub-hub_upgrade]] (before UPDATE_ASK, which no longer matches "upgrade yourself"); `PC.heard_from(news=)` puts the PC's self-upgrade news in the activity log.
+
+Dec 10 (Groq Whisper limit): `transcribe()` order Groq → helper Nano → local faster-whisper; 429 rest doubles per 429 in a row (max 1 h, `stt_back_at()`), OLED/phone alert "Hearing limit (Groq)". If nothing could transcribe, `_stt_down` is set and `converse` calls `Hub.stt_problem()` (says the limit + back-at time, at most every 30 min) instead of counting a "deaf mic" turn.
