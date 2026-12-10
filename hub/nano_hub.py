@@ -63,6 +63,7 @@ import autonomy  # noqa: E402  (fully on its own: unsubscribes ignored promos, a
 import presence  # noqa: E402  (LD2410C desk sensor: lights, screen, desk time, held reminders)
 import phone_presence  # noqa: E402  (is he home? his iPhone: arrive/leave Shortcuts + home Wi-Fi)
 import mail_watch  # noqa: E402  (bills, deadlines, packages picked out of new emails)
+import email_tasks  # noqa: E402  (emails he sends Hikari: 'Hikari: ...' subject or +hikari address)
 import routines  # noqa: E402  (learning his habits, following up on what he said he'd do)
 import proactive  # noqa: E402  (speaking up first: evening preview, leave-now, study, why log, digest)
 import council  # noqa: E402  (council of AIs: free models answer, rank each other, a chair decides; shared with PC)
@@ -1721,6 +1722,7 @@ class Hub:
                                     self.ping, self._run_quiet, decide=autonomy.council_decider(self.brain.keys,
                                                                                                 self.activity),
                                     on_level=self._agency_level, other_last=self._auto_last)
+        self.email_tasks = email_tasks.EmailTasks(self.agency.mailer, lambda t: self.answer(t, "email"), self.ping, log)
         self.why = proactive.WhyLog(HUB_DIR)
         self.desk = presence.Desk(HUB_DIR, light=lambda action: govee.control(action, None, self.brain.keys().get(
             "GOVEE_API_KEY")), speak=self.voice.say, ping=self.ping, screen=oled.presence, log=self._desk_log,
@@ -2482,7 +2484,8 @@ class Hub:
                          args=(self.brain.keys, self.pc.up, lambda t: self.answer(t, "telegram"), log, GROQ_STT)).start()
         watcher = hub_tasks.EmailWatcher(HUB_DIR, self.activity, self.brain.keys, self.ping, log,
                                          on_important=self.auto.on_important,
-                                         on_mails=lambda m: (self.agency.on_mails(m), self.mail.on_mails(m)))
+                                         on_mails=lambda m: (self.agency.on_mails(m), self.mail.on_mails(m),
+                                                                   self.email_tasks.on_mails(m)))
         threading.Thread(target=self.auto.loop, daemon=True, name="autonomy").start()
         threading.Thread(target=self.agency.loop, daemon=True, name="agency").start()
         threading.Thread(target=watcher.loop, daemon=True, name="email-watch").start()
