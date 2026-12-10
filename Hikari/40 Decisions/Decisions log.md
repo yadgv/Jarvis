@@ -100,3 +100,4 @@ updated: 2026-12-10
 | 2026-12-10 | Muse parity: image generation free only (Cloudflare FLUX schnell with his keys, then Pollinations keyless); Telegram photos go through free vision into the brain as text |
 | 2026-12-10 | Muse parity (ziad: "implement everything Muse can do"): deep research with parallel workers + price watch, free models only (`free_only`), never buys; reports go to Documents/Research |
 | 2026-12-10 | Muse parity: goals (planned steps, check-in every 3 days, phone first) and a free-time finder over his calendars; scheduled jobs may read goals, free time and price watches |
+| 2026-12-10 | Muse parity: email Hikari a job. Only his own address, subject 'Hikari'/'Nour' or the +hikari plus-address; mail Gmail marks spf/dkim/dmarc=fail is refused; answer on Telegram. Skipped from Muse: buying/payments (hard limit), phone calls to businesses (paid), video avatar, smart glasses, cloud VM, shared chats |
