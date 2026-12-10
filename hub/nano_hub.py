@@ -2323,7 +2323,13 @@ class Hub:
         if phone_presence.said_home(rest or ""):
             self.phone.report("home", "voice")
             return rest
+        if self.phone.on_wifi_lately():  # Dec 10: marked out, but his phone is on the home Wi-Fi: he's here
+            self.phone.report("home", "room")
+            return rest
         log("woken, but his phone says he's out: staying quiet ({!r})".format(rest or ""))
+        if rest and time.time() - getattr(self, "_gate_told", 0.0) > 3600:
+            self._gate_told = time.time()  # once an hour, so he isn't left wondering why it went deaf
+            self.voice.say("Sir, your phone says you're out, so I'm keeping quiet. Say I'm home and I'll answer.")
         return None
 
     def converse(self, first=None):

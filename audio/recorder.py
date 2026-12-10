@@ -89,7 +89,11 @@ def calibrate(stream, seconds: float = 1.0) -> float:
     noise = float(np.median(levels))
     base = config.MIN_SPEECH_LEVEL if _vad else config.SILENCE_THRESHOLD
     _threshold = max(base, noise * config.NOISE_MULTIPLIER)
-    print(f"[mic] background noise {noise:.0f}, speech threshold {_threshold:.0f}")
+    try:
+        name = sd.query_devices(config.MIC_DEVICE, "input").get("name")
+    except Exception:
+        name = "?"
+    print(f"[mic] '{name}': background noise {noise:.0f}, speech threshold {_threshold:.0f}")
     return _threshold
 
 

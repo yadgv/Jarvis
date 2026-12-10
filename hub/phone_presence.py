@@ -23,6 +23,8 @@ import time
 TAILSCALE = ipaddress.ip_network("100.64.0.0/10")
 CHECK_EVERY = 60  # seconds between Wi-Fi checks
 NUDGE_WAIT = 2.0  # seconds for a nudged iPhone to answer ARP
+HOME_STREAK = 20  # minutes on the home Wi-Fi (checks no more than STREAK_GAP apart) = home, even if marked out
+STREAK_GAP = 300  # seconds between sightings that still count as one unbroken stay
 REJOIN_GAP = 600  # after he's marked away, the phone must be off the Wi-Fi this long before a sighting counts
 SAID_HOME = r"\b(?:i'?m|i am|im) (?:home|back)\b|\bdad(?:dy|die)?(?:'?s| is) (?:home|back)\b|\bdaddies home\b"
 
@@ -154,11 +156,24 @@ class PhonePresence:
     def seen_on_wifi(self, now=None, via="wifi"):
         now = time.time() if now is None else now
         with self.lock:
+            last = self.s.get("wifi_seen")
+            if last is None or now - last > STREAK_GAP or not self.s.get("streak_since"):
+                self.s["streak_since"] = now
             self.s["wifi_seen"] = now
+            # Dec 10 (ziad: "he still thinks my phone is out"): marked out by a Shortcut or "I'm leaving",
+            # the phone never left the Wi-Fi, so the REJOIN_GAP never passed and he stayed "out" for good.
+            # A long unbroken stay on the home Wi-Fi now brings him home anyway.
+            stayed = now - self.s["streak_since"] >= _env_min(self.keys() or {}, "HUB_PHONE_HOME_MIN", HOME_STREAK)
             back = self.s.get("state") != "home" and (via != "wifi" or self.s.get("state") is None
-                                                       or self.s.get("gap_ok", True))
+                                                       or self.s.get("gap_ok", True) or stayed)
         if back:
             self.report("home", via, now)
+
+    def on_wifi_lately(self, now=None, within=STREAK_GAP):
+        """The phone answered on the home Wi-Fi in the last few minutes."""
+        now = time.time() if now is None else now
+        seen = self.s.get("wifi_seen")
+        return seen is not None and now - seen <= within
 
     def phone_request(self, ip, now=None):
         """The phone's web app / Shortcut asked something: from the home Wi-Fi = he's home (at once:
