@@ -5,7 +5,7 @@ path: updater.py
 summary: "Hikari keeps himself up to date from GitHub releases, and rolls back a bad one"
 aliases: [updater.py]
 tags: [code, root]
-updated: 2026-12-03
+updated: 2026-12-10
 ---
 # updater.py
 
@@ -49,3 +49,7 @@ Kept to Python 3.8 and the standard library: the Nano runs this too.
 
 Part of [[PC Hikari]]
 Dec 3: `latest_release(min_age=)` (newest release old enough, by version order), `backup(folder, tag)` before each update, `on_start(healthy_after=)` (hub uses 600 s).
+
+
+## While running (Dec 10)
+`start_watch()` (from [[main]]) checks every 30 min; `check_while_running()` takes a new release only when idle: no Hikari request and no key/mouse input for 10 min, and no background job running. Then it restarts and says "I've updated myself to ...". `brain/llm.py` sets `last_turn`.

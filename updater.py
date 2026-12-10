@@ -227,6 +227,70 @@ def pop_note(path=PC_STATE) -> str:
     return note
 
 
+# ---------- while running (PC) ----------
+# Dec 10: the PC only updated when Hikari started, so a release merged while he was running
+# (pictures, #280) wasn't there when ziad asked for one. Now it looks every half hour and takes a
+# new release when nobody has used the PC or talked to Hikari for a while, then restarts.
+CHECK_EVERY = 1800
+IDLE_FOR = 600
+last_turn = [0.0]   # brain/llm.py sets this at every request
+
+
+def _input_idle() -> float:
+    """Seconds since the last key or mouse input (Windows), or a large number elsewhere."""
+    if os.name != "nt":
+        return float("inf")
+    try:
+        import ctypes
+
+        class LASTINPUTINFO(ctypes.Structure):
+            _fields_ = [("cbSize", ctypes.c_uint), ("dwTime", ctypes.c_uint)]
+        info = LASTINPUTINFO()
+        info.cbSize = ctypes.sizeof(info)
+        if not ctypes.windll.user32.GetLastInputInfo(ctypes.byref(info)):
+            return 0.0
+        return (ctypes.windll.kernel32.GetTickCount() - info.dwTime) / 1000.0
+    except Exception:
+        return 0.0
+
+
+def idle(now=None) -> bool:
+    now = time.time() if now is None else now
+    if now - last_turn[0] < IDLE_FOR or _input_idle() < IDLE_FOR:
+        return False
+    try:
+        from skills import background   # never cut off a job he's waiting on
+        return not background.active()
+    except Exception:
+        return True
+
+
+def check_while_running(path=PC_STATE, now=None) -> str:
+    """One look: take a newer release if he's idle. Returns the note (and restarts) or ""."""
+    if os.environ.get("HIKARI_NO_UPDATE") or not os.path.isdir(os.path.join(HERE, ".git")) or not idle(now):
+        return ""
+    state = load(path)
+    if state.get("fresh"):
+        return ""   # the last update is still being tried
+    note = update(state)
+    if note:
+        state["note"] = note
+        save(path, state)
+        restart()
+    return note
+
+
+def start_watch(every=CHECK_EVERY):
+    def loop():
+        while True:
+            time.sleep(every)
+            try:
+                check_while_running()
+            except Exception as e:
+                log("update check failed:", e)
+    threading.Thread(target=loop, daemon=True, name="update-watch").start()
+
+
 # ---------- voice tools (PC) ----------
 
 def update_now(a=None) -> str:

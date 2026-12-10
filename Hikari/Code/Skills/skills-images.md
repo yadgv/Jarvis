@@ -13,6 +13,8 @@ Pictures from a sentence, free only: Cloudflare Workers AI FLUX schnell when CLO
 
 ## Public names
 - `make_image` (background job)
+- `parse(t)`: plain picture requests ("make me a cat picture", "draw a cat", "generate an image of a cat") -> `make_image` with no model, called from `brain/offline.py`; diagrams/wiring/graphs/"picture of my screen" are left to the whiteboard and screen tools. From Telegram it adds `to_phone`.
+- `why(e)`: spoken failure reason (busy/429, key refused, down, too slow, no internet).
 
 ## Lines
 107

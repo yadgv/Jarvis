@@ -56,6 +56,54 @@ def _open(path):
         print(f"[images] couldn't open {path}: {e}")
 
 
+def why(e) -> str:
+    """A failure in words he can act on (spoken, so no codes or URLs)."""
+    code = getattr(getattr(e, "response", None), "status_code", None)
+    if code == 429:
+        return "the free picture service is busy right now"
+    if code in (401, 403):
+        return "the picture service turned down the key"
+    if code and code >= 500:
+        return "the free picture service is down"
+    if isinstance(e, requests.Timeout):
+        return "the free picture service took too long"
+    if isinstance(e, requests.ConnectionError):
+        return "I couldn't reach the picture service; is the internet up?"
+    return "the picture service sent back something that wasn't a picture"
+
+
+# "Make me a cat picture", "draw a cat", "generate an image of a cat": run make_image straight away
+# (Dec 10: a free model answered "Sorry, I can't whip up images" instead of using the tool).
+_KIND = r"(?:picture|pic|image|photo|drawing|painting|wallpaper|illustration|artwork|art)"
+_MAKE = r"(?:make|create|generate|draw|paint|design|produce|give)"
+_OF = re.compile(r"^(?:can you |could you |would you |hey hikari |hikari |nour )?" + _MAKE + r" (?:me |us )?"
+                 r"(?:an? |some )?(?:\w+ ){0,2}?" + _KIND + r"s? (?:of|showing|with) (.+)$")
+_BEFORE = re.compile(r"^(?:can you |could you |would you |hey hikari |hikari |nour )?" + _MAKE + r" (?:me |us )?"
+                     r"(?:an? |some )?(.+?) " + _KIND + r"s?$")
+_DRAW = re.compile(r"^(?:can you |could you |would you |hey hikari |hikari |nour )?(?:draw|paint) (?:me |us )?"
+                   r"((?:an? |some |the )?.+)$")
+# Things the whiteboard draws (diagrams), and "a picture of my screen" (that's a screenshot).
+_NOT_ART = re.compile(r"\b(?:diagram|chart|graph|plot|schematic|circuit|wiring|wire|mind ?map|timeline|flow ?chart|"
+                      r"board|whiteboard|free[- ]body|forces?|equation|y ?=|step by step|how to|layout|table|"
+                      r"arduino|servo|led|resistor|breadboard|sensor|motor|transistor|capacitor|pinout|triangle|vector|axis|"
+                      r"screen|screenshot|this|that|it)\b")
+
+
+def parse(t: str):
+    """("make_image", {"prompt": ...}) for a plain picture request (lower-case text), else None."""
+    t = (t or "").strip().lower()
+    for rx in (_OF, _BEFORE, _DRAW):
+        m = rx.match(t)
+        if m:
+            what = m.group(1).strip()
+            if not what or _NOT_ART.search(what) or len(what) > 300:
+                return None
+            if rx is _BEFORE and not re.search(r"\b(?:an?|some)\b", t.split(what)[0] + " "):
+                return None   # "make the picture" / "make my picture": not a new one
+            return "make_image", {"prompt": what}
+    return None
+
+
 def make_image(a):
     prompt = (a.get("prompt") or "").strip()
     if not prompt:
@@ -66,13 +114,14 @@ def make_image(a):
         try:
             data = fn(prompt, size)
         except Exception as e:  # noqa: BLE001
-            errors.append(f"{name}: {e}")
+            errors.append(why(e))
             print(f"[images] {name} failed: {e}")
         if data:
             print(f"[images] {name} drew it (free)")
             break
     if not data:
-        return "I couldn't make the picture; the free image services didn't answer. " + "; ".join(errors)[:200]
+        reason = errors[-1] if errors else "no picture came back"
+        return f"I couldn't make the picture, sir: {reason}. Try again in a minute."
     name = re.sub(r"[^\w\- ]", "", prompt)[:50].strip() or "picture"
     path = os.path.join(_folder(), f"{time.strftime('%Y-%m-%d %H%M')} {name}.png")
     with open(path, "wb") as f:

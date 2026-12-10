@@ -9,6 +9,7 @@ updated: 2026-12-10
 Overwrite this when you stop working. Keep it short.
 
 - **Agent:** Claude
+- **Task:** Dec 10: cat picture fix (see [[Known issues]]). PC was behind (#277); now idle auto-update, direct picture route, spoken failure reasons. ziad: restart Hikari once to pick it up.
 - **Task:** Dec 10: Muse parity (ziad: "implement everything Meta's Muse can do"). Built: deep research + shopping research ([[skills-research]]), price watch ([[skills-shopping]]), pictures from a sentence ([[skills-images]]), Telegram photos via free vision, goals with check-ins ([[skills-goals]]), free-time finder ([[skills-calendar_events]]), email Hikari a job ([[hub-email_tasks]]). Skipped: buying/payments, phone calls to businesses, video avatar, glasses, cloud VM.
 - **Next (Muse):** ziad: pull on PC + hub; try "research the best budget 3D printer under $300", "watch this price, tell me under $200", "make me a picture of...", a flyer photo on Telegram + "add this to my calendar", "my goal is...", "when am I free Thursday?", and an email to himself with subject "Hikari: ...". Optional: CLOUDFLARE_API_TOKEN/ACCOUNT_ID in .env for better pictures.
 - **Task:** Dec 10: Groq Whisper free limit made the hub deaf (said "mic may be muted"). Now: longer rests on repeated 429s, spots skip Groq while limited (6/min, 60/h), hub says the real reason + back-at time once per 30 min ([[hub-nano_hub]], [[audio-stt]]).

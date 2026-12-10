@@ -133,6 +133,10 @@ def _command(t: str, macros: bool = True):
                     r"get (?:the )?(?:latest|newest) (?:version|update|release))(?: now| please)?", t):
         # Run it, never let a model claim it ("I'm now running the latest version": it needs a restart).
         return "update_hikari", {}
+    from skills import images   # "make me a cat picture": make it, never let a model say it can't
+    picture = images.parse(t)
+    if picture:
+        return picture
     from skills import habits
     habit = habits.parse(t)
     if habit:

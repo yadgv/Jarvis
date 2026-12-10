@@ -278,6 +278,8 @@ _SCREEN = re.compile(r"\b(screen|looking at|this page|this site|web ?page|websit
                      r"read (?:me )?(?:this|that|it)|error|dialog|inspect|page code|source code|html|the code)\b", re.I)
 _VISUAL = re.compile(r"\b(picture|photo|image|video|diagram|chart|graph|drawing|looks? like|colou?rs?|layout|design|"
                      r"screenshot|icon|logo|meme|map)\b", re.I)
+_ART = re.compile(r"\b(?:pictures?|pics?|images?|photos?|drawings?|paintings?|wallpapers?|illustrations?|artwork|"
+                  r"draw|paint|sketch)\b", re.I)
 _EXPLAIN = re.compile(r"\b(explain|help me (?:with|understand|solve)|homework|question \d|this (?:question|problem|"
                       r"equation|error)|what does (?:this|that|it) (?:mean|error)|i don'?t (?:get|understand)|"
                       r"stuck|hint|how do i (?:solve|fix|do) (?:this|that|it)|walk me through)\b", re.I)
@@ -711,6 +713,8 @@ def pick_tools(text, limit=12, exclude=()):
         keep.add("explain_screen")    # tutor: free text first, picture only when there's no text
     if _CONTROL.search(text or ""):
         keep.add("use_computer")      # clicking and typing for him (cheap tiers first, Claude only if needed)
+    if _ART.search(text or ""):
+        keep.add("make_image")        # "draw a cat" also hits the whiteboard words: offer both
     if _VISUAL.search(text or ""):
         keep.add("look_at_screen")    # paid: only for pictures and looks, never plain text
     else:

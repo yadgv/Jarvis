@@ -690,6 +690,8 @@ def _no_model_turn(request, followup, said, tools_used):
     found = offline._command(offline._clean(request)) if getattr(config, "QUICK_COMMANDS", True) else None
     if found and found[0] == "media" and _media_ambiguous(request, found[1]):
         found = None
+    if found and found[0] == "make_image" and (getattr(usage, "_current", None) or {}).get("dev") == "telegram":
+        found = ("make_image", dict(found[1], to_phone=True))   # asked from his phone: send it there
     if found and not (followup and found[0] in _QUICK_NOT_OVERHEARD):
         name, args = found
         if name == "say":
@@ -884,6 +886,11 @@ def think_stream(user_text: str, followup: bool = False, note: str = "", exclude
     """See _think_stream. Waits if another turn (say, from his phone) is running.
     device: who asked ("pc", "hub", "telegram"), for the Stats page."""
     with _turn_lock:
+        try:
+            import updater
+            updater.last_turn[0] = time.time()   # don't restart for an update mid-conversation
+        except Exception:
+            pass
         usage.begin(user_text, device)
         try:
             for i, sentence in enumerate(_think_stream(user_text, followup, note, exclude_tools)):
