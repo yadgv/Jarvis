@@ -5,6 +5,7 @@ import numpy as np
 import sounddevice as sd
 
 import config
+import mic_health
 import ui_events
 from audio import smart_turn
 
@@ -41,7 +42,7 @@ def check_mic() -> bool:
     input switched to a device that isn't there), try the other microphones and use the first one that
     hears anything. Dec 1: every reading was 0 and Hikari couldn't hear him. False if none can."""
     try:
-        if _level(config.MIC_DEVICE) > 0:
+        if _level(config.MIC_DEVICE) > mic_health.NEAR_SILENT:
             return True
     except Exception as e:
         print(f"[mic] the chosen microphone didn't open: {e}")
@@ -55,7 +56,7 @@ def check_mic() -> bool:
         if d.get("max_input_channels", 0) < 1 or i == config.MIC_DEVICE:
             continue
         try:
-            if _level(i) > 0:
+            if _level(i) > mic_health.NEAR_SILENT:
                 print(f"[mic] using '{d.get('name')}' (device {i}) instead: it can hear")
                 config.MIC_DEVICE = i
                 return True
