@@ -66,7 +66,8 @@ router if you can, then on the Nano add to `~/.jarvis-hub/keys.env`:
     PHONE_IP=192.168.x.x
     PHONE_MAC=aa:bb:cc:dd:ee:ff
 
-Seeing the phone on the Wi-Fi marks you home. A sleeping iPhone often skips pings, so silence
+Seeing the phone on the Wi-Fi marks you home. The hub nudges a sleeping iPhone so it answers, and with
+PHONE_MAC set it follows the phone to a new IP. A sleeping iPhone can still be missed now and then, so silence
 only counts as "out" (after 90 min, `HUB_PHONE_AWAY_MIN`) when no Leave Shortcut is set up.
 
 **By voice.** "I'm leaving" marks you out; "Hikari, I'm home" (or "daddy's home") marks you home,

@@ -44,3 +44,42 @@ def test_hub_resets_mic_and_says_so(monkeypatch):
     assert calls == ["unmute", "open", "unmute", "open"] and said == [mic_health.SAY["dead"]]
     hub.mic_problem(None)
     assert len(calls) == 4
+
+
+class _Stream:
+    def __init__(self, fail_start=0):
+        self.fail_start, self.started = fail_start, 0
+
+    def stop(self):
+        pass
+
+    def start(self):
+        if self.fail_start:
+            self.fail_start -= 1
+            raise OSError("no mic yet")
+        self.started += 1
+
+
+def test_pc_reopens_the_mic_after_a_driver_error(monkeypatch):
+    """Dec 9: a PortAudioError ('There is no driver installed') used to end the voice loop for good."""
+    import main
+    from audio import recorder
+
+    class PortAudioError(Exception):
+        pass
+    assert main.audio_error(PortAudioError("x")) and not main.audio_error(ValueError("x"))
+    opened, naps = [], []
+
+    def open_stream():
+        s = _Stream(fail_start=1 if not opened else 0)
+        opened.append(s)
+        return s
+    monkeypatch.setattr(main, "open_stream", open_stream)
+    monkeypatch.setattr(recorder, "check_mic", lambda: True)
+    monkeypatch.setattr(main, "say", lambda *a, **k: None)
+    new = main._reopen(wait=0, sleep=naps.append)
+    assert new is opened[1] and new.started == 1 and naps == [0]
+    monkeypatch.setattr(main, "_reopen", lambda: "fresh")
+    assert main.mic_problem("dead", _Stream(), reopen=True) == "fresh"
+    old = _Stream()
+    assert main.mic_problem("dead", old) is old and old.started == 1  # same device: just restarted

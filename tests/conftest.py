@@ -1,6 +1,7 @@
 """Test setup: stub out audio and API libraries so tests run anywhere,
 without a microphone, speakers, models or network."""
 import os
+import re
 import sys
 import types
 
@@ -103,6 +104,49 @@ def private_files(monkeypatch, tmp_path):
     return home
 
 
+SAFE_EXES = ("python", "python3", "python3.8", "python3.13", "pythonw", "py", "pytest", "git", "gh", "pip",
+             "ip", "ping", "where", "which", "whoami", "hostname", "echo", "true", "false", "sh", "bash", "ls",
+             "cat", "uname", "nvidia-smi", "tasklist", "taskkill", "kill", "ffmpeg", "ffprobe")
+
+
+def _may_run(args):
+    """Is this a command a test may really start? Programs that could put something on his screen may not."""
+    words = [str(x) for x in args] if isinstance(args, (list, tuple)) else str(args).split()
+    if not words:
+        return True
+    exe = os.path.basename(words[0].strip('"')).lower()
+    for ext in (".exe", ".cmd", ".bat"):
+        exe = exe[:-len(ext)] if exe.endswith(ext) else exe
+    if exe in ("cmd", "powershell", "pwsh"):  # a shell is fine unless it opens something
+        rest = " ".join(words[1:]).lower()
+        return not re.search(r"\bstart\b|start-process|invoke-item|explorer|\bii\b|https?://", rest)
+    return exe in SAFE_EXES or exe == os.path.basename(sys.executable).lower().replace(".exe", "")
+
+
+def _no_input(monkeypatch):
+    """No real key presses, mouse moves, window moves, screen locks or shell opens from a test."""
+    noop = lambda *a, **k: 1  # noqa: E731
+    try:
+        import ctypes
+        user32, shell32 = ctypes.windll.user32, ctypes.windll.shell32
+    except (AttributeError, OSError, ImportError):
+        user32 = shell32 = None
+    if user32 is not None:
+        for name in ("keybd_event", "SendInput", "mouse_event", "SetCursorPos", "LockWorkStation", "ExitWindowsEx",
+                     "PostMessageW", "SendMessageW", "ShowWindow", "SetForegroundWindow", "SetWindowPos",
+                     "MoveWindow", "BringWindowToTop", "SwitchToThisWindow"):
+            monkeypatch.setattr(user32, name, noop, raising=False)
+        for name in ("ShellExecuteW", "ShellExecuteExW"):
+            monkeypatch.setattr(shell32, name, noop, raising=False)
+    try:
+        import pyautogui
+    except Exception:
+        return
+    for name in ("press", "hotkey", "keyDown", "keyUp", "typewrite", "write", "click", "doubleClick", "rightClick",
+                 "moveTo", "moveRel", "dragTo", "scroll", "mouseDown", "mouseUp"):
+        monkeypatch.setattr(pyautogui, name, lambda *a, **k: None, raising=False)
+
+
 @pytest.fixture(autouse=True)
 def no_windows(monkeypatch):
     """Nothing a test does opens a real browser tab, file or Explorer window. (Dec 9: the self-upgrade
@@ -117,14 +161,16 @@ def no_windows(monkeypatch):
     real_popen = subprocess.Popen
 
     class _Popen(real_popen):
-        """Explorer and browser windows are never started; everything else runs as usual."""
+        """Only tools the tests need (Python, git, ...) really start. Any other program (an app, Explorer, a
+        browser, `cmd /c start`) runs as a no-op, so a test can't open things on his screen. (Dec 9, ziad:
+        "the PC Hikari opens stuff randomly": the self-upgrade gate runs this suite on his PC.)"""
         def __init__(self, args, *a, **k):
-            first = args[0] if isinstance(args, (list, tuple)) and args else str(args).split(" ")[0]
-            exe = os.path.basename(str(first)).lower()
-            if exe.split(".")[0] in ("explorer", "chrome", "msedge", "brave", "firefox", "opera", "start"):
-                args = [sys.executable, "-c", "pass"]
+            if not _may_run(args):
+                args, k = [sys.executable, "-c", "pass"], {x: v for x, v in k.items() if x != "shell"}
             super().__init__(args, *a, **k)
     monkeypatch.setattr(subprocess, "Popen", _Popen)
+    monkeypatch.setattr(os, "system", lambda *a, **k: 0)
+    _no_input(monkeypatch)
     monkeypatch.setattr(whiteboard, "_board", {"version": 0, "title": "", "svg": "", "steps": [], "step": 0,
                                                "topic": "", "spec": None, "closed": False})
 

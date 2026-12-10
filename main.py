@@ -404,9 +404,30 @@ MIC_TIP = (" If it's blocked, check Windows Settings, Privacy and security, Micr
            "and let desktop apps use it.")
 
 
-def mic_problem(kind, stream):
-    """The mic went dead (pure zeros) or deaf (woken but heard nothing, again and again):
-    look for a mic that hears, reopen the stream, and tell him once an hour.
+def audio_error(e) -> bool:
+    """A mic read that failed because the device went away (unplugged, driver reset, Bluetooth)."""
+    return type(e).__name__ == "PortAudioError"
+
+
+def _reopen(wait=10.0, sleep=time.sleep):
+    """A fresh stream on whatever mic is there now; keeps trying while no mic can be opened.
+    (Dec 9: 'There is no driver installed' killed the voice loop until he restarted Hikari.)"""
+    told = False
+    while True:
+        try:
+            stream = open_stream()
+            stream.start()
+            return stream
+        except Exception as e:
+            if not told:
+                print(f"[mic] can't open a mic yet ({e}); trying every {wait:.0f}s")
+                told = True
+            sleep(wait)
+
+
+def mic_problem(kind, stream, reopen=False):
+    """The mic went dead (pure zeros), deaf (woken but heard nothing, again and again) or gone (a read
+    failed): look for a mic that hears, reopen the stream, and tell him once an hour.
     Returns the stream to use from now on."""
     print(f"[mic] problem: {kind}; checking the microphones")
     try:
@@ -415,10 +436,15 @@ def mic_problem(kind, stream):
         print(f"[mic] couldn't stop the stream: {e}")
     from audio import recorder
     before = config.MIC_DEVICE
-    ok = recorder.check_mic()
-    if config.MIC_DEVICE != before:
-        stream = open_stream()  # the old one is left stopped: it's on the dead device
-    stream.start()
+    try:
+        ok = recorder.check_mic()
+    except Exception as e:
+        print(f"[mic] couldn't check the mics: {e}")
+        ok, reopen = False, True
+    if reopen or config.MIC_DEVICE != before:
+        stream = _reopen()  # the old one is left stopped: it's on the dead device
+    else:
+        stream.start()
     if mic_health.shared.should_say(kind):
         say(mic_health.SAY[kind] + ("" if ok else MIC_TIP))
     return stream
@@ -499,7 +525,14 @@ def main():
                     already_woken = False
                     kind = "talk"
                 else:
-                    kind, typed = wait_for_trigger(stream)
+                    try:
+                        kind, typed = wait_for_trigger(stream)
+                    except Exception as e:
+                        if not audio_error(e):
+                            raise
+                        print(f"[mic] the mic stopped ({e}); reopening it")
+                        stream = mic_problem("dead", stream, reopen=True)
+                        continue
                 if kind == "mic_dead":
                     stream = mic_problem("dead", stream)
                     continue
