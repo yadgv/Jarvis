@@ -11,6 +11,7 @@ Overwrite this when you stop working. Keep it short.
 - **Agent:** Claude
 - **Task:** Dec 10: Groq Whisper free limit made the hub deaf (said "mic may be muted"). Now: longer rests on repeated 429s, spots skip Groq while limited (6/min, 60/h), hub says the real reason + back-at time once per 30 min ([[hub-nano_hub]], [[audio-stt]]).
 - **Dec 10 PC:** real cause on the PC was the mic (dither-only after the driver crash), not Groq; near-silent mics now switch/warn.
+- **Dec 10 presence:** stuck "out" fixed (Wi-Fi stay / wake with phone on Wi-Fi). PC was still on a62e160 (no updates pulled) at 03:05.
 - **Next (hearing):** ziad: update the hub. Real fallback needs the helper Nano or `pip install faster-whisper` on the hub. Check `journalctl -u jarvis-hub | grep "Groq Whisper"`.
 - **Task:** Dec 9 night: bug check. PC 'opens stuff randomly' = self-upgrade test runs + PC checkout stuck on `gemini/oled-alerts` (updater skips non-main); PC put back on main, tests sandboxed harder. Hub phone presence: UDP nudge + REACHABLE only, MAC follows IP. PC mic driver error no longer kills the voice loop.
 - **Next (bug check):** ziad: update the hub; if the phone is still missed, check PHONE_IP/PHONE_MAC in `~/.jarvis-hub/keys.env` and `journalctl -u jarvis-hub | grep 'phone presence'` (Claude couldn't SSH in). Don't leave the PC checkout on a side branch: work in a worktree.

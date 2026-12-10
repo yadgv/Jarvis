@@ -208,3 +208,27 @@ def test_mac_finds_phone_after_ip_change_and_old_ip_is_not_him():
 def test_dashed_mac_matches():
     neigh = "192.168.1.61 dev wlan0 lladdr aa:bb:cc:dd:ee:ff REACHABLE\n"
     assert pp.neigh_state(None, "AA-BB-CC-DD-EE-FF", Run(neigh=neigh)) == ("REACHABLE", "192.168.1.61")
+
+
+def test_marked_out_but_phone_stays_on_wifi_comes_home(tmp_path):
+    """Dec 10 (ziad: "he still thinks my phone is out"): a leave Shortcut / "I'm leaving" while the phone
+    never left the Wi-Fi kept him 'out' forever (the REJOIN_GAP never passed)."""
+    p = _p(tmp_path, {"PHONE_IP": "192.168.1.50"})
+    p.check(now=0, run=Run(ping=True))
+    p.report("away", "shortcut", now=60)
+    for m in range(2, 20):
+        p.check(now=m * 60, run=Run(ping=True))
+    assert p.away()   # a short stay (driving off) isn't enough
+    for m in range(20, 23):
+        p.check(now=m * 60, run=Run(ping=True))
+    assert p.state() == "home"
+    assert p.on_wifi_lately(now=22 * 60 + 10) and not p.on_wifi_lately(now=40 * 60)
+
+
+def test_gap_in_sightings_restarts_the_stay(tmp_path):
+    p = _p(tmp_path, {"PHONE_IP": "192.168.1.50"})
+    p.check(now=0, run=Run(ping=True))
+    p.report("away", "shortcut", now=10)
+    p.check(now=600, run=Run(ping=True))   # 10 min gap: a new stay starts here
+    p.check(now=1500, run=Run(ping=True))  # still >5 min gaps: no unbroken stay
+    assert p.away()

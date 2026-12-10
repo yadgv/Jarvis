@@ -8,6 +8,7 @@ updated: 2026-12-10
 
 Fix plan for these and the Dec 3 critiques: [[Issues and fix plan]].
 
+- [x] Dec 10: hub stayed "he's out" (and so silent when he talked) after a leave Shortcut/"I'm leaving" while the phone never left the Wi-Fi: REJOIN_GAP never passed. Now a 20 min Wi-Fi stay or a wake with the phone on Wi-Fi brings him home ([[hub-phone_presence]]). If the hub never sees the phone at all: iPhone Private Wi-Fi Address = Fixed and PHONE_MAC in keys.env.
 - [x] Dec 10 (PC): "still can't hear me": jarvis.log shows no STT call at all since the mic driver crash; every start says `background noise 0`, the mic sends only +-1 dither, which passed the zero-only checks. Now near-silence (peak <= 8) counts as dead: startup/runtime switch to a mic that hears and he's told. If none hears: Windows Sound > Input device / volume / privacy. [[audio-recorder]], [[mic_health]]
 - [x] Dec 10: hub went deaf when Groq Whisper's free limit (~2000/day) ran out: no helper/local Whisper on the main Nano, so every turn came back empty and it said the mic may be muted. Now it says the limit + when it's back, rests longer on repeated 429s, and name-spots stop spending Groq calls. Install the helper Nano (or faster-whisper on the hub) for a real fallback. Not confirmed from logs (no hub journal access). [[hub-nano_hub]], [[audio-stt]]
 - [x] Dec 9 log: "No." right after "upgrade yourself" got "Cancelled" from the model but PR 270 went up anyway (no cancel). Dec 10: real cancel ([[skills-self_upgrade]]). Still open: upgrades run on the hub (PC off) can't be cancelled.
