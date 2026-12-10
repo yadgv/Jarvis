@@ -203,3 +203,8 @@ def test_mac_finds_phone_after_ip_change_and_old_ip_is_not_him():
     other = "192.168.1.50 dev wlan0 lladdr 11:22:33:44:55:66 REACHABLE\n"  # his old IP, another device now
     assert not pp.phone_on_wifi("192.168.1.50", "aa:bb:cc:dd:ee:ff", Run(ping=True, neigh=other),
                                 poke=lambda ip: None, wait=lambda: None)
+
+
+def test_dashed_mac_matches():
+    neigh = "192.168.1.61 dev wlan0 lladdr aa:bb:cc:dd:ee:ff REACHABLE\n"
+    assert pp.neigh_state(None, "AA-BB-CC-DD-EE-FF", Run(neigh=neigh)) == ("REACHABLE", "192.168.1.61")

@@ -83,3 +83,12 @@ def test_pc_reopens_the_mic_after_a_driver_error(monkeypatch):
     assert main.mic_problem("dead", _Stream(), reopen=True) == "fresh"
     old = _Stream()
     assert main.mic_problem("dead", old) is old and old.started == 1  # same device: just restarted
+
+
+def test_tests_cannot_open_things():
+    from conftest import _may_run
+    assert _may_run(["git", "status"]) and _may_run([__import__("sys").executable, "-c", "pass"])
+    for bad in (["notepad.exe"], "git status && start https://x.com", ["bash", "-c", "explorer.exe ."],
+                ["cmd", "/c", "notes.html"], ["cmd", "/c", "start", "x"]):
+        assert not _may_run(bad), bad
+    assert _may_run("git log", shell=True)
