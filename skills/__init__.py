@@ -233,7 +233,7 @@ BUILD = _re.compile(r"\b(?:ask|tell|get|have|use) (?:claude|him)(?: code)? to (?
 # Words a cut-off request ends on ("Can you ask Claude to make me a"): ask him to finish, don't send it.
 _CUT_OFF = _re.compile(r"\b(?:a|an|the|to|my|your|for|of|and|or|with|about|some|like|make|build|create|write|"
                        r"ask|tell|me a|me an)\W*$", _re.I)
-UPGRADE_TOOLS = ("upgrade_yourself", "undo_last_upgrade", "upgrade_status")
+UPGRADE_TOOLS = ("upgrade_yourself", "undo_last_upgrade", "upgrade_status", "cancel_upgrade")
 APP_TOOLS = ("plan_new_app", "plan_claude_code_task", "start_claude_code_task", "claude_code_status")
 # A tool used last turn that needs another one when he says yes.
 FOLLOW_UPS = {"plan_new_app": ("start_claude_code_task",), "plan_claude_code_task": ("start_claude_code_task",),
@@ -457,6 +457,10 @@ def route(text: str) -> dict:
     yes = bool(_THINK_YES.search(t)) and not _THINK_NO.search(t) and "?" not in t and len(t.split()) <= 8
     build = BUILD.search(t) or _APPS.search(t)
     # "Upgrade yourself" (Claude Code changes his code) is never "update yourself" (download the newest version).
+    if self_upgrade.cancel_wanted(t):
+        plan["direct"].append(("cancel_upgrade", {}))
+        plan["exclude"] |= set(UPGRADE_TOOLS) | {"update_hikari", "roll_back_update"}
+        return plan
     if self_upgrade.UNDO.search(t):
         plan["direct"].append(("undo_last_upgrade", {}))
         plan["exclude"] |= set(UPGRADE_TOOLS) | {"update_hikari", "roll_back_update"}
