@@ -517,3 +517,36 @@ def test_live_uses_the_loops_frame_and_speeds_it_up(tmp_path):
     e.step(blank(), clock[0])
     e.live()
     assert e.viewing_until > clock[0]
+
+
+def test_loop_survives_a_bad_frame_and_goes_safe(tmp_path):
+    logs = []
+    e = camera.Eye(str(tmp_path), log=logs.append, opener=lambda d: FakeCap([blank(), blank(), blank()]))
+    e.detectors = []
+
+    def boom(frame, now=None):
+        raise ValueError("bad frame")
+
+    e.step = boom
+    sleeps = []
+
+    def sleep(s):
+        sleeps.append(s)
+        if len(sleeps) >= 3:
+            raise StopIteration
+
+    try:
+        e.loop(sleep=sleep)
+    except StopIteration:
+        pass
+    assert "bad frame" in e.error() and any("bad frame" in str(x) for x in logs)
+    assert len(sleeps) >= 2  # kept going
+    assert "safe mode" in e.status() or "OpenCV" in e.status()
+
+
+def test_live_never_raises(tmp_path, monkeypatch):
+    e, clock = make_eye(tmp_path)
+    e.cap = FakeCap([])
+    e.step(blank(), clock[0])
+    monkeypatch.setattr(camera, "jpeg", lambda *a: 1 / 0)
+    assert e.live() is None and "preview failed" in e.error()

@@ -439,6 +439,7 @@ class Eye:
         self.empty_since = clock()     # start of the current stretch with nobody in view
         self.burst_until = self.last_frame_at = self.viewing_until = self.people_at = -1e9
         self.people, self.share = None, 0.0
+        self.last_error, self.error_at, self.safe_until = "", -1e9, -1e9
         self.why_closed = "starting"
 
     # --- state ---
@@ -467,6 +468,9 @@ class Eye:
             return "The camera is off (its light is off too). Say 'camera on' to turn it back on."
         if self.cap is None:
             return "The camera is on, but I can't open it ({}).".format(self.why_closed)
+        if self.error():
+            return "The camera is on, but something went wrong: {}. I've dropped to the safe mode (slow preview, " \
+                   "no skeleton) for 10 minutes.".format(self.error())
         if self.clock() - self.last_frame_at > 5:
             return ("I have the camera open{}, but it hasn't sent a picture for {} seconds."
                     .format(" (" + LAST_OPEN["used"] + ")" if LAST_OPEN["used"] else "",
@@ -514,18 +518,36 @@ class Eye:
         camera is off. While it's being asked for, the loop runs at about 12 fps."""
         if not self.settings.get("preview") or not self.is_on():
             return None
-        self.viewing_until = self.clock() + 2.0
-        with self.lock:
-            frame = self.frame if self.cap is not None else None
-        if frame is None:
-            return self.snapshot(640)
-        if self.settings.get("overlay"):
-            try:
-                frame = draw_overlay(frame, self.motion, self.wave, self.people if self.clock() - self.people_at < 15
-                                     else None, self.seen(), self.share)
-            except Exception as e:
-                self.log("camera: overlay failed ({})".format(e))
-        return jpeg(frame, 640, 70)
+        now = self.clock()
+        self.viewing_until = now + 2.0
+        try:
+            with self.lock:
+                frame = self.frame if self.cap is not None else None
+            if frame is None:
+                return self.snapshot(640)
+            if self.settings.get("overlay") and now >= self.safe_until:
+                try:
+                    frame = draw_overlay(frame, self.motion, self.wave,
+                                         self.people if now - self.people_at < 15 else None, self.seen(), self.share)
+                except Exception as e:
+                    self.fail("skeleton overlay", e)
+            return jpeg(frame, 640, 70)
+        except Exception as e:
+            self.fail("preview", e)
+            return None
+
+    def fail(self, where, e):
+        """Note an error, log it once a minute, and drop to the safe mode (1 fps preview, no overlay) for 10 min."""
+        now = self.clock()
+        text = "{} failed: {}: {}".format(where, type(e).__name__, e)
+        if text != self.last_error or now - self.error_at > 60:
+            import traceback
+            self.log("camera: " + text + " | " + traceback.format_exc().strip().splitlines()[-3:][0].strip())
+        self.last_error, self.error_at, self.safe_until = text, now, now + 600
+
+    def error(self):
+        """The last error in the last 10 minutes, for the camera page and 'camera check', or ''."""
+        return self.last_error if self.clock() - self.error_at < 600 else ""
 
     def set_overlay(self, on):
         self.settings.set(overlay=bool(on))
@@ -669,9 +691,13 @@ class Eye:
                     sleep(0.5)
                 continue
             fails = 0
-            self.step(frame)
+            try:
+                self.step(frame)
+            except Exception as e:  # one bad frame must never stop the camera
+                self.fail("frame", e)
             now = self.clock()
-            sleep(VIEW_EVERY if now < self.viewing_until else BURST_EVERY if now < self.burst_until else IDLE_EVERY)
+            fast = now < self.viewing_until and now >= self.safe_until
+            sleep(VIEW_EVERY if fast else BURST_EVERY if now < self.burst_until else IDLE_EVERY)
 
     def start(self):
         if not getattr(self, "running", False):

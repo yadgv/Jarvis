@@ -130,7 +130,11 @@ def make_handler(token, answer, log, stats=None, live=None, pc_alive=None, prese
             if path == "/camera/live.jpg":  # the live preview (phone token; only while he turned the preview on)
                 if not self._authorized():
                     return self._send({"error": "wrong token"}, 401)
-                pic = camera_live() if camera_live else None
+                try:
+                    pic = camera_live() if camera_live else None
+                except Exception as e:  # say it on the camera page instead of a dead request
+                    log("camera preview failed: {}: {}".format(type(e).__name__, e))
+                    pic = "Camera error: {}: {}".format(type(e).__name__, e)
                 if not pic or not isinstance(pic, bytes):  # a sentence: why there's no picture
                     return self._send({"error": pic if isinstance(pic, str) and pic else
                                        "No picture. Say 'camera check' to the hub."}, 403)
