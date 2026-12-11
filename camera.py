@@ -38,7 +38,7 @@ MOVE_MIN = 0.004          # share of pixels changed = something moved (typing, b
 BIG_MOVE = 0.02           # share of pixels = a big move (an arm, someone walking in)
 WATCH_EVERY = 300.0       # at most one room-watch snapshot this often
 EMPTY_ARM = 30 * 60       # PC (no phone presence): the room must be empty this long before an arrival alert
-SETTINGS = {"on": True, "watch": "off", "wave": True, "nudge_min": 50}
+SETTINGS = {"on": True, "watch": "off", "wave": True, "nudge_min": 50, "preview": False}
 
 LOOK_SYSTEM = ("You are looking through a webcam for a voice assistant called Hikari. Answer in 1-4 short "
                "sentences that sound natural spoken aloud: no markdown, no lists. If asked to read something, "
@@ -297,6 +297,18 @@ class Eye:
         self.settings.set(wave=bool(on))
         return "Wave control {}, sir.".format("on: wave at the camera to mute or pause" if on else "off")
 
+    def set_preview(self, on):
+        """The live view on the hub's phone page (/camera.html, phone token). Off by default."""
+        self.settings.set(preview=bool(on))
+        return ("Camera preview on, sir: open the hub's phone page and tap camera. Nothing is recorded; "
+                "say 'turn off camera preview' when you're done." if on else "Camera preview off, sir.")
+
+    def live(self):
+        """A small JPEG for the live preview, or None when the preview or the camera is off."""
+        if not self.settings.get("preview"):
+            return None
+        return self.snapshot(640)
+
     def set_nudge(self, minutes):
         minutes = max(0, int(minutes or 0))
         self.settings.set(nudge_min=minutes)
@@ -473,6 +485,10 @@ def free_look(picture, question, keys, system=LOOK_SYSTEM, post=None):
 _P = r"^(?:hey |ok |okay )?(?:hikari|nour|jarvis)?[ ,]*(?:please |can you |could you )?"
 _CMDS = [
     ("status", re.compile(_P + r"(?:is (?:the |your )?camera on|camera status|can you see me|are you watching)")),
+    ("preview_off", re.compile(_P + r"(?:turn |switch )?off (?:the )?(?:camera |live )(?:preview|view|feed)\b|"
+                               r"(?:camera|live) (?:preview|view|feed) off\b")),
+    ("preview_on", re.compile(_P + r"(?:turn |switch )?on (?:the )?(?:camera |live )(?:preview|view|feed)\b|"
+                              r"(?:camera|live) (?:preview|view|feed) on\b")),
     ("off", re.compile(_P + r"(?:turn |switch |shut )?(?:off |disable )(?:the |your )?(?:camera|webcam)\b|"
                        r"(?:the |your )?(?:camera|webcam) off\b|stop (?:looking|watching)\b|close (?:the |your )?eyes")),
     ("on", re.compile(_P + r"(?:turn |switch )?(?:on |enable )(?:the |your )?(?:camera|webcam)\b|"
@@ -482,6 +498,10 @@ _CMDS = [
     ("watch_always", re.compile(_P + r"(?:watch (?:my |the )?(?:room|door) all the time|room watch always)")),
     ("watch_on", re.compile(_P + r"(?:turn |switch )?on (?:the )?room watch\b|(?:room|door) watch on\b|"
                             r"watch (?:my |the )?(?:room|door)")),
+    ("show", re.compile(_P + r"(?:show me (?:the |your )?(?:camera|webcam)|what(?:'s| is| does) (?:the |your )?"
+                        r"(?:camera|webcam) (?:see|seeing|showing)|send me (?:a |the )?(?:camera |webcam )?"
+                        r"(?:picture|photo|snapshot) (?:from|of) (?:the |your |my )?(?:camera|webcam|room)|"
+                        r"(?:take|send me) a (?:camera |webcam )?(?:picture|photo|snapshot)\b)")),
     ("wave_off", re.compile(_P + r"(?:turn |switch )?off wave(?: control)?\b|wave control off")),
     ("wave_on", re.compile(_P + r"(?:turn |switch )?on wave(?: control)?\b|wave control on")),
     ("homework", re.compile(_P + r"(?:check|read|explain|look at|help (?:me )?with) (?:my |this )?"

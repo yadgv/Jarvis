@@ -193,11 +193,25 @@ def camera_settings(a=None):
         return e.set_watch("off")
     if what in ("wave_on", "wave_off"):
         return e.set_wave(what == "wave_on")
+    if what in ("preview_on", "preview_off"):
+        return ("The live view is on the room hub's phone page: open it, tap camera, and switch the preview on "
+                "there. Nothing is recorded.")
+    if what == "show":
+        return show_camera()
     if what == "nudge":
         return e.set_nudge(a.get("minutes", 50))
     if cam.cv2 is None:
         return "There's no camera on the PC (OpenCV isn't installed). If it's on the room hub, ask the hub."
     return e.status()
+
+
+def show_camera():
+    """'Show me the camera': one picture to his phone (Telegram); nothing kept on the PC."""
+    pic, where = _picture()
+    if not pic:
+        return where
+    _alert(pic, "What the camera sees now")
+    return "Sent what the camera sees to your phone, sir."
 
 
 SKILLS = [
@@ -212,10 +226,12 @@ SKILLS = [
     {"name": "camera_settings", "description": (
         "The webcam's switches: camera on/off (off lets go of it, light off), room/door watch (a snapshot to his "
         "phone when someone shows up while he's out; watch_always = any time), wave control on/off (wave to "
-        "mute/pause), break nudges after N minutes at the desk (minutes 0 = off), or status ('is the camera on?')."),
+        "mute/pause), break nudges after N minutes at the desk (minutes 0 = off), show = send what the camera sees to his phone ('show me the camera'), preview_on/off = live view on the "
+        "hub's phone page, or status ('is the camera on?')."),
      "parameters": {"type": "object", "properties": {
          "action": {"type": "string", "enum": ["status", "on", "off", "watch_on", "watch_always", "watch_off",
-                                               "wave_on", "wave_off", "nudge"]},
+                                               "wave_on", "wave_off", "nudge", "show",
+                                               "preview_on", "preview_off"]},
          "minutes": {"type": "integer"}}, "required": ["action"]},
      "run": camera_settings},
 ]
