@@ -13,9 +13,9 @@ One USB webcam (Logitech C510/C525, 720p) on the PC or the hub Nano. `Eye` sampl
 
 Privacy: frames in memory only; a picture leaves only for a question he asked or a room-watch alert he turned on. "Camera off" releases the device (LED off), remembered in `camera.json`.
 
-Seeing it: "show me the camera" sends one picture to Telegram (hub or PC). Live view: hub phone page `/camera.html` (phone token), only while the preview is on (off by default; switch on the page or "turn on camera preview"); about 1 frame/s while the page is open.
+Seeing it: "show me the camera" sends one picture to Telegram (hub or PC). Live view: hub phone page `/camera.html` (phone token), while the preview is on (on by default since Dec 11, ziad; off on the page or "turn off camera preview"); about 1 frame/s while the page is open.
 
-`free_look()` = Gemini then GitHub Models (requests only, works on the hub). `command()` parses spoken camera commands for the hub.
+`free_look()` = Gemini then GitHub Models (requests only, works on the hub). `command()` parses spoken camera commands; `loose=True` (hub) also catches any sentence about the camera or holding something up. The hub tries its own camera first and hands to the PC only when it can't see (no OpenCV / no device) and the PC is up.
 
 ## Public names
 - `Eye`, `Motion`, `Wave`, `SitTimer`, `Settings`, `free_look`, `command`, `QUESTIONS`, `LOOK_SYSTEM`, `jpeg`, `open_device`
