@@ -119,17 +119,13 @@ def test_mute_logs_why(tmp_path):
     assert m.active() and "telegram" in logs[-1]
 
 
-def test_wave_does_not_mute_but_unmutes(monkeypatch, tmp_path):
+def test_hand_control_mute_is_logged_with_why(monkeypatch, tmp_path):
     nano = _load("nano_hub")
     hub = nano.Hub.__new__(nano.Hub)
-    said = []
-    hub.voice = type("V", (), {"say": lambda self, t: said.append(t)})()
-    hub.mute = nano.mute.Mute(str(tmp_path / "m.json"))
+    logs = []
+    hub.voice = type("V", (), {"say": lambda self, t: None})()
+    hub.activity = type("A", (), {"add": lambda self, *a: None})()
+    hub.mute = nano.mute.Mute(str(tmp_path / "m.json"), log=logs.append)
     monkeypatch.setattr(nano.music, "playing", lambda: False)
-    monkeypatch.setattr(nano, "env_keys", lambda: {})
-    monkeypatch.delenv("HUB_WAVE_MUTE", raising=False)
-    hub._camera_wave()
-    assert not hub.mute.active() and said == []
-    hub.mute.set(True)
-    hub._camera_wave()
-    assert not hub.mute.active() and said == ["Listening, sir."]
+    hub._camera_wave("open hand 1.5 s")
+    assert hub.mute.active() and "hand control" in logs[-1]

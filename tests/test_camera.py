@@ -63,15 +63,52 @@ def test_whole_picture_changes_are_not_a_wave(tmp_path):
     assert waves == []
 
 
-def test_hand_wave_in_frames_is_a_wave(tmp_path):
+def test_waving_alone_never_mutes(tmp_path):
     waves = []
-    e, clock = make_eye(tmp_path, on_wave=lambda: waves.append(1))
+    e, clock = make_eye(tmp_path, on_wave=lambda *a: waves.append(a))
+    e.settings.set(gesture=True)
     e.step(blank(), clock[0])
-    sweep = [20, 50, 80, 110, 80, 50]
-    for x in sweep * 3:  # a hand sweeping side to side, about 2 swings a second at 10 fps
+    for x in [20, 50, 80, 110, 80, 50] * 3:
         clock[0] += 0.1
         e.step(with_box(x, w=25), clock[0])
-    assert waves == [1]
+    assert waves == []
+
+
+def test_hand_control_off_by_default_and_old_wave_key_ignored(tmp_path):
+    with open(os.path.join(str(tmp_path), "camera.json"), "w") as f:
+        json.dump({"wave": True}, f)
+    e, clock = make_eye(tmp_path)
+    assert e.settings.get("gesture") is False
+    assert "Hand control on" in e.set_wave(True)
+
+
+def test_palm_hold_needs_an_open_hand_held_still():
+    p = camera.PalmHold()
+    box = (0.7, 0.85, 0.2, 0.5)
+    assert all(p.feed((box, 5), t * 0.2) is None for t in range(7))  # 1.2 s: not yet
+    assert "held" in p.feed((box, 5), 1.6)
+    p = camera.PalmHold()
+    assert all(p.feed((box, 2), t * 0.2) is None for t in range(12))  # a fist / two fingers: no
+    p = camera.PalmHold()
+    moving = [((0.1 + 0.1 * t, 0.25 + 0.1 * t, 0.2, 0.5), 5) for t in range(8)]
+    assert all(p.feed(m, t * 0.25) is None for t, m in enumerate(moving))  # moving hand: no
+    p = camera.PalmHold()
+    seq = [(box, 5)] * 4 + [None] * 4 + [(box, 5)] * 4
+    assert all(p.feed(m, t * 0.2) is None for t, m in enumerate(seq))  # long gap: starts over
+
+
+def test_find_palm_on_a_drawn_hand():
+    if camera.cv2 is None:
+        return
+    cv2 = camera.cv2
+    f = np.zeros((480, 640, 3), np.uint8)
+    skin = (120, 150, 200)  # BGR skin tone
+    cv2.rectangle(f, (395, 250), (525, 380), skin, -1)  # palm
+    for k, top in enumerate((200, 140, 120, 135, 165)):  # spread fingers, rounded tips at different heights
+        cv2.rectangle(f, (395 + k * 28, top), (412 + k * 28, 260), skin, -1)
+        cv2.circle(f, (403 + k * 28, top), 8, skin, -1)
+    got = camera.find_palm(f)
+    assert got is not None and got[1] >= 4
 
 
 def test_sit_timer_nudges_and_resets_after_a_break():
@@ -632,3 +669,63 @@ def test_preview_never_opens_the_camera_itself(tmp_path):
     opened = []
     e, clock = make_eye(tmp_path, opener=lambda d: opened.append(d))
     assert e.live() is None and opened == [] and e.wake.is_set()
+
+
+def test_usb_of_and_reset(tmp_path):
+    if os.name == "nt":
+        return
+    usbdev = tmp_path / "usb1" / "1-2"
+    iface = usbdev / "1-2:1.0"
+    (iface / "video4linux").mkdir(parents=True)
+    (usbdev / "busnum").write_text("1\n")
+    (usbdev / "devnum").write_text("7\n")
+    sysv = tmp_path / "video4linux" / "video3"
+    sysv.mkdir(parents=True)
+    os.symlink(str(iface), str(sysv / "device"))
+    assert camera.usb_of("/dev/video3", sys_root=str(tmp_path / "video4linux")) == "/dev/bus/usb/001/007"
+    calls = []
+    real_usb_of = camera.usb_of
+    try:
+        camera.usb_of = lambda v: "/dev/bus/usb/001/007"
+        fd = os.open(os.devnull, os.O_WRONLY)
+        ok = camera.usb_reset("/dev/video3", log=lambda *a: None, ioctl=lambda f, req, arg: calls.append(req),
+                              opener=lambda p, m: os.dup(fd))
+        os.close(fd)
+    finally:
+        camera.usb_of = real_usb_of
+    assert ok and calls == [camera.USBDEVFS_RESET]
+
+
+def test_stuck_camera_gets_a_usb_reset(tmp_path):
+    resets = []
+    caps = [FakeCap([None] * 12), FakeCap([blank()])]
+
+    def opener(dev, prefer=""):
+        camera.LAST_OPEN["path"] = "/dev/video3"
+        return caps.pop(0) if caps else None
+
+    e = camera.Eye(str(tmp_path), log=lambda *a: None, opener=opener,
+                   resetter=lambda node, log: resets.append(node) or True)
+    e.detectors = []
+    for c in caps[:1]:
+        c.read = (lambda c=c: (False, None))
+    n = [0]
+
+    def sleep(s):
+        n[0] += 1
+        if n[0] > 40:
+            raise StopIteration
+
+    try:
+        e.loop(sleep=sleep)
+    except StopIteration:
+        pass
+    assert resets and set(resets) == {"/dev/video3"} and e.resets >= 1
+
+
+def test_eye_close_lets_go(tmp_path):
+    e, clock = make_eye(tmp_path)
+    cap = FakeCap([])
+    e.cap = cap
+    e.close()
+    assert cap.released and e.cap is None

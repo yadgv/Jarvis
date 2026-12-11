@@ -2,14 +2,14 @@
 type: code
 area: root
 path: camera.py
-summary: "Webcam core (PC + hub, py3.8): motion/person presence, wave, break nudges, room watch snapshots, free vision, camera on/off; nothing recorded"
+summary: "Webcam core (PC + hub, py3.8): motion/person presence, hand control (opt-in), break nudges, room watch snapshots, free vision, camera on/off; nothing recorded"
 aliases: [camera.py]
 tags: [code, root, camera, hub]
 updated: 2026-12-11
 ---
 # camera.py
 
-One USB webcam (Logitech C510/C525, 720p) on the PC or the hub Nano. `Eye` samples 1 small grey frame/s (bursts to ~6/s for 4 s after a big motion, to catch a wave), motion by frame difference, a person check (OpenCV's bundled upper-body/face *detectors*, never who) every 10 s only while someone might be there. Hooks: `on_presence`, `on_wave`, `on_nudge` (held while `busy()`), `on_alert` (room watch), `away()`, `paused()`.
+One USB webcam (Logitech C510/C525, 720p) on the PC or the hub Nano. `Eye` samples 1 small grey frame/s (bursts to ~6/s for 4 s after a big motion, to catch a gesture), motion by frame difference, a person check (OpenCV's bundled upper-body/face *detectors*, never who) every 10 s only while someone might be there. Hooks: `on_presence`, `on_wave`, `on_nudge` (held while `busy()`), `on_alert` (room watch), `away()`, `paused()`.
 
 Privacy: frames in memory only; a picture leaves only for a question he asked or a room-watch alert he turned on. "Camera off" releases the device (LED off), remembered in `camera.json`.
 
@@ -17,9 +17,11 @@ Seeing it: "show me the camera" sends one picture to Telegram (hub or PC). Live 
 
 Opening (`open_device`): Linux tries V4L2 on /dev/video<n> with MJPG, then the camera's own format, then the other /dev/video nodes, and keeps a frame-test; `LAST_OPEN` says what was tried. Opens by /dev path only (no index opens), the node that worked is saved as `device` in camera.json and tried first (ziad's C510 = /dev/video3); failed opens back off 5 s to 2 min; OpenCV logging is silenced. The preview never opens the camera itself. The loop never opens the camera twice (a second open = "busy").
 
-Wave (Dec 11, after false mutes): tracks the biggest patch that changed since the last frame (the hand), needs 4 side-to-side turns of 10%+ of the picture within 2 s with no pause over 0.5 s, ignores whole-picture changes (>35%, light/exposure) and wide patches; 8 s cooldown. Preview ~12 fps while the page is open (loop speeds up via `viewing_until`); `draw_overlay` = skeleton: violet moving areas, gold hand box + path, green people, status line (setting `overlay`, button on the page). No MediaPipe: no wheels for JetPack 4 / py3.8.
+Hand control (Dec 11, replaces the wave after random mutes): OFF by default (setting `gesture`, "turn on hand control"; old `wave` key ignored). `find_palm` = skin-colour (YCrCb) blob outside head/body zones, fingers counted from convexity defects; `PalmHold` triggers only on an open hand (4+ fingers) held still (drift <8%) for 1.5 s, 6 s cooldown. Every trigger logs `camera: hand control triggered: <reason>` (hub log + activity). Waving does nothing. `Wave` now only draws the hand path. Wave (Dec 11, after false mutes): tracks the biggest patch that changed since the last frame (the hand), needs 4 side-to-side turns of 10%+ of the picture within 2 s with no pause over 0.5 s, ignores whole-picture changes (>35%, light/exposure) and wide patches; 8 s cooldown. Preview ~12 fps while the page is open (loop speeds up via `viewing_until`); `draw_overlay` = skeleton: violet moving areas, gold hand box + path, green people, status line (setting `overlay`, button on the page). No MediaPipe: no wheels for JetPack 4 / py3.8.
 
 Head vs hand (Dec 11, it tracked his head): while moving/previewing, a face cascade finds his head every 0.4 s (`find_heads`); `body_zones` (head ±35% wide, from just above it down) is ignored by the hand tracker. A hand above the head or out to the side still counts. Heads draw as green "person" boxes.
+
+Stuck camera (Dec 11, worked only after a replug): `usb_reset` resets its USB port (USBDEVFS_RESET on /dev/bus/usb/BBB/DDD) when it won't open or stops sending pictures; hub exits cleanly on SIGTERM and `Eye.close` releases it (atexit); install_nano.sh adds udev rule 71-hikari-webcam.rules (autosuspend off, video group can reset); service has SupplementaryGroups=audio video.
 
 Errors: a frame or preview that throws never stops the loop; `fail()` logs it and drops to a safe mode (1 fps, no skeleton) for 10 min; `error()` shows on the camera page and in status.
 

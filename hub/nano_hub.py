@@ -1820,23 +1820,20 @@ class Hub:
         if getattr(self, "desk", None) is not None and self.desk.source is None:
             self.desk.presence.feed_readings([{"state": 1 if seen else 0}])
 
-    def _camera_wave(self):
-        """A wave at the camera: pause/resume the music if it's playing; while muted, unmute.
-        Dec 11: a wave no longer mutes (false waves muted him "randomly"); HUB_WAVE_MUTE=1 brings it back."""
+    def _camera_wave(self, reason=""):
+        """Hand control (an open hand held still, only when he turned it on): pause/resume the music if it's
+        playing, else mute / unmute. Each trigger is logged with why, to trace false ones."""
         if music.playing():
             paused = getattr(self, "_wave_paused", False)
             music._ipc("set_property", "pause", not paused)
             self._wave_paused = not paused
-            log("camera: wave, music " + ("paused" if not paused else "resumed"))
+            log("camera: hand control ({}), music {}".format(reason, "paused" if not paused else "resumed"))
             return
-        if self.mute.active():
-            self.mute.set(False, why="wave")
-            self.voice.say("Listening, sir.")
-        elif (env_keys().get("HUB_WAVE_MUTE") or os.getenv("HUB_WAVE_MUTE") or "0").strip() == "1":
-            self.mute.set(True, why="wave")
-            self.voice.say("Muted, sir. Wave again to unmute.")
-        else:
-            log("camera: wave (nothing to do: waves don't mute)")
+        on = not self.mute.active()
+        self.mute.set(on, why="hand control: " + str(reason))
+        log("camera: hand control ({}), {}".format(reason, "muted" if on else "unmuted"))
+        self.activity.add("camera", "Hand control {} me ({})".format("muted" if on else "unmuted", reason))
+        self.voice.say("Muted, sir. Hold your hand up again to unmute." if on else "Listening, sir.")
 
     def _camera_alert(self, picture, why):
         """Room watch: the snapshot to his Telegram (it isn't kept on the hub)."""
@@ -2773,4 +2770,6 @@ if __name__ == "__main__":
     else:
         updater.on_start(UPDATE_STATE, pip=False, healthy_after=HEALTHY_AFTER)  # may roll back a bad release
         sd_notify("READY=1")
+        import signal  # systemd stop/restart: exit normally so the camera is let go cleanly (atexit)
+        signal.signal(signal.SIGTERM, lambda *a: sys.exit(0))
         Hub().run()

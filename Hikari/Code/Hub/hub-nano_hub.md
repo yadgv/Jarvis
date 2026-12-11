@@ -111,4 +111,4 @@ Dec 10 (Groq Whisper limit): `transcribe()` order Groq → helper Nano → local
 
 Webcam (Dec 11): `self.eye` ([[camera]]) with HUB_CAMERA; `_camera_cmd` runs right after mute in `answer()`; `camera_snap` serves GET /camera/snap ([[hub-phone_api]]) for the PC.
 
-Dec 11: `transcribe()` order Groq → Cloudflare → helper → Gemini (not spots) → local base.en/tiny.en, see [[hub-hub_stt]]; vocab prompt on requests only. Wave no longer mutes (pauses music, or unmutes; `HUB_WAVE_MUTE=1` restores). Mute changes logged with the reason.
+Dec 11: `transcribe()` order Groq → Cloudflare → helper → Gemini (not spots) → local base.en/tiny.en, see [[hub-hub_stt]]; vocab prompt on requests only. Mute changes logged with the reason.
