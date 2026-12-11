@@ -47,7 +47,8 @@ recorded. It stays on until you turn it off.</p>
     busy = true; last = Date.now();
     fetch("/camera/live.jpg?t=" + Date.now(), { cache: "no-store", headers: auth() }).then(function (r) {
       if (r.status === 401) throw new Error("Wrong token: set it on the talk page.");
-      if (!r.ok) return r.json().then(function (j) { show(false, j.error || "Preview is off."); });
+      if (!r.ok) return r.json().catch(function () { return { error: "Hub error " + r.status }; })
+        .then(function (j) { show(false, j.error || "Preview is off."); });
       return r.blob().then(function (b) { if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(b);
         $("pic").src = url; show(true); $("err").textContent = ""; });
     }).catch(function (e) { $("err").textContent = e.message; }).then(function () {

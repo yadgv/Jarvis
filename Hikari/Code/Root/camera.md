@@ -19,6 +19,8 @@ Opening (`open_device`): Linux tries V4L2 on /dev/video<n> with MJPG, then the c
 
 Wave (Dec 11, after false mutes): tracks the biggest patch that changed since the last frame (the hand), needs 4 side-to-side turns of 10%+ of the picture within 2 s with no pause over 0.5 s, ignores whole-picture changes (>35%, light/exposure) and wide patches; 8 s cooldown. Preview ~12 fps while the page is open (loop speeds up via `viewing_until`); `draw_overlay` = skeleton: violet moving areas, gold hand box + path, green people, status line (setting `overlay`, button on the page). No MediaPipe: no wheels for JetPack 4 / py3.8.
 
+Errors: a frame or preview that throws never stops the loop; `fail()` logs it and drops to a safe mode (1 fps, no skeleton) for 10 min; `error()` shows on the camera page and in status.
+
 Troubleshooting: `diagnose()` (OpenCV? /dev/video*? video group? opens? sends frames?) answers "camera check" / "why isn't the camera working", is logged when the camera won't open, and shows on the camera page. The hub pip-installs OpenCV itself if an update brought the code without it (`install_opencv`).
 
 `free_look()` = Gemini then GitHub Models (requests only, works on the hub). `command()` parses spoken camera commands; `loose=True` (hub) also catches any sentence about the camera or holding something up. The hub tries its own camera first and hands to the PC only when it can't see (no OpenCV / no device) and the PC is up.

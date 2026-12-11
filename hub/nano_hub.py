@@ -1860,7 +1860,9 @@ class Hub:
         if not eye.settings.get("preview"):
             return "Preview is off. Tap 'preview on'."
         pic = eye.live()
-        return pic or self._camera_why()
+        if pic:
+            return pic
+        return ("Camera error: " + eye.error() + " (safe mode for 10 min).") if eye.error() else self._camera_why()
 
     def _camera_cmd(self, text):
         """Camera commands said to the hub: the hub's own camera first (forgiving matching); the PC only
