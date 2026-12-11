@@ -65,6 +65,8 @@
   <h3>Settings</h3>
   <div class="set"><label>Camera<small>Off lets go of it (light off)</small></label><button class="tog" data-k="camera"></button></div>
   <div class="set"><label>Live preview<small>Only while this page is open</small></label><button class="tog" data-k="on"></button></div>
+  <div class="set"><label>Mirror<small>Flip left-right (selfie view)</small></label><button class="tog" data-k="mirror"></button></div>
+  <div class="set"><label>Upside down<small>Turn the picture 180&deg;</small></label><button class="tog" data-k="flip"></button></div>
   <div class="set"><label>Skeleton<small>Draw what it picks up</small></label><button class="tog" data-k="overlay"></button></div>
   <div class="set"><label>Hand control<small>Open hand held still 1.5 s = mute / pause</small></label><button class="tog" data-k="gesture"></button></div>
   <div class="set"><label>Room watch<small>Snapshot to Telegram</small></label>
@@ -116,7 +118,7 @@
   }
   function paint(s) {
     var c = s.settings || {};
-    var on = { camera: c.on, on: c.preview, overlay: c.overlay, gesture: c.gesture };
+    var on = { camera: c.on, on: c.preview, overlay: c.overlay, gesture: c.gesture, mirror: c.mirror, flip: c.flip };
     document.querySelectorAll(".tog").forEach(function (b) { b.className = "tog" + (on[b.dataset.k] ? " on" : ""); });
     document.querySelectorAll(".seg").forEach(function (g) {
       g.querySelectorAll("button").forEach(function (b) { b.className = c[g.dataset.k] === b.dataset.v ? "on" : ""; }); });
