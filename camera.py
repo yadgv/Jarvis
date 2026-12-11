@@ -195,6 +195,80 @@ def jpeg(frame, max_side=1024, quality=80):
     return buf.tobytes() if ok else None
 
 
+def load_cv2():
+    """Import OpenCV again (after installing it while running). True if it's there now."""
+    global cv2
+    if cv2 is None:
+        try:
+            import importlib
+            importlib.invalidate_caches()
+            import cv2 as _cv2
+            cv2 = _cv2
+        except Exception:
+            return False
+    return True
+
+
+def install_opencv(python, log=print, run=None):
+    """pip install OpenCV into this Python (the hub's venv) when it's missing. True if it imports after."""
+    if load_cv2():
+        return True
+    import subprocess
+    run = run or subprocess.run
+    log("camera: OpenCV missing; installing opencv-python-headless (a few minutes)")
+    try:
+        r = run([python, "-m", "pip", "install", "-q", "--prefer-binary", "opencv-python-headless<4.9"],
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=1800)
+        if getattr(r, "returncode", 1) != 0:
+            log("camera: OpenCV install failed: {}".format((getattr(r, "stdout", b"") or b"")[-400:]))
+    except Exception as e:
+        log("camera: OpenCV install failed: {}".format(e))
+    return load_cv2()
+
+
+def diagnose(device=0, opener=None, listdir=os.listdir, access=os.access):
+    """Why the camera does or doesn't work, as short spoken-friendly sentences."""
+    out = []
+    if cv2 is None:
+        out.append("OpenCV isn't installed, so I can't open any camera.")
+    else:
+        out.append("OpenCV {} is installed.".format(getattr(cv2, "__version__", "?")))
+    if os.name != "nt":
+        try:
+            vids = sorted(d for d in listdir("/dev") if d.startswith("video"))
+        except OSError:
+            vids = []
+        if not vids:
+            out.append("There's no /dev/video device: the camera isn't plugged in or Linux doesn't see it "
+                       "(try another USB port, or a powered hub).")
+        else:
+            out.append("Video devices: {}.".format(", ".join(vids)))
+            name = "video{}".format(device) if isinstance(device, int) else str(device).replace("/dev/", "")
+            if name not in vids:
+                out.append("Device {} isn't one of them; set HUB_CAMERA to one that is.".format(device))
+            elif not access("/dev/" + name, os.R_OK | os.W_OK):
+                out.append("I'm not allowed to open /dev/{}: add the hub's user to the video group "
+                           "(sudo usermod -aG video $USER) and reboot.".format(name))
+    if cv2 is not None:
+        cap = (opener or open_device)(device)
+        if cap is None:
+            out.append("Opening camera {} failed (busy, or not a camera).".format(device))
+        else:
+            try:
+                ok, frame = False, None
+                for _ in range(5):
+                    ok, frame = cap.read()
+                    if ok and frame is not None:
+                        break
+                if ok and frame is not None:
+                    out.append("Camera {} works: {}x{} pictures.".format(device, frame.shape[1], frame.shape[0]))
+                else:
+                    out.append("Camera {} opened but sent no pictures (try another format or USB port).".format(device))
+            finally:
+                cap.release()
+    return " ".join(out)
+
+
 def open_device(index):
     """cv2.VideoCapture for this device at 640x480, or None."""
     if cv2 is None:
@@ -423,9 +497,10 @@ class Eye:
                 if self.cap is None:
                     self.why_closed = "no camera found" if cv2 is not None else "OpenCV isn't installed"
                     if not told:
-                        self.log("camera: {}; looking again every 5 min".format(self.why_closed))
+                        self.log("camera: {}; looking again every 2 min. {}".format(
+                            self.why_closed, self._call(diagnose, self.device) or ""))
                         told = True
-                    sleep(300)
+                    sleep(120)
                     continue
                 self.found, told, fails = True, False, 0
                 self.log("camera: on (device {}); nothing is recorded".format(self.device))
@@ -443,7 +518,9 @@ class Eye:
             sleep(BURST_EVERY if self.clock() < self.burst_until else IDLE_EVERY)
 
     def start(self):
-        threading.Thread(target=self.loop, daemon=True, name="camera").start()
+        if not getattr(self, "running", False):
+            self.running = True
+            threading.Thread(target=self.loop, daemon=True, name="camera").start()
         return self
 
 
@@ -484,6 +561,9 @@ def free_look(picture, question, keys, system=LOOK_SYSTEM, post=None):
 
 _P = r"^(?:hey |ok |okay )?(?:hikari|nour|jarvis)?[ ,]*(?:please |can you |could you )?"
 _CMDS = [
+    ("check", re.compile(_P + r"(?:check|test|diagnose|fix) (?:the |your |my )?(?:camera|webcam)\b|"
+                         r"(?:camera|webcam) (?:check|test)\b|why (?:isn'?t|won'?t|doesn'?t) (?:the |your |my )?"
+                         r"(?:camera|webcam)")),
     ("status", re.compile(_P + r"(?:is (?:the |your )?camera on|camera status|can you see me|are you watching)")),
     ("preview_off", re.compile(_P + r"(?:turn |switch )?off (?:the )?(?:camera |live )(?:preview|view|feed)\b|"
                                r"(?:camera|live) (?:preview|view|feed) off\b")),
@@ -520,6 +600,8 @@ _LOOSE = [
     ("preview_off", r"\b(?:camera|live) (?:preview|view|feed)\b.*\b(?:off|stop)\b|\b(?:off|stop)\b.*\b(?:camera|live) "
                     r"(?:preview|view|feed)\b"),
     ("preview_on", r"\b(?:camera|live) (?:preview|view|feed)\b"),
+    ("check", r"\b(?:camera|webcam)\b.*\b(?:check|test|work|working|broken|wrong|turn on|turning on|won't|isn't|"
+              r"doesn't|not on)\b|\b(?:check|test|fix)\b.*\b(?:camera|webcam)\b"),
     ("watch_off", r"\b(?:room|door) watch\b.*\b(?:off|stop|disable)\b|\b(?:off|stop|disable)\b.*\b(?:room|door) watch\b"),
     ("watch_always", r"\b(?:room|door) watch\b.*\balways\b|\bwatch (?:my |the )?(?:room|door)\b.*\balways\b"),
     ("watch_on", r"\b(?:room|door) watch\b|\bwatch (?:my |the )?(?:room|door)\b"),

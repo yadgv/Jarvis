@@ -14,6 +14,7 @@ sudo apt-get update -qq || echo "   (apt update had errors, going on)"
 sudo apt-get install -y -qq --no-upgrade git alsa-utils pulseaudio-utils libasound2-plugins espeak-ng mpv i2c-tools python3.8 python3.8-venv python3.8-dev \
   || echo "   (apt had errors, often the Nano bootloader package; see Jetson Nano note in the vault. Going on)"
 sudo usermod -aG audio "$USER" || true
+sudo usermod -aG video "$USER" || true  # the webcam (camera.py)
 sudo usermod -aG i2c "$USER" 2>/dev/null || true  # the little OLED screen (hub/oled.py)
 sudo usermod -aG dialout,gpio "$USER" 2>/dev/null || sudo usermod -aG dialout "$USER" || true  # desk sensor (hub/presence.py)
 sudo systemctl disable --now nvgetty 2>/dev/null || true  # frees the UART on pins 8/10 for the sensor

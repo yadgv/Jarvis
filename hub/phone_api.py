@@ -131,9 +131,9 @@ def make_handler(token, answer, log, stats=None, live=None, pc_alive=None, prese
                 if not self._authorized():
                     return self._send({"error": "wrong token"}, 401)
                 pic = camera_live() if camera_live else None
-                if not pic:
-                    return self._send({"error": "Preview is off. Say 'turn on camera preview' (and 'camera on')."},
-                                      403)
+                if not pic or not isinstance(pic, bytes):  # a sentence: why there's no picture
+                    return self._send({"error": pic if isinstance(pic, str) and pic else
+                                       "No picture. Say 'camera check' to the hub."}, 403)
                 self.send_response(200)
                 self.send_header("Content-Type", "image/jpeg")
                 self.send_header("Cache-Control", "no-store")

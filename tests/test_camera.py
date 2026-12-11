@@ -383,6 +383,50 @@ def test_hub_hands_to_pc_only_when_it_cant_see(tmp_path, monkeypatch):
     monkeypatch.setattr(camera, "cv2", object())
     assert h._camera_cmd("what's this") is None  # PC tries
     h.pc = FakePC(False)
-    assert "plugged into the Nano" in h._camera_cmd("what's this")
+    monkeypatch.setattr(camera, "diagnose", lambda dev: "There's no /dev/video device.")
+    import nano_hub as nh
+    monkeypatch.setattr(nh, "log", lambda *a: None)
+    assert "no /dev/video" in h._camera_cmd("what's this")
     monkeypatch.setattr(camera, "cv2", None)
     assert "OpenCV" in h._camera_cmd("what's this")
+
+
+def test_camera_check_commands():
+    assert camera.command("camera check") == "check"
+    assert camera.command("Hikari, test the camera") == "check"
+    assert camera.command("why isn't the camera working", loose=True) == "check"
+    assert camera.command("the camera doesn't turn on", loose=True) == "check"
+    assert camera.command("turn the camera off please", loose=True) == "off"
+
+
+def test_diagnose_says_why(monkeypatch):
+    monkeypatch.setattr(camera, "cv2", None)
+    d = camera.diagnose(0, listdir=lambda p: ["tty0"])
+    assert "OpenCV isn't installed" in d and ("no /dev/video" in d or os.name == "nt")
+    monkeypatch.setattr(camera, "cv2", type("CV", (), {"__version__": "4.8.1"})())
+    d = camera.diagnose(0, opener=lambda dev: None, listdir=lambda p: ["video0"], access=lambda p, m: False)
+    if os.name != "nt":
+        assert "video group" in d
+    assert "failed" in d
+    d = camera.diagnose(0, opener=lambda dev: FakeCap([blank()]), listdir=lambda p: ["video0"],
+                        access=lambda p, m: True)
+    assert "works: 160x120" in d
+
+
+def test_install_opencv_runs_pip_once(monkeypatch):
+    monkeypatch.setattr(camera, "cv2", None)
+    monkeypatch.setattr(camera, "load_cv2", lambda: False)
+    ran = []
+    ok = camera.install_opencv("/venv/python", log=lambda *a: None,
+                               run=lambda cmd, **kw: ran.append(cmd) or type("R", (), {"returncode": 0})())
+    assert ok is False and ran[0][:4] == ["/venv/python", "-m", "pip", "install"]
+
+
+def test_hub_live_says_why(tmp_path, monkeypatch):
+    nano_hub, h = hub_with_eye(tmp_path, None)
+    monkeypatch.setattr(nano_hub, "log", lambda *a: None)
+    monkeypatch.setattr(camera, "diagnose", lambda dev: "There's no /dev/video device.")
+    assert h._camera_live().startswith("There's no /dev/video device.")
+    assert "no /dev/video" in h._camera_cmd("check the camera")
+    h.eye.set_preview(False)
+    assert "Preview is off" in h._camera_live()
