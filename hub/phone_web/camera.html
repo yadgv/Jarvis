@@ -28,28 +28,32 @@
 <body>
 <header>
   <nav class="switch"><a href="/">talk</a><a href="/history.html">history</a><a href="/stats.html">stats</a><a class="on" href="/camera.html">camera</a></nav>
-  <nav class="switch"><button id="on">preview on</button><button id="off">off</button></nav>
+  <nav class="switch"><button id="on">preview on</button><button id="off">off</button><button id="ov">skeleton</button></nav>
 </header>
 <div class="view"><img id="pic" alt="What the hub's camera sees"><span class="muted" id="note">Loading...</span></div>
 <p id="err"></p>
-<p class="muted">Live view while this page is open and the preview is on, about one picture a second. Nothing is
+<p class="muted">Live view while this page is open and the preview is on, about 12 pictures a second. Skeleton = what Hikari picks up: violet = moving areas, gold box + line = the hand it tracks for a wave (needs 4 turns), green = a person. Nothing is
 recorded. It stays on until you turn it off.</p>
 <script>
 (function () {
-  var token = localStorage.getItem("hikari_phone_token") || "", url = null, busy = false;
+  var token = localStorage.getItem("hikari_phone_token") || "", url = null, busy = false, last = 0;
+  var overlay = localStorage.getItem("hikari_cam_overlay") !== "0";
   function $(id) { return document.getElementById(id); }
   function auth() { return { Authorization: "Bearer " + token }; }
   function show(on, text) { $("pic").style.display = on ? "block" : "none"; $("note").style.display = on ? "none" : "";
     if (text) $("note").textContent = text; $("on").className = on ? "on" : ""; $("off").className = on ? "" : "on"; }
   function tick() {
     if (busy || document.hidden || !token) return;
-    busy = true;
+    busy = true; last = Date.now();
     fetch("/camera/live.jpg?t=" + Date.now(), { cache: "no-store", headers: auth() }).then(function (r) {
       if (r.status === 401) throw new Error("Wrong token: set it on the talk page.");
       if (!r.ok) return r.json().then(function (j) { show(false, j.error || "Preview is off."); });
       return r.blob().then(function (b) { if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(b);
         $("pic").src = url; show(true); $("err").textContent = ""; });
-    }).catch(function (e) { $("err").textContent = e.message; }).then(function () { busy = false; });
+    }).catch(function (e) { $("err").textContent = e.message; }).then(function () {
+      busy = false;
+      if ($("pic").style.display === "block") setTimeout(tick, Math.max(0, 70 - (Date.now() - last)));  // ~12 fps
+    });
   }
   function set(on) {
     fetch("/camera/preview", { method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, auth()),
@@ -57,6 +61,13 @@ recorded. It stays on until you turn it off.</p>
       .then(function (j) { if (j.error) $("err").textContent = j.error; if (!on) show(false, "Preview is off."); tick(); })
       .catch(function (e) { $("err").textContent = e.message; });
   }
+  function paintOv() { $("ov").className = overlay ? "on" : ""; }
+  $("ov").onclick = function () {
+    overlay = !overlay; localStorage.setItem("hikari_cam_overlay", overlay ? "1" : "0"); paintOv();
+    fetch("/camera/preview", { method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, auth()),
+      body: JSON.stringify({ overlay: overlay }) });
+  };
+  paintOv();
   $("on").onclick = function () { set(true); };
   $("off").onclick = function () { set(false); };
   if (!token) $("err").textContent = "Add your token on the talk page first.";

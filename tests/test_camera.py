@@ -39,11 +39,39 @@ def test_motion_sees_change_and_its_side():
 
 def test_wave_needs_back_and_forth():
     w = camera.Wave()
-    assert not any(w.feed(x, t * 0.2) for t, x in enumerate([0.2, 0.3, 0.4, 0.5, 0.6, 0.7]))  # walking past
+    assert not any(w.feed(x / 10.0, t * 0.15) for t, x in enumerate(range(1, 10)))  # walking past
     w = camera.Wave()
-    hits = [w.feed(x, t * 0.2) for t, x in enumerate([0.3, 0.6, 0.3, 0.6, 0.3, 0.6])]
+    hits = [w.feed(x, t * 0.15) for t, x in enumerate([0.3, 0.6] * 5)]
     assert hits.count(True) == 1
-    assert not w.feed(0.3, 1.3)  # cooldown
+    assert not any(w.feed(x, 2.0 + t * 0.15) for t, x in enumerate([0.3, 0.6] * 5))  # cooldown
+
+
+def test_wave_ignores_jitter_and_broken_swings():
+    w = camera.Wave()
+    assert not any(w.feed(x, t * 0.15) for t, x in enumerate([0.45, 0.52] * 8))  # small fidgeting
+    w = camera.Wave()
+    xs = [0.3, 0.6, 0.3, 0.6, None, None, None, None, None, 0.3, 0.6, 0.3]  # a pause in the middle
+    assert not any(w.feed(x, t * 0.15) for t, x in enumerate(xs))
+
+
+def test_whole_picture_changes_are_not_a_wave(tmp_path):
+    waves = []
+    e, clock = make_eye(tmp_path, on_wave=lambda: waves.append(1))
+    for i in range(20):  # the light flicking: the whole frame changes back and forth
+        clock[0] += 0.15
+        e.step(blank(255 if i % 2 else 0), clock[0])
+    assert waves == []
+
+
+def test_hand_wave_in_frames_is_a_wave(tmp_path):
+    waves = []
+    e, clock = make_eye(tmp_path, on_wave=lambda: waves.append(1))
+    e.step(blank(), clock[0])
+    sweep = [20, 50, 80, 110, 80, 50]
+    for x in sweep * 3:  # a hand sweeping side to side, about 2 swings a second at 10 fps
+        clock[0] += 0.1
+        e.step(with_box(x, w=25), clock[0])
+    assert waves == [1]
 
 
 def test_sit_timer_nudges_and_resets_after_a_break():
@@ -300,7 +328,7 @@ def test_phone_api_live_preview_needs_phone_token():
     state = {"on": False}
     srv = phone_api.start({"PHONE_TOKEN": "t"}, os.devnull, lambda t: "", lambda *a: None, port=0,
                           camera_live=lambda: b"\xff\xd8live" if state["on"] else None,
-                          camera_preview=lambda on: state.update(on=on) or "ok")
+                          camera_preview=lambda d: state.update(on=d.get("on")) or "ok")
     try:
         c = http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=5)
 
@@ -473,3 +501,19 @@ def test_snapshot_never_opens_twice_while_the_loop_has_it(tmp_path):
     e.cap = FakeCap([])
     e.frame, e.last_frame_at = None, -1e9
     assert e.snapshot() is None and opened == []
+
+
+def test_hub_camera_page_switches(tmp_path, monkeypatch):
+    nano_hub, h = hub_with_eye(tmp_path, None)
+    assert "overlay off" in h._camera_switch({"overlay": False}).lower()
+    assert h.eye.settings.get("overlay") is False
+    h._camera_switch({"on": False})
+    assert h.eye.settings.get("preview") is False
+
+
+def test_live_uses_the_loops_frame_and_speeds_it_up(tmp_path):
+    e, clock = make_eye(tmp_path, opener=lambda d: None)
+    e.cap = FakeCap([])
+    e.step(blank(), clock[0])
+    e.live()
+    assert e.viewing_until > clock[0]
