@@ -2738,4 +2738,6 @@ if __name__ == "__main__":
     else:
         updater.on_start(UPDATE_STATE, pip=False, healthy_after=HEALTHY_AFTER)  # may roll back a bad release
         sd_notify("READY=1")
+        import signal  # systemd stop/restart: exit normally so the camera is let go cleanly (atexit)
+        signal.signal(signal.SIGTERM, lambda *a: sys.exit(0))
         Hub().run()

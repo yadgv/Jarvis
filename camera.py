@@ -394,6 +394,8 @@ def diagnose(device=0, opener=None, listdir=os.listdir, access=os.access):
             tried = "; ".join(LAST_OPEN["tries"][:9]) if opener is None else ""
             out.append("Opening camera {} failed (busy, or not a camera).{}".format(
                 device, " Tried: " + tried + "." if tried else ""))
+            out.append("If it only works after unplugging it, I now reset its USB port myself; that needs the "
+                       "USB rule from install_nano.sh (re-run it once).")
         else:
             try:
                 ok, frame = False, None
@@ -440,6 +442,50 @@ def _try_open(target, backend, fourcc):
         time.sleep(0.1)
     cap.release()
     return None, "opens but sends no picture"
+
+
+USBDEVFS_RESET = 0x5514  # _IO('U', 20)
+
+
+def usb_of(video, sys_root="/sys/class/video4linux"):
+    """The USB device file (/dev/bus/usb/BBB/DDD) behind a /dev/videoN node, or ''."""
+    name = os.path.basename(str(video))
+    d = os.path.realpath(os.path.join(sys_root, name, "device"))
+    for _ in range(4):  # interface -> device: walk up until busnum/devnum are there
+        try:
+            with open(os.path.join(d, "busnum")) as f:
+                bus = int(f.read())
+            with open(os.path.join(d, "devnum")) as f:
+                dev = int(f.read())
+            return "/dev/bus/usb/{:03d}/{:03d}".format(bus, dev)
+        except (OSError, ValueError):
+            d = os.path.dirname(d)
+    return ""
+
+
+def usb_reset(video, log=print, ioctl=None, opener=os.open):
+    """Reset the webcam's USB port (the same as unplugging it and plugging it back in). True if it worked.
+    Needs write access to its /dev/bus/usb file: install_nano.sh adds a udev rule for USB cameras."""
+    if os.name == "nt":
+        return False
+    dev = usb_of("video{}".format(video) if isinstance(video, int) else video)
+    if not dev:
+        log("camera: no USB device found for {} to reset".format(video))
+        return False
+    try:
+        if ioctl is None:
+            import fcntl
+            ioctl = fcntl.ioctl
+        fd = opener(dev, os.O_WRONLY)
+        try:
+            ioctl(fd, USBDEVFS_RESET, 0)
+        finally:
+            os.close(fd)
+        log("camera: reset its USB port ({}), like unplugging it".format(dev))
+        return True
+    except OSError as e:
+        log("camera: couldn't reset {} ({}); re-run install_nano.sh for the USB rule, or unplug it".format(dev, e))
+        return False
 
 
 def open_device(index, listdir=os.listdir, prefer=""):
@@ -490,7 +536,8 @@ class Eye:
       away()                  is he out? default: the room's been empty EMPTY_ARM seconds
       paused()                True = let go of the camera for now (a video call app has it)"""
     def __init__(self, folder, device=0, log=print, on_presence=None, on_wave=None, on_nudge=None,
-                 on_alert=None, away=None, busy=None, paused=None, opener=open_device, clock=time.time):
+                 on_alert=None, away=None, busy=None, paused=None, opener=open_device, clock=time.time,
+                 resetter=usb_reset):
         self.settings = Settings(folder)
         self.device, self.log, self.opener, self.clock = device, log, opener, clock
         self.on_presence, self.on_wave, self.on_nudge, self.on_alert = on_presence, on_wave, on_nudge, on_alert
@@ -509,6 +556,7 @@ class Eye:
         self.face, self.heads, self.heads_at, self.head_seen = None, [], -1e9, -1e9
         self.last_error, self.error_at, self.safe_until = "", -1e9, -1e9
         self.open_lock, self.wake = threading.Lock(), threading.Event()
+        self.resetter, self.resets = resetter, 0
         SAVED_DEVICE[0] = self.settings.get("device") or ""
         self.why_closed = "starting"
 
@@ -768,6 +816,21 @@ class Eye:
         else:
             sleep(seconds)
 
+    def _reset(self, sleep):
+        """Unplug-and-replug in software: reset the USB port of the node that worked (or the one we use)."""
+        node = self.settings.get("device") or (self.device if isinstance(self.device, int) else "")
+        if node == "" or not self.resetter:
+            return False
+        ok = self._call(self.resetter, node, self.log)
+        if ok:
+            self.resets += 1
+            sleep(3)  # the camera comes back (maybe as another /dev/videoN; open_device looks at them all)
+        return ok
+
+    def close(self):
+        """Let go of the camera cleanly (hub stopping or restarting), so it isn't left half-open."""
+        self._close("Hikari stopping")
+
     def loop(self, sleep=time.sleep):
         fails, told, misses = 0, False, 0
         while True:
@@ -784,6 +847,8 @@ class Eye:
                         self.log("camera: {}. Tried: {}".format(self.why_closed, "; ".join(LAST_OPEN["tries"][:6])))
                         told = True
                     misses += 1
+                    if misses in (1, 4) and cv2 is not None:  # stuck camera (it used to need a replug): reset it
+                        self._reset(sleep)
                     self._nap(min(120, 5 * 2 ** min(misses - 1, 5)), sleep)  # 5 s, 10, 20 ... 2 min
                     continue
                 self.found, told, fails, misses = True, False, 0, 0
@@ -793,7 +858,8 @@ class Eye:
                 fails += 1
                 if fails >= 10:
                     self._close("it stopped sending pictures")
-                    sleep(10)
+                    self._reset(sleep)
+                    sleep(3)
                 else:
                     sleep(0.5)
                 continue
@@ -809,6 +875,8 @@ class Eye:
     def start(self):
         if not getattr(self, "running", False):
             self.running = True
+            import atexit
+            atexit.register(self.close)
             threading.Thread(target=self.loop, daemon=True, name="camera").start()
         return self
 

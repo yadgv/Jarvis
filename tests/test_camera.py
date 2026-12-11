@@ -632,3 +632,63 @@ def test_preview_never_opens_the_camera_itself(tmp_path):
     opened = []
     e, clock = make_eye(tmp_path, opener=lambda d: opened.append(d))
     assert e.live() is None and opened == [] and e.wake.is_set()
+
+
+def test_usb_of_and_reset(tmp_path):
+    if os.name == "nt":
+        return
+    usbdev = tmp_path / "usb1" / "1-2"
+    iface = usbdev / "1-2:1.0"
+    (iface / "video4linux").mkdir(parents=True)
+    (usbdev / "busnum").write_text("1\n")
+    (usbdev / "devnum").write_text("7\n")
+    sysv = tmp_path / "video4linux" / "video3"
+    sysv.mkdir(parents=True)
+    os.symlink(str(iface), str(sysv / "device"))
+    assert camera.usb_of("/dev/video3", sys_root=str(tmp_path / "video4linux")) == "/dev/bus/usb/001/007"
+    calls = []
+    real_usb_of = camera.usb_of
+    try:
+        camera.usb_of = lambda v: "/dev/bus/usb/001/007"
+        fd = os.open(os.devnull, os.O_WRONLY)
+        ok = camera.usb_reset("/dev/video3", log=lambda *a: None, ioctl=lambda f, req, arg: calls.append(req),
+                              opener=lambda p, m: os.dup(fd))
+        os.close(fd)
+    finally:
+        camera.usb_of = real_usb_of
+    assert ok and calls == [camera.USBDEVFS_RESET]
+
+
+def test_stuck_camera_gets_a_usb_reset(tmp_path):
+    resets = []
+    caps = [FakeCap([None] * 12), FakeCap([blank()])]
+
+    def opener(dev, prefer=""):
+        camera.LAST_OPEN["path"] = "/dev/video3"
+        return caps.pop(0) if caps else None
+
+    e = camera.Eye(str(tmp_path), log=lambda *a: None, opener=opener,
+                   resetter=lambda node, log: resets.append(node) or True)
+    e.detectors = []
+    for c in caps[:1]:
+        c.read = (lambda c=c: (False, None))
+    n = [0]
+
+    def sleep(s):
+        n[0] += 1
+        if n[0] > 40:
+            raise StopIteration
+
+    try:
+        e.loop(sleep=sleep)
+    except StopIteration:
+        pass
+    assert resets and set(resets) == {"/dev/video3"} and e.resets >= 1
+
+
+def test_eye_close_lets_go(tmp_path):
+    e, clock = make_eye(tmp_path)
+    cap = FakeCap([])
+    e.cap = cap
+    e.close()
+    assert cap.released and e.cap is None
