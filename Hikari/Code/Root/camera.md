@@ -15,6 +15,8 @@ Privacy: frames in memory only; a picture leaves only for a question he asked or
 
 Seeing it: "show me the camera" sends one picture to Telegram (hub or PC). Live view: hub phone page `/camera.html` (phone token), while the preview is on (on by default since Dec 11, ziad; off on the page or "turn off camera preview"); about 1 frame/s while the page is open.
 
+Opening (`open_device`): Linux tries V4L2 on /dev/video<n> with MJPG, then the camera's own format, then the other /dev/video nodes, and keeps a frame-test; `LAST_OPEN` says what was tried. The loop never opens the camera twice (a second open = "busy").
+
 Troubleshooting: `diagnose()` (OpenCV? /dev/video*? video group? opens? sends frames?) answers "camera check" / "why isn't the camera working", is logged when the camera won't open, and shows on the camera page. The hub pip-installs OpenCV itself if an update brought the code without it (`install_opencv`).
 
 `free_look()` = Gemini then GitHub Models (requests only, works on the hub). `command()` parses spoken camera commands; `loose=True` (hub) also catches any sentence about the camera or holding something up. The hub tries its own camera first and hands to the PC only when it can't see (no OpenCV / no device) and the PC is up.

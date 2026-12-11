@@ -430,3 +430,46 @@ def test_hub_live_says_why(tmp_path, monkeypatch):
     assert "no /dev/video" in h._camera_cmd("check the camera")
     h.eye.set_preview(False)
     assert "Preview is off" in h._camera_live()
+
+
+def test_open_device_tries_v4l2_formats_and_other_nodes(monkeypatch):
+    if os.name == "nt":
+        return
+    seen = []
+
+    class Cap:
+        def __init__(self, target, backend=None):
+            self.target, self.backend, self.fourcc = target, backend, None
+            seen.append((target, backend))
+
+        def isOpened(self):
+            return self.target != "/dev/video0"  # video0 is a metadata node
+
+        def set(self, prop, val):
+            if prop == "FOURCC":
+                self.fourcc = val
+
+        def read(self):
+            ok = self.target == "/dev/video1" and self.fourcc is None  # only YUYV works
+            return (ok, blank() if ok else None)
+
+        def release(self):
+            pass
+
+    fake = type("CV", (), {"CAP_V4L2": 200, "CAP_PROP_FOURCC": "FOURCC", "CAP_PROP_FRAME_WIDTH": "W",
+                           "CAP_PROP_FRAME_HEIGHT": "H", "VideoCapture": Cap,
+                           "VideoWriter_fourcc": staticmethod(lambda *c: "".join(c))})
+    monkeypatch.setattr(camera, "cv2", fake)
+    monkeypatch.setattr(camera.time, "sleep", lambda s: None)
+    cap = camera.open_device(0, listdir=lambda p: ["video0", "video1", "tty1"])
+    assert cap is not None and cap.target == "/dev/video1" and cap.fourcc is None
+    assert camera.LAST_OPEN["used"] == "/dev/video1 V4L2"
+    assert any("video0" in t and "won't open" in t for t in camera.LAST_OPEN["tries"])
+
+
+def test_snapshot_never_opens_twice_while_the_loop_has_it(tmp_path):
+    opened = []
+    e, clock = make_eye(tmp_path, opener=lambda d: opened.append(d))
+    e.cap = FakeCap([])
+    e.frame, e.last_frame_at = None, -1e9
+    assert e.snapshot() is None and opened == []

@@ -1832,7 +1832,10 @@ class Hub:
         if not eye.is_on():
             why = "The camera is switched off; say 'camera on'."
         elif eye.ready() and eye.clock() - eye.last_frame_at < 5:
-            why = "The camera is on and working." if check else eye.status()
+            why = "The camera is on and working{}.".format(
+                " (" + camera.LAST_OPEN["used"] + ")" if camera.LAST_OPEN["used"] else "") if check else eye.status()
+        elif eye.ready():  # the loop holds it: opening it again would just say "busy"
+            why = eye.status()
         else:
             why = camera.diagnose(self.camera_dev or 0)
             if camera.cv2 is None:
