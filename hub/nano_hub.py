@@ -1826,6 +1826,30 @@ class Hub:
             return None
         return self.eye.snapshot() if self.camera_dev is not None else None
 
+    def _camera_why(self, check=False):
+        """Why the hub's camera does or doesn't work, in words (logged too)."""
+        eye = self.eye
+        if not eye.is_on():
+            why = "The camera is switched off; say 'camera on'."
+        elif eye.ready() and eye.clock() - eye.last_frame_at < 5:
+            why = "The camera is on and working." if check else eye.status()
+        else:
+            why = camera.diagnose(self.camera_dev or 0)
+            if camera.cv2 is None:
+                why += " I'm installing OpenCV in the background; it takes a few minutes."
+        log("camera check: " + why)
+        return why
+
+    def _camera_live(self):
+        """The preview frame, or a sentence saying why there isn't one (shown on the camera page)."""
+        eye = self.eye
+        if self.camera_dev is None:
+            return "The hub's camera is set to off (HUB_CAMERA=off in keys.env)."
+        if not eye.settings.get("preview"):
+            return "Preview is off. Tap 'preview on'."
+        pic = eye.live()
+        return pic or self._camera_why()
+
     def _camera_cmd(self, text):
         """Camera commands said to the hub: the hub's own camera first (forgiving matching); the PC only
         when the hub can't see. The reply, or None (not a camera command, or the PC should try)."""
@@ -1838,7 +1862,18 @@ class Hub:
         self.tools.append("camera")
         pc_up = self.pc.up() if getattr(self, "pc", None) else False
         if kind in ("on", "off"):
-            return eye.turn(kind == "on")
+            reply = eye.turn(kind == "on")
+            if kind == "on":
+                eye.start()
+                for _ in range(8):  # give the camera loop a moment to open it
+                    if eye.ready():
+                        break
+                    time.sleep(0.5)
+                if not eye.ready():
+                    reply += " " + self._camera_why()
+            return reply
+        if kind == "check":
+            return self._camera_why(check=True)
         if kind.startswith("watch_"):
             return eye.set_watch({"watch_on": "away", "watch_always": "always"}.get(kind, "off"))
         if kind.startswith("wave_"):
@@ -1852,12 +1887,13 @@ class Hub:
         if camera.cv2 is None:
             if pc_up:
                 return None
-            return "I can't use the camera yet, sir: OpenCV isn't installed on the hub. Re-run install_nano.sh."
+            return ("I can't use the camera yet, sir: OpenCV isn't on the hub. I'm installing it now; give it a "
+                    "few minutes, or re-run install_nano.sh.")
         pic = eye.snapshot()
         if not pic:
             if pc_up:
                 return None  # maybe it's plugged into the PC
-            return "I can't find the camera on the hub, sir. Is it plugged into the Nano?"
+            return "I can't get a picture on the hub, sir. " + self._camera_why()
         if kind != "show" and not online():
             return OFFLINE
         if kind == "show":  # "show me the camera": the picture to his Telegram, kept nowhere
@@ -2575,8 +2611,11 @@ class Hub:
                              daemon=True, name="mute-button").start()
         was_muted = False
         self.desk.start()  # no sensor: it just keeps looking, and nothing else changes
-        if self.camera_dev is not None and camera.cv2 is not None:
+        if self.camera_dev is not None:
             self.eye.start()  # webcam: presence (when there's no desk sensor), wave, room watch, break nudges
+            if camera.cv2 is None:  # an update brought the camera code but not OpenCV: fetch it ourselves
+                threading.Thread(target=camera.install_opencv, args=(sys.executable, log), daemon=True,
+                                 name="opencv-install").start()
         gate = presence.WakeGate(self.desk.room_empty)
         budget = SpotBudget()  # TV chatter: don't send every short phrase to Groq Whisper
         was_busy = False
@@ -2598,7 +2637,7 @@ class Hub:
         phone_api.start(self.brain.keys(), os.path.join(HUB_DIR, "phone_token"),
                         lambda t: self.answer(t, "phone"), log, history=self.history_for,
                         stats=self.stats, live=self.live, pc_alive=self.pc.heard_from, presence=self.phone,
-                        camera=self.camera_snap, camera_live=self.eye.live,
+                        camera=self.camera_snap, camera_live=self._camera_live,
                         camera_preview=self.eye.set_preview if self.camera_dev is not None else None)
         while True:
             chunk = self.mic.read()
