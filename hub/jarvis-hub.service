@@ -7,7 +7,7 @@ Wants=network-online.target
 [Service]
 Type=simple
 User=__USER__
-SupplementaryGroups=audio
+SupplementaryGroups=audio video
 WorkingDirectory=__DIR__/hub
 ExecStart=__VENV__/bin/python -u __DIR__/hub/nano_hub.py
 Restart=always

@@ -15,6 +15,13 @@ sudo apt-get install -y -qq --no-upgrade git alsa-utils pulseaudio-utils libasou
   || echo "   (apt had errors, often the Nano bootloader package; see Jetson Nano note in the vault. Going on)"
 sudo usermod -aG audio "$USER" || true
 sudo usermod -aG video "$USER" || true  # the webcam (camera.py)
+# Webcam: never let USB autosuspend put it to sleep (it came back only after a replug), and let the
+# video group reset its USB port (camera.py usb_reset = unplug/replug in software).
+printf '%s\n' \
+  'ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="046d", ATTR{power/control}="on", MODE="0664", GROUP="video"' \
+  'ACTION=="add", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ENV{ID_USB_INTERFACES}=="*:0e*", ATTR{power/control}="on", MODE="0664", GROUP="video"' \
+  | sudo tee /etc/udev/rules.d/71-hikari-webcam.rules >/dev/null
+sudo udevadm control --reload-rules && sudo udevadm trigger --subsystem-match=usb || true
 sudo usermod -aG i2c "$USER" 2>/dev/null || true  # the little OLED screen (hub/oled.py)
 sudo usermod -aG dialout,gpio "$USER" 2>/dev/null || sudo usermod -aG dialout "$USER" || true  # desk sensor (hub/presence.py)
 sudo systemctl disable --now nvgetty 2>/dev/null || true  # frees the UART on pins 8/10 for the sensor

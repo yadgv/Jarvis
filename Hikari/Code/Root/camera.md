@@ -21,6 +21,8 @@ Wave (Dec 11, after false mutes): tracks the biggest patch that changed since th
 
 Head vs hand (Dec 11, it tracked his head): while moving/previewing, a face cascade finds his head every 0.4 s (`find_heads`); `body_zones` (head ±35% wide, from just above it down) is ignored by the hand tracker. A hand above the head or out to the side still counts. Heads draw as green "person" boxes.
 
+Stuck camera (Dec 11, worked only after a replug): `usb_reset` resets its USB port (USBDEVFS_RESET on /dev/bus/usb/BBB/DDD) when it won't open or stops sending pictures; hub exits cleanly on SIGTERM and `Eye.close` releases it (atexit); install_nano.sh adds udev rule 71-hikari-webcam.rules (autosuspend off, video group can reset); service has SupplementaryGroups=audio video.
+
 Errors: a frame or preview that throws never stops the loop; `fail()` logs it and drops to a safe mode (1 fps, no skeleton) for 10 min; `error()` shows on the camera page and in status.
 
 Troubleshooting: `diagnose()` (OpenCV? /dev/video*? video group? opens? sends frames?) answers "camera check" / "why isn't the camera working", is logged when the camera won't open, and shows on the camera page. The hub pip-installs OpenCV itself if an update brought the code without it (`install_opencv`).
