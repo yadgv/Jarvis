@@ -1887,6 +1887,8 @@ class Hub:
             said.append(eye.set_wave(bool(data["gesture"])))
         if "watch" in data:
             said.append(eye.set_watch(str(data["watch"])))
+        if "mirror" in data or "flip" in data:
+            said.append(eye.set_orient(data.get("mirror"), data.get("flip")))
         if "sensitivity" in data:
             said.append(eye.set_sensitivity(str(data["sensitivity"])))
         if data.get("reset"):

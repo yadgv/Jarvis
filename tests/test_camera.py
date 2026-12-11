@@ -837,3 +837,18 @@ def test_gpu_status_says_why(tmp_path):
     assert camera.gpu_status(p) == "pose helper building: compiling, about 45-90 min (started 05:20)"
     open(p, "w").write("ready\n")
     assert "not running" in camera.gpu_status(p)
+
+
+def test_mirror_by_default_and_flip(tmp_path):
+    f = blank()
+    f[:, :10] = 255  # bright stripe on the left
+    e, clock = make_eye(tmp_path)
+    e.step(f, clock[0])
+    assert e.frame[:, -10:].min() == 255 and e.frame[:, :10].max() == 0  # mirrored: stripe on the right
+    nano_hub, h = hub_with_eye(tmp_path, None)
+    assert "upside down" in h._camera_switch({"mirror": False, "flip": True})
+    g = blank()
+    g[:10] = 255  # stripe on top
+    out = camera.orient(g, False, True)
+    assert out[-10:].min() == 255 and out[:10].max() == 0
+    assert camera.orient(g) is g

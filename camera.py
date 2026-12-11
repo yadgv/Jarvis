@@ -55,7 +55,7 @@ WATCH_EVERY = 300.0       # at most one room-watch snapshot this often
 EMPTY_ARM = 30 * 60       # PC (no phone presence): the room must be empty this long before an arrival alert
 SENSITIVITY = {"low": 2.5, "normal": 1.0, "high": 0.5}  # motion thresholds x this (phone camera page)
 SETTINGS = {"on": True, "watch": "off", "gesture": False, "nudge_min": 50, "preview": True, "overlay": True,
-            "device": "", "sensitivity": "normal"}  # device: the /dev/video node that worked last time (found by itself)
+            "device": "", "sensitivity": "normal", "mirror": True, "flip": False}  # device: the /dev/video node that worked last time (found by itself)
 
 LOOK_SYSTEM = ("You are looking through a webcam for a voice assistant called Hikari. Answer in 1-4 short "
                "sentences that sound natural spoken aloud: no markdown, no lists. If asked to read something, "
@@ -72,6 +72,18 @@ QUESTIONS = {
 
 
 # ---------- frames ----------
+
+def orient(frame, mirror=False, flip=False):
+    """The picture the way he wants it: mirror = left-right (selfie view), flip = turned 180 degrees."""
+    if frame is None or not (mirror or flip):
+        return frame
+    f = np.asarray(frame)
+    if flip:
+        f = f[::-1, ::-1]  # rotate 180
+    if mirror:
+        f = f[:, ::-1]
+    return np.ascontiguousarray(f)
+
 
 def small_gray(frame):
     """A frame (H x W x 3 BGR or H x W grey, uint8) as a small blurred grey float32 picture."""
@@ -903,6 +915,15 @@ class Eye:
         """The last error in the last 10 minutes, for the camera page and 'camera check', or ''."""
         return self.last_error if self.clock() - self.error_at < 600 else ""
 
+    def _orient(self, frame):
+        return orient(frame, bool(self.settings.get("mirror")), bool(self.settings.get("flip")))
+
+    def set_orient(self, mirror=None, flip=None):
+        kw = {k: bool(v) for k, v in (("mirror", mirror), ("flip", flip)) if v is not None}
+        self.settings.set(**kw)
+        return "Camera picture {}{}, sir.".format("mirrored" if self.settings.get("mirror") else "not mirrored",
+                                                  ", upside down" if self.settings.get("flip") else "")
+
     def set_sensitivity(self, level):
         level = level if level in SENSITIVITY else "normal"
         self.settings.set(sensitivity=level)
@@ -934,7 +955,7 @@ class Eye:
             "counts": dict(self.counts), "errors": self.errors, "error": self.error(), "resets": self.resets,
             "uptime": int(now - self.started),
             "settings": {k: self.settings.get(k) for k in ("on", "preview", "overlay", "gesture", "watch",
-                                                           "sensitivity", "nudge_min")},
+                                                           "sensitivity", "nudge_min", "mirror", "flip")},
         }
 
     def set_overlay(self, on):
@@ -950,15 +971,18 @@ class Eye:
 
     # --- pictures ---
     def snapshot(self, max_side=1024):
-        """One picture now as JPEG bytes, or None (off, no camera). Opens the device briefly if the loop isn't."""
+        """One picture now as JPEG bytes, or None (off, no camera). Opens the device briefly if the loop isn't.
+        Turned upside down if set, but never mirrored: labels and homework must read the right way round."""
         if not self.is_on():
             return None
         with self.lock:
             held = self.cap is not None
             frame = self.frame if held and self.clock() - self.last_frame_at < 3 else None
-        if frame is None and held:  # the loop has the camera: never open it a second time (that fails as "busy")
-            return jpeg(self.frame, max_side) if self.frame is not None else None
-        if frame is None:
+            if frame is None and held:  # the loop has the camera: never open it a second time (fails as "busy")
+                frame = self.frame
+        if frame is not None:
+            frame = orient(frame, mirror=bool(self.settings.get("mirror")))  # undo the selfie mirror
+        elif not held:
             cap = self._open()
             if cap is None:
                 return None
@@ -969,12 +993,14 @@ class Eye:
                 frame = frame if ok else None
             finally:
                 cap.release()
-        return jpeg(frame, max_side)
+            frame = orient(frame, flip=bool(self.settings.get("flip")))
+        return jpeg(frame, max_side) if frame is not None else None
 
     # --- one frame ---
     def step(self, frame, now=None):
         """Handle one frame; returns what happened (for tests and the log)."""
         now = self.clock() if now is None else now
+        frame = self._orient(frame)  # detection, skeleton and preview all see the turned picture
         with self.lock:
             gap, self.frame, self.last_frame_at = now - self.last_frame_at, frame, now
         if 0 < gap < 10:
