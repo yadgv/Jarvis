@@ -1839,6 +1839,8 @@ class Hub:
             return eye.set_watch({"watch_on": "away", "watch_always": "always"}.get(kind, "off"))
         if kind.startswith("wave_"):
             return eye.set_wave(kind == "wave_on")
+        if kind.startswith("preview_"):
+            return eye.set_preview(kind == "preview_on")
         if kind == "status":
             return eye.status()
         if not eye.is_on():
@@ -1848,6 +1850,18 @@ class Hub:
         pic = eye.snapshot()
         if not pic:
             return "I can't get a picture from the camera right now, sir."
+        if kind == "show":  # "show me the camera": the picture to his Telegram, kept nowhere
+            keys = self.brain.keys()
+            token, chats = keys.get("TELEGRAM_BOT_TOKEN"), hub_telegram.allowed_ids(self.brain.keys())
+            if not (token and chats):
+                return "Telegram isn't set up on the hub, sir, so I can't send you the picture."
+            try:
+                for chat in chats:
+                    hub_telegram.send_photo(token, chat, pic, "What the camera sees now")
+            except Exception as e:
+                log("camera picture to Telegram failed: {}".format(e))
+                return "I couldn't send the picture to Telegram just now, sir."
+            return "Sent what the camera sees to your phone, sir."
         answer = camera.free_look(pic, camera.QUESTIONS[kind] + " His words: " + text, self.brain.keys())
         return answer or "I couldn't get a free look at it right now, sir. Try again in a minute, or ask at the PC."
 
@@ -2574,7 +2588,8 @@ class Hub:
         phone_api.start(self.brain.keys(), os.path.join(HUB_DIR, "phone_token"),
                         lambda t: self.answer(t, "phone"), log, history=self.history_for,
                         stats=self.stats, live=self.live, pc_alive=self.pc.heard_from, presence=self.phone,
-                        camera=self.camera_snap)
+                        camera=self.camera_snap, camera_live=self.eye.live,
+                        camera_preview=self.eye.set_preview if self.camera_dev is not None else None)
         while True:
             chunk = self.mic.read()
             sound = chunk.any()

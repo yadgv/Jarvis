@@ -14,6 +14,8 @@ else to the free brains: the same path as talking to it in the room.
                           {"woke": true} = PC Hikari just heard its wake word, so the hub stays quiet
   GET /history            chat history for /history.html: ?days=N&q=search&format=json|txt (txt = download)
   GET /live               right-now hub status for /stats.html (same header; cheap, polled every 3 s)
+  GET /camera/live.jpg    live preview frame for /camera.html (phone token; only while 'camera preview' is on)
+  POST /camera/preview {"on": bool}  the camera page's preview switch (phone token)
   GET /camera/snap        one webcam JPEG for PC Hikari (header X-Hub-Token: the pairing token); never saved
   POST /presence {"state": "home"|"away"}  from the iPhone's arrive/leave-home Shortcut automations
                           (same header); {"ok": true, "state": ..}
@@ -50,6 +52,7 @@ _STATIC = {
     "/stats.html": ("stats.html", "text/html; charset=utf-8"),
     "/orb.js": ("orb.js", "text/javascript; charset=utf-8"),
     "/history.html": ("history.html", "text/html; charset=utf-8"),
+    "/camera.html": ("camera.html", "text/html; charset=utf-8"),
 }
 
 
@@ -84,7 +87,7 @@ def load_token(keys, path):
 
 
 def make_handler(token, answer, log, stats=None, live=None, pc_alive=None, presence=None, history=None,
-                 camera=None):
+                 camera=None, camera_live=None, camera_preview=None):
     class Handler(http.server.BaseHTTPRequestHandler):
         def _send(self, obj, code=200):
             data = json.dumps(obj).encode()
@@ -124,6 +127,19 @@ def make_handler(token, answer, log, stats=None, live=None, pc_alive=None, prese
             path = self.path.partition("?")[0]
             if path == "/ping":
                 return self._send({"hikari": True})
+            if path == "/camera/live.jpg":  # the live preview (phone token; only while he turned the preview on)
+                if not self._authorized():
+                    return self._send({"error": "wrong token"}, 401)
+                pic = camera_live() if camera_live else None
+                if not pic:
+                    return self._send({"error": "Preview is off. Say 'turn on camera preview' (and 'camera on')."},
+                                      403)
+                self.send_response(200)
+                self.send_header("Content-Type", "image/jpeg")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(len(pic)))
+                self.end_headers()
+                return self.wfile.write(pic)
             if path == "/camera/snap":  # PC Hikari asking for one webcam picture (its pairing token); never saved
                 pic = camera(self.headers.get("X-Hub-Token", "")) if camera else None
                 if not pic:
@@ -199,6 +215,17 @@ def make_handler(token, answer, log, stats=None, live=None, pc_alive=None, prese
                 ok = bool(pc_alive) and pc_alive(tok, ip, **kw)
                 return self._send({"ok": True}) if ok else self._send({"error": "not paired"}, 401)
             path = self.path.partition("?")[0]
+            if path == "/camera/preview":  # the camera page's preview switch (phone token)
+                if not self._authorized():
+                    return self._send({"error": "wrong token"}, 401)
+                n = int(self.headers.get("Content-Length") or 0)
+                try:
+                    on = bool(json.loads(self.rfile.read(min(n, MAX_BODY)) or b"{}").get("on"))
+                except (ValueError, AttributeError):
+                    return self.send_error(400)
+                if not camera_preview:
+                    return self._send({"error": "no camera on the hub"}, 404)
+                return self._send({"ok": True, "reply": camera_preview(on)})
             if path not in ("/ask", "/presence"):
                 return self.send_error(404)
             if not self._authorized():
@@ -252,13 +279,13 @@ class _Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
 
 
 def start(keys, token_path, answer, log, port=None, stats=None, live=None, pc_alive=None, presence=None, history=None,
-          camera=None):
+          camera=None, camera_live=None, camera_preview=None):
     """Serve in the background. The server, or None if the port is taken."""
     token = load_token(keys, token_path)
     port = int(port if port is not None else keys.get("PHONE_PORT") or PORT)
     try:
         srv = _Server(("0.0.0.0", port), make_handler(token, answer, log, stats, live, pc_alive, presence, history,
-                                                             camera))
+                                                             camera, camera_live, camera_preview))
     except OSError as e:
         log("phone API: couldn't open port {}: {}".format(port, e))
         return None

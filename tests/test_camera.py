@@ -272,3 +272,59 @@ def test_phone_api_camera_snap():
         assert r.status == 404
     finally:
         srv.shutdown()
+
+
+def test_show_and_preview_commands():
+    c = camera.command
+    assert c("show me the camera") == "show"
+    assert c("what does the camera see") == "show"
+    assert c("send me a picture from the camera") == "show"
+    assert c("turn on camera preview") == "preview_on"
+    assert c("camera preview off") == "preview_off"
+
+
+def test_preview_off_by_default(tmp_path):
+    e, clock = make_eye(tmp_path)
+    assert e.live() is None
+    assert "preview on" in e.set_preview(True).lower()
+    assert camera.Settings(str(tmp_path)).get("preview") is True
+    e.turn(False)
+    assert e.live() is None  # camera off beats preview on
+
+
+def test_phone_api_live_preview_needs_phone_token():
+    import http.client
+    import json as _json
+    import phone_api
+    state = {"on": False}
+    srv = phone_api.start({"PHONE_TOKEN": "t"}, os.devnull, lambda t: "", lambda *a: None, port=0,
+                          camera_live=lambda: b"\xff\xd8live" if state["on"] else None,
+                          camera_preview=lambda on: state.update(on=on) or "ok")
+    try:
+        c = http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=5)
+
+        def get(headers):
+            c.request("GET", "/camera/live.jpg", headers=headers)
+            r = c.getresponse()
+            return r.status, r.read()
+
+        assert get({})[0] == 401
+        assert get({"Authorization": "Bearer t"})[0] == 403  # preview off
+        c.request("POST", "/camera/preview", body=_json.dumps({"on": True}),
+                  headers={"Authorization": "Bearer t", "Content-Type": "application/json"})
+        r = c.getresponse()
+        assert r.status == 200 and _json.loads(r.read())["ok"]
+        assert get({"Authorization": "Bearer t"}) == (200, b"\xff\xd8live")
+        c.request("GET", "/camera.html")
+        r = c.getresponse()
+        assert r.status == 200 and b"live.jpg" in r.read()
+    finally:
+        srv.shutdown()
+
+
+def test_pc_show_sends_to_phone(monkeypatch):
+    from skills import camera as skill
+    sent = []
+    monkeypatch.setattr(skill, "_picture", lambda: (b"\xff\xd8pic", "hub"))
+    monkeypatch.setattr(skill, "_alert", lambda pic, why: sent.append(pic))
+    assert "Sent" in skill.camera_settings({"action": "show"}) and sent == [b"\xff\xd8pic"]
