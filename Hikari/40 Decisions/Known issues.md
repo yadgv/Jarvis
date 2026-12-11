@@ -81,7 +81,7 @@ Daily log review runs at 9 PM in its own thread.
 - [ ] Dec 11 03:38: ziad: "there's an error with the camera" after the fast preview/skeleton (#289), no details. Loop/preview now can't die on an error and the page shows it (safe mode 10 min). Need the page text or `journalctl -u jarvis-hub -n 80 --no-pager | grep -i cam`.
 - [x] Dec 11: hub journal flooded by OpenCV 'can't open camera by index' for /dev/video0 every second (camera is /dev/video3; preview opened it per frame) + BrokenPipe in phone_api. Fixed: auto-found node saved, backoff, silent OpenCV, preview never opens, broken pipe ignored.
 - [x] Dec 11: wave muted at random. Now off by default; opt-in hand control needs an open hand held still 1.5 s; reason logged. Skin-colour detection may need tuning under warm light.
-- [ ] Dec 11 00:27 Nano: GPU build failed at 87% linking the py2.7 bindings (-lnpymath). Fixed: 3.6 bindings only. Waiting on a re-run.
+- [ ] Dec 11 00:27 Nano: GPU build failed at 87% linking the py2.7 bindings (-lnpymath). Fixed: 3.6 bindings only. Then 3.6 failed the same (-L not passed on): fixed with NumPy core/lib on the linker path. Waiting on a re-run.
 - [x] Dec 11: first GPU install finished fast and still said OpenCV; cause unconfirmed (no log). Likely the shallow-submodule clone or a sudo prompt in the build failing quietly. Now background build + status file + log.
 - [ ] Dec 11: GPU vision (jetson-inference build, poseNet fps/RAM on the 2 GB Nano) untested on hardware; build may fail on a full SD card or without swap. Then the hub just stays on OpenCV.
 - [ ] Dec 11: camera only worked after unplug/replug. Now: clean release on stop, USB autosuspend off, automatic USB port reset when stuck. Needs install_nano.sh re-run once (udev rule). Unconfirmed on hardware.
