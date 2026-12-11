@@ -30,7 +30,8 @@ except Exception:  # not installed (tests, a PC without it): presence/look just 
 
 SMALL = (160, 120)        # (w, h) of the grey frame motion runs on
 IDLE_EVERY = 1.0          # seconds between frames when nothing's moving
-BURST_EVERY = 0.15        # ... for BURST seconds after a big motion (wave watch)
+BURST_EVERY = 0.1         # ... for BURST seconds after a big motion (wave watch)
+VIEW_EVERY = 0.07         # ... and while the live preview is open (about 12 fps, what a 2 GB Nano keeps up with)
 BURST = 4.0
 PERSON_EVERY = 10.0       # seconds between person checks
 SEEN_FOR = 90.0           # someone was "seen" this long after the last motion / person hit
@@ -38,7 +39,7 @@ MOVE_MIN = 0.004          # share of pixels changed = something moved (typing, b
 BIG_MOVE = 0.02           # share of pixels = a big move (an arm, someone walking in)
 WATCH_EVERY = 300.0       # at most one room-watch snapshot this often
 EMPTY_ARM = 30 * 60       # PC (no phone presence): the room must be empty this long before an arrival alert
-SETTINGS = {"on": True, "watch": "off", "wave": True, "nudge_min": 50, "preview": True}
+SETTINGS = {"on": True, "watch": "off", "wave": True, "nudge_min": 50, "preview": True, "overlay": True}
 
 LOOK_SYSTEM = ("You are looking through a webcam for a voice assistant called Hikari. Answer in 1-4 short "
                "sentences that sound natural spoken aloud: no markdown, no lists. If asked to read something, "
@@ -68,34 +69,68 @@ def small_gray(frame):
     return g[::sy, ::sx].astype(np.float32)
 
 
+def blob(mask):
+    """The biggest moving patch, as (x0, x1, y0, y1) in 0..1, from the moving columns' longest run; or None."""
+    h, w = mask.shape
+    cols = mask.sum(axis=0) >= max(2, h // 40)
+    best, start = None, None
+    for i, on in enumerate(list(cols) + [False]):
+        if on and start is None:
+            start = i
+        elif not on and start is not None:
+            if best is None or i - start > best[1] - best[0]:
+                best = (start, i)
+            start = None
+    if best is None:
+        return None
+    rows = np.nonzero(mask[:, best[0]:best[1]].any(axis=1))[0]
+    return best[0] / float(w), best[1] / float(w), rows[0] / float(h), (rows[-1] + 1) / float(h)
+
+
 class Motion:
-    """Frame difference against a slowly updated background. feed() -> (share moved, centre x 0..1 or None)."""
+    """Frame difference against a slowly updated background. feed() -> (share moved, centre x 0..1 or None).
+    The centre is the biggest patch that changed since the last frame (a moving hand), not the whole picture's;
+    .mask (vs the background) and .blob are kept for the preview overlay."""
     def __init__(self, threshold=25.0, alpha=0.08):
-        self.threshold, self.alpha, self.bg = threshold, alpha, None
+        self.threshold, self.alpha, self.bg, self.prev = threshold, alpha, None, None
+        self.mask, self.blob = None, None
 
     def feed(self, gray):
         if self.bg is None or self.bg.shape != gray.shape:
-            self.bg = gray.copy()
+            self.bg, self.prev = gray.copy(), gray
+            self.mask, self.blob = None, None
             return 0.0, None
         mask = np.abs(gray - self.bg) > self.threshold
+        now = np.abs(gray - self.prev) > self.threshold  # what moved since the last frame: where the hand is now
         self.bg = (1 - self.alpha) * self.bg + self.alpha * gray
+        self.prev = gray
         share = float(mask.mean())
-        if share < MOVE_MIN:
+        self.mask = mask
+        self.blob = blob(now) if share >= MOVE_MIN and now.mean() >= MOVE_MIN else None
+        if self.blob is None:
             return share, None
-        return share, float(np.nonzero(mask)[1].mean()) / gray.shape[1]
+        return share, (self.blob[0] + self.blob[1]) / 2.0
 
 
 class Wave:
-    """A hand waved side to side: the motion's centre turns back and forth 3+ times within `window` s."""
-    def __init__(self, window=2.5, swing=0.06, turns=3, cooldown=4.0):
+    """A real wave: a hand-sized moving patch going side to side, turning back 4+ times in `window` s, without
+    a break of more than `gap` s, each swing at least `swing` of the picture wide. Walking past, typing, the
+    light changing or the camera adjusting its exposure don't count (ziad, Dec 11: it muted on its own)."""
+    def __init__(self, window=2.0, swing=0.1, turns=4, cooldown=8.0, gap=0.5, min_points=8):
         self.window, self.swing, self.turns, self.cooldown = window, swing, turns, cooldown
-        self.points, self.last = [], -1e9
+        self.gap, self.min_points = gap, min_points
+        self.points, self.last, self.count = [], -1e9, 0
 
     def feed(self, x, now):
         if x is None:
+            if self.points and now - self.points[-1][0] > self.gap:
+                self.points, self.count = [], 0
             return False
+        if self.points and now - self.points[-1][0] > self.gap:
+            self.points = []
         self.points = [(t, v) for t, v in self.points if now - t <= self.window] + [(now, x)]
-        if now - self.last < self.cooldown or len(self.points) < self.turns + 1:
+        if now - self.last < self.cooldown or len(self.points) < self.min_points:
+            self.count = 0
             return False
         turns, direction, anchor = 0, 0, self.points[0][1]
         for _, v in self.points[1:]:
@@ -106,8 +141,9 @@ class Wave:
             if direction and step != direction:
                 turns += 1
             direction, anchor = step, v
+        self.count = turns
         if turns >= self.turns:
-            self.last, self.points = now, []
+            self.last, self.points, self.count = now, [], 0
             return True
         return False
 
@@ -170,16 +206,59 @@ def _detectors():
     return out
 
 
-def person_in(frame, detectors):
-    """True if a person detector fires on this frame (scaled to 320 wide), False if not, None if none loaded."""
+def detect_people(frame, detectors):
+    """Person boxes (x, y, w, h) in the frame's pixels, [] if none, None if no detector is loaded."""
     if not detectors or cv2 is None:
         return None
     f = np.asarray(frame)
     g = cv2.cvtColor(f, cv2.COLOR_BGR2GRAY) if f.ndim == 3 else f
+    s = 1.0
     if g.shape[1] > 320:
-        g = cv2.resize(g, (320, int(g.shape[0] * 320 / g.shape[1])), interpolation=cv2.INTER_AREA)
+        s = g.shape[1] / 320.0
+        g = cv2.resize(g, (320, int(g.shape[0] / s)), interpolation=cv2.INTER_AREA)
     g = cv2.equalizeHist(g)
-    return any(len(d.detectMultiScale(g, 1.15, 4, minSize=(40, 40))) for d in detectors)
+    out = []
+    for d in detectors:
+        out += [tuple(int(v * s) for v in r) for r in d.detectMultiScale(g, 1.15, 4, minSize=(40, 40))]
+    return out
+
+
+def person_in(frame, detectors):
+    """True if a person detector fires on this frame, False if not, None if none loaded."""
+    boxes = detect_people(frame, detectors)
+    return None if boxes is None else bool(boxes)
+
+
+VIOLET, GOLD, GREEN = (196, 138, 155), (80, 190, 230), (120, 220, 120)  # BGR, from theme.py
+
+
+def draw_overlay(frame, motion, wave, people=None, seen=False, share=0.0):
+    """What the camera picks up, drawn on a copy of the frame: moving areas (violet), the hand patch it tracks
+    (gold box + its recent path), people found (green), and a status line (motion %, wave turns, seen)."""
+    if cv2 is None or frame is None:
+        return frame
+    f = np.ascontiguousarray(np.asarray(frame).copy())
+    h, w = f.shape[:2]
+    if motion.mask is not None:
+        m = cv2.resize(motion.mask.astype(np.uint8) * 255, (w, h), interpolation=cv2.INTER_NEAREST)
+        found = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        cv2.drawContours(f, found[-2], -1, VIOLET, 1)
+    b = motion.blob
+    if b is not None:
+        cv2.rectangle(f, (int(b[0] * w), int(b[2] * h)), (int(b[1] * w), int(b[3] * h)), GOLD, 2)
+        y = int((b[2] + b[3]) / 2 * h)
+        pts = [(int(v * w), y) for _, v in wave.points]
+        for a, c in zip(pts, pts[1:]):
+            cv2.line(f, a, c, GOLD, 2)
+        for p in pts[-1:]:
+            cv2.circle(f, p, 5, GOLD, -1)
+    for (x, y, bw, bh) in people or []:
+        cv2.rectangle(f, (x, y), (x + bw, y + bh), GREEN, 2)
+    text = "motion {:.1f}%  wave {}/{}  {}".format(share * 100, wave.count, wave.turns,
+                                                   "someone here" if seen else "nobody")
+    cv2.rectangle(f, (0, 0), (w, 22), (0, 0, 0), -1)
+    cv2.putText(f, text, (6, 16), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (235, 235, 240), 1, cv2.LINE_AA)
+    return f
 
 
 def jpeg(frame, max_side=1024, quality=80):
@@ -358,7 +437,8 @@ class Eye:
         self.found = False             # the device opened at least once
         self.last_move = self.last_seen = self.last_person_check = self.last_alert = -1e9
         self.empty_since = clock()     # start of the current stretch with nobody in view
-        self.burst_until = self.last_frame_at = -1e9
+        self.burst_until = self.last_frame_at = self.viewing_until = self.people_at = -1e9
+        self.people, self.share = None, 0.0
         self.why_closed = "starting"
 
     # --- state ---
@@ -430,10 +510,26 @@ class Eye:
                 "say 'turn off camera preview' when you're done." if on else "Camera preview off, sir.")
 
     def live(self):
-        """A small JPEG for the live preview, or None when the preview or the camera is off."""
-        if not self.settings.get("preview"):
+        """A small JPEG for the live preview (with the overlay when that's on), or None when the preview or the
+        camera is off. While it's being asked for, the loop runs at about 12 fps."""
+        if not self.settings.get("preview") or not self.is_on():
             return None
-        return self.snapshot(640)
+        self.viewing_until = self.clock() + 2.0
+        with self.lock:
+            frame = self.frame if self.cap is not None else None
+        if frame is None:
+            return self.snapshot(640)
+        if self.settings.get("overlay"):
+            try:
+                frame = draw_overlay(frame, self.motion, self.wave, self.people if self.clock() - self.people_at < 15
+                                     else None, self.seen(), self.share)
+            except Exception as e:
+                self.log("camera: overlay failed ({})".format(e))
+        return jpeg(frame, 640, 70)
+
+    def set_overlay(self, on):
+        self.settings.set(overlay=bool(on))
+        return "Camera overlay {}, sir.".format("on" if on else "off")
 
     def set_nudge(self, minutes):
         minutes = max(0, int(minutes or 0))
@@ -472,6 +568,7 @@ class Eye:
         with self.lock:
             self.frame, self.last_frame_at = frame, now
         share, x = self.motion.feed(small_gray(frame))
+        self.share = share
         events = []
         was_seen = self.seen(now)
         if share >= MOVE_MIN:
@@ -484,7 +581,8 @@ class Eye:
             if self.detectors is None:
                 self.detectors = _detectors()
             try:
-                if person_in(frame, self.detectors):
+                self.people, self.people_at = detect_people(frame, self.detectors), now
+                if self.people:
                     self.last_seen = now
                     events.append("person")
             except Exception as e:
@@ -496,7 +594,9 @@ class Eye:
         if not seen and was_seen:
             self.empty_since = now
         self._call(self.on_presence, seen)
-        if self.settings.get("wave") and share >= BIG_MOVE * 0.5 and self.wave.feed(x, now):
+        b = self.motion.blob
+        handish = (BIG_MOVE * 0.5 <= share <= 0.35 and b is not None and b[1] - b[0] <= 0.4)
+        if self.settings.get("wave") and self.wave.feed(x if handish else None, now):
             events.append("wave")
             self._call(self.on_wave)
         minutes = self.sit.feed(seen, now)
@@ -570,7 +670,8 @@ class Eye:
                 continue
             fails = 0
             self.step(frame)
-            sleep(BURST_EVERY if self.clock() < self.burst_until else IDLE_EVERY)
+            now = self.clock()
+            sleep(VIEW_EVERY if now < self.viewing_until else BURST_EVERY if now < self.burst_until else IDLE_EVERY)
 
     def start(self):
         if not getattr(self, "running", False):

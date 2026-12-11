@@ -219,13 +219,15 @@ def make_handler(token, answer, log, stats=None, live=None, pc_alive=None, prese
                 if not self._authorized():
                     return self._send({"error": "wrong token"}, 401)
                 n = int(self.headers.get("Content-Length") or 0)
-                try:
-                    on = bool(json.loads(self.rfile.read(min(n, MAX_BODY)) or b"{}").get("on"))
-                except (ValueError, AttributeError):
+                try:  # {"on": bool} = the preview, {"overlay": bool} = the skeleton/overlay drawn on it
+                    data = json.loads(self.rfile.read(min(n, MAX_BODY)) or b"{}")
+                    if not isinstance(data, dict):
+                        raise ValueError
+                except ValueError:
                     return self.send_error(400)
                 if not camera_preview:
                     return self._send({"error": "no camera on the hub"}, 404)
-                return self._send({"ok": True, "reply": camera_preview(on)})
+                return self._send({"ok": True, "reply": camera_preview(data)})
             if path not in ("/ask", "/presence"):
                 return self.send_error(404)
             if not self._authorized():

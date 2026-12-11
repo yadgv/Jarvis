@@ -1843,6 +1843,15 @@ class Hub:
         log("camera check: " + why)
         return why
 
+    def _camera_switch(self, data):
+        """The camera page's switches: {"on": bool} preview, {"overlay": bool} the skeleton drawn on it."""
+        said = []
+        if "overlay" in data:
+            said.append(self.eye.set_overlay(bool(data["overlay"])))
+        if "on" in data:
+            said.append(self.eye.set_preview(bool(data["on"])))
+        return " ".join(said)
+
     def _camera_live(self):
         """The preview frame, or a sentence saying why there isn't one (shown on the camera page)."""
         eye = self.eye
@@ -2641,7 +2650,7 @@ class Hub:
                         lambda t: self.answer(t, "phone"), log, history=self.history_for,
                         stats=self.stats, live=self.live, pc_alive=self.pc.heard_from, presence=self.phone,
                         camera=self.camera_snap, camera_live=self._camera_live,
-                        camera_preview=self.eye.set_preview if self.camera_dev is not None else None)
+                        camera_preview=self._camera_switch if self.camera_dev is not None else None)
         while True:
             chunk = self.mic.read()
             sound = chunk.any()
