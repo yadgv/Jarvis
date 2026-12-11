@@ -178,6 +178,22 @@ def _heartbeat():
         time.sleep(HEARTBEAT_EVERY)
 
 
+def hub_snapshot(timeout: float = 8.0):
+    """One webcam picture (JPEG bytes) from the room hub's camera, or None (no hub, no camera, camera off)."""
+    saved, hub = _load(), hub_address()
+    if not (hub and saved.get("token")):
+        return None
+    req = urllib.request.Request(f"http://{hub}:{HUB_PHONE_PORT}/camera/snap",
+                                 headers={"X-Hub-Token": saved["token"]})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            data = r.read(5_000_000)
+            return data if r.status == 200 and data[:2] == b"\xff\xd8" else None
+    except Exception as e:
+        print(f"[hub] no camera picture from the room hub: {e}")
+        return None
+
+
 def token_ok(token: str) -> bool:
     saved = _load().get("token")
     return bool(saved and token and secrets.compare_digest(str(saved), str(token)))

@@ -22,7 +22,14 @@ CONFIRM_WAIT = 15 * 60    # how long a job waits for his tap
 
 
 def away() -> bool:
-    return time.time() - ui_events.last_you > float(getattr(config, "PHONE_AWAY_SECONDS", AWAY_AFTER))
+    gap = float(getattr(config, "PHONE_AWAY_SECONDS", AWAY_AFTER))
+    if time.time() - ui_events.last_you <= gap:
+        return False
+    try:  # the webcam still sees him at the desk: not away, just quiet
+        from skills import camera
+        return not camera.recently_seen(gap)
+    except Exception:
+        return True
 
 
 def ready() -> bool:

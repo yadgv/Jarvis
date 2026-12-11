@@ -66,6 +66,10 @@ CLOUDFLARE_MODELS = ["@cf/openai/gpt-oss-120b"]
 COHERE_MODELS = ["command-a-03-2025"]                  # COHERE_API_KEY (below) also works as a chat brain
 # Free picture understanding ("what's in this photo?") before Claude: tried in this order.
 FREE_VISION = ["gemini", "github"]
+# Webcam (camera.py, skills/camera.py): presence, "what's this?", room watch, wave, break nudges.
+# Off by voice ("camera off") is remembered in memory/camera.json; False here = never open it on the PC.
+CAMERA_ON = os.getenv("CAMERA_ON", "1") != "0"
+CAMERA_INDEX = int(os.getenv("CAMERA_INDEX", "0") or 0)
 # Browser for links and searches: "" = Windows' default browser; or "brave", "chrome", "edge", "firefox".
 BROWSER = os.getenv("JARVIS_BROWSER", "")
 # If Apple Music's own buttons can't play a song: False = play it on YouTube (free);

@@ -2,10 +2,12 @@
 type: plan
 tags: [plan, hardware, hub, vision, projector]
 summary: "ON HOLD until hardware arrives: projected Hikari (wall + desk), camera calibration, paper drawings, finger interaction, Arduino sim, wall media"
-updated: 2026-12-03
+updated: 2026-12-11
 status: on-hold
 ---
 # Projector and camera plan
+
+**Dec 11:** the webcam part without the projector is built (presence, look/read/homework, room watch, wave, break nudges): see [[camera]], [[skills-camera]]. Projector phases still on hold.
 
 **Status: ON HOLD** until the projector, camera and second Jetson Nano 2GB arrive. Docs only, no code yet.
 

@@ -58,7 +58,7 @@ jobs:
         with:
           python-version: "3.8"
       - name: Compile hub code on Python 3.8
-        run: python -m py_compile hub/*.py updater.py govee.py stats_log.py council.py upgrade_core.py mind.py
+        run: python -m py_compile hub/*.py updater.py govee.py stats_log.py council.py upgrade_core.py mind.py camera.py
       - name: Gmail IMAP connects on Python 3.8 (Nano)
         run: |
           pip install -q requests

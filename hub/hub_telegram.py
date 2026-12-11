@@ -29,6 +29,16 @@ def send(token, chat, text):
         call(token, "sendMessage", chat_id=chat, text=text[i:i + 4000] or "...")
 
 
+def send_photo(token, chat, jpeg, caption=""):
+    """A JPEG (bytes) to his chat; nothing is written to disk."""
+    r = requests.post("{}/bot{}/sendPhoto".format(API, token), data={"chat_id": chat, "caption": caption[:1000]},
+                      files={"photo": ("snapshot.jpg", jpeg, "image/jpeg")}, timeout=30)
+    data = r.json()
+    if not data.get("ok"):
+        raise RuntimeError("{} {}".format(data.get("error_code", r.status_code), data.get("description", "")))
+    return data["result"]
+
+
 def voice_text(token, file_id, groq_key, stt_url):
     """A voice note as text (Groq Whisper takes Telegram's .ogg as it is)."""
     path = call(token, "getFile", file_id=file_id)["file_path"]

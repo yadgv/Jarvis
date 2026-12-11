@@ -2,7 +2,7 @@
 type: moc
 tags: [moc, skills]
 summary: "Every skill in skills/, grouped, one line each"
-updated: 2026-12-10
+updated: 2026-12-11
 ---
 # Skills
 
@@ -43,6 +43,7 @@ Tools the model can call. Registered in [[skills-registry]] (`skills/__init__.py
 - [[skills-quran]]: Quran: read, search and listen (recited by Mishary Alafasy)
 - [[skills-reminders]]: Reminders for any day and time
 - [[skills-timers]]: Timers and alarms (says the timer's exact end time)
+- [[skills-camera]]: Webcam: 'what's this?', 'read this label', 'check my homework', camera on/off, room watch, wave, break nudges ([[camera]])
 - [[skills-goals]]: Goals: 'my goal is to...', planned steps and check-ins every few days
 - [[skills-habits]]: Habits and goals, tracked by voice
 - [[skills-self_suggest]]: Weekly ideas for upgrading himself, to [[Suggestions]] and his phone

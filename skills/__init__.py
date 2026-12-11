@@ -73,6 +73,7 @@ from skills import images  # noqa: E402
 from skills import research  # noqa: E402
 from skills import shopping  # noqa: E402
 from skills import goals  # noqa: E402
+from skills import camera  # noqa: E402
 import updater  # noqa: E402  (update_hikari, roll_back_update)
 
 MODULES = [
@@ -137,6 +138,7 @@ MODULES = [
     research,
     shopping,
     goals,
+    camera,
 ]
 # Counts conversation turns, so a tool can tell "he said yes" (a later turn)
 # from the model confirming its own draft in the same turn.

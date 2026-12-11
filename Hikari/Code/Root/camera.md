@@ -1,0 +1,21 @@
+---
+type: code
+area: root
+path: camera.py
+summary: "Webcam core (PC + hub, py3.8): motion/person presence, wave, break nudges, room watch snapshots, free vision, camera on/off; nothing recorded"
+aliases: [camera.py]
+tags: [code, root, camera, hub]
+updated: 2026-12-11
+---
+# camera.py
+
+One USB webcam (Logitech C510/C525, 720p) on the PC or the hub Nano. `Eye` samples 1 small grey frame/s (bursts to ~6/s for 4 s after a big motion, to catch a wave), motion by frame difference, a person check (OpenCV's bundled upper-body/face *detectors*, never who) every 10 s only while someone might be there. Hooks: `on_presence`, `on_wave`, `on_nudge` (held while `busy()`), `on_alert` (room watch), `away()`, `paused()`.
+
+Privacy: frames in memory only; a picture leaves only for a question he asked or a room-watch alert he turned on. "Camera off" releases the device (LED off), remembered in `camera.json`.
+
+`free_look()` = Gemini then GitHub Models (requests only, works on the hub). `command()` parses spoken camera commands for the hub.
+
+## Public names
+- `Eye`, `Motion`, `Wave`, `SitTimer`, `Settings`, `free_look`, `command`, `QUESTIONS`, `LOOK_SYSTEM`, `jpeg`, `open_device`
+
+Used by [[skills-camera]] (PC) and [[hub-nano_hub]]. Part of [[Root files MOC]]
