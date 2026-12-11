@@ -14,10 +14,18 @@ if [ "${1:-}" = "--build" ]; then  # the background part, run as root by systemd
   status() { echo "$*" >"$ST"; chown "$U" "$ST" "$LOG" 2>/dev/null; say "STATUS: $*"; }
   fail() { status "failed: $* (log: ~/.jarvis-hub/gpu-vision-install.log)"; exit 1; }
   export DEBIAN_FRONTEND=noninteractive
+  apt-get install -y -qq --no-upgrade python3-dev libpython3-dev python3-numpy >>"$LOG" 2>&1 || say "apt had errors"
   if ! /usr/bin/python3 -c "import jetson.inference" 2>/dev/null; then
     status "building: cmake (started $(date '+%H:%M'))"
     { mkdir -p "$SRC/build" && cd "$SRC/build"; } || fail "no source folder $SRC"
+    # Python 3.6 bindings only (the helper's Python). On JetPack 4 the 2.7 ones fail to link (-lnpymath) and
+    # the 3.8 ones need a NumPy the system doesn't have. Their CMake list is a plain set(), so patch it.
+    for f in "$SRC/python/CMakeLists.txt" "$SRC/utils/python/CMakeLists.txt"; do
+      [ -f "$f" ] && sed -i -E 's/set\(PYTHON_BINDING_VERSIONS 2\.7[^)]*\)/set(PYTHON_BINDING_VERSIONS 3.6)/' "$f"
+    done
+    rm -rf "$SRC/build/python/bindings_python_2.7" "$SRC/build/utils/python/bindings_python_2.7"
     cmake -DBUILD_INTERACTIVE=NO ../ >>"$LOG" 2>&1 || fail "cmake (configure) step"
+    grep -q "Python versions:  3.6$" "$LOG" || say "warning: check which Python bindings cmake chose (above)"
     status "building: compiling, about 45-90 min (started $(date '+%H:%M'))"
     make -j2 >>"$LOG" 2>&1 || { say "make -j2 failed, retrying with 1 job (less memory)"; make -j1 >>"$LOG" 2>&1; } \
       || fail "compile step"
@@ -59,7 +67,7 @@ fi
 echo "$(date '+%H:%M') install_gpu_vision.sh starting" >"$LOG"
 echo "   GPU vision: getting the parts (log: $LOG)"
 # shellcheck disable=SC2024  # (the log is his file on purpose)
-sudo apt-get install -y -qq --no-upgrade git cmake libpython3-dev python3-numpy >>"$LOG" 2>&1 \
+sudo apt-get install -y -qq --no-upgrade git cmake python3-dev libpython3-dev python3-numpy >>"$LOG" 2>&1 \
   || echo "   (apt had errors; going on)"
 # A 2 GB Nano runs out of memory compiling: make sure there's 4 GB of swap.
 SWAP_MB=$(free -m | awk '/^Swap:/ {print $2}')

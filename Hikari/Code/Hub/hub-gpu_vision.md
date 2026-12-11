@@ -13,6 +13,8 @@ Service `hikari-vision` (hub/hikari-vision.service), set up by `hub/install_gpu_
 
 Dec 11 fix (ziad: install was quick, page still said OpenCV): the build now runs in the background as root (`systemd-run` unit hikari-vision-build) so install_nano.sh finishes at once; plain `git clone --recursive --depth=1` (NVIDIA's documented clone; `--shallow-submodules` can't reach pinned submodule commits). Status in `~/.jarvis-hub/gpu_vision_status` (building: step / failed: step / ready), log `~/.jarvis-hub/gpu-vision-install.log`; `camera.gpu_status()` shows it on the camera page (Pose helper row) and in 'camera check'.
 
+Build fix: on JetPack 4 jetson-inference also builds Python 2.7 bindings, which fail to link (`cannot find -lnpymath`). The build step patches both `python/CMakeLists.txt` (inference + utils) to `set(PYTHON_BINDING_VERSIONS 3.6)`. Re-runs resume: clone and compiled objects are kept, models are downloaded once.
+
 Unix socket `~/.jarvis-hub/vision.sock` (0600): JSON header line {w,h,hands} + BGR bytes -> JSON {people, hands, ms}, keypoints 0..1. Models: poseNet resnet18-body always, resnet18-hand only while hand control is on (unloaded after 2 min idle, RAM).
 
 Client: `camera.GpuVision` ([[camera]]); `Eye(gpu=...)` uses it for heads/people/hand when live, OpenCV otherwise. Expected (not measured): body ~15-20 fps alone, ~8-10 with hand; helper ~400-600 MB RAM.
