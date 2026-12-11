@@ -5,7 +5,7 @@ path: brain/offline.py
 summary: "The basics with no internet"
 aliases: [offline.py]
 tags: [code, brain]
-updated: 2026-12-03
+updated: 2026-12-10
 ---
 # brain/offline.py
 
@@ -47,3 +47,4 @@ Part of [[Brain MOC]]
 "Update yourself" / "check for updates" is a quick command: `update_hikari` runs and its result ("... Restart me to use it.") is spoken as is (Dec 1: a model claimed it was already running the new version).
 Dec 3: "what's the time in Tokyo" no longer answers with local time (goes to the model). Patterns frozen; covered by `tests/phrases.txt`.
 Dec 3: time/date now come from [[quick_replies]] (shared with the hub).
+- Dec 10 log: "pause/play/stop the video (on my PC)" is a quick media command; the hub model had said "Paused it" four times without calling anything.

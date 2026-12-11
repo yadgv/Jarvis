@@ -5,7 +5,7 @@ path: brain/permissions.py
 summary: "Permission tiers: safe / ask first (CONFIRM + his yes next turn) / never (keys, config, safety, Hikari's own folder)"
 aliases: [permissions.py]
 tags: [code, brain, safety]
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 # brain/permissions.py
 
@@ -23,3 +23,4 @@ Permission tiers for every tool, checked in `skills.run()` before the tool runs.
 `tests/test_more_control.py`
 
 Part of [[Brain MOC]]
+- Dec 10 log: if he said yes to the held question and the model calls the tool again without confirmed=true, it runs. Before, the re-ask reset the question to this turn and the confirmed call right after was refused, so "Yes" to "shut down the PC?" did nothing.

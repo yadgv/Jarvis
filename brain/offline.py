@@ -205,7 +205,9 @@ def _command(t: str, macros: bool = True):
                  r"turn down the (?:volume|music)|(?:lower|decrease) the volume)\b", t):
         return "set_volume", {"action": "down"}
 
-    if re.fullmatch(r"(?:pause|resume|unpause|play|stop)(?: (?:the )?(?:music|song|track|it|playback))?", t):
+    # "Pause the video on my PC" from the room hub (Dec 10: the model said "Paused it" four times, no tool ran).
+    if re.fullmatch(r"(?:pause|resume|unpause|play|stop)(?: (?:the )?(?:music|song|track|it|playback|video))?"
+                    r"(?: on (?:my |the )?(?:pc|computer|laptop))?", t):
         return "media", {"action": "stop" if t.startswith("stop") else "play_pause"}
     if re.fullmatch(r"(?:next|skip)(?: (?:this |the )?(?:song|track|one))?(?: please)?|skip (?:this|it)", t):
         return "media", {"action": "next"}
