@@ -31,6 +31,7 @@ except Exception:  # not installed (tests, a PC without it): presence/look just 
 SMALL = (160, 120)        # (w, h) of the grey frame motion runs on
 IDLE_EVERY = 1.0          # seconds between frames when nothing's moving
 BURST_EVERY = 0.1         # ... for BURST seconds after a big motion (wave watch)
+HEAD_EVERY = 0.4          # seconds between head checks while something's moving or the preview is open
 VIEW_EVERY = 0.07         # ... and while the live preview is open (about 12 fps, what a 2 GB Nano keeps up with)
 BURST = 4.0
 PERSON_EVERY = 10.0       # seconds between person checks
@@ -95,7 +96,8 @@ class Motion:
         self.threshold, self.alpha, self.bg, self.prev = threshold, alpha, None, None
         self.mask, self.blob = None, None
 
-    def feed(self, gray):
+    def feed(self, gray, exclude=()):
+        """exclude: (x0, x1, y0, y1) boxes in 0..1 the hand tracker ignores (his head and body)."""
         if self.bg is None or self.bg.shape != gray.shape:
             self.bg, self.prev = gray.copy(), gray
             self.mask, self.blob = None, None
@@ -104,6 +106,9 @@ class Motion:
         now = np.abs(gray - self.prev) > self.threshold  # what moved since the last frame: where the hand is now
         self.bg = (1 - self.alpha) * self.bg + self.alpha * gray
         self.prev = gray
+        hh, ww = now.shape
+        for x0, x1, y0, y1 in exclude or ():
+            now[int(y0 * hh):int(np.ceil(y1 * hh)), int(x0 * ww):int(np.ceil(x1 * ww))] = False
         share = float(mask.mean())
         self.mask = mask
         self.blob = blob(now) if share >= MOVE_MIN and now.mean() >= MOVE_MIN else None
@@ -206,6 +211,40 @@ def _detectors():
     return out
 
 
+def _face_detector():
+    """OpenCV's bundled frontal-face Haar cascade (finds a head so the wave tracker skips it; never who), or None."""
+    base = getattr(getattr(cv2, "data", None), "haarcascades", "") if cv2 is not None else ""
+    path = os.path.join(base, "haarcascade_frontalface_default.xml")
+    if base and os.path.exists(path):
+        c = cv2.CascadeClassifier(path)
+        if not c.empty():
+            return c
+    return None
+
+
+def find_heads(frame, detector):
+    """Head boxes as (x0, x1, y0, y1) in 0..1, from a 240-wide grey copy (cheap enough for a few times a second)."""
+    if detector is None or cv2 is None:
+        return []
+    f = np.asarray(frame)
+    g = cv2.cvtColor(f, cv2.COLOR_BGR2GRAY) if f.ndim == 3 else f
+    h, w = g.shape[:2]
+    small = cv2.resize(g, (240, max(1, int(h * 240 / w))), interpolation=cv2.INTER_AREA)
+    sh, sw = small.shape[:2]
+    return [(x / float(sw), (x + bw) / float(sw), y / float(sh), (y + bh) / float(sh))
+            for (x, y, bw, bh) in detector.detectMultiScale(cv2.equalizeHist(small), 1.2, 5, minSize=(24, 24))]
+
+
+def body_zones(heads):
+    """Where a head and the body under it are (0..1 boxes): moving there is him shifting, not a waving hand.
+    A hand raised above his head or out to the side is still tracked."""
+    out = []
+    for x0, x1, y0, y1 in heads:
+        w = x1 - x0
+        out.append((max(0.0, x0 - 0.35 * w), min(1.0, x1 + 0.35 * w), max(0.0, y0 - 0.15 * (y1 - y0)), 1.0))
+    return out
+
+
 def detect_people(frame, detectors):
     """Person boxes (x, y, w, h) in the frame's pixels, [] if none, None if no detector is loaded."""
     if not detectors or cv2 is None:
@@ -232,7 +271,7 @@ def person_in(frame, detectors):
 VIOLET, GOLD, GREEN = (196, 138, 155), (80, 190, 230), (120, 220, 120)  # BGR, from theme.py
 
 
-def draw_overlay(frame, motion, wave, people=None, seen=False, share=0.0):
+def draw_overlay(frame, motion, wave, people=None, seen=False, share=0.0, heads=()):
     """What the camera picks up, drawn on a copy of the frame: moving areas (violet), the hand patch it tracks
     (gold box + its recent path), people found (green), and a status line (motion %, wave turns, seen)."""
     if cv2 is None or frame is None:
@@ -254,6 +293,12 @@ def draw_overlay(frame, motion, wave, people=None, seen=False, share=0.0):
             cv2.circle(f, p, 5, GOLD, -1)
     for (x, y, bw, bh) in people or []:
         cv2.rectangle(f, (x, y), (x + bw, y + bh), GREEN, 2)
+    for x0, x1, y0, y1 in heads or ():  # his head (green) and the body zone the wave tracker ignores (thin)
+        cv2.rectangle(f, (int(x0 * w), int(y0 * h)), (int(x1 * w), int(y1 * h)), GREEN, 2)
+        cv2.putText(f, "person", (int(x0 * w), max(30, int(y0 * h) - 4)), cv2.FONT_HERSHEY_SIMPLEX, 0.45, GREEN, 1,
+                    cv2.LINE_AA)
+    for x0, x1, y0, y1 in body_zones(heads or ()):
+        cv2.rectangle(f, (int(x0 * w), int(y0 * h)), (int(x1 * w), int(y1 * h) - 1), GREEN, 1)
     text = "motion {:.1f}%  wave {}/{}  {}".format(share * 100, wave.count, wave.turns,
                                                    "someone here" if seen else "nobody")
     cv2.rectangle(f, (0, 0), (w, 22), (0, 0, 0), -1)
@@ -439,6 +484,7 @@ class Eye:
         self.empty_since = clock()     # start of the current stretch with nobody in view
         self.burst_until = self.last_frame_at = self.viewing_until = self.people_at = -1e9
         self.people, self.share = None, 0.0
+        self.face, self.heads, self.heads_at, self.head_seen = None, [], -1e9, -1e9
         self.last_error, self.error_at, self.safe_until = "", -1e9, -1e9
         self.why_closed = "starting"
 
@@ -528,7 +574,8 @@ class Eye:
             if self.settings.get("overlay") and now >= self.safe_until:
                 try:
                     frame = draw_overlay(frame, self.motion, self.wave,
-                                         self.people if now - self.people_at < 15 else None, self.seen(), self.share)
+                                         self.people if now - self.people_at < 15 else None, self.seen(), self.share,
+                                         self.heads)
                 except Exception as e:
                     self.fail("skeleton overlay", e)
             return jpeg(frame, 640, 70)
@@ -589,12 +636,27 @@ class Eye:
         now = self.clock() if now is None else now
         with self.lock:
             self.frame, self.last_frame_at = frame, now
-        share, x = self.motion.feed(small_gray(frame))
+        fast = now < self.burst_until or now < self.viewing_until
+        if fast and now - self.heads_at >= HEAD_EVERY and cv2 is not None:  # where his head is, a few times a second
+            self.heads_at = now
+            try:
+                if self.face is None:
+                    self.face = _face_detector() or False
+                found = find_heads(frame, self.face or None)
+                if found:
+                    self.heads, self.head_seen = found, now
+                elif now - self.head_seen > 2.0:
+                    self.heads = []
+            except Exception as e:
+                self.fail("head finder", e)
+        share, x = self.motion.feed(small_gray(frame), body_zones(self.heads))
         self.share = share
         events = []
         was_seen = self.seen(now)
         if share >= MOVE_MIN:
             self.last_move = self.last_seen = now
+        if self.heads:
+            self.last_seen = now
         if share >= BIG_MOVE:
             self.burst_until = now + BURST
         if (now - self.last_person_check >= PERSON_EVERY and now - self.last_move > 2

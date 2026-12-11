@@ -107,3 +107,4 @@ updated: 2026-12-11
 | 2026-12-11 | Seeing the camera: 'show me the camera' = one Telegram picture; live view = hub phone page /camera.html behind the phone token, preview off by default and switched on from that page or by voice, ~1 fps, nothing recorded |
 | 2026-12-11 | Camera preview ON by default (ziad), still behind the phone token. Hub camera commands use the hub's camera first with forgiving matching; PC only when the hub can't see |
 | 2026-12-11 | Camera: wave made strict (4 turns in 2 s, hand-sized patch, no whole-frame changes, 8 s cooldown) after it muted on its own; preview ~12 fps; overlay ('skeleton') = motion/hand/person boxes, not MediaPipe (no JetPack 4 py3.8 wheels, too heavy for 2 GB) |
+| 2026-12-11 | Wave tracker ignores his head and body (face cascade + body zone below it); only a hand out to the side or above the head counts |
