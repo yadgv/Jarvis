@@ -57,6 +57,7 @@ import hub_claude  # noqa: E402  (Claude while the PC is off)
 import quick_replies  # noqa: E402  (time/date/hello replies shared with PC Hikari)  (notices a dead or deaf mic; shared with PC Hikari)
 import stats_log  # noqa: E402  (one line per request, for the Stats page; shared with PC Hikari)
 import hub_tasks  # noqa: E402  (what it does on its own: activity log, email watcher)
+import hub_stt  # noqa: E402  (Cloudflare/Gemini/local Whisper when Groq rests)
 import mute  # noqa: E402  (mute button / "stop listening")
 import camera  # noqa: E402  (webcam: presence, look, room watch, wave; root camera.py)
 import agency  # noqa: E402  (acting on his own: routine replies, follow-ups, chores; hard limits, undo)
@@ -1130,7 +1131,7 @@ def to_wav(samples, rate=RATE):
     return buf.getvalue()
 
 
-_local_whisper = None
+_local_whisper = {}  # model name -> faster_whisper.WhisperModel, loaded on first use
 
 
 _HELPER = [None]  # the helper Nano (helper_link.Helper), set by Hub
@@ -1188,26 +1189,35 @@ def cohere_arabic(samples, keys):
 
 
 def transcribe(samples, keys, spot=False):
-    """Groq's free Whisper, else the helper Nano, else a local Whisper (if installed).
-    spot=True (a short phrase that may be his name): never spends a Groq call while it's rate-limited.
+    """Groq's free Whisper, else Cloudflare's free Whisper, the helper Nano, Gemini audio (not for spots),
+    else a local Whisper (base.en; tiny.en for spots). See hub_stt.py.
+    spot=True (a short phrase that may be his name): never spends a Groq call while it's rate-limited,
+    and gets no vocabulary hint (it made Whisper invent his name from noise).
     Sets _stt_down when nothing could hear it, so an empty result isn't read as a muted mic."""
     _stt_down[0] = False
     helper = _HELPER[0]
     helper_ok = helper is not None and helper.can("stt")
-    fallback = helper_ok or _local_stt_ok()
+    cloud_ok = bool(keys.get("CLOUDFLARE_API_TOKEN") and keys.get("CLOUDFLARE_ACCOUNT_ID")) or \
+        (not spot and bool(keys.get("GEMINI_API_KEY")))
+    fallback = helper_ok or _local_stt_ok() or cloud_ok
     resting = stt_limited()
     limited = resting
     if keys.get("GROQ_API_KEY") and not (resting and (fallback or spot)):
         try:
+            data = {"model": keys.get("HUB_STT_MODEL") or "whisper-large-v3", "temperature": "0"}
+            if not spot:
+                data["prompt"] = hub_stt.VOCAB  # his names and the room's gear, spelled right
             r = requests.post(GROQ_STT, timeout=(3, 15), headers={"Authorization": "Bearer " + keys["GROQ_API_KEY"]},
                               files={"file": ("speech.wav", to_wav(samples), "audio/wav")},
                               # language detected: Arabic works too. large-v3: fewer mistakes than turbo, same free quota
-                              data={"model": keys.get("HUB_STT_MODEL") or "whisper-large-v3", "temperature": "0"})
+                              data=data)
             if r.ok:
                 _stt_strikes[0] = 0
                 _stt_rest[0] = 0.0
                 alerts.clear("stt")
                 text = (r.json().get("text") or "").strip()
+                if hub_stt.echoes_hint(text):
+                    text = ""
                 if keys.get("COHERE_API_KEY") and re.search(u"[\u0620-\u064a]", text):
                     text = cohere_arabic(samples, keys) or text
                 return text
@@ -1217,18 +1227,36 @@ def transcribe(samples, keys, spot=False):
                 limited = True
         except (requests.RequestException, ValueError) as e:
             log("Groq Whisper failed:", e)
-    if helper_ok:  # the second Nano hears it: no model loaded here
-        text = helper.stt(to_wav(samples))
+    wav = None
+    if keys.get("CLOUDFLARE_API_TOKEN") and keys.get("CLOUDFLARE_ACCOUNT_ID"):
+        wav = to_wav(samples)
+        text = hub_stt.cloudflare(wav, keys, spot=spot, log=log)
         if text is not None:
             return text
-    global _local_whisper
+    if helper_ok:  # the second Nano hears it: no model loaded here
+        text = helper.stt(wav or to_wav(samples))
+        if text is not None:
+            return text
+    if not spot and keys.get("GEMINI_API_KEY"):
+        text = hub_stt.gemini(wav or to_wav(samples), keys, log=log)
+        if text is not None:
+            return text
     if _local_stt_ok():
         try:
-            if _local_whisper is None:
+            name = hub_stt.local_model(keys, spot)
+            if name not in _local_whisper:
                 from faster_whisper import WhisperModel
-                _local_whisper = WhisperModel("tiny.en", device="cpu", compute_type="int8")
-            segs, _ = _local_whisper.transcribe(samples.astype(np.float32) / 32768.0, language="en", beam_size=1)
-            return " ".join(s.text for s in segs).strip()
+                t0 = time.time()
+                _local_whisper[name] = WhisperModel(name, device="cpu", compute_type="int8", cpu_threads=3)
+                log("local Whisper {} loaded in {:.1f}s ({} MB free)".format(name, time.time() - t0, hub_stt.free_mb()))
+            t0 = time.time()
+            segs, _ = _local_whisper[name].transcribe(samples.astype(np.float32) / 32768.0, language="en",
+                                                      beam_size=1, initial_prompt=None if spot else hub_stt.VOCAB,
+                                                      vad_filter=False)
+            text = " ".join(s.text for s in segs).strip()
+            if not spot:
+                log("local Whisper {}: {:.1f}s for {:.1f}s of speech".format(name, time.time() - t0, len(samples) / RATE))
+            return "" if hub_stt.echoes_hint(text) else text
         except Exception as e:
             log("local Whisper failed ({}: {})".format(type(e).__name__, e))
     if limited:
@@ -1732,7 +1760,7 @@ class Hub:
         self.brain.where = self.phone.note
         self.nudger = proactive.Nudger(HUB_DIR, self._remind, self.ping, self.why, out=self.phone.away)
         self.planner = proactive.Planner(HUB_DIR, self.brain.keys, week_events, self.nudger, HOME[:2])
-        self.mute = mute.Mute(os.path.join(HUB_DIR, "muted.json"), on_change=self._mute_changed)
+        self.mute = mute.Mute(os.path.join(HUB_DIR, "muted.json"), on_change=self._mute_changed, log=log)
         self._mute_changed(self.mute.active())
         dev = (env_keys().get("HUB_CAMERA") or os.getenv("HUB_CAMERA") or "0").strip().lower()
         self.camera_dev = None if dev in ("off", "no", "none", "-1") else int(dev) if dev.isdigit() else dev
@@ -1793,17 +1821,22 @@ class Hub:
             self.desk.presence.feed_readings([{"state": 1 if seen else 0}])
 
     def _camera_wave(self):
-        """A wave at the camera: pause/resume the music if it's playing, else mute / unmute."""
+        """A wave at the camera: pause/resume the music if it's playing; while muted, unmute.
+        Dec 11: a wave no longer mutes (false waves muted him "randomly"); HUB_WAVE_MUTE=1 brings it back."""
         if music.playing():
             paused = getattr(self, "_wave_paused", False)
             music._ipc("set_property", "pause", not paused)
             self._wave_paused = not paused
             log("camera: wave, music " + ("paused" if not paused else "resumed"))
             return
-        on = not self.mute.active()
-        self.mute.set(on)
-        log("camera: wave, " + ("muted" if on else "unmuted"))
-        self.voice.say("Muted, sir. Wave again to unmute." if on else "Listening, sir.")
+        if self.mute.active():
+            self.mute.set(False, why="wave")
+            self.voice.say("Listening, sir.")
+        elif (env_keys().get("HUB_WAVE_MUTE") or os.getenv("HUB_WAVE_MUTE") or "0").strip() == "1":
+            self.mute.set(True, why="wave")
+            self.voice.say("Muted, sir. Wave again to unmute.")
+        else:
+            log("camera: wave (nothing to do: waves don't mute)")
 
     def _camera_alert(self, picture, why):
         """Room watch: the snapshot to his Telegram (it isn't kept on the hub)."""
@@ -2021,7 +2054,7 @@ class Hub:
         self.src, self.detail = src, None
         self._learn(text)
         m = getattr(self, "mute", None)
-        reply = (m.handle(text) if m else None) or self._camera_cmd(text) or self._answer(text)
+        reply = (m.handle(text, why=src) if m else None) or self._camera_cmd(text) or self._answer(text)
         if text and reply:
             chat_log.record(CHAT_FILE, text, reply, src, t0, detail=self.detail)
             mnd = getattr(self, "mind", None)
@@ -2627,6 +2660,8 @@ class Hub:
         if button:
             def pressed(on):
                 self.voice.say("Muted, sir." if on else "Listening, sir.")
+            if self.mute.active() and self.mute.until == 0:
+                log("mute: still on from before the restart (muted.json)")
             threading.Thread(target=self.mute.watch_button, args=(int(button), log), kwargs={"on_press": pressed},
                              daemon=True, name="mute-button").start()
         was_muted = False

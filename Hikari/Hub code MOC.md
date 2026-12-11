@@ -26,6 +26,7 @@ Code that runs on the Jetson Nano room hub. See [[Room hub]].
 - [[hub-mail_watch]]: bills, deadlines and packages from new emails (reminders, "where are my packages")
 - [[hub-email_tasks]]: email Hikari a job ('Hikari: ...' subject or you+hikari@), answer on Telegram
 - [[hub-routines]]: learns his routines and offers to automate them; follows up on "I need to ..."
+- [[hub-hub_stt]]: hearing fallbacks when Groq rests (Cloudflare, Gemini, local base.en)
 - [[hub-mute]]: mute button / 'stop listening'; phone or Telegram 'unmute'
 - [[camera]]: webcam on the hub (HUB_CAMERA): desk presence when there's no LD2410C, wave = pause music / mute, room watch photos to Telegram, 'what's this?' via free vision, GET /camera/snap for the PC
 - [[hub-presence]]: LD2410C desk sensor: light off when away, OLED dim, desk time, held reminders

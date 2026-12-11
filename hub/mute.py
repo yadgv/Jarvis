@@ -45,8 +45,9 @@ def command(text):
 
 
 class Mute:
-    def __init__(self, path, on_change=None, clock=time.time):
-        self.path, self.on_change, self.clock = path, on_change, clock
+    def __init__(self, path, on_change=None, clock=time.time, log=None):
+        self.path, self.on_change, self.clock, self.log = path, on_change, clock, log
+        self.button_off = False  # the button looked loose (pressing itself): ignored until a restart
         self.lock = threading.Lock()
         self.until = None  # None = not muted; 0 = until unmuted; else a time
         try:
@@ -67,15 +68,18 @@ class Mute:
             self.on_change(False)
         return self.until is not None
 
-    def set(self, on, seconds=None):
+    def set(self, on, seconds=None, why=""):
+        """why ("button", "voice", "wave", "phone"...) goes in the log, so a mute nobody asked for can be traced."""
         with self.lock:
             self.until = (self.clock() + seconds if seconds else 0) if on else None
             self._save()
+        if self.log:
+            self.log("mute: {} ({})".format("on" if on else "off", why or "?"))
         if self.on_change:
             self.on_change(on)
 
-    def toggle(self):
-        self.set(not self.active())
+    def toggle(self, why=""):
+        self.set(not self.active(), why=why)
         return self.active()
 
     def _save(self):
@@ -89,7 +93,7 @@ class Mute:
         except OSError:
             pass
 
-    def handle(self, text):
+    def handle(self, text, why="voice"):
         """The spoken reply if text was a mute/unmute request, else None."""
         got = command(text)
         if not got:
@@ -97,9 +101,9 @@ class Mute:
         what, secs = got
         if what == "unmute":
             was = self.active()
-            self.set(False)
+            self.set(False, why=why)
             return "Listening again, sir." if was else "I'm already listening, sir."
-        self.set(True, secs)
+        self.set(True, secs, why=why + ": " + _clean(text))
         if secs:
             mins = int(round(secs / 60.0))
             span = "{} minutes".format(mins) if mins < 60 or mins % 60 else \
@@ -107,35 +111,63 @@ class Mute:
             return "Muted for {}, sir.".format(span)
         return "Muted, sir. Press my button, or tell me unmute from your phone."
 
-    def watch_button(self, gpio, log=print, poll=0.05, on_press=None):
+    HOLD = 3          # reads in a row (0.15 s) that must agree before a press or release counts
+    LOOSE_PRESSES, LOOSE_WINDOW = 4, 30.0  # this many "presses" this fast = a floating / loose wire
+
+    def watch_button(self, gpio, log=print, poll=0.05, on_press=None, read=None, sleep=time.sleep, loops=None):
         """Toggle on each press of a button on sysfs GPIO <gpio> (reads 1 while pressed). Runs forever.
-        on_press(muted) runs after each press (he says "Muted" / "Listening")."""
+        on_press(muted) runs after each press (he says "Muted" / "Listening").
+        Dec 11: it muted on its own. A pin with no pull-down resistor (or a loose one) floats and reads
+        random 1s, and one 50 ms blip was a press. Now a press must hold HOLD reads, after a held release;
+        a pin that starts pressed is ignored until it reads released; and LOOSE_PRESSES presses inside
+        LOOSE_WINDOW mean the wiring is loose: the button is switched off (and an unwanted mute undone)."""
         path = "/sys/class/gpio/gpio{}/value".format(gpio)
-        try:
-            if not os.path.exists(path):
-                with open("/sys/class/gpio/export", "w") as f:  # needs the gpio group (JetPack's udev rule)
-                    f.write(str(gpio))
-                time.sleep(0.2)
-            with open("/sys/class/gpio/gpio{}/direction".format(gpio), "w") as f:
-                f.write("in")
-        except OSError as e:
-            if not os.path.exists(path):
-                log("mute button: can't use GPIO {} ({})".format(gpio, e))
-                return
-        log("mute button on GPIO {}".format(gpio))
-        was, last = False, 0.0
-        while True:
+        if read is None:
             try:
+                if not os.path.exists(path):
+                    with open("/sys/class/gpio/export", "w") as f:  # needs the gpio group (JetPack's udev rule)
+                        f.write(str(gpio))
+                    time.sleep(0.2)
+                with open("/sys/class/gpio/gpio{}/direction".format(gpio), "w") as f:
+                    f.write("in")
+            except OSError as e:
+                if not os.path.exists(path):
+                    log("mute button: can't use GPIO {} ({})".format(gpio, e))
+                    return
+            log("mute button on GPIO {}".format(gpio))
+
+            def read():
                 with open(path) as f:
-                    down = f.read().strip() == "1"
+                    return f.read().strip() == "1"
+        state, run, presses, armed = None, 0, [], False  # armed: a held release was seen (not stuck pressed)
+        n = 0
+        while loops is None or n < loops:
+            n += 1
+            try:
+                down = read()
             except OSError:
-                time.sleep(1)
+                sleep(1)
                 continue
-            if down and not was and self.clock() - last > 0.4:  # one toggle per press (debounced)
-                last = self.clock()
-                on = self.toggle()
-                log("mute button: {}".format("muted" if on else "unmuted"))
-                if on_press:
-                    on_press(on)
-            was = down
-            time.sleep(poll)
+            if down == state:
+                run = 0
+            else:
+                run += 1
+                if run >= self.HOLD:  # held long enough: a real change
+                    state, run = down, 0
+                    if not down:
+                        armed = True
+                    elif armed:
+                        now = self.clock()
+                        presses = [t for t in presses if now - t < self.LOOSE_WINDOW] + [now]
+                        if len(presses) >= self.LOOSE_PRESSES:
+                            self.button_off = True
+                            log("mute button: {} presses in {:.0f}s, the wire looks loose (needs the 10k resistor "
+                                "from pin 7 to GND). Button off until restart.".format(len(presses), self.LOOSE_WINDOW))
+                            if self.active():
+                                self.set(False, why="loose button")
+                            return
+                        on = self.toggle(why="button")
+                        log("mute button: {}".format("muted" if on else "unmuted"))
+                        if on_press:
+                            on_press(on)
+            sleep(poll)

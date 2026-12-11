@@ -588,7 +588,7 @@ class Eye:
 
     def set_wave(self, on):
         self.settings.set(wave=bool(on))
-        return "Wave control {}, sir.".format("on: wave at the camera to mute or pause" if on else "off")
+        return "Wave control {}, sir.".format("on: wave at the camera to pause music or unmute" if on else "off")
 
     def set_preview(self, on):
         """The live view on the hub's phone page (/camera.html, phone token). On until he turns it off (ziad, Dec 11)."""

@@ -60,13 +60,19 @@ if wget -qO "$HOME/.jarvis-hub/bin/yt-dlp.new" "https://github.com/yt-dlp/yt-dlp
 else
   rm -f "$HOME/.jarvis-hub/bin/yt-dlp.new"; "$VENV/bin/pip" install -q --upgrade yt-dlp || echo "   (yt-dlp didn't install: music won't work)"
 fi
-# Small local Whisper so it can still hear you with no internet (optional).
+# Local Whisper so it can still hear you when the free cloud ones rest or there's no internet (optional).
+# Python 3.8 (JetPack 4): try the newest pins first, then older ones that still ship py3.8 aarch64 wheels.
 if ! "$VENV/bin/python" -c "import faster_whisper" 2>/dev/null; then
   "$VENV/bin/pip" install --prefer-binary "av==12.3.0" "tokenizers==0.20.3" "ctranslate2==4.5.0" \
-    "huggingface_hub<0.32" "faster-whisper==1.1.0" 2>&1 | tail -5 || true
+    "huggingface_hub<0.32" "faster-whisper==1.1.0" 2>&1 | tail -3 || true
 fi
-"$VENV/bin/python" -c "import faster_whisper; from faster_whisper import WhisperModel; WhisperModel('tiny.en', device='cpu', compute_type='int8')" \
-  && echo "   local speech-to-text OK" || echo "   (local speech-to-text didn't install: paste the lines above to Claude)"
+if ! "$VENV/bin/python" -c "import faster_whisper" 2>/dev/null; then
+  "$VENV/bin/pip" install --prefer-binary "av==11.0.0" "tokenizers==0.19.1" "ctranslate2==4.4.0" \
+    "huggingface_hub<0.25" "faster-whisper==1.0.3" 2>&1 | tail -3 || true
+fi
+# base.en for requests (better than tiny.en, ~150 MB), tiny.en for quick name checks. Downloaded now, not mid-sentence.
+"$VENV/bin/python" -c "from faster_whisper import WhisperModel; WhisperModel('tiny.en', device='cpu', compute_type='int8'); WhisperModel('base.en', device='cpu', compute_type='int8')" \
+  && echo "   local speech-to-text OK (base.en + tiny.en)" || echo "   (local speech-to-text didn't install: paste the lines above to Claude)"
 
 if ! grep -qs GROQ_API_KEY "$HOME/.jarvis-hub/keys.env" "$HOME/.jarvis-hub/hub.json"; then
   echo "   The hub hears you with Groq's free Whisper. It gets the key from the PC when they pair,"
