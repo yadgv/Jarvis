@@ -1,0 +1,274 @@
+"""Webcam (camera.py, skills/camera.py, hub glue): motion, wave, break nudges, room watch, privacy switch,
+spoken commands, free vision, and the PC skill's free-first / ask-before-Claude path."""
+import ast
+import json
+import os
+import sys
+
+import numpy as np
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "hub"))
+import camera  # noqa: E402
+
+
+def blank(v=0):
+    return np.full((120, 160, 3), v, dtype=np.uint8)
+
+
+def with_box(x, w=30, v=255):
+    f = blank()
+    f[30:90, x:x + w] = v
+    return f
+
+
+def test_python_38():
+    for p in ("camera.py", os.path.join("hub", "nano_hub.py"), os.path.join("hub", "phone_api.py"),
+              os.path.join("hub", "hub_telegram.py")):
+        with open(os.path.join(ROOT, p), encoding="utf-8") as f:
+            ast.parse(f.read(), feature_version=(3, 8))
+
+
+def test_motion_sees_change_and_its_side():
+    m = camera.Motion()
+    assert m.feed(camera.small_gray(blank())) == (0.0, None)
+    share, x = m.feed(camera.small_gray(with_box(120)))
+    assert share > camera.BIG_MOVE and x > 0.6
+    assert m.feed(camera.small_gray(blank()))[0] < camera.MOVE_MIN  # one frame doesn't move the background much
+
+
+def test_wave_needs_back_and_forth():
+    w = camera.Wave()
+    assert not any(w.feed(x, t * 0.2) for t, x in enumerate([0.2, 0.3, 0.4, 0.5, 0.6, 0.7]))  # walking past
+    w = camera.Wave()
+    hits = [w.feed(x, t * 0.2) for t, x in enumerate([0.3, 0.6, 0.3, 0.6, 0.3, 0.6])]
+    assert hits.count(True) == 1
+    assert not w.feed(0.3, 1.3)  # cooldown
+
+
+def test_sit_timer_nudges_and_resets_after_a_break():
+    s = camera.SitTimer(nudge_min=50, reset_min=5)
+    got = [s.feed(True, m * 60) for m in range(0, 101)]
+    assert [g for g in got if g] == [50, 100]
+    assert s.feed(True, 110 * 60) is None  # 10 min gap = a break: starts over
+    assert s.start == 110 * 60
+
+
+def test_settings_persist(tmp_path):
+    s = camera.Settings(str(tmp_path))
+    assert s.get("on") is True and s.get("watch") == "off"
+    s.set(watch="away", on=False, junk=1)
+    again = camera.Settings(str(tmp_path))
+    assert again.get("watch") == "away" and again.get("on") is False
+    assert "junk" not in json.load(open(os.path.join(str(tmp_path), "camera.json")))
+
+
+class FakeCap:
+    def __init__(self, frames):
+        self.frames, self.released = list(frames), False
+
+    def read(self):
+        return (True, self.frames.pop(0)) if self.frames else (False, None)
+
+    def release(self):
+        self.released = True
+
+
+def make_eye(tmp_path, **kw):
+    clock = [1000.0]
+    e = camera.Eye(str(tmp_path), log=lambda *a: None, clock=lambda: clock[0], **kw)
+    e.detectors = []  # no OpenCV here: motion only
+    return e, clock
+
+
+def test_presence_from_motion_and_leaving(tmp_path):
+    seen = []
+    e, clock = make_eye(tmp_path, on_presence=seen.append)
+    e.step(blank(), clock[0])
+    assert seen == [False]
+    clock[0] += 1
+    assert "arrived" in e.step(with_box(40), clock[0])
+    assert seen[-1] is True and e.seen()
+    clock[0] += camera.SEEN_FOR + 5
+    e.step(blank(), clock[0])
+    assert seen[-1] is False and e.empty_for() >= 0
+
+
+def test_room_watch_away_only_when_out_and_rate_limited(tmp_path):
+    alerts, out = [], [False]
+    e, clock = make_eye(tmp_path, on_alert=lambda pic, why: alerts.append(why), away=lambda: out[0])
+    e.settings.set(watch="away")
+    e.step(blank(), clock[0])
+    clock[0] += 1
+    e.step(with_box(40), clock[0])
+    assert alerts == []  # he's home
+    out[0] = True
+    clock[0] += camera.SEEN_FOR + 5
+    e.step(with_box(40), clock[0])  # nobody now (same picture)
+    clock[0] += 1
+    e.step(with_box(100), clock[0])
+    assert len(alerts) == 1 and "showed up" in alerts[0]
+    clock[0] += camera.SEEN_FOR + 5
+    e.step(with_box(100), clock[0])
+    clock[0] += 1
+    e.step(with_box(10), clock[0])
+    assert len(alerts) == 1  # within WATCH_EVERY
+
+
+def test_room_watch_off_by_default_and_always(tmp_path):
+    alerts = []
+    e, clock = make_eye(tmp_path, on_alert=lambda pic, why: alerts.append(why), away=lambda: False)
+    e.step(blank(), clock[0])
+    clock[0] += 1
+    e.step(with_box(40), clock[0])
+    assert alerts == []
+    e.settings.set(watch="always")
+    clock[0] += camera.SEEN_FOR + 5
+    e.step(with_box(40), clock[0])
+    clock[0] += 1
+    e.step(with_box(100), clock[0])
+    assert len(alerts) == 1
+
+
+def test_nudge_held_while_busy(tmp_path):
+    nudges, busy = [], [True]
+    e, clock = make_eye(tmp_path, on_nudge=nudges.append, busy=lambda: busy[0])
+    e.set_nudge(1)
+    for i in range(70):
+        clock[0] += 1
+        e.step(with_box(20 + (i % 2) * 5), clock[0])
+    assert nudges == []
+    busy[0] = False
+    for i in range(70):
+        clock[0] += 1
+        e.step(with_box(20 + (i % 2) * 5), clock[0])
+    assert nudges == [2]
+
+
+def test_off_releases_the_camera_and_takes_no_pictures(tmp_path):
+    e, clock = make_eye(tmp_path)
+    cap = FakeCap([blank()])
+    e.cap = cap
+    assert "light is off" in e.turn(False)
+    assert cap.released and e.cap is None and e.frame is None
+    assert e.snapshot() is None
+    assert "off" in e.status() or "OpenCV" in e.status()
+    assert camera.Settings(str(tmp_path)).get("on") is False
+
+
+def test_loop_stops_when_off(tmp_path):
+    e, clock = make_eye(tmp_path, opener=lambda d: FakeCap([blank()] * 3))
+    e.turn(False)
+    sleeps = []
+
+    def sleep(s):
+        sleeps.append(s)
+        if len(sleeps) > 2:
+            raise StopIteration
+
+    try:
+        e.loop(sleep=sleep)
+    except StopIteration:
+        pass
+    assert e.cap is None and sleeps == [2.0, 2.0, 2.0]
+
+
+def test_commands():
+    c = camera.command
+    assert c("Hikari, turn off the camera") == "off"
+    assert c("camera on") == "on"
+    assert c("turn on room watch") == "watch_on"
+    assert c("watch my room all the time") == "watch_always"
+    assert c("room watch off") == "watch_off"
+    assert c("what's this?") == "look"
+    assert c("what am I holding") == "look"
+    assert c("read this label") == "read"
+    assert c("what am I pointing at") == "point"
+    assert c("can you check my homework") == "homework"
+    assert c("is the camera on") == "status"
+    assert c("turn off wave control") == "wave_off"
+    assert c("what's this song") is None
+    assert c("turn off the lights") is None
+
+
+class Resp:
+    def __init__(self, code, text):
+        self.status_code, self._text = code, text
+
+    def json(self):
+        return {"choices": [{"message": {"content": self._text}}]}
+
+
+def test_free_look_gemini_then_github():
+    calls = []
+
+    def post(url, **kw):
+        calls.append(url)
+        return Resp(500, "") if "googleapis" in url else Resp(200, "A can of soup.")
+
+    got = camera.free_look(b"\xff\xd8x", "what?", {"GEMINI_API_KEY": "g", "GITHUB_MODELS_TOKEN": "h"}, post=post)
+    assert got == "A can of soup." and calls[0].startswith("https://generativelanguage")
+    assert camera.free_look(b"x", "q", {}, post=post) is None
+
+
+def test_skill_free_first(monkeypatch, tmp_path):
+    from skills import camera as skill
+    from brain import vision
+    monkeypatch.setattr(skill, "_picture", lambda: (b"\xff\xd8pic", "pc"))
+    asked = []
+    monkeypatch.setattr(vision, "look", lambda img, q, sys_: asked.append(q) or "It's a TI-84 calculator.")
+    assert skill.look_with_camera({"kind": "homework"}) == "It's a TI-84 calculator."
+    assert "homework" in asked[0]
+
+
+def test_skill_asks_before_claude(monkeypatch):
+    from skills import camera as skill
+    from brain import vision, paid
+    monkeypatch.setattr(skill, "_picture", lambda: (b"\xff\xd8pic", "pc"))
+    monkeypatch.setattr(vision, "look", lambda *a: None)
+    monkeypatch.setattr(paid, "allowed", lambda: False)
+    monkeypatch.setattr(paid, "asked", lambda *a: None)
+    try:
+        skill.look_with_camera({"kind": "look"})
+        assert False, "should ask first"
+    except paid.PaidNeeded:
+        pass
+
+
+def test_skill_camera_off_message(monkeypatch, tmp_path):
+    from skills import camera as skill
+    e = camera.Eye(str(tmp_path), log=lambda *a: None)
+    e.turn(False)
+    monkeypatch.setattr(skill, "_eye", e)
+    assert "off" in skill.look_with_camera({})
+    assert "Room watch on" in skill.camera_settings({"action": "watch_on"})
+    assert skill.camera_settings({"action": "nudge", "minutes": 0}) == "Break nudges off, sir."
+
+
+def test_phone_away_uses_camera(monkeypatch):
+    from skills import camera as skill, phone
+    import ui_events
+    monkeypatch.setattr(ui_events, "last_you", 0)
+    monkeypatch.setattr(skill, "recently_seen", lambda s: True)
+    assert phone.away() is False
+    monkeypatch.setattr(skill, "recently_seen", lambda s: False)
+    assert phone.away() is True
+
+
+def test_phone_api_camera_snap():
+    import http.client
+    import phone_api
+    srv = phone_api.start({"PHONE_TOKEN": "t"}, os.devnull, lambda t: "", lambda *a: None, port=0,
+                          camera=lambda tok: b"\xff\xd8jpeg" if tok == "pair" else None)
+    try:
+        port = srv.server_address[1]
+        c = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        c.request("GET", "/camera/snap", headers={"X-Hub-Token": "pair"})
+        r = c.getresponse()
+        assert r.status == 200 and r.read() == b"\xff\xd8jpeg"
+        c.request("GET", "/camera/snap", headers={"X-Hub-Token": "nope"})
+        r = c.getresponse()
+        r.read()
+        assert r.status == 404
+    finally:
+        srv.shutdown()

@@ -14,6 +14,7 @@ else to the free brains: the same path as talking to it in the room.
                           {"woke": true} = PC Hikari just heard its wake word, so the hub stays quiet
   GET /history            chat history for /history.html: ?days=N&q=search&format=json|txt (txt = download)
   GET /live               right-now hub status for /stats.html (same header; cheap, polled every 3 s)
+  GET /camera/snap        one webcam JPEG for PC Hikari (header X-Hub-Token: the pairing token); never saved
   POST /presence {"state": "home"|"away"}  from the iPhone's arrive/leave-home Shortcut automations
                           (same header); {"ok": true, "state": ..}
 
@@ -82,7 +83,8 @@ def load_token(keys, path):
     return tok
 
 
-def make_handler(token, answer, log, stats=None, live=None, pc_alive=None, presence=None, history=None):
+def make_handler(token, answer, log, stats=None, live=None, pc_alive=None, presence=None, history=None,
+                 camera=None):
     class Handler(http.server.BaseHTTPRequestHandler):
         def _send(self, obj, code=200):
             data = json.dumps(obj).encode()
@@ -122,6 +124,16 @@ def make_handler(token, answer, log, stats=None, live=None, pc_alive=None, prese
             path = self.path.partition("?")[0]
             if path == "/ping":
                 return self._send({"hikari": True})
+            if path == "/camera/snap":  # PC Hikari asking for one webcam picture (its pairing token); never saved
+                pic = camera(self.headers.get("X-Hub-Token", "")) if camera else None
+                if not pic:
+                    return self._send({"error": "no picture"}, 404)
+                self.send_response(200)
+                self.send_header("Content-Type", "image/jpeg")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(len(pic)))
+                self.end_headers()
+                return self.wfile.write(pic)
             if path == "/live":  # right-now status for stats.html, polled every few seconds
                 if not self._authorized():
                     return self._send({"error": "wrong token"}, 401)
@@ -239,12 +251,14 @@ class _Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
     allow_reuse_address = True
 
 
-def start(keys, token_path, answer, log, port=None, stats=None, live=None, pc_alive=None, presence=None, history=None):
+def start(keys, token_path, answer, log, port=None, stats=None, live=None, pc_alive=None, presence=None, history=None,
+          camera=None):
     """Serve in the background. The server, or None if the port is taken."""
     token = load_token(keys, token_path)
     port = int(port if port is not None else keys.get("PHONE_PORT") or PORT)
     try:
-        srv = _Server(("0.0.0.0", port), make_handler(token, answer, log, stats, live, pc_alive, presence, history))
+        srv = _Server(("0.0.0.0", port), make_handler(token, answer, log, stats, live, pc_alive, presence, history,
+                                                             camera))
     except OSError as e:
         log("phone API: couldn't open port {}: {}".format(port, e))
         return None

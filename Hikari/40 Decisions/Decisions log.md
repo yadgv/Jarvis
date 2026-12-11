@@ -2,7 +2,7 @@
 type: decision
 tags: [decision, log]
 summary: "Dated list of product decisions ziad made; check before changing behaviour"
-updated: 2026-12-10
+updated: 2026-12-11
 ---
 # Decisions log
 
@@ -103,3 +103,4 @@ updated: 2026-12-10
 | 2026-12-10 | Muse parity (ziad: "implement everything Muse can do"): deep research with parallel workers + price watch, free models only (`free_only`), never buys; reports go to Documents/Research |
 | 2026-12-10 | Muse parity: goals (planned steps, check-in every 3 days, phone first) and a free-time finder over his calendars; scheduled jobs may read goals, free time and price watches |
 | 2026-12-10 | Muse parity: email Hikari a job. Only his own address, subject 'Hikari'/'Nour' or the +hikari plus-address; mail Gmail marks spf/dkim/dmarc=fail is refused; answer on Telegram. Skipped from Muse: buying/payments (hard limit), phone calls to businesses (paid), video avatar, smart glasses, cloud VM, shared chats |
+| 2026-12-11 | Webcam (Logitech C510-class): all 6 ideas built in camera.py. No recording; off releases the device (LED = can see). Person check = OpenCV detectors only (never who). Room watch off by default; 'away' = phone says out (hub) or room empty 30 min (PC). Camera presence feeds only the desk zone (a desk webcam can't see the room, so lights don't go by it). Camera never turns game/study mode on; break nudges held in game mode. Wave = pause music / mute (hub), stop talking / play-pause (PC). opencv<5 (5.x dropped the bundled detectors) |

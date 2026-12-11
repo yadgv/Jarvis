@@ -2,7 +2,7 @@
 type: moc
 tags: [moc, root]
 summary: "Top-level scripts in the repo root."
-updated: 2026-12-08
+updated: 2026-12-11
 ---
 # Root files MOC
 
@@ -34,6 +34,7 @@ Top-level scripts in the repo root.
 - [[train_my_voice]]: Teach the 'Hey Jarvis' wake word your voice, so he ignores other people (and the TV) saying it
 - [[try_voices]]: Hear the offline voices (used when there's no internet) and pick one
 - [[ui_events]]: A tiny bridge between the voice loop and any window (gui.py)
+- [[camera]]: Webcam core for PC and hub (presence, wave, break nudges, room watch, free vision)
 - [[mind]]: Hikari's mind (linked notes, background tasks, idle thinker, sync)
 - [[council]]: Council of AIs engine, shared by PC and hub
 - [[upgrade_core]]: Self-upgrade signals, council pick, Claude Code task, diff gate (PC + hub)

@@ -9,6 +9,7 @@ pyttsx3<3
 miniaudio<2  # plays Quran recitation (skills/quran.py)
 sounddevice<0.6
 numpy<3
+opencv-python-headless<5  # webcam (5.x dropped the bundled person detectors) (camera.py); optional
 requests<3
 webrtcvad-wheels<3
 ddgs<10

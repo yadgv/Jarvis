@@ -58,6 +58,7 @@ import quick_replies  # noqa: E402  (time/date/hello replies shared with PC Hika
 import stats_log  # noqa: E402  (one line per request, for the Stats page; shared with PC Hikari)
 import hub_tasks  # noqa: E402  (what it does on its own: activity log, email watcher)
 import mute  # noqa: E402  (mute button / "stop listening")
+import camera  # noqa: E402  (webcam: presence, look, room watch, wave; root camera.py)
 import agency  # noqa: E402  (acting on his own: routine replies, follow-ups, chores; hard limits, undo)
 import autonomy  # noqa: E402  (fully on its own: unsubscribes ignored promos, adds gym/runs/email dates to calendar)
 import presence  # noqa: E402  (LD2410C desk sensor: lights, screen, desk time, held reminders)
@@ -1733,6 +1734,13 @@ class Hub:
         self.planner = proactive.Planner(HUB_DIR, self.brain.keys, week_events, self.nudger, HOME[:2])
         self.mute = mute.Mute(os.path.join(HUB_DIR, "muted.json"), on_change=self._mute_changed)
         self._mute_changed(self.mute.active())
+        dev = (env_keys().get("HUB_CAMERA") or os.getenv("HUB_CAMERA") or "0").strip().lower()
+        self.camera_dev = None if dev in ("off", "no", "none", "-1") else int(dev) if dev.isdigit() else dev
+        self.eye = camera.Eye(HUB_DIR, device=self.camera_dev or 0, log=log, on_presence=self._camera_presence,
+                              on_wave=self._camera_wave, on_alert=self._camera_alert, away=self.phone.away,
+                              on_nudge=lambda m: self.voice.say(
+                                  "Sir, you've been at the desk for {} minutes. Time to stand up and stretch?".format(m)),
+                              busy=self.muted)
         self.mail = mail_watch.MailWatch(HUB_DIR, self.activity)
         self.planner.extra.append(self.mail.tick)
         self.routines = routines.RoutineLearner(HUB_DIR)
@@ -1776,6 +1784,72 @@ class Hub:
             alerts.set("muted", "Muted (press button)")
         else:
             alerts.clear("muted")
+
+    # --- webcam (camera.py) ---
+    def _camera_presence(self, seen):
+        """No desk sensor: the camera says if he's at the desk. Desk zone only (OLED, desk time, debrief):
+        a desk webcam can't see the whole room, so the room light and held reminders don't go by it."""
+        if getattr(self, "desk", None) is not None and self.desk.source is None:
+            self.desk.presence.feed_readings([{"state": 1 if seen else 0}])
+
+    def _camera_wave(self):
+        """A wave at the camera: pause/resume the music if it's playing, else mute / unmute."""
+        if music.playing():
+            paused = getattr(self, "_wave_paused", False)
+            music._ipc("set_property", "pause", not paused)
+            self._wave_paused = not paused
+            log("camera: wave, music " + ("paused" if not paused else "resumed"))
+            return
+        on = not self.mute.active()
+        self.mute.set(on)
+        log("camera: wave, " + ("muted" if on else "unmuted"))
+        self.voice.say("Muted, sir. Wave again to unmute." if on else "Listening, sir.")
+
+    def _camera_alert(self, picture, why):
+        """Room watch: the snapshot to his Telegram (it isn't kept on the hub)."""
+        keys = self.brain.keys()
+        token = keys.get("TELEGRAM_BOT_TOKEN")
+        for chat in hub_telegram.allowed_ids(keys) if token else ():
+            try:
+                if picture:
+                    hub_telegram.send_photo(token, chat, picture, why)
+                else:
+                    hub_telegram.send(token, chat, why)
+            except Exception as e:
+                log("camera alert to Telegram failed: {}".format(e))
+        self.activity.add("camera", why)
+
+    def camera_snap(self, token):
+        """GET /camera/snap for PC Hikari (its pairing token): one JPEG, or None."""
+        mine = self.pc.state.get("token") or ""
+        if not (mine and token and hmac.compare_digest(str(token), str(mine))):
+            return None
+        return self.eye.snapshot() if self.camera_dev is not None else None
+
+    def _camera_cmd(self, text):
+        """Camera commands said to the hub, when the camera is on the hub. The reply, or None."""
+        kind = camera.command(text)
+        eye = getattr(self, "eye", None)
+        if not kind or eye is None or self.camera_dev is None or not eye.found:
+            return None
+        self.tools.append("camera")
+        if kind in ("on", "off"):
+            return eye.turn(kind == "on")
+        if kind.startswith("watch_"):
+            return eye.set_watch({"watch_on": "away", "watch_always": "always"}.get(kind, "off"))
+        if kind.startswith("wave_"):
+            return eye.set_wave(kind == "wave_on")
+        if kind == "status":
+            return eye.status()
+        if not eye.is_on():
+            return "The camera is off, sir. Say 'camera on' first."
+        if not online():
+            return OFFLINE
+        pic = eye.snapshot()
+        if not pic:
+            return "I can't get a picture from the camera right now, sir."
+        answer = camera.free_look(pic, camera.QUESTIONS[kind] + " His words: " + text, self.brain.keys())
+        return answer or "I couldn't get a free look at it right now, sir. Try again in a minute, or ask at the PC."
 
     def muted(self):
         m = getattr(self, "mute", None)
@@ -1867,7 +1941,7 @@ class Hub:
         self.src, self.detail = src, None
         self._learn(text)
         m = getattr(self, "mute", None)
-        reply = (m.handle(text) if m else None) or self._answer(text)
+        reply = (m.handle(text) if m else None) or self._camera_cmd(text) or self._answer(text)
         if text and reply:
             chat_log.record(CHAT_FILE, text, reply, src, t0, detail=self.detail)
             mnd = getattr(self, "mind", None)
@@ -2466,7 +2540,7 @@ class Hub:
         threading.Thread(target=self.helper.loop, daemon=True, name="helper-nano").start()
         threading.Thread(target=self.upgrader.loop, daemon=True, name="upgrade-queue").start()
         for k, v in env_keys().items():  # HUB_OLED_SH1106=1 and friends can live in keys.env
-            if k.startswith(("HUB_OLED", "HUB_PRESENCE", "HUB_LIGHTS_AWAY", "HUB_SCREEN_", "HUB_EMPTY")):
+            if k.startswith(("HUB_OLED", "HUB_PRESENCE", "HUB_CAMERA", "HUB_LIGHTS_AWAY", "HUB_SCREEN_", "HUB_EMPTY")):
                 os.environ.setdefault(k, v)
         oled.start(song=music.now_playing, log=log)
         button = env_keys().get("HUB_MUTE_GPIO") or os.getenv("HUB_MUTE_GPIO")
@@ -2477,6 +2551,8 @@ class Hub:
                              daemon=True, name="mute-button").start()
         was_muted = False
         self.desk.start()  # no sensor: it just keeps looking, and nothing else changes
+        if self.camera_dev is not None and camera.cv2 is not None:
+            self.eye.start()  # webcam: presence (when there's no desk sensor), wave, room watch, break nudges
         gate = presence.WakeGate(self.desk.room_empty)
         budget = SpotBudget()  # TV chatter: don't send every short phrase to Groq Whisper
         was_busy = False
@@ -2497,7 +2573,8 @@ class Hub:
         threading.Thread(target=self.mind.loop, kwargs={"sync": self._mind_sync}, daemon=True, name="mind").start()
         phone_api.start(self.brain.keys(), os.path.join(HUB_DIR, "phone_token"),
                         lambda t: self.answer(t, "phone"), log, history=self.history_for,
-                        stats=self.stats, live=self.live, pc_alive=self.pc.heard_from, presence=self.phone)
+                        stats=self.stats, live=self.live, pc_alive=self.pc.heard_from, presence=self.phone,
+                        camera=self.camera_snap)
         while True:
             chunk = self.mic.read()
             sound = chunk.any()
