@@ -110,3 +110,5 @@ Dec 8: "upgrade yourself"/"undo the last upgrade" go to [[hub-hub_upgrade]] (bef
 Dec 10 (Groq Whisper limit): `transcribe()` order Groq → helper Nano → local faster-whisper; 429 rest doubles per 429 in a row (max 1 h, `stt_back_at()`), OLED/phone alert "Hearing limit (Groq)". If nothing could transcribe, `_stt_down` is set and `converse` calls `Hub.stt_problem()` (says the limit + back-at time, at most every 30 min) instead of counting a "deaf mic" turn.
 
 Webcam (Dec 11): `self.eye` ([[camera]]) with HUB_CAMERA; `_camera_cmd` runs right after mute in `answer()`; `camera_snap` serves GET /camera/snap ([[hub-phone_api]]) for the PC.
+
+Dec 11: `transcribe()` order Groq → Cloudflare → helper → Gemini (not spots) → local base.en/tiny.en, see [[hub-hub_stt]]; vocab prompt on requests only. Mute changes logged with the reason.

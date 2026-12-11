@@ -9,6 +9,8 @@ updated: 2026-12-11
 Overwrite this when you stop working. Keep it short.
 
 - **Agent:** Claude
+- **Task:** Dec 11: hub random mutes + better hearing when Groq rests ([[hub-mute]], [[hub-hub_stt]]). Button needs a held press and turns itself off if the wire floats; `mute: on (why)` log lines. Hearing: Groq → Cloudflare → helper → Gemini → local base.en.
+- **Next (mute/hearing):** ziad: update the hub and re-run install_nano.sh (downloads base.en). If it still mutes: `journalctl -u jarvis-hub | grep 'mute:'`.
 - **Task:** Dec 11: webcam (C510), all 6 ideas: [[camera]] core, [[skills-camera]] (PC), hub glue in [[hub-nano_hub]] (desk presence w/o sensor, wave, room watch photos, 'what's this?', /camera/snap). Tests: tests/test_camera.py.
 - **Next (camera):** ziad: `python3.13 -m pip install "opencv-python-headless<5"` on the PC (or re-run install_nano.sh on the hub, HUB_CAMERA=0 in keys.env); plug in; try "what's this?", "read this label", "check my homework", "turn on room watch", "turn on hand control" then hold an open hand up 1.5 s, "camera off". See it: "show me the camera" (Telegram) or hub phone page > camera > preview on. Re-run install_nano.sh once (webcam USB rule). Tune hand/person thresholds ([[Known issues]]).
 - **Task:** Dec 10: cat picture fix (see [[Known issues]]). PC was behind (#277); now idle auto-update, direct picture route, spoken failure reasons. ziad: restart Hikari once to pick it up.

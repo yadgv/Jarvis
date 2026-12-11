@@ -109,3 +109,5 @@ updated: 2026-12-11
 | 2026-12-11 | Camera: wave made strict (4 turns in 2 s, hand-sized patch, no whole-frame changes, 8 s cooldown) after it muted on its own; preview ~12 fps; overlay ('skeleton') = motion/hand/person boxes, not MediaPipe (no JetPack 4 py3.8 wheels, too heavy for 2 GB) |
 | 2026-12-11 | Wave tracker ignores his head and body (face cascade + body zone below it); only a hand out to the side or above the head counts |
 | 2026-12-11 | Wave-mute replaced by opt-in hand control: open hand held still 1.5 s (finger count + hold), off by default, each trigger logged with its reason. Still OpenCV on the Nano (no MediaPipe for JetPack 4) |
+| 2026-12-11 | Hub random mutes: hand control is opt-in (#294), mute button needs a held press and switches itself off if the wire floats, every mute logged with its reason |
+| 2026-12-11 | Hub hearing when Groq rests: Cloudflare Whisper turbo → helper → Gemini audio → local base.en (tiny.en for spots/low RAM). Vocab hint only after a wake, never on name spots |
