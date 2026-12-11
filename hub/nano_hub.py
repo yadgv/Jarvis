@@ -1768,7 +1768,7 @@ class Hub:
                               on_wave=self._camera_wave, on_alert=self._camera_alert, away=self.phone.away,
                               on_nudge=lambda m: self.voice.say(
                                   "Sir, you've been at the desk for {} minutes. Time to stand up and stretch?".format(m)),
-                              busy=self.muted)
+                              busy=self.muted, gpu=camera.GpuVision())
         self.mail = mail_watch.MailWatch(HUB_DIR, self.activity)
         self.planner.extra.append(self.mail.tick)
         self.routines = routines.RoutineLearner(HUB_DIR)
@@ -1874,13 +1874,43 @@ class Hub:
         return why
 
     def _camera_switch(self, data):
-        """The camera page's switches: {"on": bool} preview, {"overlay": bool} the skeleton drawn on it."""
-        said = []
+        """The camera page's switches: on (preview), overlay (skeleton), gesture (hand control), watch
+        (off/away/always), sensitivity (low/normal/high), camera (device on/off), reset (USB reset)."""
+        eye, said = self.eye, []
+        if "camera" in data:
+            said.append(eye.turn(bool(data["camera"])))
         if "overlay" in data:
-            said.append(self.eye.set_overlay(bool(data["overlay"])))
+            said.append(eye.set_overlay(bool(data["overlay"])))
         if "on" in data:
-            said.append(self.eye.set_preview(bool(data["on"])))
+            said.append(eye.set_preview(bool(data["on"])))
+        if "gesture" in data:
+            said.append(eye.set_wave(bool(data["gesture"])))
+        if "watch" in data:
+            said.append(eye.set_watch(str(data["watch"])))
+        if "sensitivity" in data:
+            said.append(eye.set_sensitivity(str(data["sensitivity"])))
+        if data.get("reset"):
+            said.append(eye.reset_camera())
         return " ".join(said)
+
+    def _camera_stats(self):
+        """The camera page's numbers, plus the Nano's CPU load and RAM (from /proc, cheap)."""
+        st = self.eye.stats()
+        try:
+            with open("/proc/loadavg") as f:
+                st["load"] = float(f.read().split()[0])
+            mem = {}
+            with open("/proc/meminfo") as f:
+                for line in f:
+                    k, _, v = line.partition(":")
+                    mem[k] = int(v.split()[0]) // 1024
+            st["ram_mb"] = {"used": mem.get("MemTotal", 0) - mem.get("MemAvailable", 0), "total": mem.get("MemTotal", 0)}
+            with open("/proc/self/status") as f:
+                st["hub_mb"] = next((int(x.split()[1]) // 1024 for x in f if x.startswith("VmRSS")), 0)
+            st["cpus"] = os.cpu_count() or 1
+        except (OSError, ValueError):
+            pass
+        return st
 
     def _camera_live(self):
         """The preview frame, or a sentence saying why there isn't one (shown on the camera page)."""
@@ -2690,7 +2720,8 @@ class Hub:
                         lambda t: self.answer(t, "phone"), log, history=self.history_for,
                         stats=self.stats, live=self.live, pc_alive=self.pc.heard_from, presence=self.phone,
                         camera=self.camera_snap, camera_live=self._camera_live,
-                        camera_preview=self._camera_switch if self.camera_dev is not None else None)
+                        camera_preview=self._camera_switch if self.camera_dev is not None else None,
+                        camera_stats=self._camera_stats if self.camera_dev is not None else None)
         while True:
             chunk = self.mic.read()
             sound = chunk.any()

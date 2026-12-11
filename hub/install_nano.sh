@@ -120,6 +120,8 @@ fi
 sudo systemctl daemon-reload
 sudo systemctl enable -q jarvis-hub
 sudo systemctl restart jarvis-hub
+echo "== GPU vision for the camera (Jetson only; long the first time)"
+export DIR; bash "$DIR/hub/install_gpu_vision.sh" || echo "   (GPU vision skipped: the camera uses OpenCV)"
 echo
 echo "Done. Say \"Hey Hikari\"."
 echo "Live log:  journalctl -u jarvis-hub -f"

@@ -6,20 +6,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Hikari history</title>
+<meta name="theme-color" content="#0b0b0d">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app.css">
 <style>
-  /* same tokens as stats.html */
-  :root { --bg:#0b0b0d; --line:#26242b; --text:#ecebf0; --muted:#8c8995; --accent:#9b8ac4; --bad:#e0607a;
-          --mono:"SF Mono", ui-monospace, Menlo, Consolas, monospace; }
-  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  body { margin:0 auto; max-width:640px; padding:0 16px 40px; background:var(--bg); color:var(--text);
-         font:14px/1.4 -apple-system, system-ui, sans-serif; }
-  .top { position:sticky; top:0; z-index:5; background:var(--bg); padding:calc(24px + env(safe-area-inset-top)) 0 10px;
-         border-bottom:1px solid var(--line); }
-  header { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-  .switch { display:flex; border:1px solid var(--line); border-radius:999px; overflow:hidden; }
-  .switch a, .switch button { padding:5px 10px; font:12px var(--mono); color:var(--muted); background:none; border:0;
-           text-decoration:none; cursor:pointer; }
-  .switch .on { background:var(--line); color:var(--text); }
   .bar { display:flex; gap:8px; margin-top:10px; align-items:center; }
   .bar input { flex:1; min-width:0; background:transparent; border:1px solid var(--line); border-radius:8px; color:var(--text);
                padding:7px 10px; font-size:16px; outline:none; }   /* 16px: iOS doesn't zoom in on focus */
@@ -34,9 +26,7 @@
              display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
   .turn.open .a { display:block; }
   .council { margin-top:6px; opacity:.85; font-size:.92em; } .council summary { color:var(--accent); cursor:pointer; }
-  .muted { color:var(--muted); font-size:13px; }
   mark { background:#3a3546; color:var(--text); }
-  #err { color:var(--bad); } #err:empty { display:none; }
 </style>
 </head>
 <body>

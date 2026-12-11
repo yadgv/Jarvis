@@ -6,26 +6,19 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Hikari stats</title>
+<meta name="theme-color" content="#0b0b0d">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app.css">
 <style>
-  /* theme.py tokens: violet lines, gold only for Claude (paid) and "you're here" */
-  :root { --bg:#0b0b0d; --line:#26242b; --text:#ecebf0; --muted:#8c8995; --accent:#9b8ac4; --claude:#ffc94d;
-          --good:#8fd4a8; --bad:#e0607a; --mono:"SF Mono", ui-monospace, Menlo, Consolas, monospace; }
-  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  body { margin:0 auto; max-width:640px; padding:0 16px 40px; background:var(--bg); color:var(--text);
-         font:14px/1.4 -apple-system, system-ui, sans-serif; }
-  .top { position:sticky; top:0; z-index:5; background:var(--bg); padding:calc(24px + env(safe-area-inset-top)) 0 0; }
-  header { display:flex; align-items:center; justify-content:space-between; gap:10px; }
-  .switch { display:flex; border:1px solid var(--line); border-radius:999px; overflow:hidden; }
-  .switch a, .switch button { padding:5px 10px; font:12px var(--mono); color:var(--muted); background:none; border:0;
-           text-decoration:none; cursor:pointer; }
-  .switch .on { background:var(--line); color:var(--text); }
+  .top { border-bottom:0; padding-bottom:0; }  /* the tabs draw the line here */
   .tabs { display:flex; gap:4px; margin:12px 0 0; border-bottom:1px solid var(--line); overflow-x:auto; }
   .tabs button { flex:1; background:none; border:0; border-bottom:2px solid transparent; color:var(--muted);
                  padding:8px 4px; font:600 12px var(--mono); letter-spacing:.06em; cursor:pointer; }
   .tabs button.on { color:var(--text); border-bottom-color:var(--accent); }
   .pane { display:none; animation:fade .18s ease; } .pane.on { display:block; }
   @keyframes fade { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:none; } }
-  h3 { font:12px var(--mono); letter-spacing:.08em; color:var(--muted); margin:0 0 10px; text-transform:uppercase; }
   .card { padding:16px 0 10px; border-top:1px solid var(--line); }
   .pane > .card:first-child { border-top:0; }
   .tiles { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin:14px 0; }
@@ -36,7 +29,6 @@
   .tile em { font:normal 11px var(--mono); margin-left:4px; } .up { color:var(--good); } .down { color:var(--bad); }
   .tiles.three .tile b { font-size:14px; }
   a.tile { color:inherit; text-decoration:none; }
-  .muted { color:var(--muted); font-size:13px; }
   .big { font:600 32px var(--mono); margin:4px 0 0; } .big small { font-size:14px; color:var(--muted); font-weight:400; }
   .row { display:flex; align-items:center; gap:8px; margin:8px 0; font-size:13px; }
   .row .name { flex:0 0 44%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

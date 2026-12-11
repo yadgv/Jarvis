@@ -1,0 +1,16 @@
+/* Shared look for the hub phone pages (history, stats, camera). theme.py tokens: violet lines, gold sparingly. */
+:root { --bg:#0b0b0d; --line:#26242b; --card:#131217; --text:#ecebf0; --muted:#8c8995; --accent:#9b8ac4;
+        --claude:#ffc94d; --good:#8fd4a8; --bad:#e0607a; --mono:"SF Mono", ui-monospace, Menlo, Consolas, monospace; }
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+body { margin:0 auto; max-width:640px; padding:0 16px calc(40px + env(safe-area-inset-bottom)); background:var(--bg);
+       color:var(--text); font:14px/1.45 -apple-system, system-ui, sans-serif; }
+.top { position:sticky; top:0; z-index:5; background:var(--bg); padding:calc(20px + env(safe-area-inset-top)) 0 10px;
+       border-bottom:1px solid var(--line); }
+header { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.switch { display:flex; border:1px solid var(--line); border-radius:999px; overflow:hidden; }
+.switch a, .switch button { padding:6px 11px; font:12px var(--mono); color:var(--muted); background:none; border:0;
+         text-decoration:none; cursor:pointer; }
+.switch .on { background:var(--line); color:var(--text); }
+h3 { font:12px var(--mono); letter-spacing:.08em; color:var(--muted); margin:0 0 10px; text-transform:uppercase; }
+.muted { color:var(--muted); font-size:13px; }
+#err { color:var(--bad); } #err:empty { display:none; }
