@@ -111,6 +111,13 @@ def make_handler(token, answer, log, stats=None, live=None, pc_alive=None, prese
             self.end_headers()
             self.wfile.write(data)
 
+        def _write(self, data):
+            """Send bytes; the phone closing the page mid-picture (broken pipe) is normal, not an error."""
+            try:
+                self.wfile.write(data)
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                pass
+
         def _ok(self):
             if not allowed_address(self.client_address[0]):
                 self.send_error(403)
@@ -143,7 +150,7 @@ def make_handler(token, answer, log, stats=None, live=None, pc_alive=None, prese
                 self.send_header("Cache-Control", "no-store")
                 self.send_header("Content-Length", str(len(pic)))
                 self.end_headers()
-                return self.wfile.write(pic)
+                return self._write(pic)
             if path == "/camera/snap":  # PC Hikari asking for one webcam picture (its pairing token); never saved
                 pic = camera(self.headers.get("X-Hub-Token", "")) if camera else None
                 if not pic:
@@ -153,7 +160,7 @@ def make_handler(token, answer, log, stats=None, live=None, pc_alive=None, prese
                 self.send_header("Cache-Control", "no-store")
                 self.send_header("Content-Length", str(len(pic)))
                 self.end_headers()
-                return self.wfile.write(pic)
+                return self._write(pic)
             if path == "/live":  # right-now status for stats.html, polled every few seconds
                 if not self._authorized():
                     return self._send({"error": "wrong token"}, 401)

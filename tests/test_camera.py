@@ -454,7 +454,7 @@ def test_hub_live_says_why(tmp_path, monkeypatch):
     nano_hub, h = hub_with_eye(tmp_path, None)
     monkeypatch.setattr(nano_hub, "log", lambda *a: None)
     monkeypatch.setattr(camera, "diagnose", lambda dev: "There's no /dev/video device.")
-    assert h._camera_live().startswith("There's no /dev/video device.")
+    assert "isn't open yet" in h._camera_live()  # the preview never probes devices itself
     assert "no /dev/video" in h._camera_cmd("check the camera")
     h.eye.set_preview(False)
     assert "Preview is off" in h._camera_live()
@@ -570,3 +570,65 @@ def test_head_and_body_are_not_a_hand():
 def test_hand_above_the_head_still_counts():
     z = camera.body_zones([(0.4, 0.6, 0.4, 0.7)])[0]
     assert z[2] > 0.3 and z[3] == 1.0  # the zone starts just above the head: above that is free
+
+
+def test_open_device_prefers_the_node_that_worked_and_skips_missing(monkeypatch):
+    if os.name == "nt":
+        return
+    tried = []
+
+    class Cap:
+        def __init__(self, target, backend=None):
+            self.target = target
+            tried.append(target)
+
+        def isOpened(self):
+            return self.target == "/dev/video3"
+
+        def set(self, *a):
+            pass
+
+        def read(self):
+            return True, blank()
+
+        def release(self):
+            pass
+
+    fake = type("CV", (), {"CAP_V4L2": 200, "CAP_PROP_FOURCC": 1, "CAP_PROP_FRAME_WIDTH": 2,
+                           "CAP_PROP_FRAME_HEIGHT": 3, "VideoCapture": Cap,
+                           "VideoWriter_fourcc": staticmethod(lambda *c: 0)})
+    monkeypatch.setattr(camera, "cv2", fake)
+    cap = camera.open_device(0, listdir=lambda p: ["video3"], prefer="/dev/video3")
+    assert cap.target == "/dev/video3" and tried == ["/dev/video3"]  # no /dev/video0 (not there), no index opens
+    assert camera.LAST_OPEN["path"] == "/dev/video3"
+
+
+def test_eye_remembers_the_working_node_and_backs_off(tmp_path):
+    calls = []
+
+    def opener(dev, prefer=""):
+        calls.append(prefer)
+        camera.LAST_OPEN["path"] = "/dev/video3"
+        return None if len(calls) < 3 else FakeCap([blank()])
+
+    e = camera.Eye(str(tmp_path), log=lambda *a: None, opener=opener)
+    e.detectors = []
+    naps = []
+
+    def sleep(s):
+        naps.append(s)
+        if len(naps) >= 4:
+            raise StopIteration
+
+    try:
+        e.loop(sleep=sleep)
+    except StopIteration:
+        pass
+    assert naps[:2] == [5, 10]  # backs off, no tight retry loop
+    assert camera.Settings(str(tmp_path)).get("device") == "/dev/video3"
+
+
+def test_preview_never_opens_the_camera_itself(tmp_path):
+    opened = []
+    e, clock = make_eye(tmp_path, opener=lambda d: opened.append(d))
+    assert e.live() is None and opened == [] and e.wake.is_set()
