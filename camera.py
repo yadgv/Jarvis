@@ -23,10 +23,23 @@ import time
 
 import numpy as np
 
+os.environ.setdefault("OPENCV_LOG_LEVEL", "SILENT")  # OpenCV's own warnings filled the hub's journal (Dec 11)
+os.environ.setdefault("OPENCV_VIDEOIO_PRIORITY_OBSENSOR", "0")  # not an Orbbec depth camera: skip that backend
 try:
     import cv2
 except Exception:  # not installed (tests, a PC without it): presence/look just say so
     cv2 = None
+
+
+def _quiet_cv2():
+    try:
+        cv2.utils.logging.setLogLevel(cv2.utils.logging.LOG_LEVEL_SILENT)
+    except Exception:
+        pass
+
+
+if cv2 is not None:
+    _quiet_cv2()
 
 SMALL = (160, 120)        # (w, h) of the grey frame motion runs on
 IDLE_EVERY = 1.0          # seconds between frames when nothing's moving
@@ -40,7 +53,8 @@ MOVE_MIN = 0.004          # share of pixels changed = something moved (typing, b
 BIG_MOVE = 0.02           # share of pixels = a big move (an arm, someone walking in)
 WATCH_EVERY = 300.0       # at most one room-watch snapshot this often
 EMPTY_ARM = 30 * 60       # PC (no phone presence): the room must be empty this long before an arrival alert
-SETTINGS = {"on": True, "watch": "off", "wave": True, "nudge_min": 50, "preview": True, "overlay": True}
+SETTINGS = {"on": True, "watch": "off", "wave": True, "nudge_min": 50, "preview": True, "overlay": True,
+            "device": ""}  # device: the /dev/video node that worked last time (found by itself)
 
 LOOK_SYSTEM = ("You are looking through a webcam for a voice assistant called Hikari. Answer in 1-4 short "
                "sentences that sound natural spoken aloud: no markdown, no lists. If asked to read something, "
@@ -328,6 +342,7 @@ def load_cv2():
             importlib.invalidate_caches()
             import cv2 as _cv2
             cv2 = _cv2
+            _quiet_cv2()
         except Exception:
             return False
     return True
@@ -369,12 +384,12 @@ def diagnose(device=0, opener=None, listdir=os.listdir, access=os.access):
             out.append("Video devices: {}.".format(", ".join(vids)))
             name = "video{}".format(device) if isinstance(device, int) else str(device).replace("/dev/", "")
             if name not in vids:
-                out.append("Device {} isn't one of them; set HUB_CAMERA to one that is.".format(device))
+                out.append("Device {} isn't one of them, so I look through the others.".format(device))
             elif not access("/dev/" + name, os.R_OK | os.W_OK):
                 out.append("I'm not allowed to open /dev/{}: add the hub's user to the video group "
                            "(sudo usermod -aG video $USER) and reboot.".format(name))
     if cv2 is not None:
-        cap = (opener or open_device)(device)
+        cap = opener(device) if opener else open_device(device, prefer=SAVED_DEVICE[0])
         if cap is None:
             tried = "; ".join(LAST_OPEN["tries"][:9]) if opener is None else ""
             out.append("Opening camera {} failed (busy, or not a camera).{}".format(
@@ -397,7 +412,8 @@ def diagnose(device=0, opener=None, listdir=os.listdir, access=os.access):
     return " ".join(out)
 
 
-LAST_OPEN = {"tries": [], "used": ""}  # what open_device tried last time (for "camera check")
+SAVED_DEVICE = [""]  # the node an Eye found working (so "camera check" tries it first)
+LAST_OPEN = {"tries": [], "used": "", "path": ""}  # what open_device tried last time (for "camera check")
 
 
 def _video_nodes(listdir=os.listdir):
@@ -426,22 +442,28 @@ def _try_open(target, backend, fourcc):
     return None, "opens but sends no picture"
 
 
-def open_device(index, listdir=os.listdir):
+def open_device(index, listdir=os.listdir, prefer=""):
     """cv2.VideoCapture that sends 640x480 pictures, or None. On Linux (the Nano) it tries V4L2 directly on
     /dev/video<index>, then any other /dev/video node, with MJPG then the camera's own format (YUYV);
     what it tried is kept in LAST_OPEN for "camera check"."""
-    LAST_OPEN["tries"], LAST_OPEN["used"] = [], ""
+    LAST_OPEN["tries"], LAST_OPEN["used"], LAST_OPEN["path"] = [], "", ""
     if cv2 is None:
         return None
     if os.name == "nt":
         plans = [(index, cv2.CAP_DSHOW, None), (index, None, None)]
     else:
-        nodes = [index] + [n for n in _video_nodes(listdir) if n != index] if isinstance(index, int) else [index]
+        have = _video_nodes(listdir)
+        paths = ["/dev/video{}".format(n) for n in ([index] if isinstance(index, int) else []) + have]
+        if not isinstance(index, int):
+            paths.insert(0, str(index))
+        if prefer:
+            paths.insert(0, prefer)
+        on_disk = {"/dev/video{}".format(n) for n in have}
+        paths = [p for i, p in enumerate(paths) if p not in paths[:i] and (p in on_disk or not have)]
         v4l2 = getattr(cv2, "CAP_V4L2", None)
         plans = []
-        for n in nodes:
-            path = "/dev/video{}".format(n) if isinstance(n, int) else str(n)
-            plans += [(path, v4l2, "MJPG"), (path, v4l2, None), (n, None, None)]
+        for path in paths:  # by path only: opening by number spams OpenCV warnings for nodes that aren't there
+            plans += [(path, v4l2, "MJPG"), (path, v4l2, None)]
     for target, backend, fourcc in plans:
         label = "{} {}{}".format(target, "V4L2" if backend == getattr(cv2, "CAP_V4L2", -1) else
                                  "DSHOW" if backend == getattr(cv2, "CAP_DSHOW", -1) else "auto",
@@ -452,7 +474,7 @@ def open_device(index, listdir=os.listdir):
             cap, why = None, "error: {}".format(e)
         LAST_OPEN["tries"].append("{}: {}".format(label, why))
         if cap is not None:
-            LAST_OPEN["used"] = label
+            LAST_OPEN["used"], LAST_OPEN["path"] = label, target if isinstance(target, str) else ""
             return cap
     return None
 
@@ -486,7 +508,22 @@ class Eye:
         self.people, self.share = None, 0.0
         self.face, self.heads, self.heads_at, self.head_seen = None, [], -1e9, -1e9
         self.last_error, self.error_at, self.safe_until = "", -1e9, -1e9
+        self.open_lock, self.wake = threading.Lock(), threading.Event()
+        SAVED_DEVICE[0] = self.settings.get("device") or ""
         self.why_closed = "starting"
+
+    def _open(self):
+        """Open the camera (the node that worked last time first); remember the node that works."""
+        with self.open_lock:
+            try:
+                cap = self.opener(self.device, prefer=self.settings.get("device") or "")
+            except TypeError:  # a plain opener(device) (tests)
+                cap = self.opener(self.device)
+        path = LAST_OPEN.get("path") if cap is not None else ""
+        if path and path != self.settings.get("device"):
+            self.settings.set(device=path)
+            SAVED_DEVICE[0] = path
+        return cap
 
     # --- state ---
     def is_on(self):
@@ -569,8 +606,9 @@ class Eye:
         try:
             with self.lock:
                 frame = self.frame if self.cap is not None else None
-            if frame is None:
-                return self.snapshot(640)
+            if frame is None:  # the loop hasn't got the camera yet: nudge it, never open it per preview frame
+                self.wake.set()
+                return None
             if self.settings.get("overlay") and now >= self.safe_until:
                 try:
                     frame = draw_overlay(frame, self.motion, self.wave,
@@ -618,7 +656,7 @@ class Eye:
         if frame is None and held:  # the loop has the camera: never open it a second time (that fails as "busy")
             return jpeg(self.frame, max_side) if self.frame is not None else None
         if frame is None:
-            cap = self.opener(self.device)
+            cap = self._open()
             if cap is None:
                 return None
             try:
@@ -723,8 +761,15 @@ class Eye:
                 pass
             self.log("camera: closed ({}), its light is off".format(why))
 
+    def _nap(self, seconds, sleep):
+        if sleep is time.sleep:  # the real loop: someone asking for the camera wakes it early
+            self.wake.wait(seconds)
+            self.wake.clear()
+        else:
+            sleep(seconds)
+
     def loop(self, sleep=time.sleep):
-        fails, told = 0, False
+        fails, told, misses = 0, False, 0
         while True:
             if not self.is_on() or self._call(self.paused):
                 if self.cap is not None:
@@ -732,17 +777,17 @@ class Eye:
                 sleep(2.0)
                 continue
             if self.cap is None:
-                self.cap = self.opener(self.device)
+                self.cap = self._open()
                 if self.cap is None:
                     self.why_closed = "no camera found" if cv2 is not None else "OpenCV isn't installed"
                     if not told:
-                        self.log("camera: {}; looking again every 2 min. {}".format(
-                            self.why_closed, self._call(diagnose, self.device) or ""))
+                        self.log("camera: {}. Tried: {}".format(self.why_closed, "; ".join(LAST_OPEN["tries"][:6])))
                         told = True
-                    sleep(120)
+                    misses += 1
+                    self._nap(min(120, 5 * 2 ** min(misses - 1, 5)), sleep)  # 5 s, 10, 20 ... 2 min
                     continue
-                self.found, told, fails = True, False, 0
-                self.log("camera: on (device {}); nothing is recorded".format(self.device))
+                self.found, told, fails, misses = True, False, 0, 0
+                self.log("camera: on ({}); nothing is recorded".format(LAST_OPEN.get("used") or self.device))
             ok, frame = self.cap.read()
             if not ok or frame is None:
                 fails += 1

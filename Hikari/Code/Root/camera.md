@@ -15,7 +15,7 @@ Privacy: frames in memory only; a picture leaves only for a question he asked or
 
 Seeing it: "show me the camera" sends one picture to Telegram (hub or PC). Live view: hub phone page `/camera.html` (phone token), while the preview is on (on by default since Dec 11, ziad; off on the page or "turn off camera preview"); about 1 frame/s while the page is open.
 
-Opening (`open_device`): Linux tries V4L2 on /dev/video<n> with MJPG, then the camera's own format, then the other /dev/video nodes, and keeps a frame-test; `LAST_OPEN` says what was tried. The loop never opens the camera twice (a second open = "busy").
+Opening (`open_device`): Linux tries V4L2 on /dev/video<n> with MJPG, then the camera's own format, then the other /dev/video nodes, and keeps a frame-test; `LAST_OPEN` says what was tried. Opens by /dev path only (no index opens), the node that worked is saved as `device` in camera.json and tried first (ziad's C510 = /dev/video3); failed opens back off 5 s to 2 min; OpenCV logging is silenced. The preview never opens the camera itself. The loop never opens the camera twice (a second open = "busy").
 
 Wave (Dec 11, after false mutes): tracks the biggest patch that changed since the last frame (the hand), needs 4 side-to-side turns of 10%+ of the picture within 2 s with no pause over 0.5 s, ignores whole-picture changes (>35%, light/exposure) and wide patches; 8 s cooldown. Preview ~12 fps while the page is open (loop speeds up via `viewing_until`); `draw_overlay` = skeleton: violet moving areas, gold hand box + path, green people, status line (setting `overlay`, button on the page). No MediaPipe: no wheels for JetPack 4 / py3.8.
 

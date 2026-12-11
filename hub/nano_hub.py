@@ -1862,7 +1862,13 @@ class Hub:
         pic = eye.live()
         if pic:
             return pic
-        return ("Camera error: " + eye.error() + " (safe mode for 10 min).") if eye.error() else self._camera_why()
+        if eye.error():
+            return "Camera error: " + eye.error() + " (safe mode for 10 min)."
+        if not eye.is_on():
+            return "The camera is switched off; say 'camera on'."
+        if eye.cap is None:  # cheap: no device probing on every preview request
+            return "The camera isn't open yet ({}). Say 'camera check' for details.".format(eye.why_closed)
+        return "Waiting for the first picture..."
 
     def _camera_cmd(self, text):
         """Camera commands said to the hub: the hub's own camera first (forgiving matching); the PC only
