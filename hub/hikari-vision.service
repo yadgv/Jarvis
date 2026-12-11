@@ -1,0 +1,19 @@
+# Hikari GPU vision helper (poseNet body + hand skeletons on the Nano's GPU). install_gpu_vision.sh fills this in.
+# Runs with the system Python 3.6 (jetson-inference's bindings); the hub talks to it over ~/.jarvis-hub/vision.sock.
+[Unit]
+Description=Hikari GPU vision helper
+After=multi-user.target
+
+[Service]
+Type=simple
+User=__USER__
+SupplementaryGroups=video
+WorkingDirectory=__DIR__/hub
+ExecStart=/usr/bin/python3 -u __DIR__/hub/gpu_vision.py
+Restart=always
+RestartSec=10
+Nice=5
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

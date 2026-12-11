@@ -53,8 +53,9 @@ MOVE_MIN = 0.004          # share of pixels changed = something moved (typing, b
 BIG_MOVE = 0.02           # share of pixels = a big move (an arm, someone walking in)
 WATCH_EVERY = 300.0       # at most one room-watch snapshot this often
 EMPTY_ARM = 30 * 60       # PC (no phone presence): the room must be empty this long before an arrival alert
+SENSITIVITY = {"low": 2.5, "normal": 1.0, "high": 0.5}  # motion thresholds x this (phone camera page)
 SETTINGS = {"on": True, "watch": "off", "gesture": False, "nudge_min": 50, "preview": True, "overlay": True,
-            "device": ""}  # device: the /dev/video node that worked last time (found by itself)
+            "device": "", "sensitivity": "normal"}  # device: the /dev/video node that worked last time (found by itself)
 
 LOOK_SYSTEM = ("You are looking through a webcam for a voice assistant called Hikari. Answer in 1-4 short "
                "sentences that sound natural spoken aloud: no markdown, no lists. If asked to read something, "
@@ -239,6 +240,113 @@ class PalmHold:
         return None
 
 
+# --- GPU skeletons (hub only): hub/gpu_vision.py runs NVIDIA poseNet on the Nano's GPU; OpenCV is the fallback ---
+FINGERS = ("thumb", "index_finger", "middle_finger", "ring_finger", "baby_finger")
+BODY_LINKS = (("left_shoulder", "right_shoulder"), ("left_shoulder", "left_elbow"), ("left_elbow", "left_wrist"),
+              ("right_shoulder", "right_elbow"), ("right_elbow", "right_wrist"), ("left_shoulder", "left_hip"),
+              ("right_shoulder", "right_hip"), ("left_hip", "right_hip"), ("left_hip", "left_knee"),
+              ("left_knee", "left_ankle"), ("right_hip", "right_knee"), ("right_knee", "right_ankle"),
+              ("nose", "left_eye"), ("nose", "right_eye"), ("left_eye", "left_ear"), ("right_eye", "right_ear"),
+              ("nose", "neck"))
+HAND_LINKS = tuple(("palm", f + "_1") for f in FINGERS) + tuple(
+    (f + "_" + str(i), f + "_" + str(i + 1)) for f in FINGERS for i in (1, 2, 3))
+GPU_EVERY = 0.08   # at most ~12 GPU looks a second (fast mode); the GPU does ~15-20
+GPU_WIDTH = 416    # frames sent to the GPU helper at this width
+
+
+def _dist(a, b):
+    return ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5
+
+
+def hand_from_kp(kp):
+    """A poseNet hand -> (box 0..1, straight fingers) for PalmHold, or None. A finger counts as straight when its
+    tip is clearly farther from the palm than its middle joint (a curled finger's tip comes back in)."""
+    pts = list(kp.values())
+    palm = kp.get("palm")
+    if len(pts) < 6 or palm is None:
+        return None
+    straight = 0
+    for f in FINGERS:
+        tip, mid = kp.get(f + "_4") or kp.get(f + "_3"), kp.get(f + "_2")
+        if tip and mid and _dist(palm, tip) > 1.25 * _dist(palm, mid):
+            straight += 1
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    pad = 0.02
+    box = (max(0.0, min(xs) - pad), min(1.0, max(xs) + pad), max(0.0, min(ys) - pad), min(1.0, max(ys) + pad))
+    return box, straight
+
+
+def head_from_kp(kp):
+    """A poseNet body -> its head box (x0, x1, y0, y1) 0..1, or None (no face points)."""
+    face = [kp[k] for k in ("nose", "left_eye", "right_eye", "left_ear", "right_ear") if k in kp]
+    if not face:
+        return None
+    cx, cy = sum(p[0] for p in face) / len(face), sum(p[1] for p in face) / len(face)
+    sh = (kp.get("left_shoulder"), kp.get("right_shoulder"))
+    xs = [p[0] for p in face]
+    half = max(0.04, (max(xs) - min(xs)) * 0.8, _dist(*sh) * 0.3 if sh[0] and sh[1] else 0)
+    return max(0.0, cx - half), min(1.0, cx + half), max(0.0, cy - half * 1.2), min(1.0, cy + half * 1.2)
+
+
+class GpuVision:
+    """Client for hub/gpu_vision.py over its local socket. look() -> {"people": [...], "hands": [...]} or None
+    (no helper: the caller uses OpenCV). After a failure it rests 30 s before trying again."""
+    def __init__(self, path=None, timeout=0.6):
+        self.path = os.path.expanduser(path or os.getenv("HUB_VISION_SOCK") or "~/.jarvis-hub/vision.sock")
+        self.timeout, self.sock, self.down_until, self.ms, self.ok_at = timeout, None, 0.0, 0, 0.0
+        self.why = "not tried yet"
+
+    def ready(self):
+        return time.time() >= self.down_until and os.path.exists(self.path)
+
+    def live(self):
+        return time.time() - self.ok_at < 5
+
+    def _drop(self, why):
+        self.why, self.down_until = why, time.time() + 30
+        try:
+            if self.sock is not None:
+                self.sock.close()
+        except Exception:
+            pass
+        self.sock = None
+
+    def look(self, frame, hands=False):
+        if cv2 is None or frame is None or not self.ready():
+            if not os.path.exists(self.path):
+                self.why = "the GPU helper isn't running"
+            return None
+        import json
+        import socket
+        try:
+            f = np.asarray(frame)
+            h0, w0 = f.shape[:2]
+            if w0 > GPU_WIDTH:
+                f = cv2.resize(f, (GPU_WIDTH, int(h0 * GPU_WIDTH / float(w0))), interpolation=cv2.INTER_AREA)
+            f = np.ascontiguousarray(f, dtype=np.uint8)
+            h, w = f.shape[:2]
+            if self.sock is None:
+                self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                self.sock.settimeout(self.timeout * 5)  # (the first look loads the model)
+                self.sock.connect(self.path)
+            self.sock.sendall((json.dumps({"w": w, "h": h, "hands": bool(hands)}) + "\n").encode() + f.tobytes())
+            buf = b""
+            while not buf.endswith(b"\n"):
+                chunk = self.sock.recv(65536)
+                if not chunk:
+                    raise EOFError("helper closed")
+                buf += chunk
+            self.sock.settimeout(self.timeout * (5 if hands and not self.live() else 1))
+            res = json.loads(buf.decode())
+            if res.get("error"):
+                raise RuntimeError(res["error"])
+            self.ms, self.ok_at, self.why = res.get("ms", 0), time.time(), "working"
+            return res
+        except Exception as e:
+            self._drop("{}: {}".format(type(e).__name__, e))
+            return None
+
+
 class SitTimer:
     """A long sit: a nudge after nudge_min minutes in view, again every nudge_min after that.
     Out of view for `reset_min` minutes = a real break, the count starts over."""
@@ -359,7 +467,7 @@ VIOLET, GOLD, GREEN = (196, 138, 155), (80, 190, 230), (120, 220, 120)  # BGR, f
 
 
 def draw_overlay(frame, motion, wave, people=None, seen=False, share=0.0, heads=(), palm=None, hold=0.0,
-                 gesture=False):
+                 gesture=False, skel=None):
     """What the camera picks up, drawn on a copy of the frame: moving areas (violet), the hand patch it tracks
     (gold box + its recent path), people found (green), and a status line (motion %, wave turns, seen)."""
     if cv2 is None or frame is None:
@@ -383,7 +491,16 @@ def draw_overlay(frame, motion, wave, people=None, seen=False, share=0.0, heads=
         if hold > 0:
             cv2.rectangle(f, (int(x0 * w), int(y1 * h) + 20), (int((x0 + (x1 - x0) * hold) * w), int(y1 * h) + 26),
                           GOLD, -1)
-    for (x, y, bw, bh) in people or []:
+    for kind, links, colour in (("people", BODY_LINKS, GREEN), ("hands", HAND_LINKS, GOLD)):
+        for p in (skel or {}).get(kind) or []:  # GPU skeletons: real joints and bones
+            kp = p.get("kp") or {}
+            for a, b in links:
+                if a in kp and b in kp:
+                    cv2.line(f, (int(kp[a][0] * w), int(kp[a][1] * h)), (int(kp[b][0] * w), int(kp[b][1] * h)),
+                             colour, 2, cv2.LINE_AA)
+            for x, y in kp.values():
+                cv2.circle(f, (int(x * w), int(y * h)), 3, (240, 240, 240), -1)
+    for (x, y, bw, bh) in ([] if skel else people or []):
         cv2.rectangle(f, (x, y), (x + bw, y + bh), GREEN, 2)
     for x0, x1, y0, y1 in heads or ():  # his head (green) and the body zone the wave tracker ignores (thin)
         cv2.rectangle(f, (int(x0 * w), int(y0 * h)), (int(x1 * w), int(y1 * h)), GREEN, 2)
@@ -615,7 +732,7 @@ class Eye:
       paused()                True = let go of the camera for now (a video call app has it)"""
     def __init__(self, folder, device=0, log=print, on_presence=None, on_wave=None, on_nudge=None,
                  on_alert=None, away=None, busy=None, paused=None, opener=open_device, clock=time.time,
-                 resetter=usb_reset):
+                 resetter=usb_reset, gpu=None):
         self.settings = Settings(folder)
         self.device, self.log, self.opener, self.clock = device, log, opener, clock
         self.on_presence, self.on_wave, self.on_nudge, self.on_alert = on_presence, on_wave, on_nudge, on_alert
@@ -638,6 +755,10 @@ class Eye:
         self.resetter, self.resets = resetter, 0
         SAVED_DEVICE[0] = self.settings.get("device") or ""
         self.why_closed = "starting"
+        self.gpu, self.gpu_at, self.skel, self.skel_at = gpu, -1e9, None, -1e9  # GPU skeletons (hub), else OpenCV
+        self.started, self.fps, self.size, self.errors, self.reset_asked = clock(), 0.0, None, 0, False
+        self.counts = {"arrivals": 0, "gestures": 0, "nudges": 0, "alerts": 0, "frames": 0}
+        self.last_gesture, self.last_gesture_at = "", -1e9
 
     def _open(self):
         """Open the camera (the node that worked last time first); remember the node that works."""
@@ -693,6 +814,9 @@ class Eye:
         bits.append("Hand control is {}.".format("on" if self.settings.get("gesture") else "off"))
         n = self.settings.get("nudge_min")
         bits.append("Break nudges every {} minutes.".format(n) if n else "Break nudges are off.")
+        if self.gpu is not None:
+            bits.append("Recognition runs on the GPU (body and hand skeletons)." if self.gpu.live() else
+                        "Recognition is on the CPU (OpenCV); the GPU helper isn't answering ({}).".format(self.gpu.why))
         return " ".join(bits)
 
     # --- switches ---
@@ -744,7 +868,8 @@ class Eye:
                     frame = draw_overlay(frame, self.motion, self.wave,
                                          self.people if now - self.people_at < 15 else None, self.seen(), self.share,
                                          self.heads, palm=self.palm if now - self.palm_at < 1 else None,
-                                         hold=self.palm_hold.progress(now), gesture=bool(self.settings.get("gesture")))
+                                         hold=self.palm_hold.progress(now), gesture=bool(self.settings.get("gesture")),
+                                         skel=self.skel if now - self.skel_at < 1 else None)
                 except Exception as e:
                     self.fail("skeleton overlay", e)
             return jpeg(frame, 640, 70)
@@ -760,10 +885,45 @@ class Eye:
             import traceback
             self.log("camera: " + text + " | " + traceback.format_exc().strip().splitlines()[-3:][0].strip())
         self.last_error, self.error_at, self.safe_until = text, now, now + 600
+        self.errors += 1
 
     def error(self):
         """The last error in the last 10 minutes, for the camera page and 'camera check', or ''."""
         return self.last_error if self.clock() - self.error_at < 600 else ""
+
+    def set_sensitivity(self, level):
+        level = level if level in SENSITIVITY else "normal"
+        self.settings.set(sensitivity=level)
+        return "Motion sensitivity {}, sir.".format(level)
+
+    def reset_camera(self):
+        """Unplug-and-replug in software, from the camera page."""
+        self.reset_asked = True
+        self.wake.set()
+        return "Resetting the camera, sir; it's back in a few seconds."
+
+    def stats(self):
+        """Numbers for the phone camera page (cheap: no device probing)."""
+        now = self.clock()
+        g = self.gpu
+        hand = self.palm if now - self.palm_at < 1 else None
+        return {
+            "on": self.is_on(), "open": self.cap is not None, "why_closed": self.why_closed if self.cap is None else "",
+            "device": LAST_OPEN.get("used") or self.settings.get("device") or str(self.device),
+            "size": "{}x{}".format(*self.size) if self.size else "", "fps": round(self.fps, 1),
+            "backend": ("GPU poseNet (body{})".format(" + hand" if self.settings.get("gesture") else "")
+                        if g is not None and g.live() else "OpenCV (CPU)"),
+            "gpu": "" if g is None else ("{} ms a look".format(g.ms) if g.live() else g.why),
+            "people": len(self.people or []) if now - self.people_at < 15 else 0, "seen": self.seen(now),
+            "motion": round(self.share * 100, 1), "hand": "{} fingers".format(hand[1]) if hand else "none",
+            "hold": round(self.palm_hold.progress(now), 2),
+            "last_gesture": self.last_gesture,
+            "last_gesture_ago": int(now - self.last_gesture_at) if self.last_gesture else None,
+            "counts": dict(self.counts), "errors": self.errors, "error": self.error(), "resets": self.resets,
+            "uptime": int(now - self.started),
+            "settings": {k: self.settings.get(k) for k in ("on", "preview", "overlay", "gesture", "watch",
+                                                           "sensitivity", "nudge_min")},
+        }
 
     def set_overlay(self, on):
         self.settings.set(overlay=bool(on))
@@ -804,9 +964,38 @@ class Eye:
         """Handle one frame; returns what happened (for tests and the log)."""
         now = self.clock() if now is None else now
         with self.lock:
-            self.frame, self.last_frame_at = frame, now
+            gap, self.frame, self.last_frame_at = now - self.last_frame_at, frame, now
+        if 0 < gap < 10:
+            self.fps = 1.0 / gap if self.fps <= 0 else self.fps * 0.8 + 0.2 / gap
+        self.counts["frames"] += 1
+        self.size = tuple(np.asarray(frame).shape[1::-1][:2]) if frame is not None else self.size
+        k = SENSITIVITY.get(self.settings.get("sensitivity"), 1.0)
         fast = now < self.burst_until or now < self.viewing_until
-        if fast and now - self.heads_at >= HEAD_EVERY and cv2 is not None:  # where his head is, a few times a second
+        g = None
+        if self.gpu is not None and now - self.gpu_at >= (GPU_EVERY if fast else PERSON_EVERY):
+            self.gpu_at = now
+            try:
+                g = self.gpu.look(frame, hands=bool(self.settings.get("gesture")) and fast)
+            except Exception as e:
+                self.fail("GPU vision", e)
+        gpu_on = self.gpu is not None and self.gpu.live()
+        if g is not None:  # real skeletons: people and their heads come from the GPU, not the Haar detectors
+            self.skel, self.skel_at = g, now
+            heads = [hd for hd in (head_from_kp(p.get("kp") or {}) for p in g.get("people") or []) if hd]
+            if heads:
+                self.heads, self.head_seen = heads, now
+            elif now - self.head_seen > 2.0:
+                self.heads = []
+            fh, fw = np.asarray(frame).shape[:2]
+            boxes = []
+            for p in g.get("people") or []:
+                pts = list((p.get("kp") or {}).values())
+                if len(pts) >= 3:
+                    x0, x1 = min(q[0] for q in pts), max(q[0] for q in pts)
+                    y0, y1 = min(q[1] for q in pts), max(q[1] for q in pts)
+                    boxes.append((int(x0 * fw), int(y0 * fh), int((x1 - x0) * fw), int((y1 - y0) * fh)))
+            self.people, self.people_at = boxes, now
+        if not gpu_on and fast and now - self.heads_at >= HEAD_EVERY and cv2 is not None:  # where his head is, a few times a second
             self.heads_at = now
             try:
                 if self.face is None:
@@ -822,13 +1011,15 @@ class Eye:
         self.share = share
         events = []
         was_seen = self.seen(now)
-        if share >= MOVE_MIN:
+        if share >= MOVE_MIN * k:
             self.last_move = self.last_seen = now
-        if self.heads:
+        if self.heads or (g is not None and self.people):
             self.last_seen = now
-        if share >= BIG_MOVE:
+            if g is not None and self.people and not was_seen:
+                events.append("person")
+        if share >= BIG_MOVE * k:
             self.burst_until = now + BURST
-        if (now - self.last_person_check >= PERSON_EVERY and now - self.last_move > 2
+        if (not gpu_on and now - self.last_person_check >= PERSON_EVERY and now - self.last_move > 2
                 and (was_seen or now - self.last_move < 600)):
             self.last_person_check = now
             if self.detectors is None:
@@ -843,6 +1034,7 @@ class Eye:
         seen = self.seen(now)
         if seen and not was_seen:
             events.append("arrived")
+            self.counts["arrivals"] += 1
             self._watch(now, now - self.empty_since)
         if not seen and was_seen:
             self.empty_since = now
@@ -850,22 +1042,32 @@ class Eye:
         b = self.motion.blob
         handish = (BIG_MOVE * 0.5 <= share <= 0.35 and b is not None and b[1] - b[0] <= 0.4)
         self.wave.feed(x if handish else None, now)  # (drawn only; the wave no longer does anything)
-        if self.settings.get("gesture") and fast and now - self.palm_at >= 0.2 and cv2 is not None:
+        look = False
+        if self.settings.get("gesture") and fast and gpu_on:
+            if g is not None:  # the GPU hand skeleton: the hand with the most straight fingers
+                hands = [hf for hf in (hand_from_kp(hd.get("kp") or {}) for hd in g.get("hands") or []) if hf]
+                self.palm, self.palm_at, look = (max(hands, key=lambda hf: hf[1]) if hands else None), now, True
+        elif self.settings.get("gesture") and fast and now - self.palm_at >= 0.2 and cv2 is not None:
+            look = True
             try:
                 self.palm, self.palm_at = find_palm(frame, body_zones(self.heads)), now
             except Exception as e:
                 self.fail("hand finder", e)
                 self.palm = None
+        if look:
             if self.palm is not None:
                 self.burst_until = max(self.burst_until, now + 1.0)  # keep looking while a hand is up
             reason = self.palm_hold.feed(self.palm, now)
             if reason:
                 events.append("gesture")
                 self.log("camera: hand control triggered: " + reason)
+                self.counts["gestures"] += 1
+                self.last_gesture, self.last_gesture_at = reason, now
                 self._call(self.on_wave, reason)
         minutes = self.sit.feed(seen, now)
         if minutes and not self._call(self.busy):
             events.append("nudge")
+            self.counts["nudges"] += 1
             self._call(self.on_nudge, minutes)
         return events
 
@@ -878,6 +1080,7 @@ class Eye:
             if not out:
                 return
         self.last_alert = now
+        self.counts["alerts"] += 1
         pic = jpeg(self.frame, 1024)
         self.log("camera: room watch, someone showed up; snapshot sent")
         self._call(self.on_alert, pic, "Someone showed up in your room at {}.".format(
@@ -947,6 +1150,11 @@ class Eye:
                     continue
                 self.found, told, fails, misses = True, False, 0, 0
                 self.log("camera: on ({}); nothing is recorded".format(LAST_OPEN.get("used") or self.device))
+            if self.reset_asked:  # the camera page's "reset camera" button
+                self.reset_asked = False
+                self._close("reset from the phone")
+                self._reset(sleep)
+                continue
             ok, frame = self.cap.read()
             if not ok or frame is None:
                 fails += 1

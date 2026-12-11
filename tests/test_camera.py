@@ -729,3 +729,102 @@ def test_eye_close_lets_go(tmp_path):
     e.cap = cap
     e.close()
     assert cap.released and e.cap is None
+
+
+def test_gpu_helper_is_python_36():
+    with open(os.path.join(ROOT, "hub", "gpu_vision.py"), encoding="utf-8") as f:
+        ast.parse(f.read(), feature_version=(3, 6))
+
+
+def open_hand(cx=0.7, cy=0.4, curled=()):
+    kp = {"palm": [cx, cy + 0.1]}
+    for i, f in enumerate(camera.FINGERS):
+        x = cx - 0.08 + 0.04 * i
+        for j in range(1, 5):
+            reach = 0.03 * j if f not in curled else (0.03 * j if j < 3 else 0.03 * (5 - j))
+            kp["{}_{}".format(f, j)] = [x, cy + 0.08 - reach]
+    return kp
+
+
+def test_hand_from_gpu_keypoints_counts_straight_fingers():
+    box, n = camera.hand_from_kp(open_hand())
+    assert n == 5 and box[0] < 0.7 < box[1]
+    assert camera.hand_from_kp(open_hand(curled=("index_finger", "middle_finger", "ring_finger")))[1] == 2
+    assert camera.hand_from_kp({"palm": [0.5, 0.5]}) is None
+
+
+def test_head_from_gpu_body():
+    h = camera.head_from_kp({"nose": [0.5, 0.3], "left_eye": [0.52, 0.28], "right_eye": [0.48, 0.28],
+                             "left_shoulder": [0.6, 0.5], "right_shoulder": [0.4, 0.5]})
+    assert h[0] < 0.5 < h[1] and h[2] < 0.3 < h[3]
+    assert camera.head_from_kp({"left_wrist": [0.1, 0.1]}) is None
+
+
+class FakeGpu:
+    def __init__(self):
+        self.calls, self.ms, self.why = [], 50, "working"
+
+    def live(self):
+        return True
+
+    def look(self, frame, hands=False):
+        self.calls.append(hands)
+        body = {"kp": {"nose": [0.4, 0.3], "left_eye": [0.42, 0.28], "neck": [0.4, 0.45],
+                       "left_shoulder": [0.5, 0.5], "right_shoulder": [0.3, 0.5]}}
+        return {"people": [body], "hands": [{"kp": open_hand()}] if hands else [], "ms": 50}
+
+
+def test_gpu_skeleton_drives_presence_and_hand_control(tmp_path):
+    fired = []
+    e, clock = make_eye(tmp_path, gpu=FakeGpu(), on_wave=fired.append)
+    e.step(blank(), clock[0])
+    assert e.seen() and e.heads and e.people  # a still person counts (no motion needed)
+    e.set_wave(True)
+    e.viewing_until = clock[0] + 100  # page open: fast mode
+    for i in range(25):
+        clock[0] += 0.1
+        e.step(blank(), clock[0])
+    assert e.gpu.calls[-1] is True and len(fired) == 1 and "5 fingers" in fired[0]
+    s = e.stats()
+    assert s["backend"].startswith("GPU") and s["counts"]["gestures"] == 1 and "held" in s["last_gesture"]
+    assert s["size"] == "160x120" and s["fps"] > 5
+
+
+def test_no_gpu_helper_falls_back_quietly(tmp_path):
+    g = camera.GpuVision(path=os.path.join(str(tmp_path), "none.sock"))
+    assert g.look(blank()) is None and not g.live()
+    e, clock = make_eye(tmp_path, gpu=g)
+    e.step(blank(), clock[0])
+    assert e.stats()["backend"] == "OpenCV (CPU)"
+
+
+def test_sensitivity_and_reset_switches(tmp_path, monkeypatch):
+    nano_hub, h = hub_with_eye(tmp_path, None)
+    assert "high" in h._camera_switch({"sensitivity": "high"})
+    assert h.eye.settings.get("sensitivity") == "high"
+    h._camera_switch({"gesture": True, "watch": "always"})
+    assert h.eye.settings.get("gesture") is True and h.eye.settings.get("watch") == "always"
+    h._camera_switch({"reset": True})
+    assert h.eye.reset_asked
+    st = h._camera_stats()
+    assert st["settings"]["sensitivity"] == "high" and "counts" in st
+
+
+def test_phone_api_camera_stats():
+    import http.client
+    import phone_api
+    srv = phone_api.start({"PHONE_TOKEN": "t"}, os.devnull, lambda t: "", lambda *a: None, port=0,
+                          camera_stats=lambda: {"fps": 12})
+    try:
+        c = http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=5)
+        c.request("GET", "/camera/stats")
+        r = c.getresponse()
+        assert r.status == 401 and r.read()
+        c.request("GET", "/camera/stats", headers={"Authorization": "Bearer t"})
+        r = c.getresponse()
+        assert r.status == 200 and json.loads(r.read()) == {"fps": 12}
+        c.request("GET", "/app.css")
+        r = c.getresponse()
+        assert r.status == 200 and b"--accent" in r.read()
+    finally:
+        srv.shutdown()

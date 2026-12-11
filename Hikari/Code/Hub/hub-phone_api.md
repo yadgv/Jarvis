@@ -43,3 +43,4 @@ Dec 8: `GET /history?days=N&q=search&format=json|txt` (token) = chat history fro
 Dec 8: `/pc-alive` body may carry `news` (list), passed to `pc_alive(..., news=)`.
 
 Camera (Dec 11): GET /camera/live.jpg + POST /camera/preview (phone token) for /camera.html; GET /camera/snap (pairing token) for the PC. See [[camera]].
+Dec 11 later: GET /camera/stats (phone token; fps, size, device, backend, people/hand, counts, errors, Nano CPU/RAM) and more POST /camera/preview keys (camera, gesture, watch, sensitivity, reset). Camera page rebuilt (tiles, toggles, details). Shared `phone_web/app.css` (tokens, top bar, nav) used by history/stats/camera.

@@ -111,3 +111,4 @@ updated: 2026-12-11
 | 2026-12-11 | Wave-mute replaced by opt-in hand control: open hand held still 1.5 s (finger count + hold), off by default, each trigger logged with its reason. Still OpenCV on the Nano (no MediaPipe for JetPack 4) |
 | 2026-12-11 | Hub random mutes: hand control is opt-in (#294), mute button needs a held press and switches itself off if the wire floats, every mute logged with its reason |
 | 2026-12-11 | Hub hearing when Groq rests: Cloudflare Whisper turbo → helper → Gemini audio → local base.en (tiny.en for spots/low RAM). Vocab hint only after a wake, never on name spots |
+| 2026-12-11 | Hub camera recognition on the Nano GPU: jetson-inference poseNet (body + hand) as its own py3.6 service over a local socket; OpenCV stays as fallback. Picked poseNet over detectNet: the body pose gives people + heads, so one model less on 2 GB |

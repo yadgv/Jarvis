@@ -21,6 +21,7 @@ Code that runs on the Jetson Nano room hub. See [[Room hub]].
 - [[hub-hub_telegram]]: Text Hikari on Telegram while the PC is off: the room hub answers instead
 - [[hub-nano_hub]]: Hikari room hub: runs on the Jetson Nano (or a Pi) with a USB speakerphone
 - [[hub-oled]]: The little 128x64 OLED on the room hub (SSD1306 or SH1106 over I2C)
+- [[hub-gpu_vision]]: GPU body/hand skeletons for the camera (separate service, py3.6)
 - [[hub-phone_presence]]: is he home? (iPhone arrive/leave Shortcuts, home Wi-Fi); hub quiet in the room while he's out
 - [[hub-proactive]]: speaking up first (evening preview, leave-now, study nudges, why log, digest, mute)
 - [[hub-mail_watch]]: bills, deadlines and packages from new emails (reminders, "where are my packages")

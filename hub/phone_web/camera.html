@@ -6,42 +6,98 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Hikari camera</title>
+<meta name="theme-color" content="#0b0b0d">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app.css">
 <style>
-  /* same tokens as stats.html */
-  :root { --bg:#0b0b0d; --line:#26242b; --text:#ecebf0; --muted:#8c8995; --accent:#9b8ac4; --bad:#e0607a;
-          --mono:"SF Mono", ui-monospace, Menlo, Consolas, monospace; }
-  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  body { margin:0 auto; max-width:640px; padding:calc(24px + env(safe-area-inset-top)) 16px 40px; background:var(--bg);
-         color:var(--text); font:14px/1.4 -apple-system, system-ui, sans-serif; }
-  header { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-  .switch { display:flex; border:1px solid var(--line); border-radius:999px; overflow:hidden; }
-  .switch a, .switch button { padding:5px 10px; font:12px var(--mono); color:var(--muted); background:none; border:0;
-           text-decoration:none; cursor:pointer; }
-  .switch .on { background:var(--line); color:var(--text); }
   .view { margin-top:14px; border:1px solid var(--line); border-radius:12px; overflow:hidden; aspect-ratio:4/3;
-          display:flex; align-items:center; justify-content:center; background:#000; }
+          display:flex; align-items:center; justify-content:center; background:#000; position:relative; }
   .view img { width:100%; height:100%; object-fit:contain; display:none; }
-  .muted { color:var(--muted); font-size:13px; }
-  #err { color:var(--bad); } #err:empty { display:none; }
+  .badge { position:absolute; right:8px; bottom:8px; font:11px var(--mono); background:rgba(0,0,0,.6); padding:2px 6px;
+           border-radius:6px; color:var(--muted); }
+  section { padding:16px 0 6px; border-bottom:1px solid var(--line); }
+  .tiles { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .tile { border:1px solid var(--line); border-radius:10px; padding:7px 9px; min-width:0; }
+  .tile b { display:block; font:600 14px var(--mono); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .tile span { display:block; color:var(--muted); font-size:11px; }
+  .set { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 0; }
+  .set label { flex:1; } .set small { display:block; color:var(--muted); font-size:12px; }
+  .tog { position:relative; width:44px; height:26px; border-radius:13px; background:var(--line); border:0; cursor:pointer;
+         flex:0 0 44px; transition:background .15s; }
+  .tog::after { content:""; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%;
+                background:var(--text); transition:left .15s; }
+  .tog.on { background:var(--accent); } .tog.on::after { left:21px; }
+  .seg { display:flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .seg button { background:none; border:0; color:var(--muted); font:12px var(--mono); padding:6px 9px; cursor:pointer; }
+  .seg button.on { background:var(--line); color:var(--text); }
+  .btn { background:none; border:1px solid var(--line); border-radius:8px; color:var(--text); font:12px var(--mono);
+         padding:8px 12px; cursor:pointer; }
+  .kv { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; font-size:13px; }
+  .kv dt { color:var(--muted); } .kv dd { margin:0; font-family:var(--mono); word-break:break-word; }
+  .bar { height:5px; background:var(--line); border-radius:3px; overflow:hidden; margin-top:4px; }
+  .bar i { display:block; height:100%; background:var(--claude); width:0; transition:width .15s; }
 </style>
 </head>
 <body>
-<header>
+<div class="top"><header>
   <nav class="switch"><a href="/">talk</a><a href="/history.html">history</a><a href="/stats.html">stats</a><a class="on" href="/camera.html">camera</a></nav>
-  <nav class="switch"><button id="on">preview on</button><button id="off">off</button><button id="ov">skeleton</button></nav>
-</header>
-<div class="view"><img id="pic" alt="What the hub's camera sees"><span class="muted" id="note">Loading...</span></div>
+</header></div>
+
+<div class="view"><img id="pic" alt="What the hub's camera sees"><span class="muted" id="note">Loading...</span><span class="badge" id="badge"></span></div>
 <p id="err"></p>
-<p class="muted">Live view while this page is open and the preview is on, about 12 pictures a second. Skeleton = what Hikari picks up: violet = moving areas, gold box + line = the hand it tracks for a wave (needs 4 turns), green = a person. Nothing is
-recorded. It stays on until you turn it off.</p>
+
+<section>
+  <h3>Now</h3>
+  <div class="tiles">
+    <div class="tile"><b id="sPeople">-</b><span>people</span></div>
+    <div class="tile"><b id="sHand">-</b><span>hand</span></div>
+    <div class="tile"><b id="sMotion">-</b><span>motion</span></div>
+    <div class="tile"><b id="sFps">-</b><span>camera fps</span></div>
+    <div class="tile"><b id="sCpu">-</b><span>Nano CPU</span></div>
+    <div class="tile"><b id="sRam">-</b><span>Nano RAM</span></div>
+  </div>
+  <div class="muted" style="margin-top:10px">Hand hold <div class="bar"><i id="sHold"></i></div></div>
+</section>
+
+<section>
+  <h3>Settings</h3>
+  <div class="set"><label>Camera<small>Off lets go of it (light off)</small></label><button class="tog" data-k="camera"></button></div>
+  <div class="set"><label>Live preview<small>Only while this page is open</small></label><button class="tog" data-k="on"></button></div>
+  <div class="set"><label>Skeleton<small>Draw what it picks up</small></label><button class="tog" data-k="overlay"></button></div>
+  <div class="set"><label>Hand control<small>Open hand held still 1.5 s = mute / pause</small></label><button class="tog" data-k="gesture"></button></div>
+  <div class="set"><label>Room watch<small>Snapshot to Telegram</small></label>
+    <div class="seg" data-k="watch"><button data-v="off">off</button><button data-v="away">away</button><button data-v="always">always</button></div></div>
+  <div class="set"><label>Motion sensitivity</label>
+    <div class="seg" data-k="sensitivity"><button data-v="low">low</button><button data-v="normal">normal</button><button data-v="high">high</button></div></div>
+  <div class="set"><label>Reset camera<small>Unplug and replug in software</small></label><button class="btn" id="reset">reset</button></div>
+</section>
+
+<section>
+  <h3>Details</h3>
+  <dl class="kv">
+    <dt>Recognition</dt><dd id="dBackend">-</dd>
+    <dt>GPU</dt><dd id="dGpu">-</dd>
+    <dt>Device</dt><dd id="dDevice">-</dd>
+    <dt>Picture</dt><dd id="dSize">-</dd>
+    <dt>Last gesture</dt><dd id="dGesture">-</dd>
+    <dt>Since start</dt><dd id="dCounts">-</dd>
+    <dt>Uptime</dt><dd id="dUptime">-</dd>
+    <dt>Errors</dt><dd id="dErrors">-</dd>
+  </dl>
+</section>
+<p class="muted">Nothing is recorded. Skeleton colours: green = body, gold = hand, violet = movement, white box = the hand it's watching.</p>
+
 <script>
 (function () {
-  var token = localStorage.getItem("hikari_phone_token") || "", url = null, busy = false, last = 0;
-  var overlay = localStorage.getItem("hikari_cam_overlay") !== "0";
+  var token = localStorage.getItem("hikari_phone_token") || "", url = null, busy = false, last = 0, frames = [];
   function $(id) { return document.getElementById(id); }
-  function auth() { return { Authorization: "Bearer " + token }; }
+  function auth(extra) { return Object.assign({ Authorization: "Bearer " + token }, extra || {}); }
   function show(on, text) { $("pic").style.display = on ? "block" : "none"; $("note").style.display = on ? "none" : "";
-    if (text) $("note").textContent = text; $("on").className = on ? "on" : ""; $("off").className = on ? "" : "on"; }
+    if (text) $("note").textContent = text; }
+  function dur(s) { if (s == null) return "-"; if (s < 90) return s + " s"; if (s < 5400) return Math.round(s / 60) + " min";
+    return (s / 3600).toFixed(1) + " h"; }
   function tick() {
     if (busy || document.hidden || !token) return;
     busy = true; last = Date.now();
@@ -50,30 +106,59 @@ recorded. It stays on until you turn it off.</p>
       if (!r.ok) return r.json().catch(function () { return { error: "Hub error " + r.status }; })
         .then(function (j) { show(false, j.error || "Preview is off."); });
       return r.blob().then(function (b) { if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(b);
-        $("pic").src = url; show(true); $("err").textContent = ""; });
+        $("pic").src = url; show(true); $("err").textContent = "";
+        var t = Date.now(); frames.push(t); while (frames.length && t - frames[0] > 2000) frames.shift();
+        $("badge").textContent = (frames.length / 2).toFixed(0) + " fps on phone"; });
     }).catch(function (e) { $("err").textContent = e.message; }).then(function () {
       busy = false;
       if ($("pic").style.display === "block") setTimeout(tick, Math.max(0, 70 - (Date.now() - last)));  // ~12 fps
     });
   }
-  function set(on) {
-    fetch("/camera/preview", { method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, auth()),
-      body: JSON.stringify({ on: on }) }).then(function (r) { return r.json(); })
-      .then(function (j) { if (j.error) $("err").textContent = j.error; if (!on) show(false, "Preview is off."); tick(); })
+  function paint(s) {
+    var c = s.settings || {};
+    var on = { camera: c.on, on: c.preview, overlay: c.overlay, gesture: c.gesture };
+    document.querySelectorAll(".tog").forEach(function (b) { b.className = "tog" + (on[b.dataset.k] ? " on" : ""); });
+    document.querySelectorAll(".seg").forEach(function (g) {
+      g.querySelectorAll("button").forEach(function (b) { b.className = c[g.dataset.k] === b.dataset.v ? "on" : ""; }); });
+    $("sPeople").textContent = s.people + (s.seen ? "" : " (empty)");
+    $("sHand").textContent = c.gesture ? s.hand : "off";
+    $("sMotion").textContent = s.motion + "%";
+    $("sFps").textContent = s.open ? s.fps : "closed";
+    $("sCpu").textContent = s.load != null ? Math.round(100 * s.load / (s.cpus || 4)) + "%" : "-";
+    $("sRam").textContent = s.ram_mb ? s.ram_mb.used + "/" + s.ram_mb.total + " MB" : "-";
+    $("sHold").style.width = Math.round((s.hold || 0) * 100) + "%";
+    $("dBackend").textContent = s.backend;
+    $("dGpu").textContent = s.gpu || "-";
+    $("dDevice").textContent = s.device + (s.open ? "" : " (closed: " + s.why_closed + ")");
+    $("dSize").textContent = s.size || "-";
+    $("dGesture").textContent = s.last_gesture ? s.last_gesture + ", " + dur(s.last_gesture_ago) + " ago" : "none yet";
+    var n = s.counts || {};
+    $("dCounts").textContent = n.arrivals + " arrivals, " + n.gestures + " gestures, " + n.nudges + " nudges, " + n.alerts + " watch alerts";
+    $("dUptime").textContent = dur(s.uptime) + (s.hub_mb ? " (hub uses " + s.hub_mb + " MB)" : "");
+    $("dErrors").textContent = s.errors + (s.resets ? ", " + s.resets + " USB resets" : "") + (s.error ? ": " + s.error : "");
+  }
+  function stats() {
+    if (document.hidden || !token) return;
+    fetch("/camera/stats", { cache: "no-store", headers: auth() }).then(function (r) { return r.json(); })
+      .then(function (j) { if (j.error) $("err").textContent = j.error; else paint(j); })
+      .catch(function () {});
+  }
+  function send(body) {
+    fetch("/camera/preview", { method: "POST", headers: auth({ "Content-Type": "application/json" }), body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { if (j.error) $("err").textContent = j.error; stats(); if (body.on === false) show(false, "Preview is off."); tick(); })
       .catch(function (e) { $("err").textContent = e.message; });
   }
-  function paintOv() { $("ov").className = overlay ? "on" : ""; }
-  $("ov").onclick = function () {
-    overlay = !overlay; localStorage.setItem("hikari_cam_overlay", overlay ? "1" : "0"); paintOv();
-    fetch("/camera/preview", { method: "POST", headers: Object.assign({ "Content-Type": "application/json" }, auth()),
-      body: JSON.stringify({ overlay: overlay }) });
-  };
-  paintOv();
-  $("on").onclick = function () { set(true); };
-  $("off").onclick = function () { set(false); };
+  document.querySelectorAll(".tog").forEach(function (b) { b.onclick = function () {
+    var body = {}; body[b.dataset.k] = !b.classList.contains("on"); b.classList.toggle("on"); send(body); }; });
+  document.querySelectorAll(".seg button").forEach(function (b) { b.onclick = function () {
+    var body = {}; body[b.parentNode.dataset.k] = b.dataset.v; send(body); }; });
+  $("reset").onclick = function () { $("reset").textContent = "resetting..."; send({ reset: true });
+    setTimeout(function () { $("reset").textContent = "reset"; }, 6000); };
   if (!token) $("err").textContent = "Add your token on the talk page first.";
-  tick();
+  tick(); stats();
   setInterval(tick, 1000);
+  setInterval(stats, 1000);
 })();
 </script>
 </body>
