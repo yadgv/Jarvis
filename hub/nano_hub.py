@@ -1792,18 +1792,20 @@ class Hub:
         if getattr(self, "desk", None) is not None and self.desk.source is None:
             self.desk.presence.feed_readings([{"state": 1 if seen else 0}])
 
-    def _camera_wave(self):
-        """A wave at the camera: pause/resume the music if it's playing, else mute / unmute."""
+    def _camera_wave(self, reason=""):
+        """Hand control (an open hand held still, only when he turned it on): pause/resume the music if it's
+        playing, else mute / unmute. Each trigger is logged with why, to trace false ones."""
         if music.playing():
             paused = getattr(self, "_wave_paused", False)
             music._ipc("set_property", "pause", not paused)
             self._wave_paused = not paused
-            log("camera: wave, music " + ("paused" if not paused else "resumed"))
+            log("camera: hand control ({}), music {}".format(reason, "paused" if not paused else "resumed"))
             return
         on = not self.mute.active()
         self.mute.set(on)
-        log("camera: wave, " + ("muted" if on else "unmuted"))
-        self.voice.say("Muted, sir. Wave again to unmute." if on else "Listening, sir.")
+        log("camera: hand control ({}), {}".format(reason, "muted" if on else "unmuted"))
+        self.activity.add("camera", "Hand control {} me ({})".format("muted" if on else "unmuted", reason))
+        self.voice.say("Muted, sir. Hold your hand up again to unmute." if on else "Listening, sir.")
 
     def _camera_alert(self, picture, why):
         """Room watch: the snapshot to his Telegram (it isn't kept on the hub)."""
