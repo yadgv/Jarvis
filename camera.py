@@ -252,7 +252,9 @@ def diagnose(device=0, opener=None, listdir=os.listdir, access=os.access):
     if cv2 is not None:
         cap = (opener or open_device)(device)
         if cap is None:
-            out.append("Opening camera {} failed (busy, or not a camera).".format(device))
+            tried = "; ".join(LAST_OPEN["tries"][:9]) if opener is None else ""
+            out.append("Opening camera {} failed (busy, or not a camera).{}".format(
+                device, " Tried: " + tried + "." if tried else ""))
         else:
             try:
                 ok, frame = False, None
@@ -261,7 +263,9 @@ def diagnose(device=0, opener=None, listdir=os.listdir, access=os.access):
                     if ok and frame is not None:
                         break
                 if ok and frame is not None:
-                    out.append("Camera {} works: {}x{} pictures.".format(device, frame.shape[1], frame.shape[0]))
+                    out.append("Camera {} works: {}x{} pictures{}.".format(
+                        device, frame.shape[1], frame.shape[0],
+                        " via " + LAST_OPEN["used"] if opener is None and LAST_OPEN["used"] else ""))
                 else:
                     out.append("Camera {} opened but sent no pictures (try another format or USB port).".format(device))
             finally:
@@ -269,20 +273,64 @@ def diagnose(device=0, opener=None, listdir=os.listdir, access=os.access):
     return " ".join(out)
 
 
-def open_device(index):
-    """cv2.VideoCapture for this device at 640x480, or None."""
+LAST_OPEN = {"tries": [], "used": ""}  # what open_device tried last time (for "camera check")
+
+
+def _video_nodes(listdir=os.listdir):
+    try:
+        return sorted((int(d[5:]) for d in listdir("/dev") if d.startswith("video") and d[5:].isdigit()))
+    except OSError:
+        return []
+
+
+def _try_open(target, backend, fourcc):
+    """An opened VideoCapture that really sends a picture, or (None, why)."""
+    cap = cv2.VideoCapture(target, backend) if backend is not None else cv2.VideoCapture(target)
+    if not cap.isOpened():
+        cap.release()
+        return None, "won't open"
+    if fourcc:
+        cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*fourcc))
+    cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+    for _ in range(8):  # the first reads can be empty while the camera wakes up
+        ok, frame = cap.read()
+        if ok and frame is not None:
+            return cap, "ok {}x{}".format(frame.shape[1], frame.shape[0])
+        time.sleep(0.1)
+    cap.release()
+    return None, "opens but sends no picture"
+
+
+def open_device(index, listdir=os.listdir):
+    """cv2.VideoCapture that sends 640x480 pictures, or None. On Linux (the Nano) it tries V4L2 directly on
+    /dev/video<index>, then any other /dev/video node, with MJPG then the camera's own format (YUYV);
+    what it tried is kept in LAST_OPEN for "camera check"."""
+    LAST_OPEN["tries"], LAST_OPEN["used"] = [], ""
     if cv2 is None:
         return None
-    try:
-        cap = cv2.VideoCapture(index, cv2.CAP_DSHOW) if os.name == "nt" else cv2.VideoCapture(index)
-        if not cap.isOpened():
-            cap.release()
-            return None
-        cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
-        cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
-        return cap
-    except Exception:
-        return None
+    if os.name == "nt":
+        plans = [(index, cv2.CAP_DSHOW, None), (index, None, None)]
+    else:
+        nodes = [index] + [n for n in _video_nodes(listdir) if n != index] if isinstance(index, int) else [index]
+        v4l2 = getattr(cv2, "CAP_V4L2", None)
+        plans = []
+        for n in nodes:
+            path = "/dev/video{}".format(n) if isinstance(n, int) else str(n)
+            plans += [(path, v4l2, "MJPG"), (path, v4l2, None), (n, None, None)]
+    for target, backend, fourcc in plans:
+        label = "{} {}{}".format(target, "V4L2" if backend == getattr(cv2, "CAP_V4L2", -1) else
+                                 "DSHOW" if backend == getattr(cv2, "CAP_DSHOW", -1) else "auto",
+                                 " MJPG" if fourcc else "")
+        try:
+            cap, why = _try_open(target, backend, fourcc)
+        except Exception as e:
+            cap, why = None, "error: {}".format(e)
+        LAST_OPEN["tries"].append("{}: {}".format(label, why))
+        if cap is not None:
+            LAST_OPEN["used"] = label
+            return cap
+    return None
 
 
 # ---------- the watcher ----------
@@ -339,6 +387,10 @@ class Eye:
             return "The camera is off (its light is off too). Say 'camera on' to turn it back on."
         if self.cap is None:
             return "The camera is on, but I can't open it ({}).".format(self.why_closed)
+        if self.clock() - self.last_frame_at > 5:
+            return ("I have the camera open{}, but it hasn't sent a picture for {} seconds."
+                    .format(" (" + LAST_OPEN["used"] + ")" if LAST_OPEN["used"] else "",
+                            int(self.clock() - self.last_frame_at) if self.last_frame_at > 0 else "a few"))
         w = self.settings.get("watch")
         bits = ["The camera is on (its light shows it). Nothing is recorded."]
         bits.append("Someone's in view." if self.seen() else "Nobody's in view right now.")
@@ -396,7 +448,10 @@ class Eye:
         if not self.is_on():
             return None
         with self.lock:
-            frame = self.frame if self.cap is not None and self.clock() - self.last_frame_at < 3 else None
+            held = self.cap is not None
+            frame = self.frame if held and self.clock() - self.last_frame_at < 3 else None
+        if frame is None and held:  # the loop has the camera: never open it a second time (that fails as "busy")
+            return jpeg(self.frame, max_side) if self.frame is not None else None
         if frame is None:
             cap = self.opener(self.device)
             if cap is None:
