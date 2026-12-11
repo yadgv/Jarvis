@@ -24,7 +24,17 @@ if [ "${1:-}" = "--build" ]; then  # the background part, run as root by systemd
       [ -f "$f" ] && sed -i -E 's/set\(PYTHON_BINDING_VERSIONS 2\.7[^)]*\)/set(PYTHON_BINDING_VERSIONS 3.6)/' "$f"
     done
     rm -rf "$SRC/build/python/bindings_python_2.7" "$SRC/build/utils/python/bindings_python_2.7"
-    cmake -DBUILD_INTERACTIVE=NO ../ >>"$LOG" 2>&1 || fail "cmake (configure) step"
+    # jetson-utils links NumPy's libnpymath.a by name with its own -L, but the jetson-inference module that
+    # links on top of it gets no -L ("cannot find -lnpymath"). Find the lib and hand its folder to the linker.
+    NPY=$(/usr/bin/python3 -c "import numpy, os; print(os.path.join(os.path.dirname(numpy.__file__), 'core', 'lib'))" 2>/dev/null)
+    [ -f "$NPY/libnpymath.a" ] || NPY=$(dirname "$(find /usr/lib/python3* /usr/local/lib/python3* -name libnpymath.a 2>/dev/null | head -1)" 2>/dev/null)
+    if [ -n "$NPY" ] && [ -f "$NPY/libnpymath.a" ]; then
+      say "NumPy math lib: $NPY"; export LIBRARY_PATH="$NPY${LIBRARY_PATH:+:$LIBRARY_PATH}"
+      LDF="-L$NPY"
+    else
+      say "warning: libnpymath.a not found"; LDF=""
+    fi
+    cmake -DBUILD_INTERACTIVE=NO -DCMAKE_SHARED_LINKER_FLAGS="$LDF" ../ >>"$LOG" 2>&1 || fail "cmake (configure) step"
     grep -q "Python versions:  3.6$" "$LOG" || say "warning: check which Python bindings cmake chose (above)"
     status "building: compiling, about 45-90 min (started $(date '+%H:%M'))"
     make -j2 >>"$LOG" 2>&1 || { say "make -j2 failed, retrying with 1 job (less memory)"; make -j1 >>"$LOG" 2>&1; } \
