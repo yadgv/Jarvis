@@ -550,3 +550,23 @@ def test_live_never_raises(tmp_path, monkeypatch):
     e.step(blank(), clock[0])
     monkeypatch.setattr(camera, "jpeg", lambda *a: 1 / 0)
     assert e.live() is None and "preview failed" in e.error()
+
+
+def test_head_and_body_are_not_a_hand():
+    zones = camera.body_zones([(0.4, 0.6, 0.2, 0.5)])
+    m = camera.Motion()
+    m.feed(camera.small_gray(blank()))
+    head = blank()
+    head[30:60, 70:90] = 255   # head moving (x 0.44-0.56)
+    m.feed(camera.small_gray(blank()), zones)
+    share, x = m.feed(camera.small_gray(head), zones)
+    assert share > 0 and x is None  # moved, but only inside his head/body zone
+    both = head.copy()
+    both[10:40, 130:150] = 255  # a hand out to the side
+    share, x = m.feed(camera.small_gray(both), zones)
+    assert x is not None and x > 0.8
+
+
+def test_hand_above_the_head_still_counts():
+    z = camera.body_zones([(0.4, 0.6, 0.4, 0.7)])[0]
+    assert z[2] > 0.3 and z[3] == 1.0  # the zone starts just above the head: above that is free
