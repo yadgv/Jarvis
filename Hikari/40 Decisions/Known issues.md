@@ -73,3 +73,6 @@ Daily log review runs at 9 PM in its own thread.
 - [x] Dec 7: local llama3.2 took 47 s on "Thank you" (cold start). Fixed: 12 s first-word timeout, then cloud.
 - [x] Dec 7: phone "send this to my PC" notes: use_computer refused 3x, model said "saved" anyway. Fixed: refusal says nothing was saved and to call make_file.
 - [ ] Dec 6-7: hub Whisper turns room chatter into Spanish/Russian/Japanese/Portuguese lines and Hikari answers them. Welcome-back said "Digital Systems practical at 3 pm" when today's calendar had only swim and Tajweed (stale from an earlier day).
+- [x] Dec 10: "Yes" to "shut down the PC?" was refused (re-ask reset the held question), then the model said "shutting down" twice. Fixed in permissions.gate.
+- [x] Dec 10: hub "pause the video on my PC" -> model said "Paused it" with no tool, four times. Fixed: quick media command.
+- [ ] Dec 10: "add images to the presentation" -> "pulling in images now" with no tool call (false promise). "Loop the video" has no tool.

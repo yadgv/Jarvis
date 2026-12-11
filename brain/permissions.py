@@ -192,6 +192,16 @@ def gate(name, skill, args, turn, said=None):
             if h_key == key:
                 return (f"Not done: ask him first ({h_question}?) and wait for his yes. Only then call "
                         f"{name} again with confirmed=true.")
+        elif held and held[0] == key and turn > held[1] and time.monotonic() - held[2] <= CONFIRM_MINUTES * 60:
+            # He already said yes to this exact question, but the model called again without
+            # confirmed=true. Re-asking reset the question to this turn, so the confirmed call right
+            # after was refused and the PC never shut down (Dec 10 log: "Yes" -> "Not done").
+            if said is not None and sounds_like_yes(said):
+                _pending.pop(name, None)
+                return ""
+            if said is None:
+                return (f"CONFIRM: {held[3]}? Nothing has been done yet. If he already said yes, call {name} "
+                        "again with confirmed=true.")
         _pending[name] = (key, turn, time.monotonic(), question)
     return (f"CONFIRM: {question}? Nothing has been done yet. Ask him exactly that in one short sentence. "
             f"Only if he says yes in his next message, call {name} again with the same arguments and "
