@@ -38,7 +38,7 @@ MOVE_MIN = 0.004          # share of pixels changed = something moved (typing, b
 BIG_MOVE = 0.02           # share of pixels = a big move (an arm, someone walking in)
 WATCH_EVERY = 300.0       # at most one room-watch snapshot this often
 EMPTY_ARM = 30 * 60       # PC (no phone presence): the room must be empty this long before an arrival alert
-SETTINGS = {"on": True, "watch": "off", "wave": True, "nudge_min": 50, "preview": False}
+SETTINGS = {"on": True, "watch": "off", "wave": True, "nudge_min": 50, "preview": True}
 
 LOOK_SYSTEM = ("You are looking through a webcam for a voice assistant called Hikari. Answer in 1-4 short "
                "sentences that sound natural spoken aloud: no markdown, no lists. If asked to read something, "
@@ -298,7 +298,7 @@ class Eye:
         return "Wave control {}, sir.".format("on: wave at the camera to mute or pause" if on else "off")
 
     def set_preview(self, on):
-        """The live view on the hub's phone page (/camera.html, phone token). Off by default."""
+        """The live view on the hub's phone page (/camera.html, phone token). On until he turns it off (ziad, Dec 11)."""
         self.settings.set(preview=bool(on))
         return ("Camera preview on, sir: open the hub's phone page and tap camera. Nothing is recorded; "
                 "say 'turn off camera preview' when you're done." if on else "Camera preview off, sir.")
@@ -514,11 +514,52 @@ _CMDS = [
 ]
 
 
-def command(text):
-    """The camera command in this sentence (off, on, watch_on, look, homework...), or None."""
-    t = re.sub(r"[^a-z' ,]", " ", (text or "").lower()).strip()
-    t = re.sub(r"\s+", " ", t)
+_NOT_A_THING = re.compile(r"\b(?:song|music|playing|word|mean|meaning|weather|email|mail|screen|website|page|"
+                          r"tab|video|movie|show on|noise|sound|smell)\b")
+_LOOSE = [
+    ("preview_off", r"\b(?:camera|live) (?:preview|view|feed)\b.*\b(?:off|stop)\b|\b(?:off|stop)\b.*\b(?:camera|live) "
+                    r"(?:preview|view|feed)\b"),
+    ("preview_on", r"\b(?:camera|live) (?:preview|view|feed)\b"),
+    ("watch_off", r"\b(?:room|door) watch\b.*\b(?:off|stop|disable)\b|\b(?:off|stop|disable)\b.*\b(?:room|door) watch\b"),
+    ("watch_always", r"\b(?:room|door) watch\b.*\balways\b|\bwatch (?:my |the )?(?:room|door)\b.*\balways\b"),
+    ("watch_on", r"\b(?:room|door) watch\b|\bwatch (?:my |the )?(?:room|door)\b"),
+    ("off", r"\b(?:camera|webcam)\b.*\b(?:off|disable|stop)\b|\b(?:off|disable|stop)\b.*\b(?:camera|webcam)\b"),
+    ("show", r"\b(?:camera|webcam)\b.*\b(?:see|seeing|sees|show|showing|picture|photo|snapshot|pic|look)\b|"
+             r"\b(?:show|send|take|snap)\b.*\b(?:camera|webcam)\b|\b(?:take|send me) a (?:picture|photo|snapshot|pic)\b"),
+    ("on", r"\b(?:camera|webcam)\b.*\b(?:on|enable|start)\b|\b(?:enable|start)\b.*\b(?:camera|webcam)\b"),
+    ("status", r"\b(?:camera|webcam)\b"),
+    ("homework", r"\b(?:homework|worksheet|assignment)\b"),
+    ("point", r"\bpointing (?:at|to)\b"),
+    ("read", r"\bread (?:this|that|the|my|it)\b.*\b(?:label|box|package|paper|sign|note|bottle|card|page|sheet|"
+             r"for me)\b|\bread (?:this|that|it)\b\W*$|\bwhat does (?:this|that|the \w+) say\b"),
+    ("look", r"\bwhat's (?:this|that)\b|\bwhat am i holding\b|\bwhat i'm holding\b|\blook at (?:this|that|what)\b|"
+             r"\bwhat do you see\b|\bcan you see (?:this|that|it|me)\b|\bdo you see (?:this|that)\b|"
+             r"\bwhat (?:kind|type) of \w+ is (?:this|that)\b|\bidentify (?:this|that)\b"),
+]
+_LOOSE = [(k, re.compile(r)) for k, r in _LOOSE]
+
+
+def _norm(text):
+    t = (text or "").lower().replace("\u2019", "'").replace("`", "'")
+    t = re.sub(r"[^a-z' ,]", " ", t)
+    t = re.sub(r"\s+", " ", t).strip()
+    t = re.sub(r"\bwhats\b|\bwhat is\b", "what's", t)
+    t = re.sub(r"\bim\b|\bi am\b", "i'm", t)
+    return re.sub(r"\b(?:web cam|cam)\b", "camera", t)
+
+
+def command(text, loose=False):
+    """The camera command in this sentence (off, on, watch_on, look, homework...), or None.
+    loose=True (the hub, which has its own camera): any sentence about the camera or holding something up."""
+    t = _norm(text)
     for kind, rx in _CMDS:
         if rx.search(t):
+            return kind
+    if not loose:
+        return None
+    for kind, rx in _LOOSE:
+        if rx.search(t):
+            if kind in ("look", "read") and _NOT_A_THING.search(t):
+                return None
             return kind
     return None

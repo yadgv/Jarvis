@@ -283,11 +283,12 @@ def test_show_and_preview_commands():
     assert c("camera preview off") == "preview_off"
 
 
-def test_preview_off_by_default(tmp_path):
+def test_preview_on_until_turned_off(tmp_path):
     e, clock = make_eye(tmp_path)
-    assert e.live() is None
-    assert "preview on" in e.set_preview(True).lower()
     assert camera.Settings(str(tmp_path)).get("preview") is True
+    assert "off" in e.set_preview(False).lower() and e.live() is None
+    assert camera.Settings(str(tmp_path)).get("preview") is False
+    e.set_preview(True)
     e.turn(False)
     assert e.live() is None  # camera off beats preview on
 
@@ -328,3 +329,60 @@ def test_pc_show_sends_to_phone(monkeypatch):
     monkeypatch.setattr(skill, "_picture", lambda: (b"\xff\xd8pic", "hub"))
     monkeypatch.setattr(skill, "_alert", lambda pic, why: sent.append(pic))
     assert "Sent" in skill.camera_settings({"action": "show"}) and sent == [b"\xff\xd8pic"]
+
+
+def test_loose_hub_matching():
+    c = lambda t: camera.command(t, loose=True)  # noqa: E731
+    assert c("Hikari what’s this") == "look"
+    assert c("whats this thing") == "look"
+    assert c("hey hikari can you see this") == "look"
+    assert c("what is that I'm holding up") == "look"
+    assert c("look at this for me") == "look"
+    assert c("what does this say") == "read"
+    assert c("can you help me with my homework") == "homework"
+    assert c("use the camera") == "status"
+    assert c("what can the camera see right now") == "show"
+    assert c("show me what the webcam sees") == "show"
+    assert c("send me a pic from the cam") == "show"
+    assert c("turn the camera off please") == "off"
+    assert c("put the room watch on") == "watch_on"
+    assert c("what's this song") is None
+    assert c("what's the weather") is None
+
+
+class FakePC:
+    def __init__(self, up):
+        self._up = up
+
+    def up(self):
+        return self._up
+
+
+def hub_with_eye(tmp_path, pic, pc_up=False, monkeypatch=None):
+    import nano_hub
+    h = nano_hub.Hub.__new__(nano_hub.Hub)
+    h.tools, h.camera_dev, h.pc = [], 0, FakePC(pc_up)
+    h.eye, _ = make_eye(tmp_path)
+    h.eye.snapshot = lambda *a: pic
+    h.brain = type("B", (), {"keys": staticmethod(lambda: {"GEMINI_API_KEY": "g"})})()
+    return nano_hub, h
+
+
+def test_hub_uses_its_own_camera_first(tmp_path, monkeypatch):
+    nano_hub, h = hub_with_eye(tmp_path, b"\xff\xd8pic")
+    monkeypatch.setattr(camera, "cv2", object())
+    monkeypatch.setattr(nano_hub, "online", lambda: True)
+    monkeypatch.setattr(camera, "free_look", lambda pic, q, keys: "A mug.")
+    assert h._camera_cmd("what's this") == "A mug."
+    assert "Room watch on" in h._camera_cmd("room watch on")
+    assert h._camera_cmd("turn on the lights") is None
+
+
+def test_hub_hands_to_pc_only_when_it_cant_see(tmp_path, monkeypatch):
+    nano_hub, h = hub_with_eye(tmp_path, None, pc_up=True)
+    monkeypatch.setattr(camera, "cv2", object())
+    assert h._camera_cmd("what's this") is None  # PC tries
+    h.pc = FakePC(False)
+    assert "plugged into the Nano" in h._camera_cmd("what's this")
+    monkeypatch.setattr(camera, "cv2", None)
+    assert "OpenCV" in h._camera_cmd("what's this")

@@ -1827,12 +1827,16 @@ class Hub:
         return self.eye.snapshot() if self.camera_dev is not None else None
 
     def _camera_cmd(self, text):
-        """Camera commands said to the hub, when the camera is on the hub. The reply, or None."""
-        kind = camera.command(text)
+        """Camera commands said to the hub: the hub's own camera first (forgiving matching); the PC only
+        when the hub can't see. The reply, or None (not a camera command, or the PC should try)."""
         eye = getattr(self, "eye", None)
-        if not kind or eye is None or self.camera_dev is None or not eye.found:
+        if eye is None or self.camera_dev is None:
+            return None
+        kind = camera.command(text, loose=True)
+        if not kind:
             return None
         self.tools.append("camera")
+        pc_up = self.pc.up() if getattr(self, "pc", None) else False
         if kind in ("on", "off"):
             return eye.turn(kind == "on")
         if kind.startswith("watch_"):
@@ -1845,11 +1849,17 @@ class Hub:
             return eye.status()
         if not eye.is_on():
             return "The camera is off, sir. Say 'camera on' first."
-        if not online():
-            return OFFLINE
+        if camera.cv2 is None:
+            if pc_up:
+                return None
+            return "I can't use the camera yet, sir: OpenCV isn't installed on the hub. Re-run install_nano.sh."
         pic = eye.snapshot()
         if not pic:
-            return "I can't get a picture from the camera right now, sir."
+            if pc_up:
+                return None  # maybe it's plugged into the PC
+            return "I can't find the camera on the hub, sir. Is it plugged into the Nano?"
+        if kind != "show" and not online():
+            return OFFLINE
         if kind == "show":  # "show me the camera": the picture to his Telegram, kept nowhere
             keys = self.brain.keys()
             token, chats = keys.get("TELEGRAM_BOT_TOKEN"), hub_telegram.allowed_ids(self.brain.keys())

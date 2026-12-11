@@ -30,10 +30,10 @@
   <nav class="switch"><a href="/">talk</a><a href="/history.html">history</a><a href="/stats.html">stats</a><a class="on" href="/camera.html">camera</a></nav>
   <nav class="switch"><button id="on">preview on</button><button id="off">off</button></nav>
 </header>
-<div class="view"><img id="pic" alt="What the hub's camera sees"><span class="muted" id="note">Preview is off.</span></div>
+<div class="view"><img id="pic" alt="What the hub's camera sees"><span class="muted" id="note">Loading...</span></div>
 <p id="err"></p>
 <p class="muted">Live view while this page is open and the preview is on, about one picture a second. Nothing is
-recorded. Turn it off when you're done; it stays off until you turn it on again.</p>
+recorded. It stays on until you turn it off.</p>
 <script>
 (function () {
   var token = localStorage.getItem("hikari_phone_token") || "", url = null, busy = false;
