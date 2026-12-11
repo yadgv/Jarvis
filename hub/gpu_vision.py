@@ -19,6 +19,17 @@ SOCK = os.path.expanduser(os.getenv("HUB_VISION_SOCK") or "~/.jarvis-hub/vision.
 HAND_IDLE = 120  # unload the hand model after 2 min without a hand request (RAM on a 2 GB Nano)
 
 
+STATUS = os.path.expanduser("~/.jarvis-hub/gpu_vision_status")  # shown on the camera page
+
+
+def status(text):
+    try:
+        with open(STATUS, "w") as f:
+            f.write(text + "\n")
+    except OSError:
+        pass
+
+
 def log(text):
     print("vision: " + text, flush=True)
 
@@ -134,8 +145,11 @@ def main():
         models = Models()
     except Exception as e:  # no jetson-inference: the hub keeps using OpenCV; don't restart-loop fast
         log("can't load the GPU models ({}: {}); the hub uses OpenCV instead".format(type(e).__name__, e))
+        status("failed: the helper can't load the pose models ({}: {}); see journalctl -u hikari-vision"
+               .format(type(e).__name__, str(e)[:120]))
         time.sleep(600)
         return 1
+    status("ready")
     serve(models)
     return 0
 

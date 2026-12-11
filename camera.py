@@ -288,6 +288,18 @@ def head_from_kp(kp):
     return max(0.0, cx - half), min(1.0, cx + half), max(0.0, cy - half * 1.2), min(1.0, cy + half * 1.2)
 
 
+def gpu_status(path="~/.jarvis-hub/gpu_vision_status"):
+    """Why the GPU pose helper isn't answering, from the status the installer/helper wrote."""
+    try:
+        with open(os.path.expanduser(path)) as f:
+            text = f.read().strip()
+    except OSError:
+        return "pose helper not installed (re-run install_nano.sh)"
+    if text == "ready":
+        return "pose helper installed but not running (sudo systemctl restart hikari-vision)"
+    return "pose helper " + text if text else "pose helper not installed"
+
+
 class GpuVision:
     """Client for hub/gpu_vision.py over its local socket. look() -> {"people": [...], "hands": [...]} or None
     (no helper: the caller uses OpenCV). After a failure it rests 30 s before trying again."""
@@ -314,7 +326,7 @@ class GpuVision:
     def look(self, frame, hands=False):
         if cv2 is None or frame is None or not self.ready():
             if not os.path.exists(self.path):
-                self.why = "the GPU helper isn't running"
+                self.why = gpu_status()
             return None
         import json
         import socket

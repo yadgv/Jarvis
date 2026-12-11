@@ -828,3 +828,12 @@ def test_phone_api_camera_stats():
         assert r.status == 200 and b"--accent" in r.read()
     finally:
         srv.shutdown()
+
+
+def test_gpu_status_says_why(tmp_path):
+    p = os.path.join(str(tmp_path), "st")
+    assert "not installed" in camera.gpu_status(p)
+    open(p, "w").write("building: compiling, about 45-90 min (started 05:20)\n")
+    assert camera.gpu_status(p) == "pose helper building: compiling, about 45-90 min (started 05:20)"
+    open(p, "w").write("ready\n")
+    assert "not running" in camera.gpu_status(p)
