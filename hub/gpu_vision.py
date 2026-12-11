@@ -66,9 +66,9 @@ class Models:
                 out.append({"kp": kp})
         return out
 
-    def look(self, frame, hands):
+    def look(self, frame, hands, rgb=False):
         h, w = frame.shape[:2]
-        img = self.ju.cudaFromNumpy(frame[:, :, ::-1].copy())  # BGR -> RGB
+        img = self.ju.cudaFromNumpy(frame if rgb else frame[:, :, ::-1].copy())  # (the hub sends RGB now)
         t = time.time()
         res = {"people": self.run(self.body, img, w, h), "hands": []}
         if hands:
@@ -84,7 +84,7 @@ def read_exact(conn, n):
         if not chunk:
             raise EOFError
         buf.extend(chunk)
-    return bytes(buf)
+    return buf  # (writable, so the frame needs no copy)
 
 
 def read_line(conn):
@@ -127,7 +127,7 @@ def serve(models):
                     raise ValueError("bad size")
                 frame = np.frombuffer(read_exact(conn, w * h * 3), np.uint8).reshape(h, w, 3)
                 try:
-                    res = models.look(frame, bool(head.get("hands")))
+                    res = models.look(frame, bool(head.get("hands")), bool(head.get("rgb")))
                 except Exception as e:  # a bad frame: say so, keep serving
                     res = {"error": "{}: {}".format(type(e).__name__, e)}
                 conn.sendall((json.dumps(res) + "\n").encode())

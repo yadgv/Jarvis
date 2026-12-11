@@ -121,6 +121,14 @@ sudo systemctl daemon-reload
 sudo systemctl enable -q jarvis-hub
 sudo systemctl restart jarvis-hub
 echo "== GPU vision for the camera (Jetson only; long the first time)"
+if [ -f /etc/nv_tegra_release ] && ! grep -qs '^HUB_MAX_PERF=0' "$HOME/.jarvis-hub/keys.env"; then
+  sudo cp "$DIR/hub/hikari-perf.service" /etc/systemd/system/hikari-perf.service
+  sudo systemctl daemon-reload && sudo systemctl enable -q hikari-perf && sudo systemctl restart hikari-perf \
+    && echo "   max performance on (MAXN + jetson_clocks; HUB_MAX_PERF=0 in keys.env turns it off)"
+elif [ -f /etc/systemd/system/hikari-perf.service ]; then
+  sudo systemctl disable -q --now hikari-perf 2>/dev/null || true
+  echo "   max performance off (HUB_MAX_PERF=0)"
+fi
 export DIR; bash "$DIR/hub/install_gpu_vision.sh" || echo "   (GPU vision skipped: the camera uses OpenCV)"
 echo "   GPU vision status: $(cat "$HOME/.jarvis-hub/gpu_vision_status" 2>/dev/null || echo unknown)"
 echo "   (check any time: cat ~/.jarvis-hub/gpu_vision_status; build log: tail -f ~/.jarvis-hub/gpu-vision-install.log)"

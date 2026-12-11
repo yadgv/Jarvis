@@ -113,3 +113,4 @@ updated: 2026-12-11
 | 2026-12-11 | Hub hearing when Groq rests: Cloudflare Whisper turbo → helper → Gemini audio → local base.en (tiny.en for spots/low RAM). Vocab hint only after a wake, never on name spots |
 | 2026-12-11 | Hub camera recognition on the Nano GPU: jetson-inference poseNet (body + hand) as its own py3.6 service over a local socket; OpenCV stays as fallback. Picked poseNet over detectNet: the body pose gives people + heads, so one model less on 2 GB |
 | 2026-12-11 | Camera mirrored by default (ziad asked to flip the feed); upside-down toggle too. Snapshots for vision stay unmirrored so text reads |
+| 2026-12-11 | Nano runs MAXN + jetson_clocks by default for camera speed (HUB_MAX_PERF=0 if a weak supply reboots it); GPU pose looks async from capture |

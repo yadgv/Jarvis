@@ -1,0 +1,15 @@
+# Hikari: run the Nano at full speed (camera skeletons on the GPU). install_nano.sh installs it;
+# HUB_MAX_PERF=0 in ~/.jarvis-hub/keys.env turns it off. Needs a good 5 V / 3 A supply: a weak one makes the
+# Nano reboot under load (then set HUB_MAX_PERF=0 and re-run install_nano.sh).
+[Unit]
+Description=Hikari: Jetson max performance (nvpmodel MAXN + jetson_clocks)
+After=nvpmodel.service
+
+[Service]
+Type=oneshot
+ExecStart=-/usr/sbin/nvpmodel -m 0
+ExecStart=-/usr/bin/jetson_clocks
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

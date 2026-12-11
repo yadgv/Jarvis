@@ -852,3 +852,25 @@ def test_mirror_by_default_and_flip(tmp_path):
     out = camera.orient(g, False, True)
     assert out[-10:].min() == 255 and out[:10].max() == 0
     assert camera.orient(g) is g
+
+
+def test_gpu_runs_in_its_own_thread(tmp_path):
+    import threading
+    import time as _t
+
+    class SlowGpu(FakeGpu):
+        def look(self, frame, hands=False):
+            _t.sleep(0.05)
+            return FakeGpu.look(self, frame, hands)
+
+    e = camera.Eye(str(tmp_path), log=lambda *a: None, gpu=SlowGpu())
+    e.detectors = []
+    e.gpu_async = True
+    threading.Thread(target=e.gpu_loop, daemon=True).start()
+    e.viewing_until = _t.time() + 100
+    t0 = _t.time()
+    for _ in range(30):
+        e.step(blank())
+        _t.sleep(0.01)
+    assert _t.time() - t0 < 1.0  # 30 frames never waited for the 50 ms GPU looks
+    assert e.skel is not None and e.pose_fps > 0 and e.stats()["lag_ms"] is not None
