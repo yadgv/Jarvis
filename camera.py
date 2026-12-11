@@ -262,8 +262,9 @@ BODY_LINKS = (("left_shoulder", "right_shoulder"), ("left_shoulder", "left_elbow
               ("nose", "neck"))
 HAND_LINKS = tuple(("palm", f + "_1") for f in FINGERS) + tuple(
     (f + "_" + str(i), f + "_" + str(i + 1)) for f in FINGERS for i in (1, 2, 3))
-GPU_EVERY = 0.08   # at most ~12 GPU looks a second (fast mode); the GPU does ~15-20
-GPU_WIDTH = 416    # frames sent to the GPU helper at this width
+GPU_EVERY = 0.04   # fast mode: ask for a pose as often as the GPU answers (it runs in its own thread)
+GPU_WIDTH = 320    # frames sent to the GPU helper at this width (poseNet works at 224x224 inside anyway)
+VIEW_EVERY_GPU = 0.03  # with the GPU doing the looking, the preview can run at the camera's ~25-30 fps
 
 
 def _dist(a, b):
@@ -347,13 +348,13 @@ class GpuVision:
             h0, w0 = f.shape[:2]
             if w0 > GPU_WIDTH:
                 f = cv2.resize(f, (GPU_WIDTH, int(h0 * GPU_WIDTH / float(w0))), interpolation=cv2.INTER_AREA)
-            f = np.ascontiguousarray(f, dtype=np.uint8)
+            f = cv2.cvtColor(np.ascontiguousarray(f, dtype=np.uint8), cv2.COLOR_BGR2RGB)  # helper wants RGB
             h, w = f.shape[:2]
             if self.sock is None:
                 self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
                 self.sock.settimeout(self.timeout * 5)  # (the first look loads the model)
                 self.sock.connect(self.path)
-            self.sock.sendall((json.dumps({"w": w, "h": h, "hands": bool(hands)}) + "\n").encode() + f.tobytes())
+            self.sock.sendall((json.dumps({"w": w, "h": h, "hands": bool(hands), "rgb": True}) + "\n").encode() + f.tobytes())
             buf = b""
             while not buf.endswith(b"\n"):
                 chunk = self.sock.recv(65536)
@@ -654,6 +655,8 @@ def _try_open(target, backend, fourcc):
         cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*fourcc))
     cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
     cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+    cap.set(getattr(cv2, "CAP_PROP_FPS", 5), 30)
+    cap.set(getattr(cv2, "CAP_PROP_BUFFERSIZE", 38), 1)  # always the newest picture, not one queued from a moment ago
     for _ in range(8):  # the first reads can be empty while the camera wakes up
         ok, frame = cap.read()
         if ok and frame is not None:
@@ -780,6 +783,9 @@ class Eye:
         SAVED_DEVICE[0] = self.settings.get("device") or ""
         self.why_closed = "starting"
         self.gpu, self.gpu_at, self.skel, self.skel_at = gpu, -1e9, None, -1e9  # GPU skeletons (hub), else OpenCV
+        self.gpu_async, self.gpu_job, self.gpu_done, self.gpu_ready = False, None, None, threading.Event()
+        self.pose_fps, self.pose_lag, self.pose_at = 0.0, 0.0, -1e9
+        self.jpeg_cache = (None, None, b"")
         self.started, self.fps, self.size, self.errors, self.reset_asked = clock(), 0.0, None, 0, False
         self.counts = {"arrivals": 0, "gestures": 0, "nudges": 0, "alerts": 0, "frames": 0}
         self.last_gesture, self.last_gesture_at = "", -1e9
@@ -887,6 +893,9 @@ class Eye:
             if frame is None:  # the loop hasn't got the camera yet: nudge it, never open it per preview frame
                 self.wake.set()
                 return None
+            key = (id(frame), self.skel_at, self.palm_at, bool(self.settings.get("overlay")))
+            if self.jpeg_cache[0] == key:  # same picture asked again (phone faster than the camera): no re-encode
+                return self.jpeg_cache[2]
             if self.settings.get("overlay") and now >= self.safe_until:
                 try:
                     frame = draw_overlay(frame, self.motion, self.wave,
@@ -896,7 +905,9 @@ class Eye:
                                          skel=self.skel if now - self.skel_at < 1 else None)
                 except Exception as e:
                     self.fail("skeleton overlay", e)
-            return jpeg(frame, 640, 70)
+            pic = jpeg(frame, 640, 70)
+            self.jpeg_cache = (key, None, pic)
+            return pic
         except Exception as e:
             self.fail("preview", e)
             return None
@@ -947,6 +958,9 @@ class Eye:
             "backend": ("GPU poseNet (body{})".format(" + hand" if self.settings.get("gesture") else "")
                         if g is not None and g.live() else "OpenCV (CPU)"),
             "gpu": "" if g is None else ("{} ms a look".format(g.ms) if g.live() else g.why),
+            "pose_fps": round(self.pose_fps, 1) if g is not None and g.live() else 0,
+            "pose_ms": g.ms if g is not None and g.live() else None,
+            "lag_ms": int(self.pose_lag * 1000) if g is not None and g.live() else None,
             "people": len(self.people or []) if now - self.people_at < 15 else 0, "seen": self.seen(now),
             "motion": round(self.share * 100, 1), "hand": "{} fingers".format(hand[1]) if hand else "none",
             "hold": round(self.palm_hold.progress(now), 2),
@@ -1011,11 +1025,22 @@ class Eye:
         fast = now < self.burst_until or now < self.viewing_until
         g = None
         if self.gpu is not None and now - self.gpu_at >= (GPU_EVERY if fast else PERSON_EVERY):
-            self.gpu_at = now
-            try:
-                g = self.gpu.look(frame, hands=bool(self.settings.get("gesture")) and fast)
-            except Exception as e:
-                self.fail("GPU vision", e)
+            # the hand model only while hand control is on and someone's actually there
+            hands = bool(self.settings.get("gesture")) and fast and (bool(self.people) or now - self.last_seen < 5)
+            if self.gpu_async:  # the GPU thread takes the newest frame; this loop never waits for it
+                if self.gpu_job is None:
+                    self.gpu_at, self.gpu_job = now, (frame, hands, now)
+                    self.gpu_ready.set()
+            else:
+                self.gpu_at = now
+                try:
+                    g = self.gpu.look(frame, hands=hands)
+                except Exception as e:
+                    self.fail("GPU vision", e)
+                if g is not None:
+                    self._pose_done(now, now)
+        if self.gpu_async and self.gpu_done is not None:
+            g, self.gpu_done = self.gpu_done, None
         gpu_on = self.gpu is not None and self.gpu.live()
         if g is not None:  # real skeletons: people and their heads come from the GPU, not the Haar detectors
             self.skel, self.skel_at = g, now
@@ -1210,13 +1235,42 @@ class Eye:
                 self.fail("frame", e)
             now = self.clock()
             fast = now < self.viewing_until and now >= self.safe_until
-            sleep(VIEW_EVERY if fast else BURST_EVERY if now < self.burst_until else IDLE_EVERY)
+            view = VIEW_EVERY_GPU if self.gpu is not None and self.gpu.live() else VIEW_EVERY
+            sleep(view if fast else BURST_EVERY if now < self.burst_until else IDLE_EVERY)
+
+    def _pose_done(self, asked, now):
+        gap = now - self.pose_at
+        if 0 < gap < 5:
+            self.pose_fps = 1.0 / gap if self.pose_fps <= 0 else self.pose_fps * 0.8 + 0.2 / gap
+        self.pose_at, self.pose_lag = now, now - asked
+
+    def gpu_loop(self):
+        """Pose looks in their own thread: the camera loop keeps capturing and previewing while the GPU works."""
+        while True:
+            self.gpu_ready.wait(5)
+            self.gpu_ready.clear()
+            job = self.gpu_job
+            if job is None:
+                continue
+            frame, hands, asked = job
+            try:
+                res = self.gpu.look(frame, hands=hands)
+            except Exception as e:
+                self.fail("GPU vision", e)
+                res = None
+            if res is not None:
+                self._pose_done(asked, self.clock())
+                self.gpu_done = res
+            self.gpu_job = None
 
     def start(self):
         if not getattr(self, "running", False):
             self.running = True
             import atexit
             atexit.register(self.close)
+            if self.gpu is not None:
+                self.gpu_async = True
+                threading.Thread(target=self.gpu_loop, daemon=True, name="camera-gpu").start()
             threading.Thread(target=self.loop, daemon=True, name="camera").start()
         return self
 

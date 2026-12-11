@@ -18,7 +18,7 @@
   .badge { position:absolute; right:8px; bottom:8px; font:11px var(--mono); background:rgba(0,0,0,.6); padding:2px 6px;
            border-radius:6px; color:var(--muted); }
   section { padding:16px 0 6px; border-bottom:1px solid var(--line); }
-  .tiles { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .tiles { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
   .tile { border:1px solid var(--line); border-radius:10px; padding:7px 9px; min-width:0; }
   .tile b { display:block; font:600 14px var(--mono); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .tile span { display:block; color:var(--muted); font-size:11px; }
@@ -55,6 +55,8 @@
     <div class="tile"><b id="sHand">-</b><span>hand</span></div>
     <div class="tile"><b id="sMotion">-</b><span>motion</span></div>
     <div class="tile"><b id="sFps">-</b><span>camera fps</span></div>
+    <div class="tile"><b id="sPose">-</b><span>pose fps</span></div>
+    <div class="tile"><b id="sLag">-</b><span>pose delay</span></div>
     <div class="tile"><b id="sCpu">-</b><span>Nano CPU</span></div>
     <div class="tile"><b id="sRam">-</b><span>Nano RAM</span></div>
   </div>
@@ -126,6 +128,8 @@
     $("sHand").textContent = c.gesture ? s.hand : "off";
     $("sMotion").textContent = s.motion + "%";
     $("sFps").textContent = s.open ? s.fps : "closed";
+    $("sPose").textContent = s.pose_fps ? s.pose_fps : "-";
+    $("sLag").textContent = s.lag_ms != null ? s.lag_ms + " ms" : "-";
     $("sCpu").textContent = s.load != null ? Math.round(100 * s.load / (s.cpus || 4)) + "%" : "-";
     $("sRam").textContent = s.ram_mb ? s.ram_mb.used + "/" + s.ram_mb.total + " MB" : "-";
     $("sHold").style.width = Math.round((s.hold || 0) * 100) + "%";
