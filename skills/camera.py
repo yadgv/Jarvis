@@ -1,5 +1,5 @@
 """The webcam on the PC (or the room hub's, over the LAN): "what's this?", "read this label",
-"check my homework", "what am I pointing at?", plus camera on/off, room watch, wave control and
+"check my homework", "what am I pointing at?", plus camera on/off, room watch, hand control and
 break nudges. The watching itself (motion, presence, wave, sit timer, room watch) is in camera.py.
 
 Pictures: one frame on demand. A free vision model looks first (brain/vision.py: Gemini, GitHub
@@ -44,8 +44,9 @@ def _say(text):
     timers.announce(text)
 
 
-def _wave():
-    """Wave at the camera: stop talking if Hikari is; else pause/play whatever's playing."""
+def _wave(reason=""):
+    """Hand control (open hand held still, only when on): stop talking if Hikari is; else pause/play media."""
+    print(f"[camera] hand control: {reason}")
     try:
         from audio import tts
         if getattr(tts, "_now_playing", None):
@@ -225,8 +226,8 @@ SKILLS = [
      "run": look_with_camera},
     {"name": "camera_settings", "description": (
         "The webcam's switches: camera on/off (off lets go of it, light off), room/door watch (a snapshot to his "
-        "phone when someone shows up while he's out; watch_always = any time), wave control on/off (wave to "
-        "mute/pause), break nudges after N minutes at the desk (minutes 0 = off), show = send what the camera sees to his phone ('show me the camera'), preview_on/off = live view on the "
+        "phone when someone shows up while he's out; watch_always = any time), hand control on/off (hold an "
+        "open hand up to mute/pause; off by default), break nudges after N minutes at the desk (minutes 0 = off), show = send what the camera sees to his phone ('show me the camera'), preview_on/off = live view on the "
         "hub's phone page, or status ('is the camera on?')."),
      "parameters": {"type": "object", "properties": {
          "action": {"type": "string", "enum": ["status", "on", "off", "watch_on", "watch_always", "watch_off",

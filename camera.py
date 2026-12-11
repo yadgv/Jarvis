@@ -53,7 +53,7 @@ MOVE_MIN = 0.004          # share of pixels changed = something moved (typing, b
 BIG_MOVE = 0.02           # share of pixels = a big move (an arm, someone walking in)
 WATCH_EVERY = 300.0       # at most one room-watch snapshot this often
 EMPTY_ARM = 30 * 60       # PC (no phone presence): the room must be empty this long before an arrival alert
-SETTINGS = {"on": True, "watch": "off", "wave": True, "nudge_min": 50, "preview": True, "overlay": True,
+SETTINGS = {"on": True, "watch": "off", "gesture": False, "nudge_min": 50, "preview": True, "overlay": True,
             "device": ""}  # device: the /dev/video node that worked last time (found by itself)
 
 LOOK_SYSTEM = ("You are looking through a webcam for a voice assistant called Hikari. Answer in 1-4 short "
@@ -167,6 +167,78 @@ class Wave:
         return False
 
 
+def find_palm(frame, exclude=(), width=240):
+    """An open hand: the biggest skin-coloured patch outside his head/body zones, hand-sized, with 4+ fingers
+    (gaps in its outline found by convexity defects). (box 0..1, fingers) or None. OpenCV only, cheap."""
+    if cv2 is None or frame is None:
+        return None
+    f = np.asarray(frame)
+    h0, w0 = f.shape[:2]
+    small = cv2.resize(f, (width, max(1, int(h0 * width / w0))), interpolation=cv2.INTER_AREA)
+    h, w = small.shape[:2]
+    skin = cv2.inRange(cv2.cvtColor(small, cv2.COLOR_BGR2YCrCb), (0, 135, 85), (255, 180, 135))
+    for x0, x1, y0, y1 in exclude or ():
+        skin[int(y0 * h):int(np.ceil(y1 * h)), int(x0 * w):int(np.ceil(x1 * w))] = 0
+    k = np.ones((3, 3), np.uint8)
+    skin = cv2.morphologyEx(skin, cv2.MORPH_OPEN, k)  # (no close: it would fill the gaps between fingers)
+    found = cv2.findContours(skin, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)[-2]
+    if not found:
+        return None
+    c = max(found, key=cv2.contourArea)
+    area = cv2.contourArea(c) / float(w * h)
+    if not 0.01 <= area <= 0.2:
+        return None
+    x, y, bw, bh = cv2.boundingRect(c)
+    hull = cv2.convexHull(c, returnPoints=False)
+    if hull is None or len(hull) < 4:
+        return None
+    try:
+        defects = cv2.convexityDefects(c, hull)
+    except cv2.error:
+        return None
+    gaps = 0
+    for s, e, d, depth in (defects[:, 0] if defects is not None else []):
+        a, b, m = c[s][0], c[e][0], c[d][0]
+        la, lb, lc = np.linalg.norm(b - a), np.linalg.norm(m - a), np.linalg.norm(b - m)
+        if lb * lc == 0:
+            continue
+        angle = np.degrees(np.arccos(np.clip((lb ** 2 + lc ** 2 - la ** 2) / (2 * lb * lc), -1, 1)))
+        if angle < 90 and depth / 256.0 > 0.12 * bh:  # a deep, narrow gap between two fingers
+            gaps += 1
+    return (x / float(w), (x + bw) / float(w), y / float(h), (y + bh) / float(h)), gaps + 1
+
+
+class PalmHold:
+    """Hand control (ziad, Dec 11: the wave muted at random): an open hand (4+ fingers) held still for
+    `hold` seconds. Short gaps in seeing it are forgiven; moving it more than `drift` starts over."""
+    def __init__(self, hold=1.5, drift=0.08, gap=0.4, cooldown=6.0, fingers=4):
+        self.hold, self.drift, self.gap, self.cooldown, self.fingers = hold, drift, gap, cooldown, fingers
+        self.start = self.anchor = self.seen_at = None
+        self.last = -1e9
+        self.palm = None
+
+    def progress(self, now):
+        return 0.0 if self.start is None else min(1.0, (now - self.start) / self.hold)
+
+    def feed(self, palm, now):
+        """palm: (box, fingers) or None. Returns a reason string when the gesture is done, else None."""
+        self.palm = palm
+        if palm is None or palm[1] < self.fingers:
+            if self.seen_at is None or now - self.seen_at > self.gap:
+                self.start = self.anchor = None
+            return None
+        box, fingers = palm
+        centre = ((box[0] + box[1]) / 2, (box[2] + box[3]) / 2)
+        if self.anchor is None or abs(centre[0] - self.anchor[0]) + abs(centre[1] - self.anchor[1]) > self.drift:
+            self.start, self.anchor = now, centre
+        self.seen_at = now
+        if now - self.start >= self.hold and now - self.last >= self.cooldown:
+            self.last, held = now, now - self.start
+            self.start = self.anchor = None
+            return "open hand ({} fingers) held {:.1f} s at x={:.2f} y={:.2f}".format(fingers, held, *centre)
+        return None
+
+
 class SitTimer:
     """A long sit: a nudge after nudge_min minutes in view, again every nudge_min after that.
     Out of view for `reset_min` minutes = a real break, the count starts over."""
@@ -189,7 +261,8 @@ class SitTimer:
 
 
 class Settings:
-    """camera.json: on (device open), watch (off / away / always), wave, nudge_min (0 = no break nudges)."""
+    """camera.json: on (device open), watch (off / away / always), gesture (hand control, off by default),
+    nudge_min (0 = no break nudges), preview, overlay, device. The old "wave" key is ignored (it's off now)."""
     def __init__(self, folder):
         self.path = os.path.join(folder, "camera.json")
         self.data = dict(SETTINGS)
@@ -285,7 +358,8 @@ def person_in(frame, detectors):
 VIOLET, GOLD, GREEN = (196, 138, 155), (80, 190, 230), (120, 220, 120)  # BGR, from theme.py
 
 
-def draw_overlay(frame, motion, wave, people=None, seen=False, share=0.0, heads=()):
+def draw_overlay(frame, motion, wave, people=None, seen=False, share=0.0, heads=(), palm=None, hold=0.0,
+                 gesture=False):
     """What the camera picks up, drawn on a copy of the frame: moving areas (violet), the hand patch it tracks
     (gold box + its recent path), people found (green), and a status line (motion %, wave turns, seen)."""
     if cv2 is None or frame is None:
@@ -300,11 +374,15 @@ def draw_overlay(frame, motion, wave, people=None, seen=False, share=0.0, heads=
     if b is not None:
         cv2.rectangle(f, (int(b[0] * w), int(b[2] * h)), (int(b[1] * w), int(b[3] * h)), GOLD, 2)
         y = int((b[2] + b[3]) / 2 * h)
-        pts = [(int(v * w), y) for _, v in wave.points]
-        for a, c in zip(pts, pts[1:]):
-            cv2.line(f, a, c, GOLD, 2)
-        for p in pts[-1:]:
-            cv2.circle(f, p, 5, GOLD, -1)
+        cv2.circle(f, (int((b[0] + b[1]) / 2 * w), y), 4, GOLD, -1)
+    if palm is not None:  # the hand it sees: white box, finger count, and how far the hold has got
+        (x0, x1, y0, y1), fingers = palm
+        cv2.rectangle(f, (int(x0 * w), int(y0 * h)), (int(x1 * w), int(y1 * h)), (240, 240, 240), 2)
+        cv2.putText(f, "hand {}".format(fingers), (int(x0 * w), int(y1 * h) + 16), cv2.FONT_HERSHEY_SIMPLEX, 0.5,
+                    (240, 240, 240), 1, cv2.LINE_AA)
+        if hold > 0:
+            cv2.rectangle(f, (int(x0 * w), int(y1 * h) + 20), (int((x0 + (x1 - x0) * hold) * w), int(y1 * h) + 26),
+                          GOLD, -1)
     for (x, y, bw, bh) in people or []:
         cv2.rectangle(f, (x, y), (x + bw, y + bh), GREEN, 2)
     for x0, x1, y0, y1 in heads or ():  # his head (green) and the body zone the wave tracker ignores (thin)
@@ -313,8 +391,8 @@ def draw_overlay(frame, motion, wave, people=None, seen=False, share=0.0, heads=
                     cv2.LINE_AA)
     for x0, x1, y0, y1 in body_zones(heads or ()):
         cv2.rectangle(f, (int(x0 * w), int(y0 * h)), (int(x1 * w), int(y1 * h) - 1), GREEN, 1)
-    text = "motion {:.1f}%  wave {}/{}  {}".format(share * 100, wave.count, wave.turns,
-                                                   "someone here" if seen else "nobody")
+    text = "motion {:.1f}%  hand control {}  {}".format(share * 100, "on" if gesture else "off",
+                                                        "someone here" if seen else "nobody")
     cv2.rectangle(f, (0, 0), (w, 22), (0, 0, 0), -1)
     cv2.putText(f, text, (6, 16), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (235, 235, 240), 1, cv2.LINE_AA)
     return f
@@ -530,7 +608,7 @@ def open_device(index, listdir=os.listdir, prefer=""):
 class Eye:
     """The camera loop. Every hook is optional and every failure is logged, never raised.
       on_presence(seen)       every frame: someone in view (motion or a person) in the last SEEN_FOR s
-      on_wave()               a side-to-side wave (when the wave setting is on)
+      on_wave(reason)         hand control: an open hand held still 1.5 s (only when he turned it on)
       on_nudge(minutes)       sat this long: time for a break (held while busy() says so, e.g. game mode)
       on_alert(jpeg, why)     room watch: someone showed up while away() (watch "away") or any time ("always")
       away()                  is he out? default: the room's been empty EMPTY_ARM seconds
@@ -542,7 +620,8 @@ class Eye:
         self.device, self.log, self.opener, self.clock = device, log, opener, clock
         self.on_presence, self.on_wave, self.on_nudge, self.on_alert = on_presence, on_wave, on_nudge, on_alert
         self.away, self.busy, self.paused = away, busy, paused
-        self.motion, self.wave = Motion(), Wave()
+        self.motion, self.wave, self.palm_hold = Motion(), Wave(), PalmHold()
+        self.palm, self.palm_at = None, -1e9
         self.sit = SitTimer(self.settings.get("nudge_min"))
         self.detectors = None
         self.cap = None
@@ -611,7 +690,7 @@ class Eye:
         bits.append("Someone's in view." if self.seen() else "Nobody's in view right now.")
         bits.append("Room watch is off." if w == "off" else
                     "Room watch is on{}.".format(" while you're out" if w == "away" else ", all the time"))
-        bits.append("Wave control is {}.".format("on" if self.settings.get("wave") else "off"))
+        bits.append("Hand control is {}.".format("on" if self.settings.get("gesture") else "off"))
         n = self.settings.get("nudge_min")
         bits.append("Break nudges every {} minutes.".format(n) if n else "Break nudges are off.")
         return " ".join(bits)
@@ -635,8 +714,11 @@ class Eye:
                 "Room watch on all the time, sir: anyone showing up gets a snapshot to your phone.") + extra
 
     def set_wave(self, on):
-        self.settings.set(wave=bool(on))
-        return "Wave control {}, sir.".format("on: wave at the camera to mute or pause" if on else "off")
+        """Hand control (was the wave): off by default."""
+        self.settings.set(gesture=bool(on))
+        self.palm_hold = PalmHold()
+        return ("Hand control on, sir: hold an open hand up to the camera, still, for a second and a half to mute "
+                "or pause." if on else "Hand control off, sir.")
 
     def set_preview(self, on):
         """The live view on the hub's phone page (/camera.html, phone token). On until he turns it off (ziad, Dec 11)."""
@@ -661,7 +743,8 @@ class Eye:
                 try:
                     frame = draw_overlay(frame, self.motion, self.wave,
                                          self.people if now - self.people_at < 15 else None, self.seen(), self.share,
-                                         self.heads)
+                                         self.heads, palm=self.palm if now - self.palm_at < 1 else None,
+                                         hold=self.palm_hold.progress(now), gesture=bool(self.settings.get("gesture")))
                 except Exception as e:
                     self.fail("skeleton overlay", e)
             return jpeg(frame, 640, 70)
@@ -766,9 +849,20 @@ class Eye:
         self._call(self.on_presence, seen)
         b = self.motion.blob
         handish = (BIG_MOVE * 0.5 <= share <= 0.35 and b is not None and b[1] - b[0] <= 0.4)
-        if self.settings.get("wave") and self.wave.feed(x if handish else None, now):
-            events.append("wave")
-            self._call(self.on_wave)
+        self.wave.feed(x if handish else None, now)  # (drawn only; the wave no longer does anything)
+        if self.settings.get("gesture") and fast and now - self.palm_at >= 0.2 and cv2 is not None:
+            try:
+                self.palm, self.palm_at = find_palm(frame, body_zones(self.heads)), now
+            except Exception as e:
+                self.fail("hand finder", e)
+                self.palm = None
+            if self.palm is not None:
+                self.burst_until = max(self.burst_until, now + 1.0)  # keep looking while a hand is up
+            reason = self.palm_hold.feed(self.palm, now)
+            if reason:
+                events.append("gesture")
+                self.log("camera: hand control triggered: " + reason)
+                self._call(self.on_wave, reason)
         minutes = self.sit.feed(seen, now)
         if minutes and not self._call(self.busy):
             events.append("nudge")
@@ -939,8 +1033,10 @@ _CMDS = [
                         r"(?:camera|webcam) (?:see|seeing|showing)|send me (?:a |the )?(?:camera |webcam )?"
                         r"(?:picture|photo|snapshot) (?:from|of) (?:the |your |my )?(?:camera|webcam|room)|"
                         r"(?:take|send me) a (?:camera |webcam )?(?:picture|photo|snapshot)\b)")),
-    ("wave_off", re.compile(_P + r"(?:turn |switch )?off wave(?: control)?\b|wave control off")),
-    ("wave_on", re.compile(_P + r"(?:turn |switch )?on wave(?: control)?\b|wave control on")),
+    ("wave_off", re.compile(_P + r"(?:turn |switch )?off (?:wave|hand|gesture)(?: control)?\b|"
+                            r"(?:wave|hand|gesture) control off")),
+    ("wave_on", re.compile(_P + r"(?:turn |switch )?on (?:wave|hand|gesture)(?: control)?\b|"
+                           r"(?:wave|hand|gesture) control on")),
     ("homework", re.compile(_P + r"(?:check|read|explain|look at|help (?:me )?with) (?:my |this )?"
                             r"(?:homework|worksheet|assignment|question|problem)")),
     ("point", re.compile(_P + r"what(?:'s| is) (?:this|that) (?:i'?m |i am )?pointing at|what am i pointing at")),
