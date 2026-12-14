@@ -45,6 +45,7 @@ FREE_KEYS = ("GROQ_API_KEY", "CEREBRAS_API_KEY", "GEMINI_API_KEY", "MISTRAL_API_
 MAX_BODY = 20_000
 MIND_BODY = 4_000_000  # /mind/sync carries a batch of notes
 HEARTBEAT_EVERY = 15
+HEALTH_EVERY = 600  # s: ask the hub for its self-check (hub/health.py), logged as [hub health]
 HUB_PHONE_PORT = 47332
 _server = None
 _lock = threading.Lock()
@@ -138,12 +139,41 @@ def push_news(text: str):
         del _news[:-10]
 
 
-def heartbeat_once(woke: bool = False) -> bool:
-    """Tell the hub we're on. True if it heard us. woke=True: we just heard the wake word."""
+_health_seen: dict = {}
+
+
+def log_health(h: dict):
+    """Log the hub's self-check: the whole thing to memory/hub_health.json, and only the
+    parts that changed to jarvis.log as [hub health] lines (so a log review sees mic, Whisper
+    and power trouble on the hub without SSH)."""
+    if not isinstance(h, dict):
+        return
+    try:
+        with open(os.path.join(config.MEMORY_DIR, "hub_health.json"), "w", encoding="utf-8") as f:
+            json.dump(dict(h, at=time.strftime("%Y-%m-%d %H:%M:%S")), f, indent=1)
+    except OSError:
+        pass
+    for key in ("power", "temps", "mics", "power_events", "hearing", "error"):
+        if key in h and h[key] != _health_seen.get(key):
+            _health_seen[key] = h[key]
+            val = h[key]
+            if key == "hearing" and isinstance(val, list):
+                val = " | ".join(val[-6:])
+            print(f"[hub health] {key}: {json.dumps(val, ensure_ascii=False)[:600] if not isinstance(val, str) else val[:600]}")
+    if h.get("power_events"):
+        print("[hub health] power warning: the hub's kernel logged under-voltage/over-current/throttling "
+              "in the last day; check its power supply (5 V 4 A barrel + J48 jumper)")
+
+
+def heartbeat_once(woke: bool = False, health: bool = False) -> bool:
+    """Tell the hub we're on. True if it heard us. woke=True: we just heard the wake word.
+    health=True: also ask for the hub's self-check and log it (log_health)."""
     saved, hub = _load(), hub_address()
     if not (saved.get("token") and hub):
         return False
     body = {"port": port(), "woke": True} if woke else {"port": port()}
+    if health:
+        body["health"] = True
     with _news_lock:
         news = list(_news)
     if news:
@@ -151,10 +181,15 @@ def heartbeat_once(woke: bool = False) -> bool:
     req = urllib.request.Request(f"http://{hub}:{HUB_PHONE_PORT}/pc-alive", data=json.dumps(body).encode(),
                                  headers={"X-Hub-Token": saved["token"], "Content-Type": "application/json"})
     try:
-        with urllib.request.urlopen(req, timeout=3) as r:
+        with urllib.request.urlopen(req, timeout=20 if health else 3) as r:
             if r.status == 200 and news:
                 with _news_lock:
                     del _news[:len(news)]
+            if r.status == 200 and health:
+                try:
+                    log_health(json.loads(r.read(200_000) or b"{}").get("health"))
+                except ValueError:
+                    pass
             return r.status == 200
     except (OSError, ValueError):
         return False
@@ -169,9 +204,12 @@ def claim_wake():
 
 
 def _heartbeat():
-    was = None
+    was, last_health = None, 0.0
     while True:
-        ok = heartbeat_once()
+        want = time.time() - last_health >= HEALTH_EVERY
+        ok = heartbeat_once(health=want)
+        if ok and want:
+            last_health = time.time()
         if ok != was and hub_address():
             print(f"[hub] heartbeat to the room hub at {hub_address()}: " + ("ok" if ok else "no answer"))
             was = ok
