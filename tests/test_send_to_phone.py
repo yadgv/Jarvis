@@ -36,6 +36,8 @@ def test_sends_the_link_on_screen(tg, monkeypatch):
 
 
 def test_no_link_is_not_claimed(tg, monkeypatch):
+    from skills import clipboard_tools
+    monkeypatch.setattr(clipboard_tools, "_get", lambda: "")
     monkeypatch.setattr(sight, "read", lambda want_code=False: {"title": "Notepad", "url": "", "text": "hello",
                                                                  "selection": ""})
     assert "couldn't see a web address" in phone.send_to_phone({"what": "link"}) and tg["text"] == []
@@ -72,3 +74,12 @@ def test_send_file_uploads(monkeypatch, tmp_path):
     assert telegram_bot.send_file(str(f), "cap")
     url, k = posts[0]
     assert url.endswith("/sendDocument") and k["data"]["chat_id"] == 7 and "document" in k["files"]
+
+
+def test_copied_link_is_sent(tg, monkeypatch):
+    # Dec 11 log: "I just copied it" -> the page title went to his phone, not the address.
+    from skills import clipboard_tools
+    monkeypatch.setattr(sight, "read", lambda want_code=False: {"title": "Logitech C270", "url": "", "text": "no address"})
+    monkeypatch.setattr(clipboard_tools, "_get", lambda: "https://www.amazon.ca/dp/B004FHO5Y6")
+    out = phone.send_to_phone({"request": "send this link to my phone"})
+    assert "Sent the link" in out and "https://www.amazon.ca/dp/B004FHO5Y6" in tg["text"][-1]

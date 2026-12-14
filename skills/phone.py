@@ -187,6 +187,14 @@ def send_to_phone(a=None):
         if not url:
             m = _URL.search(text or seen.get("text") or "")
             url = m.group(0) if m else ""
+        if not url and kind == "link":
+            # "I just copied it": a link he copied (Dec 11 log: the page title went instead of the address).
+            try:
+                from skills import clipboard_tools
+                m = _URL.search(clipboard_tools._get() or "")
+                url = m.group(0) if m else ""
+            except Exception:
+                url = ""
         if kind == "link" or (kind == "screen" and url):
             if not url:
                 return "I couldn't see a web address on his screen. Ask him to open the page in his browser."
