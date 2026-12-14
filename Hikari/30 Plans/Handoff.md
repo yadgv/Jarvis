@@ -9,6 +9,7 @@ updated: 2026-12-11
 Overwrite this when you stop working. Keep it short.
 
 - **Agent:** Claude
+- **Task:** Dec 14: hub deaf + current drain check. No SSH (see [[Known issues]]). Shipped [[hub-health]] self-check via the PC heartbeat. **Next:** after the hub's 3 AM update, read `[hub health]` in jarvis.log / `memory/hub_health.json`, then fix the hearing/power cause.
 - **Task:** Dec 11: hub random mutes + better hearing when Groq rests ([[hub-mute]], [[hub-hub_stt]]). Button needs a held press and turns itself off if the wire floats; `mute: on (why)` log lines. Hearing: Groq → Cloudflare → helper → Gemini → local base.en.
 - **Next (mute/hearing):** ziad: update the hub and re-run install_nano.sh (downloads base.en). If it still mutes: `journalctl -u jarvis-hub | grep 'mute:'`.
 - **Task:** Dec 11: webcam (C510), all 6 ideas: [[camera]] core, [[skills-camera]] (PC), hub glue in [[hub-nano_hub]] (desk presence w/o sensor, wave, room watch photos, 'what's this?', /camera/snap). Tests: tests/test_camera.py.

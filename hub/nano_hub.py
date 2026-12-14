@@ -59,6 +59,7 @@ import stats_log  # noqa: E402  (one line per request, for the Stats page; share
 import hub_tasks  # noqa: E402  (what it does on its own: activity log, email watcher)
 import hub_stt  # noqa: E402  (Cloudflare/Gemini/local Whisper when Groq rests)
 import mute  # noqa: E402  (mute button / "stop listening")
+import health as hub_health  # noqa: E402  (power/heat/mic/hearing self-check for the PC log)
 import camera  # noqa: E402  (webcam: presence, look, room watch, wave; root camera.py)
 import agency  # noqa: E402  (acting on his own: routine replies, follow-ups, chores; hard limits, undo)
 import autonomy  # noqa: E402  (fully on its own: unsubscribes ignored promos, adds gym/runs/email dates to calendar)
@@ -2723,7 +2724,8 @@ class Hub:
                         stats=self.stats, live=self.live, pc_alive=self.pc.heard_from, presence=self.phone,
                         camera=self.camera_snap, camera_live=self._camera_live,
                         camera_preview=self._camera_switch if self.camera_dev is not None else None,
-                        camera_stats=self._camera_stats if self.camera_dev is not None else None)
+                        camera_stats=self._camera_stats if self.camera_dev is not None else None,
+                        health=hub_health.report)
         while True:
             chunk = self.mic.read()
             sound = chunk.any()

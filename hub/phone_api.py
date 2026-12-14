@@ -11,6 +11,7 @@ else to the free brains: the same path as talking to it in the room.
   POST /ask {"text": ..}  {"reply": ..}   header: Authorization: Bearer <PHONE_TOKEN>
   GET /stats              usage numbers for /stats.html (same header)
   POST /pc-alive          PC Hikari's heartbeat every 15 s (header X-Hub-Token: the pairing token);
+                          {"health": true} adds the hub self-check (hub/health.py) to the reply;
                           {"woke": true} = PC Hikari just heard its wake word, so the hub stays quiet
   GET /history            chat history for /history.html: ?days=N&q=search&format=json|txt (txt = download)
   GET /live               right-now hub status for /stats.html (same header; cheap, polled every 3 s)
@@ -90,7 +91,7 @@ def load_token(keys, path):
 
 
 def make_handler(token, answer, log, stats=None, live=None, pc_alive=None, presence=None, history=None,
-                 camera=None, camera_live=None, camera_preview=None, camera_stats=None):
+                 camera=None, camera_live=None, camera_preview=None, camera_stats=None, health=None):
     class Handler(http.server.BaseHTTPRequestHandler):
         def _send(self, obj, code=200):
             data = json.dumps(obj).encode()
@@ -227,8 +228,9 @@ def make_handler(token, answer, log, stats=None, live=None, pc_alive=None, prese
                     data = json.loads(body or b"{}")
                     woke = bool(data.get("woke"))  # PC Hikari just heard its wake word
                     news = [str(x)[:300] for x in (data.get("news") or [])[:10]]  # e.g. its self-upgrades
+                    want_health = bool(data.get("health"))  # PC asks for the hub self-check (hub/health.py)
                 except (ValueError, AttributeError, TypeError):
-                    woke, news = False, []
+                    woke, news, want_health = False, [], False
                 tok, ip = self.headers.get("X-Hub-Token", ""), self.client_address[0]
                 kw = {}
                 if woke:
@@ -236,7 +238,15 @@ def make_handler(token, answer, log, stats=None, live=None, pc_alive=None, prese
                 if news:
                     kw["news"] = news
                 ok = bool(pc_alive) and pc_alive(tok, ip, **kw)
-                return self._send({"ok": True}) if ok else self._send({"error": "not paired"}, 401)
+                if not ok:
+                    return self._send({"error": "not paired"}, 401)
+                reply = {"ok": True}
+                if want_health and health:
+                    try:
+                        reply["health"] = health()
+                    except Exception as e:  # never break the heartbeat
+                        reply["health"] = {"error": str(e)[:200]}
+                return self._send(reply)
             path = self.path.partition("?")[0]
             if path == "/camera/preview":  # the camera page's preview switch (phone token)
                 if not self._authorized():
@@ -304,13 +314,13 @@ class _Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
 
 
 def start(keys, token_path, answer, log, port=None, stats=None, live=None, pc_alive=None, presence=None, history=None,
-          camera=None, camera_live=None, camera_preview=None, camera_stats=None):
+          camera=None, camera_live=None, camera_preview=None, camera_stats=None, health=None):
     """Serve in the background. The server, or None if the port is taken."""
     token = load_token(keys, token_path)
     port = int(port if port is not None else keys.get("PHONE_PORT") or PORT)
     try:
         srv = _Server(("0.0.0.0", port), make_handler(token, answer, log, stats, live, pc_alive, presence, history,
-                                                             camera, camera_live, camera_preview, camera_stats))
+                                                             camera, camera_live, camera_preview, camera_stats, health))
     except OSError as e:
         log("phone API: couldn't open port {}: {}".format(port, e))
         return None
