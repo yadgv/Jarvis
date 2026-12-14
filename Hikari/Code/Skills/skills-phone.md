@@ -5,7 +5,7 @@ path: skills/phone.py
 summary: "Reaching him on his phone when he's away from the PC"
 aliases: [phone.py]
 tags: [code, skills]
-updated: 2026-12-01
+updated: 2026-12-14
 ---
 # skills/phone.py
 
@@ -39,3 +39,4 @@ Needs the Telegram bot set up (telegram_bot.py).
 220
 
 Part of [[Skills]]
+- Dec 11 log: "send this link to my phone" uses a link he copied when none is on screen (it had sent the page title).
