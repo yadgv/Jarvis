@@ -47,6 +47,10 @@ def daily_briefing(a=None):
     if getattr(config, "GMAIL_ADDRESS", None):
         from skills import email_reader
         parts.append(_section("New email", lambda: email_reader.check_email({"count": 5, "days": 1})))
+    from skills import study
+    cards = study.briefing_line()
+    if cards:
+        parts.append(f"Study: {cards}")
     from skills import canvas
     due = canvas.briefing_line()
     if due:

@@ -117,3 +117,4 @@ updated: 2026-12-15
 | 2026-12-15 | Hub chat brain (no tools) never claims an action: fake claims are swapped for 'I can't do that from here right now, sir.' PC brain's claim check covers shut down/pause/turn/add/send/schedule too |
 | 2026-12-15 | Hikari learns from corrections: free model writes a one-line lesson into memory/lessons.json; matching lessons go in the prompt. Never Claude |
 | 2026-12-15 | ziad: fewer permission asks. To-dos he mentions with a time become reminders automatically (Telegram tells him, 'cancel that reminder' undoes) |
+| 2026-12-15 | Flashcards use spaced review (Leitner boxes, 1-30 days); morning briefing says how many are due |

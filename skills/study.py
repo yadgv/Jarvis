@@ -33,7 +33,7 @@ QUIZ_SYSTEM = (
 
 # ---------- quizzes ----------
 
-_quiz = {"cards": [], "i": 0, "right": 0, "source": "", "wrong": []}
+_quiz = {"cards": [], "i": 0, "right": 0, "source": "", "wrong": [], "done": []}
 
 
 def _parse(text):
@@ -44,6 +44,63 @@ def _parse(text):
     if not cards:
         raise ValueError("no questions")
     return [{"q": str(c["q"]).strip(), "a": str(c["a"]).strip()} for c in cards]
+
+
+# ---------- spaced review (Leitner boxes) ----------
+# Saved cards carry a box and a due date: right moves a card up a box (seen again later), wrong sends it
+# back to box 0 (tomorrow). "quiz me on what's due" asks only the due ones; the briefing says how many.
+INTERVALS = [1, 2, 4, 7, 15, 30]  # days until the next review, by box
+
+
+def _today():
+    from datetime import date
+    return date.today()
+
+
+def _due_cards(cards, today=None):
+    today = (today or _today()).isoformat()
+    return [c for c in cards if (c.get("due") or "") <= today]
+
+
+def review(card, right, today=None):
+    """The card with its box and due date moved for a right/wrong answer."""
+    from datetime import timedelta
+    box = min(int(card.get("box", 0)) + 1, len(INTERVALS) - 1) if right else 0
+    return dict(card, box=box, due=((today or _today()) + timedelta(days=INTERVALS[box])).isoformat())
+
+
+def _same(a, b):
+    return a.get("q", "").strip().lower() == b.get("q", "").strip().lower()
+
+
+def _store(updated):
+    """Saves these cards, replacing older copies of the same question; keeps the newest 300."""
+    saved = [c for c in memory._read(FLASHCARDS, []) if not any(_same(c, u) for u in updated)]
+    memory._write(FLASHCARDS, (saved + updated)[-300:])
+
+
+def add_flashcard(a):
+    cards = a.get("cards") or [{"q": a.get("front") or a.get("q"), "a": a.get("back") or a.get("a")}]
+    new = []
+    for c in cards:
+        q, ans = str((c or {}).get("q") or (c or {}).get("front") or "").strip(), \
+            str((c or {}).get("a") or (c or {}).get("back") or "").strip()
+        if q and ans:
+            new.append({"q": q[:300], "a": ans[:300], "deck": str(a.get("deck") or "").strip()[:40],
+                        "box": 0, "due": _today().isoformat()})
+    if not new:
+        return "Ask him for the question (front) and the answer (back) of the card."
+    _store(new)
+    return f"Saved {len(new)} flashcard{'s' if len(new) > 1 else ''}. He can say 'quiz me on what's due' to review."
+
+
+def due_count():
+    return len(_due_cards(memory._read(FLASHCARDS, [])))
+
+
+def briefing_line():
+    n = due_count()
+    return f"{n} flashcard{'s' if n != 1 else ''} due for review today" if n else ""
 
 
 def _ask(intro=""):
@@ -59,8 +116,18 @@ def _ask(intro=""):
 def quiz_me(a):
     count = max(1, min(15, int(a.get("count") or 5)))
     source = str(a.get("file") or a.get("topic") or "").strip()
-    if a.get("missed") or re.search(r"\b(wrong|missed|mistakes|got wrong)\b", source, re.I):
+    if a.get("due") or re.search(r"\b(due|flash ?cards?)\b", source, re.I):
         saved = memory._read(FLASHCARDS, [])
+        deck = str(a.get("deck") or "").strip().lower()
+        cards = [c for c in _due_cards(saved) if not deck or deck in (c.get("deck") or "").lower()][:count]
+        if not cards:
+            later = len(saved)
+            return ("No flashcards are due today" + (f" ({later} saved for later)." if later else
+                    ". Offer to add some ('add a flashcard') or quiz him on his notes."))
+        source = "your flashcards due today"
+    elif a.get("missed") or re.search(r"\b(wrong|missed|mistakes|got wrong)\b", source, re.I):
+        saved = memory._read(FLASHCARDS, [])
+        saved = [c for c in saved if not c.get("box")]
         if not saved:
             return "There are no missed questions saved yet. Offer to quiz him on one of his notes instead."
         cards, source = saved[-count:], "the questions you missed before"
@@ -85,7 +152,7 @@ def quiz_me(a):
             cards = _parse(text)[:count]
         except Exception as e:
             return f"Couldn't make the quiz: {e}"
-    _quiz.update(cards=cards, i=0, right=0, source=source, wrong=[])
+    _quiz.update(cards=cards, i=0, right=0, source=source, wrong=[], done=[])
     return _ask(f"Quiz on {source} ready, {len(cards)} questions. ")
 
 
@@ -97,6 +164,7 @@ def quiz_next(a):
         _quiz["right"] += 1
     else:
         _quiz["wrong"].append(card)
+    _quiz["done"].append((card, bool(a.get("correct"))))
     _quiz["i"] += 1
     if a.get("stop") or _quiz["i"] >= len(_quiz["cards"]):
         return _finish()
@@ -106,10 +174,11 @@ def quiz_next(a):
 def _finish():
     right, total = _quiz["right"], _quiz["i"]
     missed = _quiz["wrong"]
-    if missed:
-        saved = [c for c in memory._read(FLASHCARDS, []) if c not in missed] + missed
-        memory._write(FLASHCARDS, saved[-60:])
-    _quiz.update(cards=[], i=0)
+    # Missed cards come back tomorrow; saved cards he got right move up a box (seen again later).
+    updated = [review(c, right) for c, right in _quiz.get("done", []) if not right or "box" in c]
+    if updated:
+        _store(updated)
+    _quiz.update(cards=[], i=0, done=[])
     extra = (" The ones he missed are saved: he can say 'quiz me on the ones I got wrong'." if missed else "")
     return (f"Quiz over: {right} out of {total} right.{extra} Tell him the score with a word of encouragement, "
             f"ending with {BLESSING}.")
@@ -240,12 +309,25 @@ def pomodoro(a):
 SKILLS = [
     {
         "name": "quiz_me",
-        "description": "Quiz him to study: questions made from one of his notes files, a topic, or the ones he "
-                       "missed before (missed=true). Asks one at a time.",
+        "description": "Quiz him to study: questions made from one of his notes files, a topic, the ones he "
+                       "missed before (missed=true), or his flashcards due today (due=true: 'quiz my flashcards', "
+                       "'what's due'). Asks one at a time; right answers are seen again later, wrong ones tomorrow.",
         "parameters": {"type": "object", "properties": {
             "file": {"type": "string", "description": "notes file name, e.g. 'thermo notes'"},
-            "topic": {"type": "string"}, "count": {"type": "integer"}, "missed": {"type": "boolean"}}},
+            "topic": {"type": "string"}, "count": {"type": "integer"}, "missed": {"type": "boolean"},
+            "due": {"type": "boolean", "description": "his saved flashcards due today (spaced review)"},
+            "deck": {"type": "string"}}},
         "run": quiz_me,
+    },
+    {
+        "name": "add_flashcard",
+        "description": "Save flashcards for spaced review ('add a flashcard: mitochondria = powerhouse of the cell', "
+                       "'make flashcards from this': pass several in cards). He reviews them with quiz_me due=true.",
+        "parameters": {"type": "object", "properties": {
+            "front": {"type": "string"}, "back": {"type": "string"}, "deck": {"type": "string"},
+            "cards": {"type": "array", "items": {"type": "object", "properties": {
+                "q": {"type": "string"}, "a": {"type": "string"}}}}}},
+        "run": add_flashcard,
     },
     {
         "name": "quiz_next",

@@ -5,7 +5,7 @@ path: skills/study.py
 summary: "Study mode: quizzes from his own notes, Pomodoro sessions and focus nudges"
 aliases: [study.py]
 tags: [code, skills]
-updated: 2026-12-01
+updated: 2026-12-15
 ---
 # skills/study.py
 
@@ -38,3 +38,5 @@ of minutes). The quiz questions come from the free models.
 270
 
 Part of [[Skills]]
+
+Dec 15: spaced review (Leitner). `flashcards.json` cards carry `box`/`due` (INTERVALS 1,2,4,7,15,30 days): right = up a box, wrong = box 0 (tomorrow). `add_flashcard` tool (one or many cards, optional deck); `quiz_me due=true` ('quiz my flashcards') asks only due cards; `missed=true` asks box-0 cards; [[skills-briefing]] says how many are due.
