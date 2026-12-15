@@ -43,4 +43,5 @@ Code that runs on the Jetson Nano room hub. See [[Room hub]].
 - [[hub-room_music]]: Music on the room hub: YouTube audio through the speaker (Apple Music has no Linux player)
 - [[hub-hub_vision]]: free vision (Gemini, Groq) for the phone camera page
 - [[hub-hub_search]]: search first for live facts in the hub chat brain (wave 3)
+- [[deals]]: 'find me a deal on X' / 'find this' on the hub (nano_hub `_deals_cmd`): PC on = PC does it (can open tabs); PC off = hub searches, links to phone via `ping` (push + Telegram)
 - [[hub-honesty]]: no fake 'Shutting down now' from the tool-less hub chat brain

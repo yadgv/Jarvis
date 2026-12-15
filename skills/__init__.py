@@ -72,6 +72,8 @@ from skills import mind_tools  # noqa: E402
 from skills import images  # noqa: E402
 from skills import research  # noqa: E402
 from skills import shopping  # noqa: E402
+from skills import deal_finder  # noqa: E402
+import deals  # noqa: E402  (deal finder core, shared with the hub)
 from skills import goals  # noqa: E402
 from skills import camera  # noqa: E402
 from skills import layouts  # noqa: E402
@@ -142,6 +144,7 @@ MODULES = [
     images,
     research,
     shopping,
+    deal_finder,
     goals,
     camera,
     layouts,
@@ -531,7 +534,16 @@ def route(text: str) -> dict:
     if weekly_review.WEEK.search(t):
         plan["direct"].append(("weekly_review", {}))   # "plan my week": the whole week, not just today
         plan["exclude"] |= {"weekly_review", "daily_briefing"}
-    if phone_test_intent(text):
+    deal = deals.wants(text)
+    if deal:  # "find me a deal on X" / "find this" (camera): search, links to his phone, then offer to open
+        plan["direct"].append(("find_deals", {"item": deal[0], "use_camera": deal[1],
+                                              "budget": str(deals.budget_of(text) or "")}))
+        plan["exclude"] |= {"find_deals", "open_deal_links", "look_with_camera", "send_to_phone", "watch_price",
+                            "test_phone_alerts"}
+    elif yes and deal_finder.offer_waiting():  # his yes to "Want me to open them on the PC?"
+        plan["direct"].append(("open_deal_links", {}))
+        plan["exclude"] |= {"open_deal_links", "find_deals"}
+    elif phone_test_intent(text):
         plan["direct"].append(("test_phone_alerts", {}))
         plan["exclude"].add("test_phone_alerts")
     elif phone_send_intent(text):
