@@ -35,6 +35,7 @@ import mail_rank
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import council  # noqa: E402  (council of AIs; shared with PC Hikari)
+import scheduling  # noqa: E402  (sensible times + travel; shared with PC Hikari)
 from quiet import quiet  # noqa: E402
 
 TIDY_HOUR = int(os.getenv("HUB_TIDY_HOUR", "11"))    # daily promo check
@@ -370,17 +371,31 @@ class CalendarAuto:
         except (OSError, ValueError):
             return HABITS
 
-    def _add(self, data, keys, start, minutes, title, why):
+    def _add(self, data, keys, start, minutes, title, why, events=None):
+        """Add one event (and a travel block before it when it's somewhere else). Returns "" if it was
+        already made, else what to say (e.g. "Gym at 5:45 PM, leave by 5:25")."""
         key = "{}|{}".format(title.lower(), start.date().isoformat())
         if key in data.setdefault("made", []):
-            return False
+            return ""
         uid = uuid.uuid4().hex
         self.add_event(keys, start, minutes, LABEL + title, uid=uid)
+        also, said = [], ""
+        place = scheduling.place_of(title, "", keys)
+        if place and events is not None and scheduling.travel_blocks_on(keys):
+            try:
+                mins, origin, leave, _ = scheduling.plan_trip(start, place, events, keys)
+                if mins:
+                    tid = uuid.uuid4().hex
+                    self.add_event(keys, leave, mins, LABEL + "Travel to " + title, uid=tid)
+                    also.append(tid)
+                    said = ", leave by " + leave.strftime("%I:%M %p").lstrip("0")
+            except Exception as e:
+                self.log.add("calendar", "No travel block for '{}' ({}).".format(title, type(e).__name__))
         data["made"] = (data["made"] + [key])[-200:]
-        data["added"] = (data.get("added", []) + [{"uid": uid, "title": title, "start": start.isoformat(),
-                                                    "t": time.time()}])[-50:]
-        self.log.add("calendar", "Added '{}' {} ({})".format(title, hub_tasks._when(start), why))
-        return True
+        data["added"] = (data.get("added", []) + [{"uid": uid, "also": also, "title": title,
+                                                    "start": start.isoformat(), "t": time.time()}])[-50:]
+        self.log.add("calendar", "Added '{}' {} ({}){}".format(title, hub_tasks._when(start), why, said))
+        return title + said
 
     def from_emails(self, mails, now=None):
         """mails: [(sender, subject, snippet)] he just got that matter. Adds what's dated. Returns what it added."""
@@ -409,6 +424,9 @@ class CalendarAuto:
                 if it["kind"] == "event":
                     if it["start"] < now or _taken(events, it["start"].date(), re.escape(it["title"].split()[0])):
                         continue
+                    if not 6 <= it["start"].hour < 23:  # "00:00" = the email gave no time; never at night
+                        self.log.add("calendar", "Skipped '{}': no clear time in the email.".format(it["title"]))
+                        continue
                     start = it["start"]
                 else:
                     start = None
@@ -416,16 +434,18 @@ class CalendarAuto:
                         day = (it["due"] - timedelta(days=back)).date()
                         if day < now.date():
                             break
-                        first = max(16, now.hour + 1) if day == now.date() else 16
-                        start = hub_tasks.free_slot(events, day, it["minutes"], first_hour=first)
+                        start = hub_tasks.free_slot(events, day, it["minutes"], first_hour=16, keys=keys,
+                                                    now=now if day == now.date() else None)
                         if start:
                             break
                     if not start:
                         continue
-                if self._add(data, keys, start, it["minutes"], it["title"], "from " + sender[:40]):
+                said = self._add(data, keys, start, it["minutes"], it["title"], "from " + sender[:40],
+                                 events if it["kind"] == "event" else None)  # tasks are done at home
+                if said:
                     events.append({"start": start, "end": start + timedelta(minutes=it["minutes"]),
                                    "title": it["title"], "all_day": False})
-                    added.append("{} {}".format(it["title"], hub_tasks._when(start)))
+                    added.append("{} {}{}".format(it["title"], hub_tasks._when(start), said[len(it["title"]):]))
             except Exception as e:
                 self.log.add("calendar", "Couldn't add '{}' ({}).".format(it["title"], type(e).__name__), failed=True)
         self.state.save(data)
@@ -454,14 +474,17 @@ class CalendarAuto:
             if _taken(events, today, h.get("words") or re.escape(h["title"])):
                 continue
             first = max(h.get("from", 16) if now.weekday() < 5 else 10, now.hour + 1)
-            slot = hub_tasks.free_slot(events, today, h["minutes"], first_hour=first, last_hour=h.get("to", 21))
+            slot = hub_tasks.free_slot(events, today, h["minutes"], first_hour=first, last_hour=h.get("to", 21),
+                                       keys=keys, place=scheduling.place_of(h["title"], "", keys))
             if not slot:
                 continue
             try:
-                if self._add(data, keys, slot, h["minutes"], h["title"], "you had time today"):
+                said = self._add(data, keys, slot, h["minutes"], h["title"], "you had time today", events)
+                if said:
                     events.append({"start": slot, "end": slot + timedelta(minutes=h["minutes"]),
                                    "title": h["title"], "all_day": False})
-                    added.append("{} at {}".format(h["title"].lower(), slot.strftime("%I:%M %p").lstrip("0")))
+                    added.append("{} at {}{}".format(h["title"].lower(), slot.strftime("%I:%M %p").lstrip("0"),
+                                                     said[len(h["title"]):]))
             except Exception as e:
                 self.log.add("calendar", "Couldn't add {} ({}).".format(h["title"], type(e).__name__), failed=True)
         self.state.save(data)
@@ -476,7 +499,13 @@ class CalendarAuto:
         if not recent:
             return None
         last = recent[-1]
-        self.delete_event(self.get_keys(), last["uid"])
+        keys = self.get_keys()
+        self.delete_event(keys, last["uid"])
+        for uid in last.get("also") or []:
+            try:
+                self.delete_event(keys, uid)
+            except Exception:
+                pass  # the travel block was already removed by hand
         data["added"] = [a for a in data["added"] if a["uid"] != last["uid"]]
         self.state.save(data)
         self.log.add("calendar", "Removed '{}' (you said undo).".format(last["title"]))

@@ -113,6 +113,7 @@ updated: 2026-12-15
 | 2026-12-11 | Hub hearing when Groq rests: Cloudflare Whisper turbo → helper → Gemini audio → local base.en (tiny.en for spots/low RAM). Vocab hint only after a wake, never on name spots |
 | 2026-12-11 | Hub camera recognition on the Nano GPU: jetson-inference poseNet (body + hand) as its own py3.6 service over a local socket; OpenCV stays as fallback. Picked poseNet over detectNet: the body pose gives people + heads, so one model less on 2 GB |
 | 2026-12-11 | Camera mirrored by default (ziad asked to flip the feed); upside-down toggle too. Snapshots for vision stay unmirrored so text reads |
+| 2026-12-15 | Calendar: Hikari adds/moves events and study time without asking (undo stays: "undo that" on the hub, delete on the PC). Flexible things only in waking hours with buffers, prayer times free and travel time from places in .env; a "Travel to X" block goes before anything elsewhere. Email events with no clear time are skipped, never put at midnight ([[scheduling]]) |
 | 2026-12-11 | Nano runs MAXN + jetson_clocks by default for camera speed (HUB_MAX_PERF=0 if a weak supply reboots it); GPU pose looks async from capture |
 | 2026-12-15 | Phone app: dropped hold-to-talk (ziad: useless), keyboard dictation instead. Approve/Deny = Actions sheet on the hub agency queue/ledger, not Web Push (Telegram stays for push) |
 | 2026-12-15 | Camera page "Recent" keeps words only, in memory; photos from the app stay on the phone. Keeps the "nothing recorded on the hub" rule |

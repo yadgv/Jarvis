@@ -1750,6 +1750,7 @@ class Hub:
         self.pc.on_news = lambda text: self.activity.add("upgrade", text, important=True)
         self.upgrader = hub_upgrade.HubUpgrader(HUB_DIR, self.activity, self.brain.keys, self.ping, self._pc_up,
                                                 self.pc.ask, log, STATS_FILE)
+        hub_tasks.PRAYERS = prayer_times  # study/gym slots keep prayer times free
         self.calendar = hub_tasks.CalendarHelper(HUB_DIR, self.activity, self.brain.keys, week_events, icloud_add,
                                                  self.ping)
         self.auto = autonomy.Autonomy(HUB_DIR, self.activity, self.brain.keys, week_events, icloud_add, icloud_delete,
