@@ -8,7 +8,7 @@ updated: 2026-12-15
 
 Fix plan for these and the Dec 3 critiques: [[Issues and fix plan]].
 
-- [ ] Dec 15 wave 2: [[brain-fresh]] and [[brain-planner]] are regex rules: watch `[fresh]` / `[planner]` in jarvis.log for misfires (a live question missed, or one request split wrongly). [[brain-situation]]'s first turn after start has no calendar/weather yet (filled in the background). Hub chat brain doesn't get these yet.
+- [ ] Dec 15 wave 2: [[brain-fresh]] and [[brain-planner]] are regex rules: watch `[fresh]` / `[planner]` in jarvis.log for misfires (a live question missed, or one request split wrongly). [[brain-situation]]'s first turn after start has no calendar/weather yet (filled in the background). Hub chat brain doesn't get situation/fresh/planner yet (it does get lessons now).
 
 - [x] Dec 15: Hikari put things on the calendar at bad times and ignored travel. Now [[scheduling]]: waking hours, buffers, prayer times, travel from saved places. Open: OSRM demo/Nominatim are free public servers (rate limits; cached); drive times have no live traffic. ziad needs to fill HOME/SCHOOL/WORK_ADDRESS and PLACES in .env.
 

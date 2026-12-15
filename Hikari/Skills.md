@@ -52,7 +52,7 @@ Tools the model can call. Registered in [[skills-registry]] (`skills/__init__.py
 - [[skills-jobs]]: Standing jobs and watchers: 'every weekday at 8, tell me the weather and my first meeting', 'every Monday at 9, sum up my unread email', 'check every 
 - [[skills-macros]]: Voice macros: 'when I say 'study time', open Canvas, Apple Music and Notes'
 - [[skills-modes]]: Focus mode and game mode
-- [[skills-briefing]]: Morning briefing: weather, today's calendar, reminders and a few headlines
+- [[skills-briefing]]: Morning briefing: weather, today's calendar, reminders and a few headlines; weekly review ('plan my week')
 - [[skills-recap]]: 'What did I do today?': a recap of the day from Hikari's own log
 - [[skills-suggestions]]: Approve-later queue: background jobs can suggest an action, and it waits for his yes
 

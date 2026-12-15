@@ -30,6 +30,14 @@
       "url": "/?ask=update%20me"
     },
     {
+      "name": "Movie scene",
+      "url": "/?scene=movie"
+    },
+    {
+      "name": "Focus scene",
+      "url": "/?scene=focus"
+    },
+    {
       "name": "Camera",
       "url": "/camera.html"
     },
