@@ -8,6 +8,7 @@ updated: 2026-12-15
 
 Overwrite this when you stop working. Keep it short.
 
+- **Task:** Dec 15 app wave 3 ([[Phone app]]): bottom tab bar (`tabs.js`), tidy top + More sheet (#316); Timers sheet, "now" line, Pinned replies, Stats Highlights, /live timer crash fixed (`running_timers`). **Next:** ziad: update the hub, reopen the app (shell v3 cache refreshes itself); `···` = More.
 - **Task:** Dec 15 wave 2 (hub + app): own scenes by voice/app ([[hub-scenes]]), Scriptable Home Screen widget + `GET /widget` ([[hub-widget]]), `/?scene=` deep links; real Web Push ([[hub-web_push]], Hub.ping pushes + Telegram). **Next:** ziad: update hub, re-run install_nano.sh once (pywebpush), app Settings > Notifications > turn on > test; half-moon button = Scenes; widget setup hub/PHONE.md §6.
 - **Agent:** Claude
 - **Task:** Dec 15 PC wave two: window layouts + 'where was I?' ([[skills-layouts]]), clipboard history ([[skills-clipboard_tools]]), weekly review Sunday 7 PM to phone ([[skills-weekly_review]]), offline coin/dice/pick/days-until ([[skills-quick_fun]]), Settings toggles (Sundays, Clipboard). **Next:** ziad: update + restart; try 'save this layout as study', close a few windows, 'restore my study layout'; copy a few things then 'what did I copy earlier?'; 'how many days until Christmas'; 'weekly review'.
