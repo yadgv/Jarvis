@@ -126,3 +126,47 @@ def test_chat_history_and_download(tmp_path):
         assert "attachment" in h["Content-Disposition"] and "You (phone): lights on" in body and "Hikari: Sunny" in body
     finally:
         srv.shutdown()
+
+
+class FakeAgency:
+    def __init__(self):
+        self.did = []
+
+    def phone_view(self):
+        return {"level": 2, "pending": [{"id": "a1", "what": "a reply to Sam", "due_s": 600}], "done": []}
+
+    def phone_action(self, data):
+        self.did.append(data)
+        return "Okay, I won't send a reply to Sam."
+
+
+def test_agency_view_and_actions_need_the_token(tmp_path):
+    m = _mod()
+    ag = FakeAgency()
+    srv = m.start({"PHONE_TOKEN": "tok"}, str(tmp_path / "t"), lambda t: "", lambda *a: None, port=0, agency=ag)
+    port = srv.server_address[1]
+    try:
+        req = urllib.request.Request("http://127.0.0.1:{}/agency".format(port), headers={"Authorization": "Bearer tok"})
+        with urllib.request.urlopen(req, timeout=5) as r:
+            assert json.loads(r.read())["pending"][0]["id"] == "a1"
+        req = urllib.request.Request("http://127.0.0.1:{}/agency".format(port), data=b'{"do": "cancel", "id": "a1"}',
+                                     headers={"Authorization": "Bearer tok"})
+        with urllib.request.urlopen(req, timeout=5) as r:
+            assert "won't send" in json.loads(r.read())["reply"]
+        assert ag.did == [{"do": "cancel", "id": "a1"}]
+        req = urllib.request.Request("http://127.0.0.1:{}/agency".format(port), data=b'{"do": "undo"}',
+                                     headers={"Authorization": "Bearer nope"})
+        with pytest.raises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(req, timeout=5)
+        assert e.value.code == 401 and len(ag.did) == 1
+    finally:
+        srv.shutdown()
+
+
+def test_app_has_no_hold_to_talk_and_serves_offline_shell():
+    m = _mod()
+    with open(os.path.join(ROOT, "hub", "phone_web", "index.html")) as f:
+        page = f.read()
+    assert "micBtn" not in page and "Hold to talk" not in page and "SpeechRecognition" not in page
+    assert 'id="actBtn"' in page and "/sw.js" in page
+    assert m._STATIC["/sw.js"][0] == "sw.js" and os.path.exists(os.path.join(m.WEB_DIR, "sw.js"))
