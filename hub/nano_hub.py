@@ -55,6 +55,7 @@ import chat_log  # noqa: E402  (chat history for the phone app)
 import mic_health  # noqa: E402
 import mail_rank  # noqa: E402  (important emails first; shared with PC Hikari)
 import hub_claude  # noqa: E402  (Claude while the PC is off)
+import honesty  # noqa: E402  (no fake "Shutting down now" from the tool-less chat brain)
 import quick_replies  # noqa: E402  (time/date/hello replies shared with PC Hikari)  (notices a dead or deaf mic; shared with PC Hikari)
 import stats_log  # noqa: E402  (one line per request, for the Stats page; shared with PC Hikari)
 import hub_tasks  # noqa: E402  (what it does on its own: activity log, email watcher)
@@ -126,7 +127,8 @@ SYSTEM = ("You are HIKARI, Ziad's friend, answering from the speaker in his room
           "You can't control the PC or music right now; if he asks, say the PC is off. His calendar and new "
           "emails are given below when he asks about them; if they aren't, say you couldn't read them. "
           "If he speaks Arabic, you are Nour: reply in Arabic. "
-          "Never make things up. " + council.OFFER_HINT + " " + PERSONA.replace("{", "{{").replace("}", "}}") + " Now: {now}.{extra} "
+          "Never make things up, and never say you did, are doing or will now do anything (shut down, pause, add, send): "
+          "you have no controls in this chat. " + council.OFFER_HINT + " " + PERSONA.replace("{", "{{").replace("}", "}}") + " Now: {now}.{extra} "
           + PERSONA_REMINDER.replace("{", "{{").replace("}", "}}"))
 MIC_ALERT = {"dead": "Mic off", "deaf": "Mic can't hear"}  # OLED alert screen + phone banner
 STT_SAY_EVERY = 1800.0  # "my speech recognition hit its limit": at most every 30 min
@@ -855,6 +857,9 @@ class FreeBrain:
         messages += self.history[-10:] + [{"role": "user", "content": text}]
         reply, model = free_brains.first_reply(messages, keys, self.rest, log=log)
         if reply:
+            reply, faked = honesty.fix(reply)  # no tools here: never "Shutting down now, sir"
+            if faked:
+                log("honesty: dropped an action claim from", model)
             self.used[model] = [sum(len(m["content"]) for m in messages) // 4, len(reply) // 4]
             self.history += [{"role": "user", "content": text}, {"role": "assistant", "content": reply}]
             return reply
