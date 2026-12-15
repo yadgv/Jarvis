@@ -71,6 +71,7 @@ import mail_watch  # noqa: E402  (bills, deadlines, packages picked out of new e
 import email_tasks  # noqa: E402  (emails he sends Hikari: 'Hikari: ...' subject or +hikari address)
 import routines  # noqa: E402  (learning his habits, following up on what he said he'd do)
 import scenes  # noqa: E402  (scenes he makes himself: light + music, by voice or the phone app)
+import web_push  # noqa: E402  (real push notifications to the iPhone home-screen app)
 import widget  # noqa: E402  (GET /widget for the Scriptable Home Screen widget / Shortcuts)
 import proactive  # noqa: E402  (speaking up first: evening preview, leave-now, study, why log, digest)
 import council  # noqa: E402  (council of AIs: free models answer, rank each other, a chair decides; shared with PC)
@@ -1818,6 +1819,7 @@ class Hub:
         self.mail = mail_watch.MailWatch(HUB_DIR, self.activity)
         self.planner.extra.append(self.mail.tick)
         self.routines = routines.RoutineLearner(HUB_DIR)
+        self.push = web_push.Push(HUB_DIR, self.brain.keys, log=log)
         self.scenes = scenes.Scenes(HUB_DIR, light=lambda steps: self._lights(steps, "scene"), play=music.play,
                                     stop=music.stop_music, builtin_run=self.macro, log=log)
         self.followups = routines.FollowUps(HUB_DIR)
@@ -2133,7 +2135,13 @@ class Hub:
             log("leave/arrive lights: {}".format(e))
 
     def ping(self, text):
-        """A Telegram message to him (important email and the like)."""
+        """A message to his phone (important email and the like): a push to the app, and Telegram."""
+        push = getattr(self, "push", None)
+        if push is not None:
+            try:
+                push.send_soon(text)
+            except Exception as e:
+                log("push: {}".format(e))
         keys = self.brain.keys()
         token = keys.get("TELEGRAM_BOT_TOKEN")
         for chat in hub_telegram.allowed_ids(keys) if token else ():
@@ -2871,7 +2879,8 @@ class Hub:
                         camera_ask=self._camera_ask if self.camera_dev is not None else None,
                         health=hub_health.report, agency=self.agency,
                         routes={"GET /scenes": lambda q: {"scenes": self.scenes.listing()},
-                                "POST /scenes": self.scenes.phone, "GET /widget": self.widget})
+                                "POST /scenes": self.scenes.phone, "GET /widget": self.widget,
+                                **self.push.routes()})
         while True:
             chunk = self.mic.read()
             sound = chunk.any()
