@@ -425,6 +425,19 @@ def duration(text):
     return total or None
 
 
+def running_timers(now=None, limit=5):
+    """[[label, seconds left], ...] soonest first, for /live and the app's Timers sheet.
+    _timers holds datetimes; comparing them with time.time() used to crash /live whenever a timer ran."""
+    now = time.time() if now is None else now
+    out = []
+    for w, label in list(_timers):
+        at = w.timestamp() if hasattr(w, "timestamp") else float(w)
+        if at > now:
+            out.append((at, label))
+    out.sort(key=lambda x: x[0])
+    return [[label, int(at - now)] for at, label in out[:limit]]
+
+
 def fixed_command(text, speak=None, now=None, keys=None, remind=None):
     """The commands that work with no brain at all. The reply, or None.
     remind(text): where a due "remind me in..." goes (the desk sensor holds it while he's away); default speak."""
@@ -2339,14 +2352,13 @@ class Hub:
     def live(self):
         """Right-now status for the Stats page: cheap reads only (no network calls)."""
         now = time.time()
-        timers = sorted((w, label) for w, label in _timers if w > now)
         pc = getattr(self, "pc", None)
         seen = getattr(pc, "seen_at", 0)
         out = {"hub_up_s": int(now - getattr(self, "started", now)),
                "pc_online": self._pc_up(), "pc_seen_s": int(now - seen) if seen else None,
                "pc_reason": getattr(pc, "reason", "") if pc else "", "pc_addr": getattr(pc, "addr", None) if pc else None,
                "version": _version(),
-               "timers": [[label, int(w - now)] for w, label in timers[:5]],
+               "timers": running_timers(now),
                "playing": music.now_playing() or "",
                "alerts": alerts.texts()}
         desk = getattr(self, "desk", None)

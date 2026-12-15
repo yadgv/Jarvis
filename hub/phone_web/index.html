@@ -77,6 +77,15 @@
       font: 13px var(--mono); padding: 12px; cursor: pointer; min-height: 64px; }
     .more button small { display: block; color: var(--muted); font: 11px -apple-system, sans-serif; margin-top: 4px; }
     .more button:active { border-color: var(--glow); }
+    /* "Now" line under the cards: next event, timer, music (Dec 15). Hidden when there's nothing. */
+    .today { font: 11px var(--mono); color: var(--muted); text-align: center; white-space: nowrap; overflow: hidden;
+      text-overflow: ellipsis; margin-top: -2px; cursor: pointer; }
+    .today:empty { display: none; }
+    .today b { color: var(--text); font-weight: 500; }
+    .presets { display: flex; flex-wrap: wrap; gap: 6px; }
+    .presets button { flex: 1 0 60px; }
+    .tleft { font: 600 15px var(--mono); color: var(--gold); }
+    .msg.pinned::after { content: " \2022"; color: var(--gold); }
     .widgets a { color: inherit; text-decoration: none; transition: border-color .15s ease, transform .1s ease; }
     .widgets a:active { transform: scale(0.97); border-color: var(--glow); }
     .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
@@ -315,6 +324,7 @@
       <a href="/stats.html#hub" id="wPc"><i>pc</i><b>-</b><span>&nbsp;</span></a>
       <a href="/stats.html#hub" id="wHub"><i>hub</i><b>-</b><span>&nbsp;</span></a>
     </div>
+    <div class="today" id="today" role="status" title="Tap for timers"></div>
 
     <section class="orb-stage">
       <div class="orb-wrap" id="orbWrap" data-state="idle" title="Tap while speaking to stop">
@@ -325,7 +335,7 @@
 
     <section class="chat" id="chatLog" aria-live="polite">
       <div class="empty-hint" id="emptyHint">
-        Type, or use the keyboard mic to dictate. Tap a reply to copy it.
+        Type, or use the keyboard mic to dictate. Tap a reply to copy it, hold to pin it.
         <div class="chips" id="chips">
           <button type="button">how long have I been at my desk</button>
           <button type="button">what's the weather</button>
@@ -408,8 +418,30 @@
       <div class="more" id="moreGrid">
         <button type="button" id="moreAct">Actions<small id="moreActText">nothing waiting</small></button>
         <button type="button" id="sceneBtn">Scenes<small>movie, study, your own</small></button>
+        <button type="button" id="timerBtn">Timers<small id="moreTimerText">none running</small></button>
+        <button type="button" id="pinBtn">Pinned<small id="morePinText">hold a reply to pin it</small></button>
         <button type="button" id="tokenBtn">Settings<small>voice, quick buttons, push</small></button>
       </div>
+    </div>
+  </div>
+  <div class="sheet" id="timerSheet" role="dialog" aria-modal="true">
+    <div class="in">
+      <h2>TIMERS <button type="button" data-close>close</button></h2>
+      <div id="timerList"><div class="row"><span>No timers running.</span></div></div>
+      <h3>Start one</h3>
+      <div class="presets"><button type="button" class="sbtn" data-min="1">1 min</button><button type="button" class="sbtn" data-min="5">5 min</button><button type="button" class="sbtn" data-min="10">10 min</button><button type="button" class="sbtn" data-min="25">25 min</button><button type="button" class="sbtn" data-min="45">45 min</button><button type="button" class="sbtn" data-min="60">1 hour</button></div>
+      <h3>Reminder</h3>
+      <input type="text" id="remWhat" placeholder="What (e.g. take the laundry out)" autocomplete="off">
+      <div class="row"><select id="remIn"><option value="10">in 10 minutes</option><option value="20">in 20 minutes</option><option value="30" selected>in 30 minutes</option><option value="60">in 1 hour</option><option value="120">in 2 hours</option></select>
+        <span class="acts"><button type="button" class="sbtn ok" id="remSet">remind me</button></span></div>
+      <div class="row"><small>Timers ring on the hub speaker.</small><button type="button" class="sbtn no" id="timerCancel">cancel all</button></div>
+    </div>
+  </div>
+  <div class="sheet" id="pinSheet" role="dialog" aria-modal="true">
+    <div class="in">
+      <h2>PINNED <button type="button" data-close>close</button></h2>
+      <div id="pinList"></div>
+      <small style="color:var(--muted)">Hold any reply for half a second to pin it. Kept on this phone only.</small>
     </div>
   </div>
   <div class="toast" id="toast"></div>
@@ -454,6 +486,7 @@
         var el = document.createElement("div");
         el.className = "msg " + kind;
         el.textContent = text;
+        if (kind === "hikari" && pins().some(function (p) { return p[1] === text; })) el.classList.add("pinned");
         if (retry) {
           var b = document.createElement("button"); b.className = "retry"; b.type = "button"; b.textContent = "retry";
           b.onclick = function () { el.remove(); askHikari(retry, true); }; el.appendChild(b);
@@ -513,10 +546,106 @@
       orbWrap.addEventListener("click", function () { if (currentState === "speaking") stopSpeaking(); });
       chatLog.addEventListener("click", function (e) {  // tap a reply = copy it
         var m = e.target.closest && e.target.closest(".msg.hikari");
+        if (pressed) { pressed = false; return; }  // that was a hold (pin), not a tap
         if (!m || !navigator.clipboard) return;
         var t = m.firstChild && m.firstChild.nodeType === 3 ? m.firstChild.nodeValue : m.textContent;
         navigator.clipboard.writeText(t).then(function () { toast("copied"); buzz(5); });
       });
+
+      // Pinned replies (Dec 15): hold a reply ~0.5 s to pin it; More > Pinned lists them (this phone only).
+      var PIN_KEY = "hikari_pins", pressT = null, pressed = false;
+      function pins() { return load(PIN_KEY, []); }
+      function replyText(m) { return m.firstChild && m.firstChild.nodeType === 3 ? m.firstChild.nodeValue : m.textContent; }
+      function paintPins() {
+        var list = pins(), box = $("pinList");
+        $("morePinText").textContent = list.length ? list.length + " pinned" : "hold a reply to pin it";
+        box.innerHTML = "";
+        if (!list.length) { box.innerHTML = '<div class="row"><span>Nothing pinned yet.</span></div>'; return; }
+        list.slice().reverse().forEach(function (p, i) {
+          var r = document.createElement("div"); r.className = "row";
+          var t = document.createElement("label"); t.textContent = p[1];
+          var sm = document.createElement("small"); sm.textContent = (p[2] ? "you: " + p[2] + " · " : "") + hhmmDay(p[0]); t.appendChild(sm);
+          var acts = document.createElement("span"); acts.className = "acts";
+          var c = document.createElement("button"); c.type = "button"; c.className = "sbtn"; c.textContent = "copy";
+          c.onclick = function () { if (navigator.clipboard) navigator.clipboard.writeText(p[1]).then(function () { toast("copied"); }); };
+          var x = document.createElement("button"); x.type = "button"; x.className = "sbtn no"; x.textContent = "\u00d7";
+          x.onclick = function () { store(PIN_KEY, pins().filter(function (q) { return q[0] !== p[0]; })); paintPins(); redraw(); };
+          acts.appendChild(c); acts.appendChild(x); r.appendChild(t); r.appendChild(acts); box.appendChild(r);
+        });
+      }
+      function hhmmDay(t) { var d = new Date(t); return d.toLocaleDateString([], { month: "short", day: "numeric" }) + " " + hhmm(t); }
+      chatLog.addEventListener("touchstart", function (e) {
+        var m = e.target.closest && e.target.closest(".msg.hikari"); pressed = false;
+        if (!m) return;
+        pressT = setTimeout(function () {
+          pressed = true; var text = replyText(m), list = pins();
+          if (list.some(function (p) { return p[1] === text; })) { toast("already pinned"); return; }
+          var prev = m.previousElementSibling, q = prev && prev.classList.contains("user") ? replyText(prev) : "";
+          list.push([Date.now(), text, q]); store(PIN_KEY, list.slice(-30)); m.classList.add("pinned");
+          paintPins(); toast("pinned"); buzz(20);
+        }, 500);
+      }, { passive: true });
+      ["touchend", "touchmove", "touchcancel"].forEach(function (ev) {
+        chatLog.addEventListener(ev, function () { clearTimeout(pressT); }, { passive: true }); });
+      chatLog.addEventListener("contextmenu", function (e) { if (e.target.closest && e.target.closest(".msg.hikari")) e.preventDefault(); });
+      $("pinBtn").onclick = function () { paintPins(); openSheet("pinSheet"); };
+
+      // Timers (Dec 15): live list from /live, quick presets and reminders, all sent to the hub quietly.
+      var timers = [], timersAt = Date.now();
+      function quietAsk(text) {
+        if (!getToken()) return openTokenModal("Add your token first.");
+        buzz(8);
+        fetch("/ask", { method: "POST", headers: auth({ "Content-Type": "application/json" }), body: JSON.stringify({ text: text }) })
+          .then(function (r) { return r.json(); }).then(function (d) { toast(d.reply || d.error || "done"); setTimeout(checkAlerts, 400); })
+          .catch(function () { toast("couldn't reach the hub"); });
+      }
+      function left(s) { s = Math.max(0, Math.round(s)); var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+        return (h ? h + ":" + (m < 10 ? "0" : "") : "") + m + ":" + (x < 10 ? "0" : "") + x; }
+      function timerName(label) {
+        var t = String(label || "").replace(/^(hikari|nour)[, ]+/i, "");
+        var m = t.match(/\bto (.+)$/i); return m ? m[1] : /remind/i.test(t) ? "reminder" : "timer"; }
+      function paintTimers() {
+        var gone = (Date.now() - timersAt) / 1000, live = timers.filter(function (t) { return t[1] - gone > 0; });
+        $("moreTimerText").textContent = live.length ? timerName(live[0][0]) + " · " + left(live[0][1] - gone) : "none running";
+        if (!$("timerSheet").classList.contains("open")) return;
+        var box = $("timerList"); box.innerHTML = "";
+        if (!live.length) { box.innerHTML = '<div class="row"><span>No timers running.</span></div>'; return; }
+        live.forEach(function (t) {
+          var r = document.createElement("div"); r.className = "row";
+          var a = document.createElement("span"); a.textContent = timerName(t[0]);
+          var b = document.createElement("span"); b.className = "tleft"; b.textContent = left(t[1] - gone);
+          r.appendChild(a); r.appendChild(b); box.appendChild(r);
+        });
+      }
+      setInterval(paintTimers, 1000);
+      $("timerBtn").onclick = function () { openSheet("timerSheet"); paintTimers(); };
+      $("today").onclick = function () { openSheet("timerSheet"); paintTimers(); };
+      document.querySelectorAll("[data-min]").forEach(function (b) {
+        b.onclick = function () { quietAsk("set a timer for " + b.dataset.min + " minutes"); }; });
+      $("remSet").onclick = function () {
+        var what = $("remWhat").value.trim(), n = +$("remIn").value;
+        if (!what) return toast("what should I remind you?");
+        quietAsk("remind me in " + (n >= 60 && n % 60 === 0 ? (n / 60) + (n === 60 ? " hour" : " hours") : n + " minutes") + " to " + what);
+        $("remWhat").value = "";
+      };
+      $("timerCancel").onclick = function () { quietAsk("cancel the timers"); };
+
+      // "Now" line: next calendar event (from /widget, every minute) + timer + what's playing (from /live).
+      var nextEvent = "";
+      function paintToday(d) {
+        var bits = [];
+        if (nextEvent) bits.push("next <b>" + esc(nextEvent) + "</b>");
+        if (d && d.timers && d.timers.length) bits.push("\u23f1 <b>" + left(d.timers[0][1]) + "</b>");
+        if (d && d.playing) bits.push("\u266a " + esc(d.playing));
+        $("today").innerHTML = bits.join(" \u00b7 ");
+      }
+      function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+      function checkNext() {
+        if (!getToken() || document.hidden) return;
+        fetch("/widget", { headers: auth() }).then(function (r) { return r.ok ? r.json() : {}; })
+          .then(function (w) { nextEvent = w.next || ""; }).catch(function () {});
+      }
+      checkNext(); setInterval(checkNext, 60000);
 
       $("tokenForm").addEventListener("submit", function (e) {
         e.preventDefault();
@@ -661,7 +790,8 @@
         if (!getToken() || document.hidden) return;
         fetch("/live", { headers: auth() })
           .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-          .then(function (d) { showYou(d.presence); showPc(d); showHub(d); if (d.version) $("verText").textContent = d.version; })
+          .then(function (d) { showYou(d.presence); showPc(d); showHub(d); if (d.version) $("verText").textContent = d.version;
+            timers = d.timers || []; timersAt = Date.now(); paintToday(d); })
           .catch(function () { widget("wHub", "offline", navigator.onLine === false ? "phone offline" : "can't reach the hub", "bad"); });
       }
       checkAlerts(); checkActions();
@@ -757,7 +887,7 @@
       var q = new URLSearchParams(location.search).get("ask");
       var qs = new URLSearchParams(location.search).get("scene");
       if (qs) { history.replaceState(null, "", "/"); setTimeout(function () { runScene(qs); }, 200); }
-      paintQuick(); paintOpts();
+      paintQuick(); paintOpts(); paintPins();
       if (saved().length) redraw();
       if (q) { history.replaceState(null, "", "/"); setTimeout(function () { askHikari(q); }, 200); }
       if (!getToken()) openTokenModal("");

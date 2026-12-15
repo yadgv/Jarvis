@@ -133,3 +133,4 @@ updated: 2026-12-15
 | 2026-12-15 | Screen time keeps only app/site labels (never window titles); limits are a once-a-day spoken heads-up, never a block |
 | 2026-12-15 | Evening 'due tomorrow' Canvas heads-up at 6 PM, spoken + Telegram, once a day (SCHOOL_HEADSUP_HOUR=0 turns it off) |
 | 2026-12-15 | Hub chat brain searches DuckDuckGo first for live-fact questions (same rule as PC brain/fresh.py) |
+| 2026-12-15 | Phone app pages switch from a bottom tab bar (tabs.js), not a pill at the top; Scenes/Settings/Timers/Pinned live in the More sheet. Don't put page links back in the header |
