@@ -32,7 +32,7 @@
 <body>
 <div class="top">
   <header>
-    <nav class="switch"><a href="/">talk</a><a class="on" href="/history.html">history</a><a href="/stats.html">stats</a><a href="/camera.html">camera</a></nav>
+    <h3 style="margin:0">history</h3>
     <nav class="switch" id="range"><button data-d="1">today</button><button data-d="7">7d</button><button data-d="30">30d</button><button data-d="3650">all</button></nav>
   </header>
   <div class="bar">
@@ -125,5 +125,6 @@
   document.addEventListener("visibilitychange", function () { if (!document.hidden) load(); });
 })();
 </script>
+<script src="/tabs.js"></script>
 </body>
 </html>

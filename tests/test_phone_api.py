@@ -192,3 +192,16 @@ def test_camera_photo_and_ask(tmp_path):
         assert e.value.code == 401
     finally:
         srv.shutdown()
+
+
+def test_pages_share_bottom_tab_bar():
+    """Dec 15: page switch moved from the cramped top to one bottom tab bar (tabs.js) on every page."""
+    m = _mod()
+    assert m._STATIC["/tabs.js"][0] == "tabs.js" and os.path.exists(os.path.join(m.WEB_DIR, "tabs.js"))
+    for name in ("index.html", "history.html", "stats.html", "camera.html"):
+        with open(os.path.join(m.WEB_DIR, name), encoding="utf-8") as f:
+            page = f.read()
+        assert '<script src="/tabs.js"></script>' in page, name
+        assert 'class="switch"><a' not in page and "<span class=\"switch\"><a" not in page, name
+    with open(os.path.join(m.WEB_DIR, "sw.js"), encoding="utf-8") as f:
+        assert '"/tabs.js"' in f.read()
