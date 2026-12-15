@@ -44,6 +44,8 @@ mkdir -p "$HOME/.jarvis-hub"
 "$VENV/bin/pip" install -q --prefer-binary "Pillow<11" smbus2 || echo "   (OLED screen packages didn't install)"
 "$VENV/bin/pip" install -q "pyserial<4" || echo "   (pyserial didn't install: no desk sensor)"
 "$VENV/bin/pip" install -q --prefer-binary "opencv-python-headless<4.9" || echo "   (OpenCV didn't install: no webcam)"
+"$VENV/bin/pip" install -q --prefer-binary --only-binary cryptography "cryptography<44" "pywebpush<2.2" \
+  || echo "   (pywebpush didn't install: no app push notifications; Telegram still works)"
 "$VENV/bin/python" -c "import openwakeword.utils as u; u.download_models(['hey_jarvis'])"
 # Backup voice: Piper (natural, offline) for when Fish Audio is down; espeak-ng stays the last resort.
 P="$HOME/.jarvis-hub/piper"

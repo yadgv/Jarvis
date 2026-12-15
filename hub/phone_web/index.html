@@ -243,6 +243,15 @@
     .tog.on { background: var(--glow); } .tog.on::after { left: 21px; }
     .sheet textarea { width: 100%; min-height: 120px; background: transparent; border: 1px solid var(--line);
       border-radius: 6px; color: var(--text); font: 14px/1.4 -apple-system, sans-serif; padding: 8px; }
+    .scenes { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; }
+    .scene { position: relative; text-align: left; background: none; border: 1px solid var(--line); border-radius: 8px;
+      color: var(--text); font: 12px var(--mono); padding: 10px; cursor: pointer; }
+    .scene small { display: block; color: var(--muted); font: 10px -apple-system, sans-serif; margin-top: 4px; }
+    .scene.mine { border-color: var(--glow); }
+    .scene i { position: absolute; top: 4px; right: 7px; font-style: normal; color: var(--muted); }
+    .sheet input[type=text], .sheet select { width: 100%; background: transparent; border: 1px solid var(--line);
+      border-radius: 6px; color: var(--text); font: 14px -apple-system, sans-serif; padding: 7px 8px; }
+    .sheet input[type=range] { width: 100%; }
     .toast { position: fixed; left: 50%; bottom: calc(80px + env(safe-area-inset-bottom)); transform: translateX(-50%);
       background: var(--line); color: var(--text); font: 12px var(--mono); padding: 6px 12px; border-radius: 999px;
       opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 30; }
@@ -300,7 +309,7 @@
   <main class="app">
     <header>
       <div class="brand">HIKARI</div>
-      <nav><span class="switch"><a class="on" href="/">talk</a><a href="/history.html">history</a><a href="/stats.html">stats</a><a href="/camera.html">camera</a></span><button type="button" id="actBtn" title="Things waiting for you" aria-label="Actions">&#10003;<b id="actCount"></b></button><button type="button" id="tokenBtn" title="Settings" aria-label="Settings">&#9881;</button></nav>
+      <nav><span class="switch"><a class="on" href="/">talk</a><a href="/history.html">history</a><a href="/stats.html">stats</a><a href="/camera.html">camera</a></span><button type="button" id="sceneBtn" title="Scenes" aria-label="Scenes">&#9680;</button><button type="button" id="actBtn" title="Things waiting for you" aria-label="Actions">&#10003;<b id="actCount"></b></button><button type="button" id="tokenBtn" title="Settings" aria-label="Settings">&#9881;</button></nav>
     </header>
     <div class="widgets" id="widgets" role="status">
       <a href="/stats.html#desk" id="wYou"><i>you</i><b>-</b><span>&nbsp;</span></a>
@@ -368,6 +377,7 @@
       <div class="row"><label>Haptics<small>Small buzz on send and on a reply</small></label><button type="button" class="tog" data-opt="buzz"></button></div>
       <div class="row"><label>Show times<small>Time under each message</small></label><button type="button" class="tog" data-opt="times"></button></div>
       <div class="row"><label>Live cards<small>you / pc / hub at the top</small></label><button type="button" class="tog" data-opt="cards"></button></div>
+      <div class="row"><label>Notifications<small id="pushText">Real push from the hub (iOS 16.4+, app on the Home Screen)</small></label><span class="acts"><button type="button" class="sbtn" id="pushTest" style="display:none">test</button><button type="button" class="sbtn ok" id="pushBtn">turn on</button></span></div>
       <h3>Quick buttons (one per line)</h3>
       <textarea id="quickEdit"></textarea>
       <div class="row"><span></span><span class="acts"><button type="button" class="sbtn" id="quickReset">default</button><button type="button" class="sbtn ok" id="quickSave">save</button></span></div>
@@ -375,6 +385,22 @@
       <div class="row"><label>Phone token<small>From the hub log or keys.env</small></label><button type="button" class="sbtn" id="tokenEdit">change</button></div>
       <div class="row"><label>Clear chat<small>Only on this phone; the hub keeps History</small></label><button type="button" class="sbtn no" id="clearChat">clear</button></div>
       <div class="row"><label>Hub version</label><span id="verText" style="font:12px var(--mono);color:var(--muted)">-</span></div>
+    </div>
+  </div>
+  <div class="sheet" id="sceneSheet" role="dialog" aria-modal="true">
+    <div class="in">
+      <h2>SCENES <button type="button" data-close>close</button></h2>
+      <div class="scenes" id="sceneList"><span style="color:var(--muted);font-size:12px">loading...</span></div>
+      <h3>New scene</h3>
+      <input type="text" id="scName" placeholder="Name (e.g. gaming)" maxlength="25" autocomplete="off">
+      <div class="row"><label>Lights off</label><button type="button" class="tog" id="scOff"></button></div>
+      <select id="scColour"><option value="">Light colour: keep</option></select>
+      <div class="row"><label>Brightness <small id="scBriText">keep</small></label><span></span></div>
+      <input type="range" id="scBri" min="0" max="100" step="5" value="0">
+      <input type="text" id="scMusic" placeholder="Play (e.g. synthwave mix), blank = leave music" autocomplete="off">
+      <div class="row"><label>Stop music</label><button type="button" class="tog" id="scStop"></button></div>
+      <div class="row"><small>Or just say: "make a scene called gaming with purple lights at 40% and play synthwave".</small>
+        <button type="button" class="sbtn ok" id="scSave">save</button></div>
     </div>
   </div>
   <div class="toast" id="toast"></div>
@@ -534,7 +560,7 @@
         b.onclick = function () { opts[b.dataset.opt] = !opts[b.dataset.opt]; store(OPT_KEY, opts); paintOpts();
           if (b.dataset.opt === "times") redraw(); if (b.dataset.opt === "voice" && !opts.voice) stopSpeaking(); };
       });
-      $("tokenBtn").onclick = function () { $("quickEdit").value = quickList().join("\n"); paintOpts(); openSheet("setSheet"); };
+      $("tokenBtn").onclick = function () { $("quickEdit").value = quickList().join("\n"); paintOpts(); pushState(); openSheet("setSheet"); };
       $("quickSave").onclick = function () {
         var list = $("quickEdit").value.split("\n").map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 24);
         store(QUICK_KEY, list); paintQuick(); toast("saved");
@@ -627,8 +653,94 @@
       setInterval(checkActions, 20000);
       document.addEventListener("visibilitychange", function () { checkAlerts(); checkActions(); });
 
-      // Siri / home-screen shortcuts: /?ask=turn+the+light+on asks straight away.
+      // Push notifications (hub/web_push.py). iOS only allows this from a tap, in the Home Screen app.
+      function b64bytes(s) { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "=";
+        var raw = atob(s), out = new Uint8Array(raw.length); for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i); return out; }
+      function pushState() {
+        if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+          $("pushText").textContent = "Add Hikari to the Home Screen first (Share > Add to Home Screen), then open it from there.";
+          $("pushBtn").style.display = "none"; return;
+        }
+        navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
+          $("pushBtn").textContent = sub ? "turn off" : "turn on"; $("pushTest").style.display = sub ? "" : "none";
+          if (sub) $("pushText").textContent = "On for this phone";
+        }).catch(function () {});
+      }
+      $("pushBtn").onclick = function () {
+        var btn = this; btn.disabled = true;
+        navigator.serviceWorker.ready.then(function (reg) {
+          return reg.pushManager.getSubscription().then(function (sub) {
+            if (sub) {  // turn off
+              return fetch("/push/unsubscribe", { method: "POST", headers: auth({ "Content-Type": "application/json" }),
+                body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(function () {}).then(function () { return sub.unsubscribe(); })
+                .then(function () { toast("notifications off"); $("pushText").textContent = "Off"; });
+            }
+            return Notification.requestPermission().then(function (p) {
+              if (p !== "granted") throw new Error("Notifications not allowed (Settings > Notifications > Hikari)");
+              return fetch("/push/key", { headers: auth() }).then(function (r) { return r.json(); });
+            }).then(function (k) {
+              if (!k.ok) throw new Error(k.why || k.error || "hub can't push yet");
+              return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64bytes(k.key) });
+            }).then(function (s) {
+              var body = s.toJSON(); body.name = /iPad/.test(navigator.userAgent) ? "iPad" : "iPhone";
+              return fetch("/push/subscribe", { method: "POST", headers: auth({ "Content-Type": "application/json" }), body: JSON.stringify(body) })
+                .then(function (r) { return r.json(); });
+            }).then(function (j) { if (j.error) throw new Error(j.error); toast("notifications on"); buzz(10); });
+          });
+        }).catch(function (e) { $("pushText").textContent = e.message || String(e); toast("couldn't turn on"); })
+          .finally(function () { btn.disabled = false; pushState(); });
+      };
+      $("pushTest").onclick = function () {
+        fetch("/push/test", { method: "POST", headers: auth({ "Content-Type": "application/json" }), body: "{}" })
+          .then(function (r) { return r.json(); }).then(function (j) { toast(j.reply || j.error); })
+          .catch(function () { toast("couldn't reach the hub"); });
+      };
+
+      // Scenes: tap to run, x to delete your own, form to add one (hub/scenes.py).
+      ["purple","blue","red","green","pink","orange","yellow","cyan","teal","magenta","warm white","white","cool white"]
+        .forEach(function (c) { var o = document.createElement("option"); o.value = c; o.textContent = c; $("scColour").appendChild(o); });
+      $("scBri").oninput = function () { $("scBriText").textContent = +this.value ? this.value + "%" : "keep"; };
+      ["scOff", "scStop"].forEach(function (id) { $(id).onclick = function () { this.classList.toggle("on"); }; });
+      function scenePost(body) {
+        return fetch("/scenes", { method: "POST", headers: auth({ "Content-Type": "application/json" }), body: JSON.stringify(body) })
+          .then(function (r) { return r.json(); });
+      }
+      function paintScenes(list) {
+        var box = $("sceneList"); box.innerHTML = "";
+        (list || []).forEach(function (s) {
+          var b = document.createElement("button"); b.type = "button"; b.className = "scene" + (s.builtin ? "" : " mine");
+          b.textContent = s.name; var sm = document.createElement("small"); sm.textContent = s.does; b.appendChild(sm);
+          if (!s.builtin) { var x = document.createElement("i"); x.textContent = "\u00d7"; b.appendChild(x);
+            x.onclick = function (e) { e.stopPropagation(); if (!confirm("Delete " + s.name + "?")) return;
+              scenePost({ "delete": s.name }).then(function (j) { toast(j.reply || j.error); paintScenes(j.scenes); }); }; }
+          b.onclick = function () { buzz(10); runScene(s.name); };
+          box.appendChild(b);
+        });
+      }
+      function runScene(name) {
+        toast(name + "...");
+        return scenePost({ run: name }).then(function (j) { toast(j.reply || j.error || "done"); })
+          .catch(function () { toast("couldn't reach the hub"); });
+      }
+      function loadScenes() {
+        fetch("/scenes", { headers: auth(), cache: "no-store" }).then(function (r) { return r.json(); })
+          .then(function (j) { if (j.scenes) paintScenes(j.scenes); else $("sceneList").textContent = j.error || "-"; })
+          .catch(function () { $("sceneList").textContent = "couldn't reach the hub"; });
+      }
+      $("sceneBtn").onclick = function () { loadScenes(); openSheet("sceneSheet"); };
+      $("scSave").onclick = function () {
+        var spec = { name: $("scName").value.trim(), off: $("scOff").classList.contains("on"),
+          colour: $("scColour").value, brightness: +$("scBri").value, music: $("scMusic").value.trim(),
+          stop_music: $("scStop").classList.contains("on") };
+        if (!spec.name) return toast("give it a name");
+        scenePost({ save: spec }).then(function (j) { toast(j.reply || j.error); if (j.scenes) { paintScenes(j.scenes); $("scName").value = ""; } })
+          .catch(function () { toast("couldn't reach the hub"); });
+      };
+
+      // Siri / home-screen shortcuts: /?ask=turn+the+light+on asks straight away; /?scene=movie runs a scene.
       var q = new URLSearchParams(location.search).get("ask");
+      var qs = new URLSearchParams(location.search).get("scene");
+      if (qs) { history.replaceState(null, "", "/"); setTimeout(function () { runScene(qs); }, 200); }
       paintQuick(); paintOpts();
       if (saved().length) redraw();
       if (q) { history.replaceState(null, "", "/"); setTimeout(function () { askHikari(q); }, 200); }

@@ -70,6 +70,9 @@ import phone_presence  # noqa: E402  (is he home? his iPhone: arrive/leave Short
 import mail_watch  # noqa: E402  (bills, deadlines, packages picked out of new emails)
 import email_tasks  # noqa: E402  (emails he sends Hikari: 'Hikari: ...' subject or +hikari address)
 import routines  # noqa: E402  (learning his habits, following up on what he said he'd do)
+import scenes  # noqa: E402  (scenes he makes himself: light + music, by voice or the phone app)
+import web_push  # noqa: E402  (real push notifications to the iPhone home-screen app)
+import widget  # noqa: E402  (GET /widget for the Scriptable Home Screen widget / Shortcuts)
 import proactive  # noqa: E402  (speaking up first: evening preview, leave-now, study, why log, digest)
 import council  # noqa: E402  (council of AIs: free models answer, rank each other, a chair decides; shared with PC)
 import free_brains  # noqa: E402  (the free cloud brains, hedged; shared with the helper Nano)
@@ -1816,6 +1819,9 @@ class Hub:
         self.mail = mail_watch.MailWatch(HUB_DIR, self.activity)
         self.planner.extra.append(self.mail.tick)
         self.routines = routines.RoutineLearner(HUB_DIR)
+        self.push = web_push.Push(HUB_DIR, self.brain.keys, log=log)
+        self.scenes = scenes.Scenes(HUB_DIR, light=lambda steps: self._lights(steps, "scene"), play=music.play,
+                                    stop=music.stop_music, builtin_run=self.macro, log=log)
         self.followups = routines.FollowUps(HUB_DIR)
         self.health = proactive.Health(self.desk)
         self.guard = power_guard.Guard(self._power_level, log=log, alert=self._power_alert,
@@ -2129,7 +2135,13 @@ class Hub:
             log("leave/arrive lights: {}".format(e))
 
     def ping(self, text):
-        """A Telegram message to him (important email and the like)."""
+        """A message to his phone (important email and the like): a push to the app, and Telegram."""
+        push = getattr(self, "push", None)
+        if push is not None:
+            try:
+                push.send_soon(text)
+            except Exception as e:
+                log("push: {}".format(e))
         keys = self.brain.keys()
         token = keys.get("TELEGRAM_BOT_TOKEN")
         for chat in hub_telegram.allowed_ids(keys) if token else ():
@@ -2338,6 +2350,16 @@ class Hub:
             out["power_mode"] = guard.level
         out["groq_stt_today"] = _STT_BUDGET.used
         return out
+
+    def widget(self, _query=None):
+        """GET /widget: a tiny status for the Home Screen widget / Shortcuts."""
+        ag = getattr(self, "agency", None)
+        try:
+            waiting = len(ag.phone_view().get("pending") or []) if ag else 0
+        except Exception:
+            waiting = 0
+        planner = getattr(self, "planner", None)
+        return widget.summary(self.live(), getattr(planner, "_events", None) or [], waiting)
 
     def _pc_up(self):
         pc = getattr(self, "pc", None)
@@ -2565,22 +2587,35 @@ class Hub:
             self.brain.used["helper " + str(helper.health.get("model") or "local")] = [len(text) // 4, len(reply) // 4]
         return reply
 
+    def _lights(self, steps, routine):
+        """Light steps [("colour", "red"), ("brightness", 15)] for a routine or scene."""
+        key = self.brain.keys().get("GOVEE_API_KEY")
+        desk = getattr(self, "desk", None)
+        if desk:
+            desk.manual_light(routine=routine)  # his routine: the desk sensor keeps its hands off
+        for action, value in steps:
+            try:
+                govee.control(action, value, key)
+            except Exception as e:
+                log("light: {}".format(e))
+
     def macro(self, text):
-        """A routine ("set the mood", "I'm going to sleep now"...): the reply, or None."""
+        """A routine ("set the mood", "I'm going to sleep now"...) or one of his own scenes: the reply, or None."""
+        sc = getattr(self, "scenes", None)
+        if sc is not None:
+            try:
+                said = sc.answer(text)  # "make a scene called ...", "gaming scene", "what scenes do I have"
+            except Exception as e:
+                log("scenes: {}".format(e))
+                said = None
+            if said:
+                return said
         name = which_macro(text)
         if not name:
             return None
-        key = self.brain.keys().get("GOVEE_API_KEY")
 
         def light(*steps):
-            desk = getattr(self, "desk", None)
-            if desk:
-                desk.manual_light(routine=name)  # his routine: the desk sensor keeps its hands off
-            for action, value in steps:
-                try:
-                    govee.control(action, value, key)
-                except Exception as e:
-                    log("light: {}".format(e))
+            self._lights(steps, name)
         log("routine:", name)
         desk = getattr(self, "desk", None)
         if name == "sleep":
@@ -2842,7 +2877,10 @@ class Hub:
                         camera_stats=self._camera_stats if self.camera_dev is not None else None,
                         camera_photo=self._camera_photo if self.camera_dev is not None else None,
                         camera_ask=self._camera_ask if self.camera_dev is not None else None,
-                        health=hub_health.report, agency=self.agency)
+                        health=hub_health.report, agency=self.agency,
+                        routes={"GET /scenes": lambda q: {"scenes": self.scenes.listing()},
+                                "POST /scenes": self.scenes.phone, "GET /widget": self.widget,
+                                **self.push.routes()})
         while True:
             chunk = self.mic.read()
             sound = chunk.any()

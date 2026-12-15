@@ -1,6 +1,6 @@
 // Hikari phone app: opens instantly and still shows the app shell when the hub can't be reached.
 // Network first (so updates show at once), cached copy only as a fallback. API calls are never cached.
-var CACHE = "hikari-shell-v1";
+var CACHE = "hikari-shell-v2";
 var SHELL = ["/", "/history.html", "/stats.html", "/camera.html", "/app.css", "/orb.js", "/manifest.json",
              "/icon.svg", "/icon-180.png"];
 self.addEventListener("install", function (e) {
@@ -20,4 +20,24 @@ self.addEventListener("fetch", function (e) {
     if (r.ok) caches.open(CACHE).then(function (c) { c.put(u.pathname, copy); });
     return r;
   }).catch(function () { return caches.match(u.pathname); }));
+});
+
+// Web Push from the hub (hub/web_push.py): show it, and open the app (or the page it names) when tapped.
+self.addEventListener("push", function (e) {
+  var d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (x) { d = { body: e.data ? e.data.text() : "" }; }
+  var shown = self.registration.showNotification(d.title || "Hikari", {
+    body: d.body || "", icon: "/icon-180.png", badge: "/icon-180.png", tag: d.tag || undefined,
+    data: { url: d.url || "/" }
+  });
+  var badge = navigator.setAppBadge ? navigator.setAppBadge().catch(function () {}) : Promise.resolve();
+  e.waitUntil(Promise.all([shown, badge]));
+});
+self.addEventListener("notificationclick", function (e) {
+  e.notification.close();
+  var url = (e.notification.data && e.notification.data.url) || "/";
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (list) {
+    for (var i = 0; i < list.length; i++) { if ("focus" in list[i]) { list[i].navigate(url).catch(function () {}); return list[i].focus(); } }
+    return self.clients.openWindow(url);
+  }));
 });

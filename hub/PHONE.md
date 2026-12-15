@@ -75,3 +75,29 @@ also when the hub is otherwise staying quiet. A request from the web app on the 
 
 While you're out: reminders go to Telegram instead of the speaker, and "update me" lists when you
 left and got home. `HUB_PHONE_GATE=0` in keys.env keeps the hub answering in the room while you're out.
+
+## 6. Scenes, Home Screen widget, more Shortcuts
+
+**Scenes.** The half-moon button in the app opens Scenes: tap one to run it (built-in routines plus your own),
+x deletes one of yours, the form adds one (light colour/brightness or off, music to play or stop). By voice:
+"make a scene called gaming with purple lights at 40% and play synthwave", then "gaming scene",
+"what scenes do I have", "delete the gaming scene". Saved on the hub in `~/.jarvis-hub/scenes.json`.
+
+**Scene Shortcut / Home Screen icon.** `https://<nano>/?scene=movie` runs a scene when opened (long-press the
+app icon too: Movie scene, Focus scene). In Shortcuts: **Get Contents of URL** `https://<nano>/scenes`,
+Method POST, Headers `Authorization: Bearer <token>`, Request Body JSON `run` = `movie`. "Hey Siri, movie time".
+
+**Widget (free Scriptable app).** Install Scriptable, open `https://<nano>/hikari-widget.js` in Safari, copy
+it into a new Scriptable script, set `HUB` and `TOKEN` at the top, run it once. Then long-press the Home Screen >
+**+** > Scriptable > small widget > pick the script. Shows the next event / timer / alert, actions waiting,
+where you are, PC on/off, hub temperature. Widget Parameter = a scene name turns the tap into that scene.
+
+**Status for Siri.** `GET /widget` (same token) returns JSON; `headline` is one sentence ("Next: Math at
+11:00 AM · 2 waiting"). Shortcut: Get Contents of URL > Get Dictionary Value `headline` > Speak Text.
+
+## 7. Push notifications
+
+Re-run `install_nano.sh` once (it adds `pywebpush`). Open Hikari **from the Home Screen** (not Safari), Settings
+(gear) > Notifications > **turn on**, allow, then **test**. Anything the hub would send to Telegram (important
+email, reminders while you're out, alerts) now also pops up from the app; Telegram keeps working as the backup.
+`WEB_PUSH=0` in keys.env turns push off.
