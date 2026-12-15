@@ -2,11 +2,13 @@
 type: issue
 tags: [issue]
 summary: "Open problems as of Dec 2 2026; update when fixed"
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 # Known issues
 
 Fix plan for these and the Dec 3 critiques: [[Issues and fix plan]].
+
+- [x] Dec 15: Hikari put things on the calendar at bad times and ignored travel. Now [[scheduling]]: waking hours, buffers, prayer times, travel from saved places. Open: OSRM demo/Nominatim are free public servers (rate limits; cached); drive times have no live traffic. ziad needs to fill HOME/SCHOOL/WORK_ADDRESS and PLACES in .env.
 
 - [x] Dec 10: hub stayed "he's out" (and so silent when he talked) after a leave Shortcut/"I'm leaving" while the phone never left the Wi-Fi: REJOIN_GAP never passed. Now a 20 min Wi-Fi stay or a wake with the phone on Wi-Fi brings him home ([[hub-phone_presence]]). If the hub never sees the phone at all: iPhone Private Wi-Fi Address = Fixed and PHONE_MAC in keys.env.
 - [x] Dec 10 (PC): "still can't hear me": jarvis.log shows no STT call at all since the mic driver crash; every start says `background noise 0`, the mic sends only +-1 dither, which passed the zero-only checks. Now near-silence (peak <= 8) counts as dead: startup/runtime switch to a mic that hears and he's told. If none hears: Windows Sound > Input device / volume / privacy. [[audio-recorder]], [[mic_health]]

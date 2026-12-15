@@ -2,7 +2,7 @@
 type: moc
 tags: [moc, root]
 summary: "Top-level scripts in the repo root."
-updated: 2026-12-11
+updated: 2026-12-15
 ---
 # Root files MOC
 
@@ -36,6 +36,7 @@ Top-level scripts in the repo root.
 - [[ui_events]]: A tiny bridge between the voice loop and any window (gui.py)
 - [[camera]]: Webcam core for PC and hub (presence, wave, break nudges, room watch, free vision)
 - [[mind]]: Hikari's mind (linked notes, background tasks, idle thinker, sync)
+- [[scheduling]]: Sensible calendar times + travel time from his saved places (PC + hub)
 - [[council]]: Council of AIs engine, shared by PC and hub
 - [[upgrade_core]]: Self-upgrade signals, council pick, Claude Code task, diff gate (PC + hub)
 - [[updater]]: Hikari keeps himself up to date from GitHub releases, and rolls back a bad one

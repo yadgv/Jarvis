@@ -113,29 +113,29 @@ def test_plan_skips_studied_declined_and_far_away():
     assert hub_tasks.plan(events, NOW, skip={"Study: Calc quiz"}) == ([], [])
 
 
-def test_calendar_helper_asks_then_adds_on_yes(tmp_path):
+def test_calendar_helper_adds_study_time_without_asking(tmp_path):
+    import json
     added, pings = [], []
     log = hub_tasks.ActivityLog(str(tmp_path))
     events = [_ev("Calc quiz", datetime(2026, 12, 5, 9))]
     cal = hub_tasks.CalendarHelper(str(tmp_path), log, dict, lambda k, now: events,
-                                   lambda k, start, mins, title: added.append((start, mins, title)), pings.append)
+                                   lambda k, start, mins, title, uid=None: added.append((start, mins, title, uid)),
+                                   pings.append)
     said = cal.suggest(now=NOW)
-    assert said.startswith("Want me to add study time for Calc quiz Friday at 4 PM")
-    assert cal.answer("what's the weather") is None and not added
-    assert cal.answer("yes please").startswith("Done, added it") and added[0][2] == "Study: Calc quiz"
-    assert cal.pending() == [] and cal.answer("yes") is None
+    assert said.startswith("I put study time for Calc quiz Friday at 4 PM on your calendar") and "undo" in said
+    assert added[0][2] == "Study: Calc quiz" and cal.pending() == [] and cal.answer("yes") is None
+    with open(str(tmp_path / "calendar_auto.json")) as f:  # "undo that" (hub/autonomy.py) can find it
+        assert json.load(f)["added"][0]["uid"] == added[0][3]
+    assert cal.suggest(now=NOW).startswith("Your week looks fine")  # never added twice
 
 
-def test_calendar_helper_no_and_nightly_ping(tmp_path):
+def test_calendar_helper_nightly_ping(tmp_path):
+    added, pings = [], []
     cal = hub_tasks.CalendarHelper(str(tmp_path), hub_tasks.ActivityLog(str(tmp_path)), dict,
                                    lambda k, now: [_ev("Lab report due", datetime(2026, 12, 4, 23))],
-                                   None, [].append)
-    pings = []
-    cal.ping = pings.append
-    assert cal.suggest(now=NOW, asked=False) == "" and "Say 'add them'" in pings[0]
-    assert cal.answer("no thanks", now=time_now()) is None  # bare "no" long after: not ours
-    assert cal.answer("skip them").startswith("Okay")
-    assert cal.suggest(now=NOW).startswith("Your week looks fine")  # declined: not offered again
+                                   lambda k, start, mins, title, uid=None: added.append(title), pings.append)
+    assert cal.suggest(now=NOW, asked=False).startswith("I put") and "Calendar: I put" in pings[0]
+    assert added == ["Study: Lab report due"]
 
 
 def time_now():

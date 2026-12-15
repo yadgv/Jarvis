@@ -2,13 +2,14 @@
 type: log
 tags: [handoff, ai]
 summary: "Current task baton between Claude and Gemini; read first, update when you stop"
-updated: 2026-12-11
+updated: 2026-12-15
 ---
 # Handoff
 
 Overwrite this when you stop working. Keep it short.
 
 - **Agent:** Claude
+- **Task:** Dec 15: smarter calendar ([[scheduling]]): sensible times, buffers, prayer times, travel blocks from places in .env; calendar adds + hub study time need no yes (undo kept). **Next:** ziad fills HOME_ADDRESS/SCHOOL_ADDRESS/WORK_ADDRESS/PLACES in .env (PC sends them to the hub), restarts; try "add gym tomorrow" and check the Travel block.
 - **Task:** Dec 14: hub deaf + current drain check. No SSH (see [[Known issues]]). Shipped [[hub-health]] self-check via the PC heartbeat. **Next:** after the hub's 3 AM update, read `[hub health]` in jarvis.log / `memory/hub_health.json`, then fix the hearing/power cause.
 - **Task:** Dec 11: hub random mutes + better hearing when Groq rests ([[hub-mute]], [[hub-hub_stt]]). Button needs a held press and turns itself off if the wire floats; `mute: on (why)` log lines. Hearing: Groq → Cloudflare → helper → Gemini → local base.en.
 - **Next (mute/hearing):** ziad: update the hub and re-run install_nano.sh (downloads base.en). If it still mutes: `journalctl -u jarvis-hub | grep 'mute:'`.

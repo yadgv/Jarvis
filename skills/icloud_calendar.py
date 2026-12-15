@@ -11,6 +11,8 @@ and put these in .env:
 With these set, reading the calendar also uses iCloud, so every calendar
 (one per class, work, ...) is seen, not just the one in the iCal link.
 """
+import json
+import os
 import uuid
 import xml.etree.ElementTree as ET
 from datetime import date, datetime, timedelta, timezone
@@ -19,6 +21,7 @@ from urllib.parse import urljoin
 import requests
 
 import config
+import scheduling
 
 ROOT = "https://caldav.icloud.com/"
 NS = {"d": "DAV:", "c": "urn:ietf:params:xml:ns:caldav"}
@@ -180,7 +183,72 @@ def _say(dt, all_day):
     return dt.strftime(f"%A %d %B at {hour}:%M %p")
 
 
+def _day_events(day):
+    """His timed events around `day` (PC tuples), [] when the calendar can't be read."""
+    try:
+        from skills import calendar_events
+        t0 = datetime.combine(day, datetime.min.time()).astimezone()
+        return calendar_events.events_between(t0, t0 + timedelta(days=1))
+    except Exception:
+        return []
+
+
+def _prayers(day):
+    """That day's prayer times from memory/prayer_times.json (skills/prayer.py), or {}."""
+    if not scheduling.prayers_on():
+        return {}
+    try:
+        with open(os.path.join(config.MEMORY_DIR, "prayer_times.json"), encoding="utf-8") as f:
+            return json.load(f).get("days", {}).get(day.isoformat()) or {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _clock(hhmm, day):
+    try:
+        h, m = map(int, (hhmm or "").split(":")[:2])
+        return datetime(day.year, day.month, day.day, h, m)
+    except ValueError:
+        return None
+
+
+def _now():
+    return datetime.now()
+
+
+def _pick_time(day, minutes, place, a, now=None):
+    """A sensible start for something flexible, on `day` or the next two days. (start, events) or (None, [])."""
+    now = now or _now()
+    for offset in range(3):
+        d = day + timedelta(days=offset)
+        if d < now.date():
+            continue
+        events = _day_events(d)
+        slot = scheduling.find_slot(events, d, minutes, place=place, now=now,
+                                    earliest=_clock(a.get("earliest"), d), latest=_clock(a.get("latest"), d),
+                                    extra_busy=scheduling.prayer_blocks(_prayers(d), d))
+        if slot:
+            return slot, events
+    return None, []
+
+
+def _put(title, start, end, all_day, location, calendar):
+    """PUT one event. Returns the calendar's name; raises like requests (PermissionError on 401)."""
+    ics, uid = build_ics(title, start, end, all_day, location)
+    cal_name, cal_url = find_calendar(calendar)
+    url = urljoin(cal_url, uid.split("@")[0] + ".ics")
+    r = requests.put(url, data=ics.encode(), auth=_auth(), timeout=15,
+                     headers={"Content-Type": "text/calendar; charset=utf-8", "If-None-Match": "*"})
+    if r.status_code == 401:
+        raise PermissionError("iCloud refused the sign-in")
+    r.raise_for_status()
+    return cal_name
+
+
 def add_event(a):
+    """Add an event. No yes needed (he can say "delete it"). Flexible times (find_time, or a time that
+    lands in the night when he didn't say it exactly) are moved to a sensible free slot, and a travel
+    block ("Travel to Gym") goes before anything somewhere else (scheduling.py)."""
     if not (config.ICLOUD_USERNAME and config.ICLOUD_APP_PASSWORD):
         return ("Adding events isn't set up. Tell the user to make an app-specific password at "
                 "appleid.apple.com (Sign-In and Security > App-Specific Passwords) and add "
@@ -189,8 +257,19 @@ def add_event(a):
     if not title:
         return "No event title given."
     raw = (a.get("start") or "").strip()
+    minutes = max(5, int(a.get("duration_minutes") or 60))
+    place = scheduling.place_of(title, a.get("location") or "")
+    note, events = "", None
     try:
-        if len(raw) == 10:  # YYYY-MM-DD: all-day
+        if len(raw) == 10 and a.get("find_time"):  # a day, no time: Hikari picks one
+            day = date.fromisoformat(raw)
+            start, events = _pick_time(day, minutes, place, a)
+            if not start:
+                return (f"I couldn't find a sensible free {minutes} minutes on {day:%A %d %B} or the two days "
+                        "after (with travel and buffers). Ask him for a time.")
+            start, all_day = start.astimezone(), False
+            end = start + timedelta(minutes=minutes)
+        elif len(raw) == 10:  # YYYY-MM-DD: all-day
             start = date.fromisoformat(raw)
             end = start + timedelta(days=max(1, int(a.get("days") or 1)))
             all_day = True
@@ -198,20 +277,24 @@ def add_event(a):
             start = datetime.fromisoformat(raw)
             if start.tzinfo is None:
                 start = start.astimezone()  # his local time
-            end = start + timedelta(minutes=max(5, int(a.get("duration_minutes") or 60)))
+            end = start + timedelta(minutes=minutes)
             all_day = False
+            local = start.astimezone().replace(tzinfo=None)
+            why = scheduling.sensible(local, local + timedelta(minutes=minutes))
+            if (why and not a.get("exact_time")) or a.get("find_time"):
+                slot, events = _pick_time(local.date(), minutes, place, a)
+                if slot:
+                    if why:
+                        note = f" ({why}, so I picked a better time)"
+                    start, end = slot.astimezone(), slot.astimezone() + timedelta(minutes=minutes)
+                elif why:
+                    return f"Not added: {why}. Ask him for a time, or call again with exact_time=true if he meant it."
     except ValueError:
         return "Give start as YYYY-MM-DDTHH:MM (local time) or YYYY-MM-DD for an all-day event."
 
-    ics, uid = build_ics(title, start, end, all_day, a.get("location") or "")
+    location = a.get("location") or ("" if not place or place == scheduling.places()["home"] else place)
     try:
-        cal_name, cal_url = find_calendar(a.get("calendar"))
-        url = urljoin(cal_url, uid.split("@")[0] + ".ics")
-        r = requests.put(url, data=ics.encode(), auth=_auth(), timeout=15,
-                         headers={"Content-Type": "text/calendar; charset=utf-8", "If-None-Match": "*"})
-        if r.status_code == 401:
-            raise PermissionError("iCloud refused the sign-in")
-        r.raise_for_status()
+        cal_name = _put(title, start, end, all_day, location, a.get("calendar"))
     except LookupError as e:
         return str(e)
     except PermissionError:
@@ -219,13 +302,34 @@ def add_event(a):
                 "is wrong (it must be an app-specific password, not the normal one).")
     except Exception as e:
         return f"Couldn't add the event to iCloud: {e}"
+    trip = ""
+    if not all_day and place and a.get("travel", True):
+        try:
+            local = start.astimezone().replace(tzinfo=None)
+            if events is None:
+                events = _day_events(local.date())
+            mins, origin, leave, clash = scheduling.plan_trip(local, place, events)
+            if mins:
+                trip = f" Leave by {_say_clock(leave)} ({mins} min from {origin})."
+                if clash:
+                    trip += f" That means leaving '{clash}' early."
+                if scheduling.travel_blocks_on():
+                    name = scheduling._name_of(place)
+                    _put("Travel to " + (name.title() if name != place else title),
+                         leave.astimezone(), start, False, "", a.get("calendar"))
+        except Exception:
+            pass  # the event is in; travel is a bonus
     try:  # so "what's on tomorrow" can see it (the public link can still lag a few minutes)
         from skills import calendar_events
         calendar_events._cache.clear()
     except Exception:
         pass
     where = f" to the '{cal_name}' calendar" if cal_name else ""
-    return f"Added '{title}'{where} on {_say(start, all_day)}."
+    return f"Added '{title}'{where} on {_say(start, all_day)}{note}.{trip}"
+
+
+def _say_clock(t):
+    return t.strftime("%I:%M %p").lstrip("0")
 
 
 _pending_delete = None  # (href, etag, description, turn asked)
@@ -432,9 +536,13 @@ SKILLS = [
     {
         "name": "add_calendar_event",
         "description": (
-            "Add an event to the user's iCloud calendar. Work out the exact date and local time from "
-            "what he says (use the current date given in your instructions). Say back the title, day "
-            "and time you used."
+            "Add an event to the user's iCloud calendar. Don't ask first, just add it and say back the title, "
+            "day and time (he can say delete it). Work out the date from what he says (use the current date "
+            "given in your instructions). If he gave a time, use it with exact_time=true. If he gave no time "
+            "('add gym tomorrow', 'fit in 2 hours of study'), pass start as YYYY-MM-DD with find_time=true and "
+            "Hikari picks a sensible free slot (waking hours, buffers, prayer times, travel). Put the place in "
+            "location (an address, or a saved place name like gym, school, work): a travel block is added "
+            "before it and the reply says when to leave."
         ),
         "parameters": {
             "type": "object",
@@ -447,6 +555,10 @@ SKILLS = [
                 "location": {"type": "string"},
                 "calendar": {"type": "string",
                              "description": "Which of his calendars, if he names one (e.g. a class); default his main one"},
+                "find_time": {"type": "boolean", "description": "He gave no time: pick a sensible free slot that day"},
+                "exact_time": {"type": "boolean", "description": "He said this exact time (keep it even if late)"},
+                "earliest": {"type": "string", "description": "With find_time: not before HH:MM (e.g. 'evening' = 17:00)"},
+                "latest": {"type": "string", "description": "With find_time: finished by HH:MM"},
             },
             "required": ["title", "start"],
         },

@@ -5,7 +5,7 @@ path: hub/hub_tasks.py
 summary: "What the room hub does on its own: activity log, 'update me' / 'I'm home' report, 15-min email watcher, calendar organizer"
 aliases: [hub_tasks.py]
 tags: [code, hub]
-updated: 2026-12-08
+updated: 2026-12-15
 ---
 # hub/hub_tasks.py
 
@@ -24,3 +24,5 @@ Wired in [[hub-nano_hub]] (`Hub.activity`, `Hub.ping`, `Hub.report`, watcher thr
 - Dec 5: `report()` without Groq (offline / 429) names the items (important first, last 3 others) instead of only a count.
 
 Dec 8: `EmailWatcher(on_mails=...)` also hands new mails to [[hub-mail_watch]].
+
+Dec 15: `CalendarHelper` adds study time straight away (no "add them"), records it in `calendar_auto.json` so the hub's "undo that" removes it; `free_slot` now uses [[scheduling]] (`PRAYERS` hook = nano_hub.prayer_times).
