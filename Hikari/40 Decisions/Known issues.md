@@ -2,7 +2,7 @@
 type: issue
 tags: [issue]
 summary: "Open problems as of Dec 2 2026; update when fixed"
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 # Known issues
 
@@ -89,5 +89,6 @@ Daily log review runs at 9 PM in its own thread.
 - [ ] Dec 11: hub muted 'randomly'. Likely false camera waves (now opt-in hand control, #294) or a floating mute-button pin (no 10k pull-down); both fixed, cause not confirmed (no hub journal). If it recurs: `journalctl -u jarvis-hub | grep 'mute:'` shows who muted it. [[hub-mute]], [[hub-nano_hub]]
 - [ ] Dec 11: hub hearing fallbacks (Cloudflare/Gemini/local base.en) not yet tried on the Nano; base.en speed/RAM unmeasured there (log line `local Whisper base.en: Xs`). Re-run install_nano.sh for base.en. [[hub-hub_stt]]
 - [x] Dec 11: "send this link" + "I just copied it" sent the page title, not the URL. Fixed: send_to_phone checks the clipboard.
-- [ ] Dec 11-13: hub "Pc off" -> "Shutting down now." with no pc_power call (pc_power was offered). Yes-to-confirm now works (#283 verified). Mic: WDM-KS "Blocking API not supported" crash once, plus a pure-silence spell.
+- [x] Dec 11-13: hub "Pc off" -> "Shutting down now." with no pc_power call. Dec 15: "pc off"/"switch off my computer" now offer pc_power; "Shutting/Pausing ... now" (also after "Got it—") counts as an unbacked claim and gets re-asked. Also fixed: Fish 10054 resets retried once; self-suggest prompt capped (Groq 413).
+- [ ] Dec 15: PC mic still has silence spells (HyperX/Intel array, "sends only silence"); hub hearing cause unknown until `[hub health]` lines (#303) show up in jarvis.log. Yes-to-confirm now works (#283 verified). Mic: WDM-KS "Blocking API not supported" crash once, plus a pure-silence spell.
 - [x] Dec 14: mic switch picked "PC Speaker" (WDM-KS), voice loop crashed ("Blocking API not supported yet") and Hikari never listened. Fixed in recorder.check_mic. The laptop mic itself still sometimes reads pure silence at startup (Windows side).

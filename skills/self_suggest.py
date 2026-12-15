@@ -220,6 +220,8 @@ def think(ev, rows, complete=None):
         + ["Already has:"] + [f"- {x}" for x in skills]
         + ["Dropped:"] + [f"- {x}" for x in dropped]
         + ["Already suggested:"] + [f"- {x}" for x in past])
+    # Free Groq models refuse a request over ~8k tokens (413 on all three, log Dec 14).
+    user = user[:14000]
     n = getattr(config, "SELF_SUGGEST_MAX", 5)
     ideas = parse(complete(PROMPT.format(n=n), user, 600), n + 3)
     out = []
