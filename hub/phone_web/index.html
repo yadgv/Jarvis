@@ -43,7 +43,7 @@
       height: 100dvh;
       max-width: 640px;
       margin: 0 auto;
-      padding: calc(28px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+      padding: calc(28px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(66px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
       gap: 10px;
     }
 
@@ -64,11 +64,19 @@
       color: var(--text);
     }
 
-    nav { display: flex; gap: 12px; align-items: center; }
-    .switch { display: flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
-    nav .switch a { padding: 4px 10px; font-size: 12px; }
-    nav .switch a.on { background: var(--line); color: var(--text); }
-    #tokenBtn { font-size: 18px; padding: 0 4px; }
+    /* Tidy top (Dec 15): brand, Actions (only when something waits) and one "more" button. Pages live in the
+       bottom tab bar (tabs.js); Scenes, Settings and the rest live in the More sheet. */
+    .hbtns { display: flex; gap: 14px; align-items: center; }
+    .hbtns button { background: none; border: 0; color: var(--muted); font: 13px var(--mono); cursor: pointer; padding: 4px 2px; }
+    #moreBtn { font-size: 20px; line-height: 1; letter-spacing: .05em; padding: 0 2px 4px; }
+    #actBtn { display: none; }
+    #actBtn.has { display: inline-block; color: var(--gold); }
+    body.has-tabs { padding-bottom: 0; }
+    .more { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .more button { text-align: left; background: none; border: 1px solid var(--line); border-radius: 10px; color: var(--text);
+      font: 13px var(--mono); padding: 12px; cursor: pointer; min-height: 64px; }
+    .more button small { display: block; color: var(--muted); font: 11px -apple-system, sans-serif; margin-top: 4px; }
+    .more button:active { border-color: var(--glow); }
     .widgets a { color: inherit; text-decoration: none; transition: border-color .15s ease, transform .1s ease; }
     .widgets a:active { transform: scale(0.97); border-color: var(--glow); }
     .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
@@ -76,15 +84,6 @@
       padding: 6px 10px; font-size: 12px; cursor: pointer; }
     .chips button:active { border-color: var(--glow); }
     .empty-hint { text-align: center; }
-    nav a, nav button {
-      background: none;
-      border: 0;
-      padding: 4px 0;
-      color: var(--muted);
-      font: 13px var(--mono);
-      text-decoration: none;
-      cursor: pointer;
-    }
 
     .orb-stage {
       display: flex;
@@ -215,7 +214,7 @@
     .msg .retry { margin-left: 8px; background: none; border: 1px solid var(--error); border-radius: 6px;
       color: var(--error); font: 11px var(--mono); padding: 2px 8px; cursor: pointer; }
     .msg time { display: block; font: 10px var(--mono); color: var(--muted); margin-top: 2px; }
-    #actBtn { position: relative; font-size: 15px; padding: 0 4px; }
+    #actBtn { position: relative; font-size: 15px; padding: 0 4px; }  /* shown only with .has (above) */
     #actBtn b { position: absolute; top: -4px; right: -6px; min-width: 15px; height: 15px; border-radius: 8px;
       background: var(--gold); color: #000; font: 600 10px/15px var(--mono); text-align: center; display: none; }
     #actBtn.has b { display: block; }
@@ -252,7 +251,7 @@
     .sheet input[type=text], .sheet select { width: 100%; background: transparent; border: 1px solid var(--line);
       border-radius: 6px; color: var(--text); font: 14px -apple-system, sans-serif; padding: 7px 8px; }
     .sheet input[type=range] { width: 100%; }
-    .toast { position: fixed; left: 50%; bottom: calc(80px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+    .toast { position: fixed; left: 50%; bottom: calc(118px + env(safe-area-inset-bottom)); transform: translateX(-50%);
       background: var(--line); color: var(--text); font: 12px var(--mono); padding: 6px 12px; border-radius: 999px;
       opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 30; }
     .toast.show { opacity: 1; }
@@ -309,7 +308,7 @@
   <main class="app">
     <header>
       <div class="brand">HIKARI</div>
-      <nav><span class="switch"><a class="on" href="/">talk</a><a href="/history.html">history</a><a href="/stats.html">stats</a><a href="/camera.html">camera</a></span><button type="button" id="sceneBtn" title="Scenes" aria-label="Scenes">&#9680;</button><button type="button" id="actBtn" title="Things waiting for you" aria-label="Actions">&#10003;<b id="actCount"></b></button><button type="button" id="tokenBtn" title="Settings" aria-label="Settings">&#9881;</button></nav>
+      <div class="hbtns"><button type="button" id="actBtn" title="Things waiting for you" aria-label="Actions">&#10003;<b id="actCount"></b></button><button type="button" id="moreBtn" title="More" aria-label="More">&middot;&middot;&middot;</button></div>
     </header>
     <div class="widgets" id="widgets" role="status">
       <a href="/stats.html#desk" id="wYou"><i>you</i><b>-</b><span>&nbsp;</span></a>
@@ -401,6 +400,16 @@
       <div class="row"><label>Stop music</label><button type="button" class="tog" id="scStop"></button></div>
       <div class="row"><small>Or just say: "make a scene called gaming with purple lights at 40% and play synthwave".</small>
         <button type="button" class="sbtn ok" id="scSave">save</button></div>
+    </div>
+  </div>
+  <div class="sheet" id="moreSheet" role="dialog" aria-modal="true">
+    <div class="in">
+      <h2>MORE <button type="button" data-close>close</button></h2>
+      <div class="more" id="moreGrid">
+        <button type="button" id="moreAct">Actions<small id="moreActText">nothing waiting</small></button>
+        <button type="button" id="sceneBtn">Scenes<small>movie, study, your own</small></button>
+        <button type="button" id="tokenBtn">Settings<small>voice, quick buttons, push</small></button>
+      </div>
     </div>
   </div>
   <div class="toast" id="toast"></div>
@@ -547,7 +556,12 @@
       });
 
       // Sheets
-      function openSheet(id) { $(id).classList.add("open"); }
+      function openSheet(id) {  // one sheet at a time (More opens the others)
+        document.querySelectorAll(".sheet.open").forEach(function (s) { s.classList.remove("open"); });
+        $(id).classList.add("open");
+      }
+      $("moreBtn").onclick = function () { checkActions(); openSheet("moreSheet"); };
+      $("moreAct").onclick = function () { $("actBtn").onclick(); };
       document.querySelectorAll("[data-close]").forEach(function (b) {
         b.onclick = function () { b.closest(".sheet").classList.remove("open"); }; });
 
@@ -589,6 +603,8 @@
       function paintActions(d) {
         var n = (d.pending || []).length;
         $("actBtn").classList.toggle("has", n > 0); $("actCount").textContent = n || "";
+        $("moreActText").textContent = n ? n + " waiting for you" : "nothing waiting";
+        if (window.hikariTabs) window.hikariTabs.badge(n);
         try { if (navigator.setAppBadge) n ? navigator.setAppBadge(n) : navigator.clearAppBadge(); } catch (e) {}  // home-screen badge
         document.querySelectorAll("#levelSeg button").forEach(function (b) { b.classList.toggle("on", +b.dataset.v === d.level); });
         var p = $("pendingList"); p.innerHTML = "";
@@ -749,5 +765,6 @@
     })();
   </script>
   <script src="/orb.js"></script>
+  <script src="/tabs.js"></script>
 </body>
 </html>

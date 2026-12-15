@@ -65,6 +65,7 @@ _STATIC = {
     "/camera.html": ("camera.html", "text/html; charset=utf-8"),
     "/app.css": ("app.css", "text/css; charset=utf-8"),
     "/sw.js": ("sw.js", "text/javascript; charset=utf-8"),
+    "/tabs.js": ("tabs.js", "text/javascript; charset=utf-8"),
     "/hikari-widget.js": ("hikari-widget.js", "text/plain; charset=utf-8"),
 }
 
