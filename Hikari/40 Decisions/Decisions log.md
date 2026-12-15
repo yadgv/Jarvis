@@ -114,6 +114,8 @@ updated: 2026-12-15
 | 2026-12-11 | Hub camera recognition on the Nano GPU: jetson-inference poseNet (body + hand) as its own py3.6 service over a local socket; OpenCV stays as fallback. Picked poseNet over detectNet: the body pose gives people + heads, so one model less on 2 GB |
 | 2026-12-11 | Camera mirrored by default (ziad asked to flip the feed); upside-down toggle too. Snapshots for vision stay unmirrored so text reads |
 | 2026-12-11 | Nano runs MAXN + jetson_clocks by default for camera speed (HUB_MAX_PERF=0 if a weak supply reboots it); GPU pose looks async from capture |
+| 2026-12-15 | Phone app: dropped hold-to-talk (ziad: useless), keyboard dictation instead. Approve/Deny = Actions sheet on the hub agency queue/ledger, not Web Push (Telegram stays for push) |
+| 2026-12-15 | Camera page "Recent" keeps words only, in memory; photos from the app stay on the phone. Keeps the "nothing recorded on the hub" rule |
 | 2026-12-15 | Hub chat brain (no tools) never claims an action: fake claims are swapped for 'I can't do that from here right now, sir.' PC brain's claim check covers shut down/pause/turn/add/send/schedule too |
 | 2026-12-15 | Hikari learns from corrections: free model writes a one-line lesson into memory/lessons.json; matching lessons go in the prompt. Never Claude |
 | 2026-12-15 | ziad: fewer permission asks. To-dos he mentions with a time become reminders automatically (Telegram tells him, 'cancel that reminder' undoes) |

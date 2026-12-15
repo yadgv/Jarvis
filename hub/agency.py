@@ -400,6 +400,16 @@ class MailReplier:
         self.ledger.log.add("agency", "Didn't send {} (you said stop).".format(pick["what"]))
         return pick["what"]
 
+    def send_now(self, item_id):
+        """The phone's 'Send now': make a queued email due now (the loop sends it). Its text, or None."""
+        with self.lock:
+            q = self.queue()
+            pick = next((x for x in q if x["id"] == item_id), None)
+            if pick:
+                pick["due"] = 0
+                self._save_queue(q)
+        return pick and pick["what"]
+
     def tick(self, now=None):
         """Send what's due. Returns what went out."""
         now = now or time.time()
@@ -757,10 +767,15 @@ class Agency:
         except Exception as e:
             print("[hub] auto replies failed ({}: {})".format(type(e).__name__, e), flush=True)
 
-    def undo(self, now=None):
-        last = self.ledger.last_undoable(now)
-        if not last or last["t"] < self.other_last():
-            return None
+    def undo(self, now=None, entry_id=None):
+        if entry_id:  # the phone app's Undo on one row
+            last = next((r for r in self.ledger.rows() if r.get("id") == entry_id and r.get("undo")), None)
+            if not last:
+                return None
+        else:
+            last = self.ledger.last_undoable(now)
+            if not last or last["t"] < self.other_last():
+                return None
         u = last["undo"]
         if u["type"] == "queued":
             what = self.replier.cancel(u["id"])
@@ -800,6 +815,39 @@ class Agency:
                 return head + "Nothing on my own today, sir."
             return head + "Today I: " + "; ".join(r["text"] for r in rows[-5:]) + "."
         return self.chores.answer(t)
+
+    def phone_view(self, now=None, days=2):
+        """The phone app's Actions panel: level, emails waiting to go out, what he did lately."""
+        now = now or time.time()
+        pending = [{"id": x["id"], "what": x["what"], "due_s": max(0, int(x["due"] - now))}
+                   for x in self.replier.queue()]
+        done = [{"id": r.get("id"), "t": int(r["t"]), "kind": r.get("kind", ""), "text": r.get("text", ""),
+                 "undo": bool(r.get("undo")) and (r.get("undo") or {}).get("type") != "queued",
+                 "undone": bool(r.get("undone"))}
+                for r in self.ledger.rows() if now - r.get("t", 0) < days * 86400][-30:]
+        return {"level": self.guard.level(), "levels": LEVELS, "pending": pending, "done": done[::-1]}
+
+    def phone_action(self, data):
+        """{"do": "cancel"|"send"|"undo", "id": ..} or {"level": 0-2} from the phone app. A sentence."""
+        if "level" in data:
+            try:
+                n = int(data["level"])
+            except (TypeError, ValueError):
+                return "Level must be 0, 1 or 2."
+            if n not in LEVELS:
+                return "Level must be 0, 1 or 2."
+            self.guard.set_level(n)
+            return "Okay: " + LEVELS[n] + "."
+        do, item = str(data.get("do", "")), str(data.get("id", ""))[:40]
+        if do == "cancel":
+            what = self.replier.cancel(item)
+            return "Okay, I won't send {}.".format(what) if what else "That one already went out."
+        if do == "send":
+            what = self.replier.send_now(item)
+            return "Sending {} now.".format(what) if what else "That one already went out."
+        if do == "undo":
+            return self.undo(entry_id=item) or "Nothing to undo there."
+        return "Unknown action."
 
     def loop(self, sleep=time.sleep):
         last_follow = None

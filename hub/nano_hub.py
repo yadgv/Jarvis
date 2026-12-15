@@ -46,6 +46,7 @@ import govee  # noqa: E402  (the Govee light; shared with PC Hikari)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import room_music as music  # noqa: E402  (YouTube audio through the speaker)
 import hub_telegram  # noqa: E402  (answers Telegram while the PC is off)
+import hub_vision  # noqa: E402  (free vision for the phone camera page)
 import phone_api  # noqa: E402  (the iPhone: Siri Shortcut / web app)
 import oled  # noqa: E402  (the little screen, if there is one)
 import updater  # noqa: E402  (new releases from GitHub, rollback; shared with PC Hikari)
@@ -1823,12 +1824,15 @@ class Hub:
     def _camera_presence(self, seen):
         """No desk sensor: the camera says if he's at the desk. Desk zone only (OLED, desk time, debrief):
         a desk webcam can't see the whole room, so the room light and held reminders don't go by it."""
+        self._camera_event("You came to the desk" if seen else "You left the desk")
         if getattr(self, "desk", None) is not None and self.desk.source is None:
             self.desk.presence.feed_readings([{"state": 1 if seen else 0}])
 
     def _camera_wave(self, reason=""):
         """Hand control (an open hand held still, only when he turned it on): pause/resume the music if it's
         playing, else mute / unmute. Each trigger is logged with why, to trace false ones."""
+        self._camera_event("Hand control: " + ("music" if music.playing() else "mute") +
+                           (" ({})".format(reason) if reason else ""))
         if music.playing():
             paused = getattr(self, "_wave_paused", False)
             music._ipc("set_property", "pause", not paused)
@@ -1854,6 +1858,36 @@ class Hub:
             except Exception as e:
                 log("camera alert to Telegram failed: {}".format(e))
         self.activity.add("camera", why)
+        self._camera_event(why)
+
+    def _camera_event(self, text):
+        """The phone camera page's 'Recent' list: words and times only, never pictures (kept in memory)."""
+        ev = getattr(self, "_cam_events", None)
+        if ev is None:
+            ev = self._cam_events = collections.deque(maxlen=20)
+        ev.append([int(time.time()), str(text)[:200]])
+
+    def _camera_ask(self, question):
+        """POST /camera/ask from the phone: a picture now, read by a free vision model (works with the PC off)."""
+        if self.camera_dev is None:
+            return "The hub's camera is set to off (HUB_CAMERA=off in keys.env)."
+        pic = self.eye.snapshot(max_side=1024)
+        if not pic:
+            return "The camera is switched off; say 'camera on'." if not self.eye.is_on() else \
+                "I couldn't get a picture: " + (self.eye.error() or self.eye.status())
+        reply = hub_vision.look(pic, question, self.brain.keys(), log)
+        self._camera_event("Looked: " + (question or "what's this?"))
+        return reply
+
+    def _camera_photo(self):
+        """GET /camera/photo for the phone app: one full picture now (not saved on the hub), or why not."""
+        if self.camera_dev is None:
+            return "The hub's camera is set to off (HUB_CAMERA=off in keys.env)."
+        pic = self.eye.snapshot(max_side=1600)
+        if pic:
+            self._camera_event("Photo taken from the phone")
+        return pic or ("The camera is switched off; say 'camera on'." if not self.eye.is_on() else
+                       "Couldn't get a picture: " + (self.eye.error() or self.eye.status()))
 
     def camera_snap(self, token):
         """GET /camera/snap for PC Hikari (its pairing token): one JPEG, or None."""
@@ -1897,6 +1931,11 @@ class Hub:
             said.append(eye.set_orient(data.get("mirror"), data.get("flip")))
         if "sensitivity" in data:
             said.append(eye.set_sensitivity(str(data["sensitivity"])))
+        if "nudge" in data:
+            try:
+                said.append(eye.set_nudge(int(data["nudge"])))
+            except (TypeError, ValueError):
+                said.append("Break nudge must be minutes.")
         if data.get("reset"):
             said.append(eye.reset_camera())
         return " ".join(said)
@@ -1918,6 +1957,7 @@ class Hub:
             st["cpus"] = os.cpu_count() or 1
         except (OSError, ValueError):
             pass
+        st["events"] = list(getattr(self, "_cam_events", None) or [])[::-1]
         return st
 
     def _camera_live(self):
@@ -2730,7 +2770,9 @@ class Hub:
                         camera=self.camera_snap, camera_live=self._camera_live,
                         camera_preview=self._camera_switch if self.camera_dev is not None else None,
                         camera_stats=self._camera_stats if self.camera_dev is not None else None,
-                        health=hub_health.report)
+                        camera_photo=self._camera_photo if self.camera_dev is not None else None,
+                        camera_ask=self._camera_ask if self.camera_dev is not None else None,
+                        health=hub_health.report, agency=self.agency)
         while True:
             chunk = self.mic.read()
             sound = chunk.any()
