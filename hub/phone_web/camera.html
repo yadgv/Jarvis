@@ -37,6 +37,19 @@
   .kv { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; font-size:13px; }
   .kv dt { color:var(--muted); } .kv dd { margin:0; font-family:var(--mono); word-break:break-word; }
   .bar { height:5px; background:var(--line); border-radius:3px; overflow:hidden; margin-top:4px; }
+  .tools { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+  .tools .btn { flex:1; min-width:80px; }
+  .view.full { position:fixed; inset:0; z-index:40; border:0; border-radius:0; aspect-ratio:auto; }
+  .view.full img { transition:transform .2s; touch-action:pinch-zoom; }
+  .view .x { position:absolute; top:calc(12px + env(safe-area-inset-top)); right:12px; display:none; }
+  .view.full .x { display:block; }
+  #answer { margin:10px 0 0; padding-left:10px; border-left:1px solid var(--accent); white-space:pre-wrap; }
+  #answer:empty { display:none; }
+  .shots { display:flex; gap:8px; overflow-x:auto; margin-top:10px; }
+  .shots img { height:64px; border-radius:6px; border:1px solid var(--line); cursor:pointer; }
+  .shots:empty { display:none; }
+  .ev { display:flex; gap:10px; padding:6px 0; border-bottom:1px solid var(--line); font-size:13px; }
+  .ev time { font:11px var(--mono); color:var(--muted); flex:0 0 60px; padding-top:2px; }
   .bar i { display:block; height:100%; background:var(--claude); width:0; transition:width .15s; }
 </style>
 </head>
@@ -45,7 +58,15 @@
   <nav class="switch"><a href="/">talk</a><a href="/history.html">history</a><a href="/stats.html">stats</a><a class="on" href="/camera.html">camera</a></nav>
 </header></div>
 
-<div class="view"><img id="pic" alt="What the hub's camera sees"><span class="muted" id="note">Loading...</span><span class="badge" id="badge"></span></div>
+<div class="view" id="view"><img id="pic" alt="What the hub's camera sees"><span class="muted" id="note">Loading...</span><span class="badge" id="badge"></span><button class="btn x" id="unfull">close</button></div>
+<div class="tools">
+  <button class="btn" id="photo" title="Take a full-size picture now (works with the preview off)">photo</button>
+  <button class="btn" id="whats" title="Ask Hikari what the camera sees">what's this?</button>
+  <button class="btn" id="read">read it</button>
+  <button class="btn" id="full">full screen</button>
+</div>
+<p id="answer"></p>
+<div class="shots" id="shots"></div>
 <p id="err"></p>
 
 <section>
@@ -75,9 +96,15 @@
     <div class="seg" data-k="watch"><button data-v="off">off</button><button data-v="away">away</button><button data-v="always">always</button></div></div>
   <div class="set"><label>Motion sensitivity</label>
     <div class="seg" data-k="sensitivity"><button data-v="low">low</button><button data-v="normal">normal</button><button data-v="high">high</button></div></div>
+  <div class="set"><label>Break nudge<small>Stand-up reminder after sitting this long</small></label>
+    <div class="seg" data-k="nudge" data-num="1"><button data-v="0">off</button><button data-v="30">30m</button><button data-v="50">50m</button><button data-v="90">90m</button></div></div>
   <div class="set"><label>Reset camera<small>Unplug and replug in software</small></label><button class="btn" id="reset">reset</button></div>
 </section>
 
+<section>
+  <h3>Recent</h3>
+  <div id="events"><p class="muted">Nothing yet. Arrivals, hand control and room-watch alerts show here (words only, no pictures).</p></div>
+</section>
 <section>
   <h3>Details</h3>
   <dl class="kv">
@@ -91,7 +118,7 @@
     <dt>Errors</dt><dd id="dErrors">-</dd>
   </dl>
 </section>
-<p class="muted">Nothing is recorded. Skeleton colours: green = body, gold = hand, violet = movement, white box = the hand it's watching.</p>
+<p class="muted">Nothing is recorded: photos you take stay on this phone only. Skeleton colours: green = body, gold = hand, violet = movement, white box = the hand it's watching.</p>
 
 <script>
 (function () {
@@ -123,7 +150,13 @@
     var on = { camera: c.on, on: c.preview, overlay: c.overlay, gesture: c.gesture, mirror: c.mirror, flip: c.flip };
     document.querySelectorAll(".tog").forEach(function (b) { b.className = "tog" + (on[b.dataset.k] ? " on" : ""); });
     document.querySelectorAll(".seg").forEach(function (g) {
-      g.querySelectorAll("button").forEach(function (b) { b.className = c[g.dataset.k] === b.dataset.v ? "on" : ""; }); });
+      var cur = g.dataset.k === "nudge" ? String(c.nudge_min == null ? "" : c.nudge_min) : c[g.dataset.k];
+      g.querySelectorAll("button").forEach(function (b) { b.className = cur === b.dataset.v ? "on" : ""; }); });
+    var ev = s.events || [];
+    if (ev.length) { var box = $("events"); box.innerHTML = "";
+      ev.forEach(function (e) { var d = document.createElement("div"); d.className = "ev";
+        var t = document.createElement("time"); t.textContent = new Date(e[0] * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+        var x = document.createElement("span"); x.textContent = e[1]; d.appendChild(t); d.appendChild(x); box.appendChild(d); }); }
     $("sPeople").textContent = s.people + (s.seen ? "" : " (empty)");
     $("sHand").textContent = c.gesture ? s.hand : "off";
     $("sMotion").textContent = s.motion + "%";
@@ -158,7 +191,48 @@
   document.querySelectorAll(".tog").forEach(function (b) { b.onclick = function () {
     var body = {}; body[b.dataset.k] = !b.classList.contains("on"); b.classList.toggle("on"); send(body); }; });
   document.querySelectorAll(".seg button").forEach(function (b) { b.onclick = function () {
-    var body = {}; body[b.parentNode.dataset.k] = b.dataset.v; send(body); }; });
+    var g = b.parentNode, body = {}; body[g.dataset.k] = g.dataset.num ? +b.dataset.v : b.dataset.v; send(body); }; });
+  // Photo: a full picture now (even with the preview off). Kept on this phone only: tap one to save or share it.
+  function share(blob) {
+    var f = new File([blob], "hikari-" + new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-") + ".jpg", { type: "image/jpeg" });
+    if (navigator.canShare && navigator.canShare({ files: [f] })) return navigator.share({ files: [f] }).catch(function () {});
+    var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = f.name; a.click();
+  }
+  $("photo").onclick = function () {
+    var b = $("photo"); b.textContent = "..."; b.disabled = true;
+    fetch("/camera/photo", { cache: "no-store", headers: auth() }).then(function (r) {
+      if (!r.ok) return r.json().then(function (j) { throw new Error(j.error || "No picture."); });
+      return r.blob();
+    }).then(function (blob) {
+      var img = document.createElement("img"); img.src = URL.createObjectURL(blob); img.alt = "photo";
+      img.onclick = function () { share(blob); }; $("shots").prepend(img);
+      if (navigator.vibrate) navigator.vibrate(10);
+    }).catch(function (e) { $("err").textContent = e.message; })
+      .then(function () { b.textContent = "photo"; b.disabled = false; });
+  };
+  function ask(q, btn) {
+    var old = btn.textContent; btn.textContent = "looking..."; btn.disabled = true; $("answer").textContent = "";
+    fetch("/camera/ask", { method: "POST", headers: auth({ "Content-Type": "application/json" }), body: JSON.stringify({ q: q }) })
+      .then(function (r) { return r.json(); }).then(function (j) { $("answer").textContent = j.reply || j.error || ""; })
+      .catch(function (e) { $("err").textContent = e.message; })
+      .then(function () { btn.textContent = old; btn.disabled = false; });
+  }
+  $("whats").onclick = function () { ask("What's this? Describe what I'm holding up or what you see.", $("whats")); };
+  $("read").onclick = function () { ask("Read out any text you can see, exactly.", $("read")); };
+  // Full screen: tap the picture to zoom 2x where you tapped, tap again to zoom out.
+  var lock = null;  // keep the screen on while watching full screen
+  $("full").onclick = function () { $("view").classList.add("full");
+    try { if (navigator.wakeLock) navigator.wakeLock.request("screen").then(function (l) { lock = l; }).catch(function () {}); } catch (e) {}
+    if (!$("pic").style.display || $("pic").style.display === "none") send({ on: true }); };
+  $("unfull").onclick = function (e) { e.stopPropagation(); $("view").classList.remove("full"); $("pic").style.transform = "";
+    if (lock) { lock.release().catch(function () {}); lock = null; } };
+  $("pic").onclick = function (e) {
+    if (!$("view").classList.contains("full")) return;
+    var p = $("pic"), r = p.getBoundingClientRect();
+    if (p.style.transform) { p.style.transform = ""; return; }
+    p.style.transformOrigin = ((e.clientX - r.left) / r.width * 100) + "% " + ((e.clientY - r.top) / r.height * 100) + "%";
+    p.style.transform = "scale(2)";
+  };
   $("reset").onclick = function () { $("reset").textContent = "resetting..."; send({ reset: true });
     setTimeout(function () { $("reset").textContent = "reset"; }, 6000); };
   if (!token) $("err").textContent = "Add your token on the talk page first.";

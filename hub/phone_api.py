@@ -19,7 +19,11 @@ else to the free brains: the same path as talking to it in the room.
   POST /camera/preview {"on": bool, ...}  the camera page's switches (phone token): on (preview), overlay, gesture,
                           watch, sensitivity, camera (on/off), reset
   GET /camera/stats       camera page numbers: fps, size, device, backend, people/hand, counts, CPU/RAM (phone token)
+  GET /camera/photo       one full webcam picture for the phone app's Photo button (phone token); not kept on the hub
+  POST /camera/ask {"q": ..}  a picture now, read by a free vision model (hub/hub_vision.py); {"reply": ..}
   GET /camera/snap        one webcam JPEG for PC Hikari (header X-Hub-Token: the pairing token); never saved
+  GET /agency             Actions panel: autonomy level, emails waiting to go out, what he did lately (phone token)
+  POST /agency {"do": "cancel"|"send"|"undo", "id": ..} or {"level": 0-2}  approve/deny from the app (phone token)
   POST /presence {"state": "home"|"away"}  from the iPhone's arrive/leave-home Shortcut automations
                           (same header); {"ok": true, "state": ..}
 
@@ -57,6 +61,7 @@ _STATIC = {
     "/history.html": ("history.html", "text/html; charset=utf-8"),
     "/camera.html": ("camera.html", "text/html; charset=utf-8"),
     "/app.css": ("app.css", "text/css; charset=utf-8"),
+    "/sw.js": ("sw.js", "text/javascript; charset=utf-8"),
 }
 
 
@@ -91,7 +96,8 @@ def load_token(keys, path):
 
 
 def make_handler(token, answer, log, stats=None, live=None, pc_alive=None, presence=None, history=None,
-                 camera=None, camera_live=None, camera_preview=None, camera_stats=None, health=None):
+                 camera=None, camera_live=None, camera_preview=None, camera_stats=None, health=None,
+                 agency=None, camera_photo=None, camera_ask=None):
     class Handler(http.server.BaseHTTPRequestHandler):
         def _send(self, obj, code=200):
             data = json.dumps(obj).encode()
@@ -164,6 +170,22 @@ def make_handler(token, answer, log, stats=None, live=None, pc_alive=None, prese
                 self.send_header("Content-Length", str(len(pic)))
                 self.end_headers()
                 return self._write(pic)
+            if path == "/camera/photo":  # the app's Photo button (phone token); never saved on the hub
+                if not self._authorized():
+                    return self._send({"error": "wrong token"}, 401)
+                try:
+                    pic = camera_photo() if camera_photo else "No camera on the hub."
+                except Exception as e:
+                    log("camera photo failed: {}: {}".format(type(e).__name__, e))
+                    pic = "Camera error: {}: {}".format(type(e).__name__, e)
+                if not isinstance(pic, bytes) or not pic:
+                    return self._send({"error": pic if isinstance(pic, str) and pic else "No picture."}, 403)
+                self.send_response(200)
+                self.send_header("Content-Type", "image/jpeg")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(len(pic)))
+                self.end_headers()
+                return self._write(pic)
             if path == "/camera/snap":  # PC Hikari asking for one webcam picture (its pairing token); never saved
                 pic = camera(self.headers.get("X-Hub-Token", "")) if camera else None
                 if not pic:
@@ -182,6 +204,16 @@ def make_handler(token, answer, log, stats=None, live=None, pc_alive=None, prese
                 except Exception as e:
                     log("live failed: {}: {}".format(type(e).__name__, e))
                     return self._send({"error": "live failed"}, 500)
+            if path == "/agency":  # the Actions panel (phone token)
+                if not self._authorized():
+                    return self._send({"error": "wrong token"}, 401)
+                if not agency:
+                    return self._send({"error": "no autonomy on this hub"}, 404)
+                try:
+                    return self._send(agency.phone_view())
+                except Exception as e:
+                    log("agency view failed: {}: {}".format(type(e).__name__, e))
+                    return self._send({"error": "agency failed"}, 500)
             if path == "/stats":  # numbers for stats.html (same token as /ask)
                 if not self._authorized():
                     return self._send({"error": "wrong token"}, 401)
@@ -261,7 +293,23 @@ def make_handler(token, answer, log, stats=None, live=None, pc_alive=None, prese
                 if not camera_preview:
                     return self._send({"error": "no camera on the hub"}, 404)
                 return self._send({"ok": True, "reply": camera_preview(data)})
-            if path not in ("/ask", "/presence"):
+            if path == "/camera/ask":  # "what's this?" from the camera page (phone token)
+                if not self._authorized():
+                    return self._send({"error": "wrong token"}, 401)
+                n = int(self.headers.get("Content-Length") or 0)
+                try:
+                    data = json.loads(self.rfile.read(min(n, MAX_BODY)) or b"{}")
+                    q = str(data.get("q") or "What's this?")[:300]
+                except (ValueError, AttributeError):
+                    return self.send_error(400)
+                if not camera_ask:
+                    return self._send({"error": "no camera on the hub"}, 404)
+                try:
+                    return self._send({"reply": camera_ask(q)})
+                except Exception as e:
+                    log("camera ask failed: {}: {}".format(type(e).__name__, e))
+                    return self._send({"error": "camera ask failed"}, 500)
+            if path not in ("/ask", "/presence", "/agency"):
                 return self.send_error(404)
             if not self._authorized():
                 return self._send({"error": "wrong token"}, 401)
@@ -274,6 +322,16 @@ def make_handler(token, answer, log, stats=None, live=None, pc_alive=None, prese
                 data = None
             if not isinstance(data, dict):
                 return self.send_error(400)
+            if path == "/agency":  # Approve/Deny from the Actions panel
+                if not agency:
+                    return self._send({"error": "no autonomy on this hub"}, 404)
+                try:
+                    reply = agency.phone_action(data)
+                except Exception as e:
+                    log("agency action failed: {}: {}".format(type(e).__name__, e))
+                    return self._send({"error": "action failed"}, 500)
+                log("iPhone action:", json.dumps(data)[:200], "->", reply)
+                return self._send({"ok": True, "reply": reply})
             if path == "/presence":  # arrive/leave-home Shortcut
                 state = str(data.get("state", "")).strip().lower()
                 if state in ("arrive", "arrived", "home"):
@@ -314,13 +372,15 @@ class _Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
 
 
 def start(keys, token_path, answer, log, port=None, stats=None, live=None, pc_alive=None, presence=None, history=None,
-          camera=None, camera_live=None, camera_preview=None, camera_stats=None, health=None):
+          camera=None, camera_live=None, camera_preview=None, camera_stats=None, health=None, agency=None,
+          camera_photo=None, camera_ask=None):
     """Serve in the background. The server, or None if the port is taken."""
     token = load_token(keys, token_path)
     port = int(port if port is not None else keys.get("PHONE_PORT") or PORT)
     try:
         srv = _Server(("0.0.0.0", port), make_handler(token, answer, log, stats, live, pc_alive, presence, history,
-                                                             camera, camera_live, camera_preview, camera_stats, health))
+                                                             camera, camera_live, camera_preview, camera_stats, health,
+                                                             agency, camera_photo, camera_ask))
     except OSError as e:
         log("phone API: couldn't open port {}: {}".format(port, e))
         return None

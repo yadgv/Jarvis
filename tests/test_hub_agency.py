@@ -228,3 +228,21 @@ def test_dont_send_the_follow_up_never_sends(tmp_path):
     a, *_ = _agency(tmp_path, {}, "")
     assert a.answer("don't send the follow up") is None
     assert "no follow-up" in a.answer("send the follow up")
+
+
+def test_phone_view_send_now_cancel_undo_and_level(tmp_path):
+    ans = '{"kind": "confirm", "when": "2026-12-10 15:00", "minutes": 30, "reply": "Thursday at 3 works."}'
+    a, mailer, added, deleted, pings = _agency(tmp_path, {"5": SAM}, ans)
+    a.replier.on_mails([("5", "Sam", "Call", "Does Thursday at 3 work?")], now=NOW)
+    view = a.phone_view()
+    item = view["pending"][0]
+    assert view["level"] == 2 and item["due_s"] > 0
+    assert not any(r["undo"] for r in view["done"])  # the queued one is handled by Send now / Don't send
+    assert "Sending" in a.phone_action({"do": "send", "id": item["id"]})
+    assert a.replier.tick() and mailer.sent  # due now
+    done = [r for r in a.phone_view()["done"] if r["undo"]]
+    assert done and a.phone_action({"do": "undo", "id": done[0]["id"]}).startswith("Done")
+    assert deleted == [added[0][3]]
+    assert "already" in a.phone_action({"do": "cancel", "id": "nope"})
+    assert a.phone_action({"level": 1}) == "Okay: drafts only." and a.guard.level() == 1
+    assert "0, 1 or 2" in a.phone_action({"level": 7})
