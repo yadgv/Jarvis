@@ -57,6 +57,7 @@ import mic_health  # noqa: E402
 import mail_rank  # noqa: E402  (important emails first; shared with PC Hikari)
 import hub_claude  # noqa: E402  (Claude while the PC is off)
 import honesty  # noqa: E402  (no fake "Shutting down now" from the tool-less chat brain)
+import hub_search  # noqa: E402  (live facts: web search first, like the PC's brain/fresh.py)
 import quick_replies  # noqa: E402  (time/date/hello replies shared with PC Hikari)  (notices a dead or deaf mic; shared with PC Hikari)
 import stats_log  # noqa: E402  (one line per request, for the Stats page; shared with PC Hikari)
 import hub_tasks  # noqa: E402  (what it does on its own: activity log, email watcher)
@@ -851,6 +852,10 @@ class FreeBrain:
         keys = self.keys()
         now = datetime.now().strftime("%A %d %B %Y, %I:%M %p")
         extra = _weather_note(text) + calendar_note(text, keys) + email_note(text, keys)
+        try:
+            extra += hub_search.note(text, log=log)  # live facts: search first, answer from results
+        except Exception as e:
+            quiet("search", e)
         known = relevant_facts(self.state.get("facts") or [], text + " " + " ".join(
             m["content"] for m in self.history[-2:]))
         if known:

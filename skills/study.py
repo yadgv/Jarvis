@@ -246,6 +246,8 @@ def _run(p, focus_min, break_min, focus_guard):
                         last_nudge = time.time()
                         _say(f"Sir, that's {site}. {max(1, round(left / 60))} minutes of focus left. Back to work.")
                 p.stop.wait(min(CHECK_EVERY, max(0.01, left)))
+            if phase == "focus":   # minutes actually focused, for "how much did I study this week?"
+                log_study(minutes - max(0.0, p.ends - time.time()) / 60)
             if p.stop.is_set():
                 return
             if phase == "focus" and r < p.rounds:
@@ -254,6 +256,22 @@ def _run(p, focus_min, break_min, focus_guard):
                 _say(f"Break's over, sir. Round {r + 1} of {p.rounds}: {_mins(focus_min)} of focus.")
     p.phase = ""
     _say(session_done_line(p.rounds))
+
+
+STUDY_LOG = "study_log.json"   # {"2026-12-15": minutes focused}
+
+
+def log_study(minutes, day=None):
+    """Add focused minutes to today's total (Pomodoro focus rounds, even cut short)."""
+    if minutes < 1:
+        return
+    from datetime import date
+    day = day or date.today().isoformat()
+    log = memory._read(STUDY_LOG, {})
+    if not isinstance(log, dict):
+        log = {}
+    log[day] = round(log.get(day, 0) + minutes, 1)
+    memory._write(STUDY_LOG, dict(sorted(log.items())[-120:]))
 
 
 BLESSING = "الله يوفقك"

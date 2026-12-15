@@ -61,11 +61,13 @@ def usage(today=None, events_for=None):
 
 
 def gather():
-    from skills import goals, habits, study
+    from skills import goals, habits, school, screen_time, study
     parts = [
         _section("This week with Hikari", usage),
         _section("Habits", lambda: "" if habits.weekly_recap().startswith("You're not") else habits.weekly_recap()),
         _section("Goals", lambda: "" if goals.list_goals() == "No open goals." else goals.list_goals()),
+        _section("Study time", school.week_line),
+        _section("Screen time", screen_time.week_line),
         _section("Flashcards due", lambda: str(study.due_count()) if study.due_count() else ""),
         _section("Due on Canvas this week", _canvas_week),
         _section("Next 7 days on the calendar", _next_week),

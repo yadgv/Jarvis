@@ -235,6 +235,9 @@ WEEKLY_REVIEW = True                    # Sunday evening review to his phone (sk
 WEEKLY_REVIEW_HOUR = 19                 # 7 PM
 CLIPBOARD_HISTORY = True                # last 25 text copies, memory only, passwords skipped
 LAYOUT_AUTOSAVE_MIN = 10                # keep the open windows as "last session" this often (0 = off)
+SCREEN_TIME = True                      # count time per app/site on the PC (labels only), skills/screen_time.py
+SCREEN_TIME_IDLE_MIN = 5                # away this long = not counted
+SCHOOL_HEADSUP_HOUR = 18                # evening 'due tomorrow on Canvas' heads-up (0 = off), skills/school.py
 BRIEFING_FROM_HOUR = 4                   # a hello before this hour counts as the night before
 BRIEFING_HEADLINES = 3
 NEWS_REGION = ("en-CA", "CA", "CA:en")   # Google News language, country, edition
