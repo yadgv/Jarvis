@@ -5,7 +5,7 @@ path: brain/providers.py
 summary: "Which brain answers, cheapest first (config.BRAIN_ORDER)"
 aliases: [providers.py]
 tags: [code, brain]
-updated: 2026-12-08
+updated: 2026-12-15
 ---
 # brain/providers.py
 
@@ -39,5 +39,8 @@ one answers instead, so a busy free model never leaves him without a reply.
 
 ## Lines
 150
+
+## Steady brains first (Dec 15)
+`record()` (called by [[brain-llm]] `_chain`) keeps each model's and provider's last results for 30 min. `penalty()`: 1 per failure, 0.5 per slow (>8 s) answer, ignored under 2. Models within a provider and free providers among themselves are stably sorted by it; OpenRouter/Claude keep their place in BRAIN_ORDER. In memory only.
 
 Part of [[Brain MOC]]

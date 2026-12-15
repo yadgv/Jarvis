@@ -37,6 +37,33 @@ FREE = {
 _empty = {}    # key -> how many empty replies in a row (rests grow: 2 min, 8 min, 32 min, 1 h)
 _resting = {}  # name or model -> time.monotonic() when it may be tried again
 _told = set()
+# Recent results per model and provider: [(time.monotonic(), ok, seconds)]. Rests handle hard
+# failures; this moves flaky or slow brains (timeouts, empty answers, 10 s replies) behind
+# steady ones for a while, without touching config.BRAIN_ORDER.
+_score = {}
+SCORE_WINDOW = 30 * 60
+SLOW_SECONDS = 8.0
+
+
+def record(key, ok, seconds=0.0, provider=None):
+    """Note how a brain did this turn (called by brain.llm after each try)."""
+    now = time.monotonic()
+    for k in filter(None, (key, provider)):
+        log = [x for x in _score.get(k, []) if now - x[0] < SCORE_WINDOW][-9:]
+        log.append((now, bool(ok), float(seconds or 0)))
+        _score[k] = log
+
+
+def penalty(key) -> float:
+    """Recent trouble: 1 per failure, 0.5 per slow answer, within the last half hour. Under 2 is ignored."""
+    now = time.monotonic()
+    p = sum((0.5 if s > SLOW_SECONDS else 0.0) if ok else 1.0
+            for t, ok, s in _score.get(key, []) if now - t < SCORE_WINDOW)
+    return p if p >= 2 else 0.0
+
+
+def _steady_first(items, key):
+    return sorted(items, key=lambda x: penalty(key(x)))   # stable: same order when all are fine
 
 
 def resting(key) -> bool:
@@ -113,7 +140,7 @@ def free_targets(name, small=False, models=None):
         out.append({"url": url, "model": m, "who": f"{name.title()} {m}", "rest_key": key, "tools": True,
                     "short_tools": True, "max_tokens": 1024, "extra": extra, "drop_empty_params": name == "gemini",
                     "timeout": (4, 15), "headers": _headers(name, getattr(config, key_name))})
-    return out
+    return _steady_first(out, lambda t: t["rest_key"])
 
 
 def _headers(name, key):
@@ -140,7 +167,7 @@ def groq_targets(small=False, models=None):
                     "lean": m in getattr(config, "GROQ_LEAN_MODELS", ()),
                     "max_tokens": 1024, "extra": extra,
                     "headers": {"Authorization": f"Bearer {config.GROQ_API_KEY}"}})
-    return out
+    return _steady_first(out, lambda t: t["rest_key"])
 
 
 def order():
@@ -156,4 +183,8 @@ def order():
             out.append(n)
         elif n == "claude" and config.ANTHROPIC_API_KEY:
             out.append(n)
+    # Free providers swap places among themselves when one has been flaky; OpenRouter and Claude keep theirs.
+    slots = [i for i, n in enumerate(out) if n in FREE]
+    for i, n in zip(slots, _steady_first([out[i] for i in slots], lambda n: n)):
+        out[i] = n
     return out

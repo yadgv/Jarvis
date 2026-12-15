@@ -8,7 +8,7 @@ import anthropic
 
 import config
 import council
-from brain import auto_memory, backup, lessons, open_loops, cache, local_llm, memory, network, offline, paid, providers, settings, usage
+from brain import auto_memory, backup, fresh, lessons, planner, situation, open_loops, cache, local_llm, memory, network, offline, paid, providers, settings, usage
 import skills
 
 # The SDK's defaults (10 minute timeout, 2 retries) let one stuck request
@@ -30,6 +30,7 @@ _CLAUSE_END = re.compile(r"(?:[,;:]|\s[-\u2013\u2014])\s+")
 FIRST_CLAUSE_WORDS = 5
 
 MAX_TOOL_ROUNDS = 4
+_extra_rounds = 0   # more tool rounds this turn (brain.planner: several jobs at once)
 # Room for Claude's (hidden) thinking plus a short spoken reply. With 300 the
 # thinking alone could use everything up and Hikari said nothing at all.
 MAX_TOKENS = 1500
@@ -61,7 +62,8 @@ def _system_prompt(about: str = "") -> str:
     except Exception:
         next_prayer = ""
     prompt = (f"{config.SYSTEM_PROMPT} {council.OFFER_HINT} {language.prompt_line()} {settings.prompt_lines()}{_HISTORY_NOTE}"
-              f"\nCurrent local date and time: {stamp} ({now.tzname()}).{next_prayer.rstrip()}")
+              f"\nCurrent local date and time: {stamp} ({now.tzname()}).{next_prayer.rstrip()}"
+              f"{situation.prompt_line()}")
     facts = memory.load_facts()
     # Many facts: only the ones that matter for what he just said (and the last reply).
     recent = _history[-1]["content"] if _history else ""
@@ -335,7 +337,7 @@ def _claude_turn(user_text, system, said, tools_used, exclude=(), history=None):
         # (a few more than the free models, as it's only asked once they've failed).
         exclude = _only_relevant(user_text, past, exclude, getattr(config, "CLAUDE_TOOL_LIMIT", 16))
     stop_reason = None
-    for _ in range(MAX_TOOL_ROUNDS + 1):
+    for _ in range(MAX_TOOL_ROUNDS + _extra_rounds + 1):
         with _client.messages.stream(
             model=config.LLM_MODEL,
             max_tokens=MAX_TOKENS,
@@ -403,7 +405,7 @@ def _openai_turn(user_text, system, said, tools_used, exclude=(), history=None, 
     t0 = time.perf_counter()
     model = None
     nudged = False
-    for _ in range(MAX_TOOL_ROUNDS + 1):
+    for _ in range(MAX_TOOL_ROUNDS + _extra_rounds + 1):
         result = {}
 
         def pieces():
@@ -540,14 +542,17 @@ def _chain(asked, system, said, tools_used, exclude=(), history=None, can_ask=Tr
     for name in order:
         if name in providers.FREE:
             for target in providers.free_targets(name):
+                key, t0 = target.get("rest_key") or target["model"], time.monotonic()
                 try:
                     yield from _openai_turn(_resume(asked, tools_used, said), system, said, tools_used,
                                             tuple(exclude) + _started(tools_used), history, target)
+                    providers.record(key, True, time.monotonic() - t0, name)
                     return
                 except Exception as e:
                     if network.is_network_error(e) or (said and not _rate_limited(e)):
                         raise
-                    providers.rest(target.get("rest_key") or target["model"], e)
+                    providers.record(key, False, provider=name)
+                    providers.rest(key, e)
                     errors.append(e)
         elif name == "openrouter":
             try:
@@ -945,8 +950,9 @@ def _think_stream(user_text: str, followup: bool = False, note: str = "", exclud
     If Claude uses a tool (remember/forget), runs it and carries on.
     If Claude is out of credits (or the key or rate limit fails), the free
     backup model on OpenRouter answers instead."""
-    global _claude_off_until, last_ignored, _turn_running, _pending_clip
+    global _claude_off_until, last_ignored, _turn_running, _pending_clip, _extra_rounds
     last_ignored = False
+    _extra_rounds = 0
     with _clip_lock:
         _turn_running, _pending_clip = True, None
     skills.new_turn(user_text)
@@ -964,7 +970,7 @@ def _think_stream(user_text: str, followup: bool = False, note: str = "", exclud
     source = {"kind": "model"}
 
     def turn():
-        global _claude_off_until
+        global _claude_off_until, _extra_rounds
         nonlocal asked, exclude
         game = skills.modes.quick(request) if light else None   # "yes" to "Want game mode on?"
         if game:
@@ -981,7 +987,9 @@ def _think_stream(user_text: str, followup: bool = False, note: str = "", exclud
             return
         council_yes = (council.is_yes(request) and len(_history) >= 2
                        and council.offered(_history[-1]["content"].split(" [tools used:")[0]))
-        hard = (skills.THINK.search(request) or council.wants(request) or council_yes
+        parts = planner.steps(request)
+        live = fresh.needs_search(request) and not parts
+        hard = (bool(parts) or live or skills.THINK.search(request) or council.wants(request) or council_yes
                 or skills.self_upgrade.UPGRADE.search(request) or skills.self_upgrade.UNDO.search(request)
                 or skills.self_upgrade.STATUS.search(request) or skills.self_upgrade.cancel_wanted(request)   # never the local model or an old cached reply
                 or skills.claude_code.think_waiting()
@@ -1007,6 +1015,16 @@ def _think_stream(user_text: str, followup: bool = False, note: str = "", exclud
         if council_yes:   # his yes to "Want me to ask the council?": the question he'd asked before
             plan["direct"].insert(0, ("ask_council", {"question": "council: " + _history[-2]["content"]}))
         exclude = tuple(exclude) + tuple(plan["exclude"])
+        if parts and not plan["direct"]:
+            # Several jobs at once: list them so the model does all of them, with room for the tool calls.
+            _extra_rounds = planner.EXTRA_ROUNDS
+            print(f"[planner] {len(parts)} steps: {' | '.join(parts)[:200]}")
+            asked = planner.note(parts) + asked
+        elif live and not plan["direct"] and "web_search" not in exclude:
+            # Prices, scores, "who's the current ...": search first so it isn't answered from old training data.
+            print(f"[fresh] live facts needed: searching first ({fresh.query(request)[:80]})")
+            plan["direct"].append(("web_search", {"query": fresh.query(request)}))
+            asked = fresh.NOTE + asked
         if plan.get("note"):
             asked = plan["note"] + asked
         if plan["screen"]:

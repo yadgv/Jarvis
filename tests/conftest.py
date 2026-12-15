@@ -50,6 +50,7 @@ config.VOICE_DOWNLOADS = False  # and no voice downloads
 config.QUICK_COMMANDS = False  # tests that want simple commands done with no model turn it on
 config.LOCAL_MODEL = ""  # no Ollama in tests (tests that want it set it)
 config.ANSWER_CACHE = False  # and the same for reusing saved answers
+config.SITUATION_CONTEXT = False  # no calendar/weather reads in the prompt (tests that want it turn it on)
 
 
 import pytest  # noqa: E402
@@ -69,6 +70,8 @@ def no_network(monkeypatch):
     from brain import network
     monkeypatch.setattr(network, "_check", lambda: True)
     monkeypatch.setattr(network, "_state", {"online": None, "until": 0.0})
+    from brain import providers
+    monkeypatch.setattr(providers, "_score", {})   # how each brain did lately: fresh per test
 
 
 @pytest.fixture(autouse=True)

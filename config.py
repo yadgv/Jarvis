@@ -121,6 +121,7 @@ MAX_HISTORY_TURNS = 10                   # conversation memory (pairs)
 # repeat diagrams / 3D parts from memory/answer_cache.json, and a token count in jarvis.log.
 QUICK_COMMANDS = True                    # timers, the time, volume, media keys, opening apps: no model at all
 ANSWER_CACHE = True                      # reuse answers to the same standalone question / drawing / part
+SITUATION_CONTEXT = True                 # "Right now" line in the prompt: next event today, weather, timers (brain/situation.py)
 CLAUDE_TOOL_LIMIT = 16                   # Claude (paid) gets only the tools that fit the request, not all ~100
 CLAUDE_ALL_TOOLS = False                 # True = send Claude every tool again
 # Folders (in your user folder) Hikari may read, make files in and tidy up

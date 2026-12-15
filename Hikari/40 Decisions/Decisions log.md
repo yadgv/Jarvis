@@ -123,3 +123,4 @@ updated: 2026-12-15
 | 2026-12-15 | Hikari learns from corrections: free model writes a one-line lesson into memory/lessons.json; matching lessons go in the prompt. Never Claude |
 | 2026-12-15 | ziad: fewer permission asks. To-dos he mentions with a time become reminders automatically (Telegram tells him, 'cancel that reminder' undoes) |
 | 2026-12-15 | Flashcards use spaced review (Leitner boxes, 1-30 days); morning briefing says how many are due |
+| 2026-12-15 | Wave 2 brain: prompt gets a 'right now' line (next event, weather, timers; cached, never blocks); live-fact questions search the web first; multi-job requests are split into steps; flaky free models drop behind steady ones for 30 min (BRAIN_ORDER unchanged) |
