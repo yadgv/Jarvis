@@ -2,7 +2,7 @@
 type: moc
 tags: [moc, skills]
 summary: "Every skill in skills/, grouped, one line each"
-updated: 2026-12-11
+updated: 2026-12-15
 ---
 # Skills
 
@@ -65,7 +65,7 @@ Tools the model can call. Registered in [[skills-registry]] (`skills/__init__.py
 - [[skills-shopping]]: Price watch: 'tell me when this drops under $200'
 - [[skills-buzz]]: whats_the_buzz: what people have been saying about a topic over the last 30 days
 - [[skills-calendar_events]]: Read your calendar from a private iCal link (read-only, no sign-in setup); `find_free_time` finds open gaps
-- [[skills-icloud_calendar]]: Add, move and delete events in your iCloud calendar (CalDAV)
+- [[skills-icloud_calendar]]: Add, move and delete events in your iCloud calendar (CalDAV); picks sensible times + travel blocks via [[scheduling]]
 - [[skills-email_reader]]: Gmail: read, reply, send new, archive/star/label/trash (IMAP/SMTP; sending and trashing ask first)
 
 ## Make & build

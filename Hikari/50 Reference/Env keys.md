@@ -2,7 +2,7 @@
 type: reference
 tags: [config, secrets]
 summary: ".env names Hikari reads (values never stored here)"
-updated: 2026-12-08
+updated: 2026-12-15
 ---
 # Env keys
 
@@ -21,3 +21,6 @@ Never paste key values into this vault.
 - `HIKARI_DEBUG=1`: print errors best-effort code ignores ([[quiet]]). `HIKARI_TEST_AUDIO`: folder for [[audio_tests]] recordings.
 
 Mind ([[mind]]): `MIND_DEEP_HOUR` (3, nightly deep pass), `HUB_MIND_CLOUD` (1; 0 = hub thinker uses only the helper's local model).
+
+## Places and scheduling (Dec 15, [[scheduling]])
+`HOME_ADDRESS`, `SCHOOL_ADDRESS`, `WORK_ADDRESS`, `PLACES` (Name=address; ...), `TRAVEL_MODE`, `TRAVEL_BLOCKS`, `SCHEDULE_HOURS`, `SCHEDULE_WEEKEND_HOURS`, `SCHEDULE_BUFFER_MIN`, `SCHEDULE_PRAYERS`. Sent to the hub with the free keys.

@@ -235,6 +235,17 @@ BRIEFING_HEADLINES = 3
 NEWS_REGION = ("en-CA", "CA", "CA:en")   # Google News language, country, edition
 HOME_CITY = "Courtice, Ontario"          # "Place, Region/Country"; used when you ask for the weather without a city
 HOME_COORDS = (43.91, -78.79)            # lat, lon of HOME_CITY; skips the lookup (None to look it up)
+# Your places and scheduling rules (scheduling.py; .env "Your places"). Sent to the room hub too.
+HOME_ADDRESS = os.getenv("HOME_ADDRESS")
+SCHOOL_ADDRESS = os.getenv("SCHOOL_ADDRESS")
+WORK_ADDRESS = os.getenv("WORK_ADDRESS")
+PLACES = os.getenv("PLACES")
+TRAVEL_MODE = os.getenv("TRAVEL_MODE")
+TRAVEL_BLOCKS = os.getenv("TRAVEL_BLOCKS")
+SCHEDULE_HOURS = os.getenv("SCHEDULE_HOURS")
+SCHEDULE_WEEKEND_HOURS = os.getenv("SCHEDULE_WEEKEND_HOURS")
+SCHEDULE_BUFFER_MIN = os.getenv("SCHEDULE_BUFFER_MIN")
+SCHEDULE_PRAYERS = os.getenv("SCHEDULE_PRAYERS")
 TEMPERATURE_UNIT = "celsius"             # or "fahrenheit"
 # Private iCal links of your calendars (read-only), space-separated. webcal:// links work too.
 # Set CALENDAR_ICS_URLS in .env to override. iCloud: Calendar app > share calendar > Public Calendar.

@@ -5,7 +5,7 @@ path: skills/icloud_calendar.py
 summary: "Add, move and delete events in your iCloud calendar (CalDAV)"
 aliases: [icloud_calendar.py]
 tags: [code, skills]
-updated: 2026-12-09
+updated: 2026-12-15
 ---
 # skills/icloud_calendar.py
 
@@ -43,3 +43,5 @@ With these set, reading the calendar also uses iCloud, so every calendar
 Part of [[Skills]]
 
 Dec 9: `move_calendar_event` (title + current date + new_start): keeps the length, bumps SEQUENCE, PUT with If-Match. Skips repeating events and events with invitees (move those in the Calendar app so invitees are told).
+
+Dec 15: `add_calendar_event` no longer needs a yes. `find_time` (date only) picks a sensible slot ([[scheduling]]); a timed start in the night without `exact_time` is moved to a sensible slot that day; `earliest`/`latest` narrow it. A place (location or saved name) gets a "Travel to X" event before it and "Leave by ..." in the reply.

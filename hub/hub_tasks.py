@@ -380,21 +380,24 @@ def overlaps(events):
     return out
 
 
-def free_slot(events, day, minutes, first_hour=16, last_hour=22):
-    """The first free `minutes` on `day` between first_hour and last_hour (timed events only), or None."""
-    from datetime import datetime as dt, timedelta
-    t = dt(day.year, day.month, day.day, first_hour)
-    stop = dt(day.year, day.month, day.day, last_hour)
-    busy = sorted((e["start"], e["end"]) for e in events if not e["all_day"])
-    while t + timedelta(minutes=minutes) <= stop:
-        end = t + timedelta(minutes=minutes)
-        clash = [b for b in busy if b[0] < end and b[1] > t]
-        if not clash:
-            return t
-        t = max(b[1] for b in clash)
-        if t.minute % 30 or t.second or t.microsecond:  # start on the next :00 or :30
-            t = t.replace(second=0, microsecond=0) + timedelta(minutes=30 - t.minute % 30)
-    return None
+PRAYERS = None  # nano_hub sets this to prayer_times(day) -> {"Fajr": "05:59", ...}, kept free
+
+
+def free_slot(events, day, minutes, first_hour=16, last_hour=22, keys=None, place="", now=None):
+    """The first sensible free `minutes` on `day` between first_hour and last_hour: inside his waking hours,
+    with buffers, prayer times kept free and travel to/from the events around it (scheduling.py). Or None."""
+    from datetime import datetime as dt, timedelta as td
+    import scheduling
+    busy = []
+    if PRAYERS and scheduling.prayers_on(keys):
+        try:
+            busy = scheduling.prayer_blocks(PRAYERS(day), day)
+        except Exception:
+            busy = []
+    return scheduling.find_slot(events, day, minutes, keys=keys, place=place, now=now,
+                                earliest=dt(day.year, day.month, day.day, first_hour),
+                                latest=dt(day.year, day.month, day.day, 0) + td(hours=last_hour),
+                                extra_busy=busy, step=15)
 
 
 def plan(events, now, skip=()):
@@ -425,10 +428,12 @@ def plan(events, now, skip=()):
 
 
 class CalendarHelper:
-    """Looks over his week every night (and on "organize my calendar"): tells him about overlaps and offers
-    study time before deadlines. Adds nothing until he says yes ("add them")."""
+    """Looks over his week every night (and on "organize my calendar"): tells him about overlaps and puts
+    study time before deadlines straight on his calendar (Dec 15, ziad: no yes needed). Each add is saved
+    in calendar_auto.json like hub/autonomy.py's, so "undo that" takes it off."""
 
     def __init__(self, folder, log, get_keys, get_events, add_event, ping):
+        self.folder = folder
         self.path = os.path.join(folder, "calendar_pending.json")
         self.log, self.get_keys, self.get_events, self.add_event, self.ping = log, get_keys, get_events, add_event, ping
 
@@ -447,24 +452,44 @@ class CalendarHelper:
             print("[hub] couldn't save task state ({}: {})".format(type(exc).__name__, exc), flush=True)
 
     def pending(self):
-        return self._load().get("adds") or []
+        return []  # nothing waits for a yes any more
 
     def question(self, now=None):
-        """The yes/no question for what's waiting, and remember he was just asked."""
-        from datetime import datetime as dt
-        data = self._load()
-        adds = data.get("adds") or []
-        if not adds:
-            return ""
-        data["asked"] = time.time() if now is None else now
-        self._save(data)
-        items = ["{} {}".format(a["title"].replace("Study: ", "study time for "), _when(dt.fromisoformat(a["start"])))
-                 for a in adds]
-        return "Want me to add {} to your calendar?".format(" and ".join(items) if len(items) < 3
-                                                             else ", ".join(items[:-1]) + " and " + items[-1])
+        return ""
+
+    def _remember(self, uid, title, start):
+        """Record an add in calendar_auto.json so the hub's "undo that" can remove it."""
+        path = os.path.join(self.folder, "calendar_auto.json")
+        try:
+            with open(path) as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            data = {}
+        data["added"] = (data.get("added", []) + [{"uid": uid, "also": [], "title": title,
+                                                    "start": start.isoformat(), "t": time.time()}])[-50:]
+        try:
+            with open(path, "w") as f:
+                json.dump(data, f)
+        except OSError:
+            pass
+
+    def _add_all(self, adds):
+        import uuid
+        keys, done, failed = self.get_keys(), [], ""
+        for a in adds:
+            uid = uuid.uuid4().hex
+            try:
+                self.add_event(keys, a["start"], a["minutes"], a["title"], uid=uid)
+                self._remember(uid, a["title"], a["start"])
+                done.append(a)
+                if self.log:
+                    self.log.add("calendar", "Added '{}' {}".format(a["title"], _when(a["start"])))
+            except Exception as e:
+                failed = str(e) if isinstance(e, LookupError) else "{}: {}".format(type(e).__name__, e)
+        return done, failed
 
     def suggest(self, now=None, asked=True):
-        """Look at the week now. What to say (asked=False: the nightly check, which logs and pings instead)."""
+        """Look at the week now and add study time. What to say (asked=False: the nightly check, which pings)."""
         from datetime import datetime as dt
         now = now or dt.now()
         events = self.get_events(self.get_keys(), now)
@@ -472,52 +497,28 @@ class CalendarHelper:
             return "Your calendar isn't connected on the hub yet, sir."
         data = self._load()
         notes, adds = plan(events, now, skip=set(data.get("declined") or []))
-        data["adds"] = [dict(a, start=a["start"].isoformat()) for a in adds]
-        self._save(data)
         for n in notes:
             self.log.add("calendar", n, important=True)
-        if adds:
-            self.log.add("calendar", "Offered study time before: " + ", ".join(a["for"] for a in adds))
+        done, failed = self._add_all(adds) if adds else ([], "")
+        data["declined"] = ((data.get("declined") or []) + [a["title"] for a in done])[-50:]  # never twice
+        self._save(data)
         said = ("Heads up: " + "; ".join(notes) + ". ") if notes else ""
+        if done:
+            items = ["{} {}".format(a["title"].replace("Study: ", "study time for "), _when(a["start"])) for a in done]
+            said += "I put {} on your calendar. Say 'undo that' to take one off. ".format(" and ".join(items))
+        elif failed:
+            said += "I couldn't add study time: {}. ".format(failed[:160])
         if not asked:
-            if notes or adds:
-                self.ping("Calendar: " + said + (self.question(now=0) if adds else "")
-                          + (" Say 'add them' to the hub." if adds else ""))
-            return said
-        if not (notes or adds):
+            if notes or done:
+                self.ping("Calendar: " + said.strip())
+            return said.strip()
+        if not said:
             return "Your week looks fine, sir. No clashes and nothing due that needs study time."
-        return said + self.question()
+        return said.strip()
 
     def answer(self, text, now=None):
-        """His yes or no to the offer, or None if this isn't one."""
-        data = self._load()
-        adds = data.get("adds") or []
-        if not adds:
-            return None
-        t = (text or "").lower().strip()
-        fresh = (now or time.time()) - data.get("asked", 0) < 600
-        if NO.search(t) and (fresh or "add" in t or "skip" in t):
-            data["declined"] = ((data.get("declined") or []) + [a["title"] for a in adds])[-50:]
-            data["adds"] = []
-            self._save(data)
-            return "Okay, I'll leave your calendar alone."
-        if not (ADD_THEM.search(t) or (fresh and YES.search(t))):
-            return None
-        from datetime import datetime as dt
-        keys, done, failed = self.get_keys(), [], ""
-        for a in adds:
-            try:
-                self.add_event(keys, dt.fromisoformat(a["start"]), a["minutes"], a["title"])
-                done.append(a)
-                self.log.add("calendar", "Added '{}' {}".format(a["title"], _when(dt.fromisoformat(a["start"]))))
-            except Exception as e:
-                failed = str(e) if isinstance(e, LookupError) else "{}: {}".format(type(e).__name__, e)
-        data["adds"] = [a for a in adds if a not in done]
-        self._save(data)
-        if failed and not done:
-            return "I couldn't add them, sir. " + failed[:160] + "."
-        return "Done, added {} to your calendar{}.".format(
-            "it" if len(done) == 1 else "them", "" if not failed else ", but one failed")
+        """Old "add them" flow: nothing waits for a yes now, so never ours."""
+        return None
 
     def loop(self, sleep=time.sleep):
         last = None

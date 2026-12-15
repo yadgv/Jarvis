@@ -5,7 +5,7 @@ path: hub/autonomy.py
 summary: "Hub acting fully on its own: unsubscribes promo senders he never opens, adds gym/runs and dated email items to his calendar"
 aliases: [autonomy.py]
 tags: [code, hub]
-updated: 2026-12-08
+updated: 2026-12-15
 ---
 # hub/autonomy.py
 
@@ -23,3 +23,5 @@ ziad (Dec 8): "do more things on his own ... all by himself". No yes needed; eve
 A daily job that throws is retried every 5 min within its hour.
 
 Tests: `tests/test_hub_autonomy.py`.
+
+Dec 15: slots come from [[scheduling]] (waking hours, 10 min buffers, prayer times, travel). Email events at night/00:00 (no real time) are skipped. Events somewhere else (place from .env) get a `Hikari: Travel to X` block; `undo()` removes it with the event (`also` uids).

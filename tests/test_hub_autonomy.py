@@ -141,7 +141,7 @@ def _auto(tmp_path, events, answer=None):
 
 def test_habits_go_in_a_free_slot_and_skip_busy_or_done_days(tmp_path):
     cal, added, _, pings = _auto(tmp_path, [_ev("Class", datetime(2026, 12, 7, 16), 1.5)])
-    assert cal.habits_today(now=NOW) == ["gym at 5:30 PM"]  # Monday: gym, after class
+    assert cal.habits_today(now=NOW) == ["gym at 5:45 PM"]  # Monday: gym, after class + 10 min buffer
     assert added[0][2] == "Hikari: Gym" and added[0][1] == 75 and "undo that" in pings[0]
     assert cal.habits_today(now=NOW) == []  # not twice
     cal, added, _, _ = _auto(tmp_path / "b", [_ev("Gym with Sam", datetime(2026, 12, 7, 9))])
