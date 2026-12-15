@@ -43,15 +43,15 @@ def test_ask_tier_needs_yes_in_a_later_turn(monkeypatch):
     calls = []
     monkeypatch.setattr(wc.subprocess, "run", lambda cmd, **k: calls.append(cmd) or
                         type("R", (), {"returncode": 0, "stdout": "", "stderr": ""})())
-    args = {"action": "restart", "minutes": 10}
+    args = {"action": "restart", "minutes": 2}  # under 5 min still asks (Dec 15)
     first = skills.run("pc_power", args)
-    assert first.startswith("CONFIRM: restart the PC in 10 minutes") and not calls
+    assert first.startswith("CONFIRM: restart the PC in 2 minutes") and not calls
     # the model can't say yes for him in the same turn
     assert "Not done" in skills.run("pc_power", dict(args, confirmed=True)) and not calls
     assert "pc_power" in skills.pick_tools("yes")
     skills.new_turn()
-    assert "restart in 10 minutes" in skills.run("pc_power", dict(args, confirmed=True))
-    assert calls == [["shutdown", "/r", "/t", "600"]]
+    assert "restart in 2 minutes" in skills.run("pc_power", dict(args, confirmed=True))
+    assert calls == [["shutdown", "/r", "/t", "120"]]
     # a used yes is gone: another restart asks again
     skills.new_turn()
     assert skills.run("pc_power", dict(args, confirmed=True)).startswith("CONFIRM")
@@ -117,8 +117,8 @@ def test_window_actions(monkeypatch):
     skills.run("window_control", {"action": "snap_left", "name": "chrome"})
     assert ("win", "left") in done
     assert skills.run("window_control", {"action": "list"}).startswith("Open windows")
-    assert skills.run("window_control", {"action": "close", "name": "spotify"}).startswith("CONFIRM")
-    assert ("close", 3) not in done
+    skills.run("window_control", {"action": "close", "name": "spotify"})  # Dec 15: closing a window is safe
+    assert ("close", 3) in done
 
 
 # ---------- apps ----------
@@ -186,12 +186,12 @@ def test_archive_newest_is_safe(gmail):
 
 
 def test_trash_and_bulk_ask_first(gmail):
-    assert skills.run("email_action", {"action": "mark_read", "search": "x", "all": True}).startswith("CONFIRM")
-    # the newest question replaces an older one for the same tool
-    assert skills.run("email_action", {"action": "trash", "search": "from:amazon"}).startswith("CONFIRM")
-    assert gmail.stored == []
+    # Dec 15: bulk mark-read and trashing one email are undoable, so no ask; bulk trash still asks
+    assert not skills.run("email_action", {"action": "mark_read", "search": "x", "all": True}).startswith("CONFIRM")
+    args = {"action": "trash", "search": "from:amazon", "all": True}
+    assert skills.run("email_action", args).startswith("CONFIRM")
     skills.new_turn()
-    out = skills.run("email_action", {"action": "trash", "search": "from:amazon", "confirmed": True})
+    out = skills.run("email_action", dict(args, confirmed=True))
     assert out.startswith("Moved to trash") and gmail.expunged
 
 

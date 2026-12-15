@@ -2,7 +2,7 @@
 type: issue
 tags: [issue]
 summary: "Open problems as of Dec 2 2026; update when fixed"
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 # Known issues
 
@@ -91,3 +91,4 @@ Daily log review runs at 9 PM in its own thread.
 - [x] Dec 11: "send this link" + "I just copied it" sent the page title, not the URL. Fixed: send_to_phone checks the clipboard.
 - [ ] Dec 11-13: hub "Pc off" -> "Shutting down now." with no pc_power call (pc_power was offered). Yes-to-confirm now works (#283 verified). Mic: WDM-KS "Blocking API not supported" crash once, plus a pure-silence spell.
 - [x] Dec 14: mic switch picked "PC Speaker" (WDM-KS), voice loop crashed ("Blocking API not supported yet") and Hikari never listened. Fixed in recorder.check_mic. The laptop mic itself still sometimes reads pure silence at startup (Windows side).
+- [ ] Dec 15: power guard thresholds (4.75 V, 75/85 C) and the swap file untested on the Nano; watch `power guard:` lines in the hub journal / `[hub health]`. Groq budget counts hub calls only (the PC shares the same key's quota), so the hub may still hit 429s earlier than 2000. [[hub-power_guard]] [[hub-hub_stt]]

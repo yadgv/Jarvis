@@ -236,11 +236,9 @@ def _action_ask(a):
     action = a.get("action") or ""
     what = f"every email matching '{a.get('search')}' (up to {MAX_ACT})" if a.get("all") else \
         f"the newest email matching '{a.get('search')}'"
-    if action in ("trash", "spam"):
+    if action in ("trash", "spam") and a.get("all"):
         return f"move {what} to {'the trash' if action == 'trash' else 'spam'}"
-    if a.get("all") and action in ACTIONS:
-        return f"{action.replace('_', ' ')} {what}"
-    return ""
+    return ""  # Dec 15 (ziad: fewer asks): one email to trash/spam, and bulk archive/read/star, are undoable
 
 
 def email_action(a):

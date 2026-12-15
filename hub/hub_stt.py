@@ -92,9 +92,85 @@ def free_mb():
     return 1 << 20
 
 
+ECO = [False]  # power_guard.py: weak supply or hot board -> tiny.en for everything
+
+
 def local_model(keys, spot=False):
-    """Which local Whisper to load: base.en normally (HUB_LOCAL_STT_MODEL overrides), tiny.en for spots or
-    when RAM is short."""
-    if spot or free_mb() < MIN_FREE_MB:
+    """Which local Whisper to load: base.en normally (HUB_LOCAL_STT_MODEL overrides), tiny.en for spots,
+    when RAM is short, or while the power guard is saving power."""
+    if spot or ECO[0] or free_mb() < MIN_FREE_MB:
         return SPOT_MODEL
     return keys.get("HUB_LOCAL_STT_MODEL") or LOCAL_MODEL
+
+
+GROQ_DAY = 2000        # Groq's free Whisper: about 2000 requests a day (shared with the PC)
+SPOT_SHARE = 0.5       # name spots may use Groq only while under half of that
+SAVE_SHARE = 0.85      # past this, requests try the other free hearing first and keep Groq for last
+
+
+class Budget:
+    """Groq Whisper calls the hub made today (local day), kept in a small JSON file so a restart remembers.
+
+    Name spots (most of the calls: every short sound that might be his name) are the big spender, so they go
+    to the helper Nano first when it's there, and only touch Groq while under SPOT_SHARE of the day. That keeps Groq for real requests, which is what stops the hub going deaf by evening (Dec 10)."""
+
+    def __init__(self, path=None, day_limit=GROQ_DAY, today=None):
+        import time as _t
+        self.path, self.limit = path, day_limit
+        self.today = today or (lambda: _t.strftime("%Y-%m-%d"))
+        self.day, self.used = self.today(), 0
+        self._load()
+
+    def _load(self):
+        import json
+        try:
+            with open(self.path) as f:
+                d = json.load(f)
+            if d.get("day") == self.day:
+                self.used = int(d.get("used") or 0)
+        except (OSError, ValueError, TypeError):
+            pass
+
+    def _roll(self):
+        day = self.today()
+        if day != self.day:
+            self.day, self.used = day, 0
+
+    def spend(self):
+        import json
+        self._roll()
+        self.used += 1
+        if self.path and self.used % 5 == 0:  # don't write the SD card on every call
+            try:
+                with open(self.path, "w") as f:
+                    json.dump({"day": self.day, "used": self.used}, f)
+            except OSError:
+                pass
+
+    def share(self):
+        self._roll()
+        return self.used / float(self.limit or 1)
+
+    def spot_ok(self):
+        """May a name spot use Groq right now?"""
+        return self.share() < SPOT_SHARE
+
+    def saving(self):
+        """Near the daily limit: requests go to the other free hearing first."""
+        return self.share() >= SAVE_SHARE
+
+
+def spot_order(groq_ok, helper_ok, local_ok, cloudflare_ok):
+    """Where a name spot goes. The helper Nano first (base.en there, costs nothing); then Groq while the
+    budget allows (best at hearing 'Hikari'); then Cloudflare's own free quota; local tiny.en last (it
+    mishears the name more often, so it isn't first)."""
+    order = []
+    if helper_ok:
+        order.append("helper")
+    if groq_ok:
+        order.append("groq")
+    if cloudflare_ok:
+        order.append("cloudflare")
+    if local_ok:
+        order.append("local")
+    return order

@@ -1,0 +1,109 @@
+"""Power and heat guard for the room hub: run the Nano near its limits, but back off before it browns out.
+
+Every minute it reads the board's 5 V input (INA3221), the hottest thermal zone and new kernel lines about
+under-voltage / over-current / throttling (health.py). Then it picks a level:
+
+  full   everything on (MAXN + jetson_clocks from hikari-perf.service, camera at full speed, base.en)
+  eco    weak supply (input under 4.75 V, or a new power warning) or hot (75 C+): camera drops to its
+         1 fps safe mode, local Whisper uses tiny.en
+  cool   very hot (85 C+): eco plus no camera previews; says so once a day
+
+It steps down at once and only steps back up after 15 calm minutes, so it doesn't flap. Each change is a
+`power guard:` log line (it reaches the PC log through the hub self-check), and eco/cool sets an alert for
+the OLED and phone. Hub code: Python 3.8, stdlib only. Never raises."""
+import time
+
+import health
+
+LOW_MV = 4750        # the Nano's 5 V input sagging under this means a weak supply or a thin cable
+HOT_C = 75.0
+VERY_HOT_C = 85.0
+CALM_S = 15 * 60     # calm this long before stepping back up
+SAY_EVERY_S = 24 * 3600
+LEVELS = ("full", "eco", "cool")
+
+
+def hottest(temps):
+    """The hottest real zone in C (skips the PMIC's fixed 100 C reading and junk)."""
+    vals = [v for k, v in (temps or {}).items() if "pmic" not in k.lower() and isinstance(v, (int, float))
+            and -20 < v < 120]
+    return max(vals) if vals else None
+
+
+def want(reading, new_events):
+    """The level a reading asks for, and why. reading: {"mV": ..., "temps": {...}}."""
+    t = hottest(reading.get("temps"))
+    try:
+        mv = int(reading.get("mV") or 0)
+    except (TypeError, ValueError):
+        mv = 0
+    if t is not None and t >= VERY_HOT_C:
+        return "cool", "{:.0f} C".format(t)
+    if new_events:
+        return "eco", "power warning: " + new_events[-1][:80]
+    if 0 < mv < LOW_MV:
+        return "eco", "input {:.2f} V".format(mv / 1000.0)
+    if t is not None and t >= HOT_C:
+        return "eco", "{:.0f} C".format(t)
+    return "full", ""
+
+
+class Guard:
+    """apply(level, why) is the hub's hook: it changes the camera and Whisper size. read() and
+    clock are swappable for tests."""
+
+    def __init__(self, apply, log=print, alert=None, say=None, read=None, clock=time.time):
+        self.apply, self.log, self.alert, self.say = apply, log, alert, say
+        self.read, self.clock = read or self._read, clock
+        self.level, self.why = "full", ""
+        self.calm_since = None
+        self.seen = set()
+        self.said_at = -1e18
+
+    @staticmethod
+    def _read():
+        p = health.power() or {}
+        kern = health._run(["journalctl", "-k", "--since", "3 minutes ago", "--no-pager", "-q"], 6)
+        return {"mV": p.get("mV"), "temps": health.temps(),
+                "events": health._grep(kern, health.POWER_WORDS, 4)}
+
+    def tick(self):
+        try:
+            r = self.read()
+            new = [e for e in r.get("events") or [] if e not in self.seen]
+            self.seen.update(new)
+            level, why = want(r, new)
+            now = self.clock()
+            if LEVELS.index(level) > LEVELS.index(self.level):
+                self._set(level, why)
+                self.calm_since = None
+            elif LEVELS.index(level) < LEVELS.index(self.level):
+                self.calm_since = self.calm_since or now
+                if now - self.calm_since >= CALM_S:
+                    self._set(level, "calm for 15 min")
+                    self.calm_since = None
+            else:
+                self.calm_since = None
+        except Exception as e:  # the guard must never take the hub down
+            self.log("power guard: check failed: {}: {}".format(type(e).__name__, e))
+        return self.level
+
+    def _set(self, level, why):
+        self.log("power guard: {} -> {} ({})".format(self.level, level, why))
+        self.level, self.why = level, why
+        try:
+            self.apply(level, why)
+        except Exception as e:
+            self.log("power guard: apply failed: {}: {}".format(type(e).__name__, e))
+        if self.alert:
+            self.alert(level, why)
+        if level == "cool" and self.say and self.clock() - self.said_at > SAY_EVERY_S:
+            self.said_at = self.clock()
+            self.say("Sir, I'm running hot ({}), so I've slowed the camera down. A fan or more air would help."
+                     .format(why))
+
+    def status(self):
+        """For 'how are you holding up' / the Stats page."""
+        if self.level == "full":
+            return "Running at full power, sir."
+        return "I'm in {} mode, sir: {}.".format("power-saving" if self.level == "eco" else "cool-down", self.why)

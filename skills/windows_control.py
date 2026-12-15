@@ -117,9 +117,7 @@ def _close(w):
 
 
 def _window_ask(a):
-    if a.get("action") == "close":
-        return f"close the {a.get('name') or 'that'} window (if it has unsaved work it may ask, or lose it)"
-    return ""
+    return ""  # Dec 15 (ziad: fewer asks): closing a window is safe; the app itself asks about unsaved work
 
 
 def window_control(a):
@@ -206,8 +204,8 @@ def _match_process(name):
 
 
 def _close_app_ask(a):
-    if a.get("action", "close") == "list":
-        return ""
+    if a.get("action", "close") == "list" or not a.get("force"):
+        return ""  # Dec 15: a normal close is safe (the app asks about unsaved work); force-close still asks
     how = "force-close" if a.get("force") else "close"
     extra = " (unsaved work is lost)" if a.get("force") else ""
     return f"{how} {a.get('name') or 'that app'}{extra}"
@@ -247,8 +245,10 @@ _timer = None
 
 def _power_ask(a):
     action = a.get("action", "")
-    if action in ("lock", "cancel"):
-        return ""
+    if action in ("lock", "cancel", "sleep"):
+        return ""  # Dec 15: sleep loses nothing
+    if action in ("shutdown", "shut_down", "restart") and float(a.get("minutes") or 0) >= 5:
+        return ""  # Dec 15: a timed shutdown/restart can be cancelled ("cancel the shutdown"), so no ask
     when = f" in {int(a['minutes'])} minutes" if a.get("minutes") else " now"
     lose = "" if action == "sleep" else " (unsaved work in open apps may be lost)"
     return f"{action.replace('_', ' ')} the PC{when}{lose}"
@@ -411,8 +411,8 @@ _ID = re.compile(r"^[A-Za-z0-9][\w.+-]{1,100}$")
 
 def _apps_ask(a):
     action = a.get("action", "search")
-    if action in ("search", "list_updates"):
-        return ""
+    if action in ("search", "list_updates", "upgrade"):
+        return ""  # Dec 15: updating one app he already has is safe
     if action == "upgrade_all":
         target = "every app that has an update"
     else:
