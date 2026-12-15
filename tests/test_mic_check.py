@@ -1,6 +1,13 @@
 """Dec 1-2: the default mic sent only zeros ('background noise 0') and Hikari couldn't hear him."""
+import pytest
+
 import config
 from audio import recorder
+
+
+@pytest.fixture(autouse=True)
+def opens(monkeypatch):
+    monkeypatch.setattr(recorder, "_opens", lambda d: True)
 
 
 def test_good_mic_is_kept(monkeypatch):
@@ -36,4 +43,28 @@ def test_dither_only_mic_counts_as_silent(monkeypatch):
     monkeypatch.setattr(recorder, "_level", lambda d, seconds=0.4: levels[d])
     monkeypatch.setattr(recorder.sd, "query_devices", raising=False, value=lambda: [
         {"name": "Dead mic", "max_input_channels": 1}, {"name": "Real mic", "max_input_channels": 1}])
+    assert recorder.check_mic() and config.MIC_DEVICE == 1
+
+
+def test_speaker_and_wdm_ks_are_never_picked(monkeypatch):
+    """Dec 14: the switch picked 'PC Speaker' (WDM-KS); it 'heard' a video, then the voice loop crashed with
+    'Blocking API not supported yet' and Hikari never listened."""
+    monkeypatch.setattr(config, "MIC_DEVICE", None)
+    levels = {None: 0.0, 0: 500.0, 1: 500.0, 2: 200.0}
+    monkeypatch.setattr(recorder, "_level", lambda d, seconds=0.4: levels[d])
+    monkeypatch.setattr(recorder.sd, "query_hostapis", raising=False,
+                        value=lambda i: {"name": ["MME", "Windows WDM-KS"][i]})
+    monkeypatch.setattr(recorder.sd, "query_devices", raising=False, value=lambda: [
+        {"name": "PC Speaker (Realtek HD Audio 2nd output with SST)", "max_input_channels": 2, "hostapi": 0},
+        {"name": "Microphone Array", "max_input_channels": 2, "hostapi": 1},
+        {"name": "Microphone Array", "max_input_channels": 2, "hostapi": 0}])
+    assert recorder.check_mic() and config.MIC_DEVICE == 2
+
+
+def test_a_device_that_wont_open_is_skipped(monkeypatch):
+    monkeypatch.setattr(config, "MIC_DEVICE", None)
+    monkeypatch.setattr(recorder, "_level", lambda d, seconds=0.4: 0.0 if d is None else 300.0)
+    monkeypatch.setattr(recorder, "_opens", lambda d: d == 1)
+    monkeypatch.setattr(recorder.sd, "query_devices", raising=False, value=lambda: [
+        {"name": "Mic A", "max_input_channels": 1}, {"name": "Mic B", "max_input_channels": 1}])
     assert recorder.check_mic() and config.MIC_DEVICE == 1
