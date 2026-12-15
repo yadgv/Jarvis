@@ -677,7 +677,7 @@ def pick_tools(text, limit=12, exclude=()):
     if _CLIP.search(text or ""):
         keep |= {"read_clipboard", "copy_to_clipboard"}
     if _STUDY.search(text or ""):
-        keep |= {"quiz_me", "quiz_next", "pomodoro", "find_files"}
+        keep |= {"quiz_me", "quiz_next", "pomodoro", "find_files", "add_flashcard"}
     try:
         from skills import study
         if study._quiz["cards"]:

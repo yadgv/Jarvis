@@ -80,3 +80,32 @@ def test_pomodoro_stop_and_status(monkeypatch):
 
 def test_study_words_bring_the_tools():
     assert {"quiz_me", "pomodoro"} <= skills.pick_tools("quiz me on my thermo notes", limit=3)
+
+
+def test_flashcards_spaced_review(mem):
+    from datetime import date, timedelta
+    assert "Saved 2 flashcards" in study.add_flashcard({"cards": [{"q": "ATP made where?", "a": "mitochondria"},
+                                                                  {"q": "Speed of light?", "a": "3e8 m/s"}]})
+    assert study.due_count() == 2 and "2 flashcards due" in study.briefing_line()
+    out = study.quiz_me({"due": True})
+    assert "Question 1 of 2: ATP made where?" in out
+    study.quiz_next({"correct": True})
+    assert "2 out of 2" in study.quiz_next({"correct": True})
+    saved = {c["q"]: c for c in json.loads((mem / "flashcards.json").read_text())}
+    tomorrow = (date.today() + timedelta(days=2)).isoformat()
+    assert saved["ATP made where?"]["box"] == 1 and saved["ATP made where?"]["due"] == tomorrow
+    assert study.due_count() == 0
+    assert "No flashcards are due" in study.quiz_me({"due": True})
+
+
+def test_review_boxes():
+    from datetime import date
+    d = date(2026, 12, 15)
+    c = study.review({"q": "x", "a": "y", "box": 2}, True, d)
+    assert c["box"] == 3 and c["due"] == "2026-12-22"
+    c = study.review(c, False, d)
+    assert c["box"] == 0 and c["due"] == "2026-12-16"
+
+
+def test_flashcard_words_bring_the_tool():
+    assert "add_flashcard" in skills.pick_tools("add a flashcard for my bio test", limit=3)
