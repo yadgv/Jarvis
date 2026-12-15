@@ -563,6 +563,7 @@
       function paintActions(d) {
         var n = (d.pending || []).length;
         $("actBtn").classList.toggle("has", n > 0); $("actCount").textContent = n || "";
+        try { if (navigator.setAppBadge) n ? navigator.setAppBadge(n) : navigator.clearAppBadge(); } catch (e) {}  // home-screen badge
         document.querySelectorAll("#levelSeg button").forEach(function (b) { b.classList.toggle("on", +b.dataset.v === d.level); });
         var p = $("pendingList"); p.innerHTML = "";
         if (!n) p.appendChild(row("Nothing waiting."));

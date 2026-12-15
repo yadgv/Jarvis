@@ -2,7 +2,7 @@
 type: moc
 tags: [moc, hub]
 summary: "Code that runs on the Jetson Nano room hub. See [[Room hub]]."
-updated: 2026-12-11
+updated: 2026-12-15
 ---
 # Hub code MOC
 
@@ -36,3 +36,4 @@ Code that runs on the Jetson Nano room hub. See [[Room hub]].
 - [[hub-phone_api]]: Talk to Hikari from the iPhone: Siri Shortcut + home-screen web app (port 47332)
 - [[hub-wifi_driver_check]]: Boot check that rebuilds the Nano's RTL8851BU Wi-Fi driver if a kernel update removed it
 - [[hub-room_music]]: Music on the room hub: YouTube audio through the speaker (Apple Music has no Linux player)
+- [[hub-hub_vision]]: free vision (Gemini, Groq) for the phone camera page
