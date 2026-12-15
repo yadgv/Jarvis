@@ -132,6 +132,7 @@ HISTORY_MAX_AGE_HOURS = 6                # pick up the last conversation if it's
 MAX_FACTS = 100                          # long-term facts kept in memory/facts.json
 AUTO_MEMORY = True                       # after each chat, save lasting facts he mentioned without being asked
 LESSONS = True                           # when he corrects Hikari, save a short lesson and follow it later (brain/lessons.py)
+OPEN_LOOPS = True                        # "I need to email my teacher tomorrow" -> Hikari sets the reminder himself (brain/open_loops.py)
 FACTS_IN_PROMPT = 25                     # past this many saved facts, only the most relevant ones go to Claude
 MIND = True                              # his long-term mind (mind.py): notes in memory/mind, background thinker
 MIND_IN_PROMPT = 5                       # notes from the mind put in each prompt (only the relevant ones)

@@ -8,7 +8,7 @@ import anthropic
 
 import config
 import council
-from brain import auto_memory, backup, lessons, cache, local_llm, memory, network, offline, paid, providers, settings, usage
+from brain import auto_memory, backup, lessons, open_loops, cache, local_llm, memory, network, offline, paid, providers, settings, usage
 import skills
 
 # The SDK's defaults (10 minute timeout, 2 retries) let one stuck request
@@ -1072,6 +1072,7 @@ def _think_stream(user_text: str, followup: bool = False, note: str = "", exclud
             _history.append({"role": "assistant", "content": reply})
             memory.save_history(_history)
             auto_memory.run_in_background(user_text, spoken_reply, tools_used)
+            open_loops.run_in_background(user_text, tools_used)  # "I need to X tomorrow" -> reminder
             from skills import mind_tools
             mind_tools.episode(user_text, spoken_reply, "pc")
             if (source["kind"] == "model" and not tools_used and not followup and not note
