@@ -76,6 +76,8 @@ import free_brains  # noqa: E402  (the free cloud brains, hedged; shared with th
 import helper_link  # noqa: E402  (the second Nano: local brain, speech-to-text, standby)
 import mind  # noqa: E402  (his long-term mind: linked notes, background thinking, idle thinker; shared with PC)
 import hub_upgrade  # noqa: E402  ("upgrade yourself": to the PC, or Claude Code here if the PC stays off)
+import power_guard  # noqa: E402  (weak supply / heat: camera and Whisper step down, back up when calm)
+import offline_math  # noqa: E402  (sums and unit conversions with no internet)
 from quiet import quiet  # noqa: E402  (ignored errors, printed with HIKARI_DEBUG=1)
 
 RATE = 16000
@@ -430,6 +432,9 @@ def fixed_command(text, speak=None, now=None, keys=None, remind=None):
     quick = quick_replies.answer(t, "hub", now)  # time, date, hello: shared with the PC (persona/commands.json)
     if quick:
         return quick[1]
+    sums = offline_math.answer(text)
+    if sums:
+        return sums
     if re.search(r"\b(cancel|stop|clear)\b.*\btimers?\b", t):
         n = len(_timers)
         del _timers[:]
@@ -448,6 +453,10 @@ def fixed_command(text, speak=None, now=None, keys=None, remind=None):
         return "Timer set for {}, sir. It ends at {}.".format(_say_duration(secs),
                                                               when.strftime("%I:%M %p").lstrip("0"))
     return None
+
+
+POWER_ASK = re.compile(r"\b(power (mode|saving)|are you (running )?(hot|overheating)|how(?:'s| is) your power|"
+                       r"how are you holding up)\b")
 
 
 PRAYER_WORDS = re.compile(r"\b(prayers?|salah|salat|adhan|azan|fajr|fajer|dhuhr|duhr|zuhr|thuhr|asr|maghrib|"
@@ -1146,6 +1155,7 @@ _stt_rest = [0.0]  # Groq Whisper said 429 (quota): no Groq round trips until th
 _stt_strikes = [0]  # 429s in a row: each rests twice as long (capped), reset by the next good answer
 _stt_down = [False]  # the last transcribe() heard nothing because no speech-to-text worked (not silence)
 STT_REST_MAX = 3600.0
+_STT_BUDGET = hub_stt.Budget(os.path.join(os.path.expanduser("~/.jarvis-hub"), "stt_budget.json"))
 
 
 def _local_stt_ok():
@@ -1195,11 +1205,43 @@ def cohere_arabic(samples, keys):
     return ""
 
 
+def _groq_stt(samples, keys, spot):
+    """One Groq Whisper call: (text or None, hit_the_limit)."""
+    try:
+        _STT_BUDGET.spend()
+        data = {"model": keys.get("HUB_STT_MODEL") or "whisper-large-v3", "temperature": "0"}
+        if not spot:
+            data["prompt"] = hub_stt.VOCAB  # his names and the room's gear, spelled right
+        r = requests.post(GROQ_STT, timeout=(3, 15), headers={"Authorization": "Bearer " + keys["GROQ_API_KEY"]},
+                          files={"file": ("speech.wav", to_wav(samples), "audio/wav")},
+                          # language detected: Arabic works too. large-v3: fewer mistakes than turbo, same free quota
+                          data=data)
+        if r.ok:
+            _stt_strikes[0] = 0
+            _stt_rest[0] = 0.0
+            alerts.clear("stt")
+            text = (r.json().get("text") or "").strip()
+            if hub_stt.echoes_hint(text):
+                text = ""
+            if keys.get("COHERE_API_KEY") and re.search(u"[\u0620-\u064a]", text):
+                text = cohere_arabic(samples, keys) or text
+            return text, False
+        log("Groq Whisper:", r.status_code, r.text[:100])
+        if r.status_code == 429:
+            _groq_limited(r)
+            return None, True
+    except (requests.RequestException, ValueError) as e:
+        log("Groq Whisper failed:", e)
+    return None, False
+
+
 def transcribe(samples, keys, spot=False):
     """Groq's free Whisper, else Cloudflare's free Whisper, the helper Nano, Gemini audio (not for spots),
     else a local Whisper (base.en; tiny.en for spots). See hub_stt.py.
-    spot=True (a short phrase that may be his name): never spends a Groq call while it's rate-limited,
-    and gets no vocabulary hint (it made Whisper invent his name from noise).
+    spot=True (a short phrase that may be his name): goes to the helper Nano first when it's there, never
+    spends a Groq call while it's rate-limited or past half the day's Groq budget (hub_stt.Budget), and gets
+    no vocabulary hint (it made Whisper invent his name from noise).
+    Near the day's Groq limit, requests try the other free hearing first and Groq last.
     Sets _stt_down when nothing could hear it, so an empty result isn't read as a muted mic."""
     _stt_down[0] = False
     helper = _HELPER[0]
@@ -1209,31 +1251,20 @@ def transcribe(samples, keys, spot=False):
     fallback = helper_ok or _local_stt_ok() or cloud_ok
     resting = stt_limited()
     limited = resting
-    if keys.get("GROQ_API_KEY") and not (resting and (fallback or spot)):
-        try:
-            data = {"model": keys.get("HUB_STT_MODEL") or "whisper-large-v3", "temperature": "0"}
-            if not spot:
-                data["prompt"] = hub_stt.VOCAB  # his names and the room's gear, spelled right
-            r = requests.post(GROQ_STT, timeout=(3, 15), headers={"Authorization": "Bearer " + keys["GROQ_API_KEY"]},
-                              files={"file": ("speech.wav", to_wav(samples), "audio/wav")},
-                              # language detected: Arabic works too. large-v3: fewer mistakes than turbo, same free quota
-                              data=data)
-            if r.ok:
-                _stt_strikes[0] = 0
-                _stt_rest[0] = 0.0
-                alerts.clear("stt")
-                text = (r.json().get("text") or "").strip()
-                if hub_stt.echoes_hint(text):
-                    text = ""
-                if keys.get("COHERE_API_KEY") and re.search(u"[\u0620-\u064a]", text):
-                    text = cohere_arabic(samples, keys) or text
-                return text
-            log("Groq Whisper:", r.status_code, r.text[:100])
-            if r.status_code == 429:
-                _groq_limited(r)
-                limited = True
-        except (requests.RequestException, ValueError) as e:
-            log("Groq Whisper failed:", e)
+    if spot and helper_ok:  # free and good: spots don't touch Groq while the helper hears
+        text = helper.stt(to_wav(samples))
+        if text is not None:
+            return text
+        helper_ok = False
+    groq = bool(keys.get("GROQ_API_KEY")) and not (resting and (fallback or spot))
+    if groq and fallback and (spot and not _STT_BUDGET.spot_ok()):
+        groq = False
+    groq_last = groq and fallback and not spot and _STT_BUDGET.saving()
+    if groq and not groq_last:
+        text, hit = _groq_stt(samples, keys, spot)
+        limited = limited or hit
+        if text is not None:
+            return text
     wav = None
     if keys.get("CLOUDFLARE_API_TOKEN") and keys.get("CLOUDFLARE_ACCOUNT_ID"):
         wav = to_wav(samples)
@@ -1266,6 +1297,11 @@ def transcribe(samples, keys, spot=False):
             return "" if hub_stt.echoes_hint(text) else text
         except Exception as e:
             log("local Whisper failed ({}: {})".format(type(e).__name__, e))
+    if groq_last:
+        text, hit = _groq_stt(samples, keys, spot)
+        limited = limited or hit
+        if text is not None:
+            return text
     if limited:
         alerts.set("stt", "Hearing limit (Groq)", ttl=max(60.0, _stt_rest[0] - time.time()))
     if not spot:
@@ -1782,6 +1818,8 @@ class Hub:
         self.routines = routines.RoutineLearner(HUB_DIR)
         self.followups = routines.FollowUps(HUB_DIR)
         self.health = proactive.Health(self.desk)
+        self.guard = power_guard.Guard(self._power_level, log=log, alert=self._power_alert,
+                                       say=lambda t: self.voice.say(t))
         self.mind = mind.Mind(os.path.join(HUB_DIR, "mind"), host="hub", think=self._mind_think, log=log,
                               notify=lambda key, text: self.nudger.send(key, text, "my background check (mind)"),
                               checks=[self._mind_checks])
@@ -1789,6 +1827,28 @@ class Hub:
         self.planner.extra += [self.followups.tick, self.health.tick,
                                lambda now, n: self.routines.tick(now, n, self._run_quiet,
                                                                  home=lambda: not self.phone.away())]
+
+    def _power_level(self, level, why):
+        """power_guard.py: eco/cool = tiny.en and the camera's 1 fps safe mode; cool also closes previews."""
+        hub_stt.ECO[0] = level != "full"
+        eye = getattr(self, "eye", None)
+        if eye is not None and level != "full":
+            eye.safe_until = eye.clock() + 900
+            if level == "cool":
+                eye.viewing_until = 0
+
+    def _power_alert(self, level, why):
+        if level == "full":
+            alerts.clear("power")
+        else:
+            alerts.set("power", ("Power saving: " if level == "eco" else "Too hot: ") + why)
+
+    def guard_loop(self):
+        while True:
+            level = self.guard.tick()
+            if level != "full":
+                self._power_level(level, self.guard.why)  # keep the camera's safe mode extended
+            time.sleep(60)
 
     def _agency_level(self, level, prev):
         """'Stop acting on your own' also pauses the promo cleaner and calendar adds; back on when he says so."""
@@ -2273,6 +2333,10 @@ class Hub:
         phone = getattr(self, "phone", None)
         out["phone"] = phone.status() if phone else None
         out.update(_device_health())
+        guard = getattr(self, "guard", None)
+        if guard is not None:
+            out["power_mode"] = guard.level
+        out["groq_stt_today"] = _STT_BUDGET.used
         return out
 
     def _pc_up(self):
@@ -2385,6 +2449,10 @@ class Hub:
             if desk:
                 desk.manual_light()
             return govee.control(found[0], found[1], key), True
+        guard = getattr(self, "guard", None)
+        if guard is not None and POWER_ASK.search(_clean(part)):
+            tools.append("fixed")
+            return guard.status(), False
         reply = fixed_command(part, speak=self.voice.say, keys=self.brain.keys(), remind=self._remind)
         if reply:
             tools.append("fixed")
@@ -2763,6 +2831,7 @@ class Hub:
         pihole = hub_tasks.PiholeWatcher(self.brain.keys, self.activity, self.ping)
         threading.Thread(target=pihole.loop, daemon=True, name="pihole-watch").start()
         threading.Thread(target=self.phone.loop, daemon=True, name="phone-presence").start()
+        threading.Thread(target=self.guard_loop, daemon=True, name="power-guard").start()
         threading.Thread(target=self.planner.loop, daemon=True, name="proactive").start()
         threading.Thread(target=self.mind.loop, kwargs={"sync": self._mind_sync}, daemon=True, name="mind").start()
         phone_api.start(self.brain.keys(), os.path.join(HUB_DIR, "phone_token"),

@@ -117,6 +117,17 @@ if [ -f "$WIFI_SRC/Makefile" ]; then
 else
   echo "   (no $WIFI_SRC: Wi-Fi driver boot check skipped)"
 fi
+# 2 GB of RAM runs out with Whisper + camera + GPU vision: add a 4 GB swap file (zram alone isn't enough).
+# Only when there's room (8 GB free) and less than 3 GB of swap. HUB_SWAP=0 in keys.env skips it.
+SWAP_MB=$(awk '/SwapTotal/ {print int($2/1024)}' /proc/meminfo)
+FREE_GB=$(df -BG --output=avail / | tail -1 | tr -dc 0-9)
+if ! grep -qs '^HUB_SWAP=0' "$HOME/.jarvis-hub/keys.env" && [ "${SWAP_MB:-0}" -lt 3000 ] && [ "${FREE_GB:-0}" -ge 8 ] \
+   && [ ! -f /swapfile-hikari ]; then
+  sudo fallocate -l 4G /swapfile-hikari && sudo chmod 600 /swapfile-hikari && sudo mkswap /swapfile-hikari >/dev/null \
+    && sudo swapon -p 1 /swapfile-hikari \
+    && (grep -qs swapfile-hikari /etc/fstab || echo '/swapfile-hikari none swap sw,pri=1 0 0' | sudo tee -a /etc/fstab >/dev/null) \
+    && echo "   4 GB swap file on (zram stays first)" || echo "   (swap file failed; fine)"
+fi
 sudo systemctl daemon-reload
 sudo systemctl enable -q jarvis-hub
 sudo systemctl restart jarvis-hub
