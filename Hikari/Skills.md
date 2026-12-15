@@ -31,8 +31,9 @@ Tools the model can call. Registered in [[skills-registry]] (`skills/__init__.py
 - [[skills-pc_control]]: Control the computer by voice: open apps, volume, media keys, lock screen
 - [[skills-windows_control]]: Windows, running apps, power, Wi-Fi/Bluetooth, Recycle Bin, screenshots, winget installs, PC status; risky ones ask first ([[brain-permissions]])
 - [[skills-browser_bridge]]: The browser tells Hikari what's on the page: no screenshots, no clicking
+- [[skills-layouts]]: Window layouts: 'save this layout as study', 'restore my study layout', 'restore my last session', 'where was I?'
 - [[skills-hudwin]]: Where Hikari's own windows (whiteboard, 3D viewer, doc workspace) go
-- [[skills-clipboard_tools]]: Smart clipboard: do something with whatever he just copied
+- [[skills-clipboard_tools]]: Smart clipboard: do something with whatever he just copied; clipboard history ('copy the link I copied earlier')
 - [[skills-text_tools]]: Copy the selected text and paste text into whatever app has focus
 - [[skills-edit_text]]: Edit by voice: select text in any app and say 'make this more formal', 'fix the spelling', 'translate this to French'
 
@@ -53,6 +54,7 @@ Tools the model can call. Registered in [[skills-registry]] (`skills/__init__.py
 - [[skills-macros]]: Voice macros: 'when I say 'study time', open Canvas, Apple Music and Notes'
 - [[skills-modes]]: Focus mode and game mode
 - [[skills-briefing]]: Morning briefing: weather, today's calendar, reminders and a few headlines
+- [[skills-weekly_review]]: Weekly review: 'how did my week go?'; Sunday 7 PM to his phone
 - [[skills-recap]]: 'What did I do today?': a recap of the day from Hikari's own log
 - [[skills-suggestions]]: Approve-later queue: background jobs can suggest an action, and it waits for his yes
 
@@ -89,5 +91,6 @@ Tools the model can call. Registered in [[skills-registry]] (`skills/__init__.py
 - [[skills-mcp_tools]]: Use any MCP server's tools (Model Context Protocol, modelcontextprotocol.io)
 
 ## Other
+- [[skills-quick_fun]]: Coin, dice, 'pick X or Y', random number, 'how many days until Christmas' (offline, instant)
 - [[skills-calculator]]: An exact calculator with units, so sums aren't left to a language model's guesswork: 'what's 3.2 kN times 45 mm', 'convert 350 kelvin to Fahrenheit', 
 

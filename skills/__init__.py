@@ -74,6 +74,9 @@ from skills import research  # noqa: E402
 from skills import shopping  # noqa: E402
 from skills import goals  # noqa: E402
 from skills import camera  # noqa: E402
+from skills import layouts  # noqa: E402
+from skills import weekly_review  # noqa: E402
+from skills import quick_fun  # noqa: E402,F401  (plain commands only, no tools)
 import updater  # noqa: E402  (update_hikari, roll_back_update)
 
 MODULES = [
@@ -139,6 +142,8 @@ MODULES = [
     shopping,
     goals,
     camera,
+    layouts,
+    weekly_review,
 ]
 # Counts conversation turns, so a tool can tell "he said yes" (a later turn)
 # from the model confirming its own draft in the same turn.
@@ -625,6 +630,12 @@ PC_WORDS = [
      ("pc_status", "close_app")),
     (re.compile(r"\b(?:recycle bin|trash can)\b", re.I), ("empty_recycle_bin",)),
     (re.compile(r"\bscreen ?shot\b", re.I), ("take_screenshot",)),
+    (re.compile(r"\b(?:layouts?|setup|where was i|what was i (?:doing|working on)|last session|pick up where)\b",
+                re.I), ("window_layout", "where_was_i")),
+    (re.compile(r"\b(?:copied (?:earlier|before|last)|clipboard history|(?:last|earlier|older) (?:things? )?i copied|"
+                r"second.last|copy (?:back|again))\b", re.I), ("clipboard_history",)),
+    (re.compile(r"\b(?:weekly review|review (?:my|the|this) week|how (?:did|was) my week|my week (?:go|went))\b",
+                re.I), ("weekly_review",)),
     (re.compile(r"\b(?:install|uninstall|winget|updates? (?:my|all|the) (?:apps|programs))\b", re.I),
      ("manage_apps",)),
     (re.compile(r"\b(?:permissions?|allowed to|without asking|ask (?:me )?(?:first|before))\b", re.I),

@@ -2,7 +2,7 @@
 type: reference
 tags: [config]
 summary: "Every setting name in config.py, grouped; secrets come from .env"
-updated: 2026-12-08
+updated: 2026-12-15
 ---
 # Config keys
 
@@ -27,4 +27,4 @@ Defaults live in `config.py`; secrets/overrides in `.env` (see `.env.example`); 
 `TELEGRAM_BOT_TOKEN` `TELEGRAM_ALLOWED_IDS` `PHONE_ALERTS` `PHONE_AWAY_SECONDS` `ROOM_HUB` `HUB_PORT` `TELEGRAM_ON`
 
 ## Other
-`ON_PI` `LOG_FILE` `BROWSER` `BACKGROUND_TASKS` `FILE_FOLDERS` `ARDUINO_PORT` `ARDUINO_BAUD` `ARDUINO_DEVICES` `ARDUINO_SENSORS` `APPS` `BROWSER_BRIDGE` `BROWSER_BRIDGE_PORT` `DICTATION_KEY` `MODE` `POINTER`
+`WEEKLY_REVIEW` `WEEKLY_REVIEW_HOUR` `CLIPBOARD_HISTORY` `LAYOUT_AUTOSAVE_MIN` (PC wave two; first two and clipboard also in the Settings window) `ON_PI` `LOG_FILE` `BROWSER` `BACKGROUND_TASKS` `FILE_FOLDERS` `ARDUINO_PORT` `ARDUINO_BAUD` `ARDUINO_DEVICES` `ARDUINO_SENSORS` `APPS` `BROWSER_BRIDGE` `BROWSER_BRIDGE_PORT` `DICTATION_KEY` `MODE` `POINTER`

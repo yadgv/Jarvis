@@ -30,6 +30,11 @@ Ones marked **(offline)** need no AI model and no internet.
 - "Turn Bluetooth off", "take a screenshot", "install VLC", "any app updates?".
 - "Restart the PC in 10 minutes", "close Spotify", "empty the recycle bin": he asks first, then does it after your yes. "Cancel the shutdown" stops it.
 - "What are you allowed to do without asking?": his permission tiers.
+- "Save this layout as study" / "restore my study layout" / "restore my last session": windows back where they were, missing apps reopened.
+- "Where was I?": what you had open last and what you last asked.
+- "What did I copy earlier?" / "copy the link I copied before": clipboard history (memory only, passwords skipped).
+- "Flip a coin", "roll two dice", "pick pizza or burgers", "how many days until Christmas?": instant, offline.
+- "How did my week go?": weekly review (also sent to your phone Sundays at 7 PM).
 
 ## Focus, study and school
 

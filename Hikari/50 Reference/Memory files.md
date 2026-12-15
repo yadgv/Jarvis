@@ -2,7 +2,7 @@
 type: reference
 tags: [memory, data]
 summary: "What each file in memory/ holds (git-ignored runtime data)"
-updated: 2026-12-09
+updated: 2026-12-15
 ---
 # Memory files
 
@@ -32,3 +32,5 @@ On the Nano (`~/.jarvis-hub/`): `activity.jsonl` + `activity_seen.json` (what it
 Mind ([[mind]]): `memory/mind/` on the PC, `~/.jarvis-hub/mind/` on the Nano: note folders, `Today.md`, `state.json`, `vectors.json`.
 PC self-upgrade: `memory/upgrades.jsonl` (proposals, council votes, results, undos), `memory/self_upgrade.json` (last auto run, runs today), `memory/upgrades/` (work copies): [[skills-self_upgrade]].
 | permissions.json | `always_allow`: tools that skip the ask-first question (edit by hand) | [[brain-permissions]] |
+| layouts.json | named window layouts + `last session` (autosaved every 10 min) | [[skills-layouts]] |
+| weekly_review.json | ISO week the Sunday review was last sent | [[skills-weekly_review]] |

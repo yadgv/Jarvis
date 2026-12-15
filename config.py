@@ -230,6 +230,10 @@ SELF_UPGRADE_AUTO_MERGE = True          # upgrade PRs merge once tests + CI pass
 HABIT_CHECKINS = True                   # evening "did you do your habits?" + weekly recap
 HABIT_CHECKIN_TIME = "21:00"
 HABIT_RECAP_DAY = "sunday"
+WEEKLY_REVIEW = True                    # Sunday evening review to his phone (skills/weekly_review.py)
+WEEKLY_REVIEW_HOUR = 19                 # 7 PM
+CLIPBOARD_HISTORY = True                # last 25 text copies, memory only, passwords skipped
+LAYOUT_AUTOSAVE_MIN = 10                # keep the open windows as "last session" this often (0 = off)
 BRIEFING_FROM_HOUR = 4                   # a hello before this hour counts as the night before
 BRIEFING_HEADLINES = 3
 NEWS_REGION = ("en-CA", "CA", "CA:en")   # Google News language, country, edition

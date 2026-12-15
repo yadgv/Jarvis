@@ -123,3 +123,4 @@ updated: 2026-12-15
 | 2026-12-15 | Hikari learns from corrections: free model writes a one-line lesson into memory/lessons.json; matching lessons go in the prompt. Never Claude |
 | 2026-12-15 | ziad: fewer permission asks. To-dos he mentions with a time become reminders automatically (Telegram tells him, 'cancel that reminder' undoes) |
 | 2026-12-15 | Flashcards use spaced review (Leitner boxes, 1-30 days); morning briefing says how many are due |
+| 2026-12-15 | PC wave two: clipboard history stays in RAM only (never on disk) and skips anything that looks like a password/key; window layouts reopen missing apps only from the .exe they were saved with (no Explorer/UWP relaunch); weekly review goes to the phone as plain text (no model), spoken version on request |
