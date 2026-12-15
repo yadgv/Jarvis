@@ -123,3 +123,4 @@ updated: 2026-12-15
 | 2026-12-15 | Hikari learns from corrections: free model writes a one-line lesson into memory/lessons.json; matching lessons go in the prompt. Never Claude |
 | 2026-12-15 | ziad: fewer permission asks. To-dos he mentions with a time become reminders automatically (Telegram tells him, 'cancel that reminder' undoes) |
 | 2026-12-15 | Flashcards use spaced review (Leitner boxes, 1-30 days); morning briefing says how many are due |
+| 2026-12-15 | Scenes: he can make his own (light + music) by voice or in the app; built-in routine names stay reserved. Home Screen widget via the free Scriptable app (web apps can't make widgets) |

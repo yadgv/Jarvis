@@ -24,6 +24,9 @@ else to the free brains: the same path as talking to it in the room.
   GET /camera/snap        one webcam JPEG for PC Hikari (header X-Hub-Token: the pairing token); never saved
   GET /agency             Actions panel: autonomy level, emails waiting to go out, what he did lately (phone token)
   POST /agency {"do": "cancel"|"send"|"undo", "id": ..} or {"level": 0-2}  approve/deny from the app (phone token)
+  GET/POST /scenes       his scenes: list, {"run": name}, {"save": {...}}, {"delete": name} (hub/scenes.py; phone token)
+  GET /widget             tiny status for a Home Screen widget (Scriptable) or a Shortcut (phone token)
+  (routes=)               more phone-token routes, {"GET /x": fn(query) -> dict, "POST /x": fn(body) -> dict}
   POST /presence {"state": "home"|"away"}  from the iPhone's arrive/leave-home Shortcut automations
                           (same header); {"ok": true, "state": ..}
 
@@ -62,6 +65,7 @@ _STATIC = {
     "/camera.html": ("camera.html", "text/html; charset=utf-8"),
     "/app.css": ("app.css", "text/css; charset=utf-8"),
     "/sw.js": ("sw.js", "text/javascript; charset=utf-8"),
+    "/hikari-widget.js": ("hikari-widget.js", "text/plain; charset=utf-8"),
 }
 
 
@@ -97,7 +101,9 @@ def load_token(keys, path):
 
 def make_handler(token, answer, log, stats=None, live=None, pc_alive=None, presence=None, history=None,
                  camera=None, camera_live=None, camera_preview=None, camera_stats=None, health=None,
-                 agency=None, camera_photo=None, camera_ask=None):
+                 agency=None, camera_photo=None, camera_ask=None, routes=None):
+    routes = dict(routes or {})
+
     class Handler(http.server.BaseHTTPRequestHandler):
         def _send(self, obj, code=200):
             data = json.dumps(obj).encode()
@@ -138,12 +144,27 @@ def make_handler(token, answer, log, stats=None, live=None, pc_alive=None, prese
             got = self.headers.get("Authorization", "").replace("Bearer", "", 1).strip()
             return bool(got) and hmac.compare_digest(got, token)
 
+        def _route(self, key, arg):
+            """One of the extra phone-token routes (scenes, widget, push...)."""
+            if not self._authorized():
+                return self._send({"error": "wrong token"}, 401)
+            try:
+                out = routes[key](arg)
+            except Exception as e:
+                log("{} failed: {}: {}".format(key, type(e).__name__, e))
+                return self._send({"error": "{} failed".format(key.split(" ", 1)[1])}, 500)
+            return self._send(out if isinstance(out, dict) else {"reply": out},
+                              400 if isinstance(out, dict) and out.get("error") else 200)
+
         def do_GET(self):
             if not self._ok():
                 return
             path = self.path.partition("?")[0]
             if path == "/ping":
                 return self._send({"hikari": True})
+            if "GET " + path in routes:
+                qs = urllib.parse.parse_qs(self.path.partition("?")[2])
+                return self._route("GET " + path, {k: v[0] for k, v in qs.items()})
             if path == "/camera/stats":  # the camera page's numbers and switches (phone token)
                 if not self._authorized():
                     return self._send({"error": "wrong token"}, 401)
@@ -309,6 +330,15 @@ def make_handler(token, answer, log, stats=None, live=None, pc_alive=None, prese
                 except Exception as e:
                     log("camera ask failed: {}: {}".format(type(e).__name__, e))
                     return self._send({"error": "camera ask failed"}, 500)
+            if "POST " + path in routes:
+                n = int(self.headers.get("Content-Length") or 0)
+                try:
+                    data = json.loads(self.rfile.read(min(n, MAX_BODY)) or b"{}") if n <= MAX_BODY else None
+                except ValueError:
+                    data = None
+                if not isinstance(data, dict):
+                    return self.send_error(400)
+                return self._route("POST " + path, data)
             if path not in ("/ask", "/presence", "/agency"):
                 return self.send_error(404)
             if not self._authorized():
@@ -373,14 +403,14 @@ class _Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
 
 def start(keys, token_path, answer, log, port=None, stats=None, live=None, pc_alive=None, presence=None, history=None,
           camera=None, camera_live=None, camera_preview=None, camera_stats=None, health=None, agency=None,
-          camera_photo=None, camera_ask=None):
+          camera_photo=None, camera_ask=None, routes=None):
     """Serve in the background. The server, or None if the port is taken."""
     token = load_token(keys, token_path)
     port = int(port if port is not None else keys.get("PHONE_PORT") or PORT)
     try:
         srv = _Server(("0.0.0.0", port), make_handler(token, answer, log, stats, live, pc_alive, presence, history,
                                                              camera, camera_live, camera_preview, camera_stats, health,
-                                                             agency, camera_photo, camera_ask))
+                                                             agency, camera_photo, camera_ask, routes))
     except OSError as e:
         log("phone API: couldn't open port {}: {}".format(port, e))
         return None
