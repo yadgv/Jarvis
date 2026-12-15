@@ -166,9 +166,11 @@ _CLAIM = re.compile(
     # Promises of an action this very moment, with no tool call: "I am on it right away",
     # "Opening your presentation now", "Let me bring that diagram up immediately".
     r"I(?:'m| am)\s+on it\b|"
-    r"(?:opening|drawing|making|creating|bringing|starting|launching|playing|pulling)\b[^?]{0,60}"
+    r"(?:I(?:'m| am)\s+)?(?:opening|drawing|making|creating|bringing|starting|launching|playing|pulling|shutting|pausing|"
+    r"skipping|muting|closing|restarting|turning|adding|sending|scheduling|booking|deleting|moving)\b[^?]{0,60}"
     r"\b(?:now|right away|immediately)\b(?!.*\?)|"
-    r"(?:let me|I'll|I will)\s+(?:\w+\s+){0,2}?(?:open|bring|draw|make|create|start|launch|play|put|pull)\b"
+    r"(?:let me|I'll|I will)\s+(?:\w+\s+){0,2}?(?:open|bring|draw|make|create|start|launch|play|put|pull|shut|pause|"
+    r"skip|mute|close|restart|turn|add|send|schedule|book|delete|move)\b"
     r"[^?]{0,60}\b(?:now|right away|immediately)\b(?!.*\?))", re.I)
 CLAIM_NOTE = ("[Note from Hikari's system: you said you did that, but no tool ran, so nothing happened. "
               "Call the tool now. If no tool can do it, tell him plainly that you haven't done it.]")

@@ -2,7 +2,7 @@
 type: issue
 tags: [issue]
 summary: "Open problems as of Dec 2 2026; update when fixed"
-updated: 2026-12-14
+updated: 2026-12-15
 ---
 # Known issues
 
@@ -76,7 +76,7 @@ Daily log review runs at 9 PM in its own thread.
 - [ ] Dec 6-7: hub Whisper turns room chatter into Spanish/Russian/Japanese/Portuguese lines and Hikari answers them. Welcome-back said "Digital Systems practical at 3 pm" when today's calendar had only swim and Tajweed (stale from an earlier day).
 - [x] Dec 10: "Yes" to "shut down the PC?" was refused (re-ask reset the held question), then the model said "shutting down" twice. Fixed in permissions.gate.
 - [x] Dec 10: hub "pause the video on my PC" -> model said "Paused it" with no tool, four times. Fixed: quick media command.
-- [ ] Dec 10: "add images to the presentation" -> "pulling in images now" with no tool call (false promise). "Loop the video" has no tool.
+- [ ] Dec 10 (Dec 15: claim check widened, re-asks for the tool): "add images to the presentation" -> "pulling in images now" with no tool call (false promise). "Loop the video" has no tool.
 - [ ] Dec 11: webcam untested on real hardware. Wave thresholds (Wave swing 0.06, 3 turns) and person detection at desk distance need tuning on ziad's C510; HOG/Haar may miss a person far from the camera. Opening the camera on the Nano with pip OpenCV untested.
 - [ ] Dec 11: hub camera "doesn't turn on" (ziad). Likely no OpenCV (nightly update doesn't pip install) or the hub was still on an older release. Now: hub installs OpenCV itself, 'camera check' says why, install_nano.sh adds the video group. Fixed 03:27 (works).  Dec 11 03:16: OpenCV 4.8.1 + video0 present, open failed. Now tries V4L2/MJPG/YUYV/other nodes, no double open; 'camera check' lists what it tried.
 - [ ] Dec 11 03:38: ziad: "there's an error with the camera" after the fast preview/skeleton (#289), no details. Loop/preview now can't die on an error and the page shows it (safe mode 10 min). Need the page text or `journalctl -u jarvis-hub -n 80 --no-pager | grep -i cam`.
@@ -89,5 +89,5 @@ Daily log review runs at 9 PM in its own thread.
 - [ ] Dec 11: hub muted 'randomly'. Likely false camera waves (now opt-in hand control, #294) or a floating mute-button pin (no 10k pull-down); both fixed, cause not confirmed (no hub journal). If it recurs: `journalctl -u jarvis-hub | grep 'mute:'` shows who muted it. [[hub-mute]], [[hub-nano_hub]]
 - [ ] Dec 11: hub hearing fallbacks (Cloudflare/Gemini/local base.en) not yet tried on the Nano; base.en speed/RAM unmeasured there (log line `local Whisper base.en: Xs`). Re-run install_nano.sh for base.en. [[hub-hub_stt]]
 - [x] Dec 11: "send this link" + "I just copied it" sent the page title, not the URL. Fixed: send_to_phone checks the clipboard.
-- [ ] Dec 11-13: hub "Pc off" -> "Shutting down now." with no pc_power call (pc_power was offered). Yes-to-confirm now works (#283 verified). Mic: WDM-KS "Blocking API not supported" crash once, plus a pure-silence spell.
+- [x] Dec 15: fake claims swapped by [[hub-honesty]]. Dec 11-13: hub "Pc off" -> "Shutting down now." with no pc_power call (pc_power was offered). Yes-to-confirm now works (#283 verified). Mic: WDM-KS "Blocking API not supported" crash once, plus a pure-silence spell.
 - [x] Dec 14: mic switch picked "PC Speaker" (WDM-KS), voice loop crashed ("Blocking API not supported yet") and Hikari never listened. Fixed in recorder.check_mic. The laptop mic itself still sometimes reads pure silence at startup (Windows side).

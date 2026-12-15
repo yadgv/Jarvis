@@ -2,7 +2,7 @@
 type: decision
 tags: [decision, log]
 summary: "Dated list of product decisions ziad made; check before changing behaviour"
-updated: 2026-12-11
+updated: 2026-12-15
 ---
 # Decisions log
 
@@ -114,3 +114,4 @@ updated: 2026-12-11
 | 2026-12-11 | Hub camera recognition on the Nano GPU: jetson-inference poseNet (body + hand) as its own py3.6 service over a local socket; OpenCV stays as fallback. Picked poseNet over detectNet: the body pose gives people + heads, so one model less on 2 GB |
 | 2026-12-11 | Camera mirrored by default (ziad asked to flip the feed); upside-down toggle too. Snapshots for vision stay unmirrored so text reads |
 | 2026-12-11 | Nano runs MAXN + jetson_clocks by default for camera speed (HUB_MAX_PERF=0 if a weak supply reboots it); GPU pose looks async from capture |
+| 2026-12-15 | Hub chat brain (no tools) never claims an action: fake claims are swapped for 'I can't do that from here right now, sir.' PC brain's claim check covers shut down/pause/turn/add/send/schedule too |
