@@ -123,7 +123,9 @@ updated: 2026-12-15
 | 2026-12-15 | Hikari learns from corrections: free model writes a one-line lesson into memory/lessons.json; matching lessons go in the prompt. Never Claude |
 | 2026-12-15 | ziad: fewer permission asks. To-dos he mentions with a time become reminders automatically (Telegram tells him, 'cancel that reminder' undoes) |
 | 2026-12-15 | Flashcards use spaced review (Leitner boxes, 1-30 days); morning briefing says how many are due |
+| 2026-12-15 | PC wave two: clipboard history stays in RAM only (never on disk) and skips anything that looks like a password/key; window layouts reopen missing apps only from the .exe they were saved with (no Explorer/UWP relaunch); weekly review goes to the phone as plain text (no model), spoken version on request |
 | 2026-12-15 | Wave 2 brain: prompt gets a 'right now' line (next event, weather, timers; cached, never blocks); live-fact questions search the web first; multi-job requests are split into steps; flaky free models drop behind steady ones for 30 min (BRAIN_ORDER unchanged) |
 | 2026-12-15 | Scenes: he can make his own (light + music) by voice or in the app; built-in routine names stay reserved. Home Screen widget via the free Scriptable app (web apps can't make widgets) |
 | 2026-12-15 | 'Plan my week' gives a week review with suggestions (weekly_review). Hub chat brain follows the PC's lessons from his corrections |
 | 2026-12-15 | Web Push for the phone app (pywebpush<2.2 on the hub, VAPID key on the hub). Every Hub.ping pushes AND still goes to Telegram (backup); WEB_PUSH=0 turns push off |
+| 2026-12-15 | One weekly review: briefing.py's week plan (#312) folded into skills/weekly_review.py (looks back + plans ahead, same 'plan my week' route) |

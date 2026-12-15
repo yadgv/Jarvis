@@ -87,12 +87,12 @@ def test_week_plan_runs_weekly_review_directly():
 
 
 def test_weekly_review_gathers_the_week(monkeypatch):
-    from skills import briefing, calendar_events, goals, weather
+    from skills import calendar_events, goals, weather, weekly_review
     seen = {}
     monkeypatch.setattr(calendar_events, "get_events", lambda a: seen.setdefault("cal", a) and "Mon: Gym")
     monkeypatch.setattr(goals, "list_goals", lambda a=None: "- Learn Python: 1/4 steps done")
     monkeypatch.setattr(weather, "get_weather", lambda a: "Snow Tuesday")
-    out = briefing.weekly_review()
+    out = weekly_review.weekly_review()
     assert seen["cal"] == {"day": "today", "days": 7}
     assert "Mon: Gym" in out and "Learn Python" in out and "suggestions" in out
 

@@ -199,6 +199,8 @@ class SettingsWindow:
         self._row(card, "Music", self._check("ducking", "Turn music down while he talks"))
         self._row(card, "Phone bot", self._check("telegram", "Telegram on"))
         self._row(card, "Morning", self._check("morning_briefing", "Briefing on the first hello"))
+        self._row(card, "Sundays", self._check("weekly_review", "Weekly review to my phone at 7 PM"))
+        self._row(card, "Clipboard", self._check("clipboard_history", "Keep a history of what I copy (not saved, no passwords)"))
         self._row(card, "Temperature", self._combo("temperature_unit", ("celsius", "fahrenheit")))
         self._row(card, "Whiteboard", self._check("whiteboard_on_top", "Keep it on top of other windows"))
         self._row(card, "See-through", self._slider("whiteboard_opacity", 40, 100),

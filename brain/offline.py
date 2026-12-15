@@ -141,6 +141,14 @@ def _command(t: str, macros: bool = True):
     habit = habits.parse(t)
     if habit:
         return habit
+    from skills import quick_fun   # coin, dice, "pick X or Y", "how many days until Christmas"
+    fun = quick_fun.parse(t)
+    if fun:
+        return fun
+    from skills import layouts   # "save this layout as study", "restore my study layout"
+    layout = layouts.parse(t)
+    if layout:
+        return layout
     light = govee.parse(t)
     if light:
         return "light", {"action": light[0], "value": light[1]} if light[1] is not None else {"action": light[0]}

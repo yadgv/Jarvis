@@ -30,6 +30,6 @@ hi"...), and any time you ask for it ("brief me", "what's my day look like").
 87
 
 ## Weekly review (Dec 15)
-`weekly_review`: next 7 days of calendar, Canvas due this week, reminders, goals, 7-day weather, flashcards; model gives a short week plan + 1-2 suggestions and offers to add them. 'plan my week' / 'how's my week looking' (`WEEK`) runs it directly via `skills.route`.
+Weekly review moved to [[skills-weekly_review]] (Dec 15).
 
 Part of [[Skills]]
