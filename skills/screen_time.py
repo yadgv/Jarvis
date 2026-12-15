@@ -200,7 +200,7 @@ def screen_limit(a):
     return msg
 
 
-def remind_on_open(a):
+def app_reminder(a):
     app = str(a.get("app") or "").strip()
     text = str(a.get("text") or "").strip()
     if not app or not text:
@@ -286,13 +286,13 @@ SKILLS = [
          "app": {"type": "string", "description": "app or site name; leave out for the top apps"},
          "period": {"type": "string", "enum": ["today", "yesterday", "week"]}}},
      "run": screen_time},
-    {"name": "remind_on_open",
-     "description": ("Reminder tied to an app or site instead of a time: 'next time I open Discord, remind me to "
-                     "message Sam', 'when I'm on Canvas remind me to check the quiz'. Said when it comes to the front."),
+    {"name": "app_reminder",
+     "description": ("Note tied to an app or site instead of a time, said when that app/site comes to the front: "
+                     "'next time I open Discord, ... message Sam', 'when I'm on Canvas, ... check the quiz'."),
      "parameters": {"type": "object", "properties": {
          "app": {"type": "string"}, "text": {"type": "string", "description": "what to remind him"}},
          "required": ["app", "text"]},
-     "run": remind_on_open},
+     "run": app_reminder},
     {"name": "screen_limit",
      "description": ("Daily screen-time limit for an app or site: a spoken heads-up once he passes it (never "
                      "blocks). minutes 0 removes it; no app lists the limits."),

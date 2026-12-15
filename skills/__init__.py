@@ -647,7 +647,7 @@ PC_WORDS = [
                 r"\btime (?:i )?(?:spend|spent|wasted?) on\b|\b(?:limit|cap)\b.*\b(?:a|per|each) day\b", re.I),
      ("screen_time", "screen_limit")),
     (re.compile(r"\b(?:next time|when(?:ever)?|once) i (?:open|start|launch|go (?:on|to)|get on|am on|'m on)\b",
-                re.I), ("remind_on_open",)),
+                re.I), ("app_reminder",)),
     (re.compile(r"\b(?:exams?|midterms?|finals?|tests?|quiz(?:zes)?)\b.*\b(?:when|next|until|coming|left|upcoming)\b|"
                 r"\b(?:when|next|until|upcoming)\b.*\b(?:exams?|midterms?|finals?|tests?|quiz(?:zes)?)\b", re.I),
      ("exam_countdown",)),
