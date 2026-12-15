@@ -8,6 +8,7 @@ updated: 2026-12-15
 
 Overwrite this when you stop working. Keep it short.
 
+- **Task:** Dec 15 deal finder ([[deals]], [[skills-deal_finder]], hub `_deals_cmd`): "find me a deal on X" / "find this" (camera, free vision) -> best 3 Canadian links to phone; PC asks to open them, yes opens all. PC off: hub sends links via push + Telegram. **Next:** ziad: update PC + hub; try "find me a good deal on AirPods Pro", say yes to open; hold something up and say "find this".
 - **Task:** Dec 15 app wave 3 ([[Phone app]]): bottom tab bar (`tabs.js`), tidy top + More sheet (#316); Timers sheet, "now" line, Pinned replies, Stats Highlights, /live timer crash fixed (`running_timers`). **Next:** ziad: update the hub, reopen the app (shell v3 cache refreshes itself); `···` = More.
 - **Task:** Dec 15 wave 2 (hub + app): own scenes by voice/app ([[hub-scenes]]), Scriptable Home Screen widget + `GET /widget` ([[hub-widget]]), `/?scene=` deep links; real Web Push ([[hub-web_push]], Hub.ping pushes + Telegram). **Next:** ziad: update hub, re-run install_nano.sh once (pywebpush), app Settings > Notifications > turn on > test; half-moon button = Scenes; widget setup hub/PHONE.md §6.
 - **Agent:** Claude
