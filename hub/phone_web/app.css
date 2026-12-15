@@ -14,3 +14,5 @@ header { display:flex; align-items:center; justify-content:space-between; gap:8p
 h3 { font:12px var(--mono); letter-spacing:.08em; color:var(--muted); margin:0 0 10px; text-transform:uppercase; }
 .muted { color:var(--muted); font-size:13px; }
 #err { color:var(--bad); } #err:empty { display:none; }
+/* Page title in the top bar; pages switch from the bottom tab bar (tabs.js), so the top stays roomy. */
+.title { margin:0; font:600 13px var(--mono); letter-spacing:.2em; }

@@ -192,3 +192,22 @@ def test_camera_photo_and_ask(tmp_path):
         assert e.value.code == 401
     finally:
         srv.shutdown()
+
+
+def test_bottom_tab_bar_on_every_page_and_tidy_top():
+    """Dec 15: pages switch from a bottom tab bar; the talk page top is brand + Actions + one More button."""
+    m = _mod()
+    assert m._STATIC["/tabs.js"][0] == "tabs.js" and os.path.exists(os.path.join(m.WEB_DIR, "tabs.js"))
+    with open(os.path.join(m.WEB_DIR, "sw.js"), encoding="utf-8") as f:
+        assert "/tabs.js" in f.read()
+    for name in ("index.html", "history.html", "stats.html", "camera.html"):
+        with open(os.path.join(m.WEB_DIR, name), encoding="utf-8") as f:
+            page = f.read()
+        assert '<script src="/tabs.js"></script>' in page, name
+        assert 'class="switch"><a' not in page and '<nav class="switch"><a' not in page, name  # old top pill gone
+    with open(os.path.join(m.WEB_DIR, "index.html"), encoding="utf-8") as f:
+        page = f.read()
+    top = page[page.index("<header>"):page.index("</header>")]
+    assert 'id="moreBtn"' in top and 'id="actBtn"' in top
+    assert 'id="sceneBtn"' not in top and 'id="tokenBtn"' not in top  # moved into the More sheet
+    assert 'id="moreSheet"' in page and 'id="sceneBtn"' in page and 'id="tokenBtn"' in page
