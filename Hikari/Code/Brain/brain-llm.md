@@ -5,7 +5,7 @@ path: brain/llm.py
 summary: "The brain: Claude, conversation memory, and tools (see skills/)"
 aliases: [llm.py]
 tags: [code, brain]
-updated: 2026-12-08
+updated: 2026-12-15
 ---
 # brain/llm.py
 

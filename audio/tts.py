@@ -31,6 +31,18 @@ _fish_ok = bool(config.FISH_API_KEY and config.FISH_VOICE_ID)
 
 
 def _fish_request(text: str, stream: bool, voice: str = None):
+    # A kept-alive connection Fish already closed fails at once with 10054 (log, Dec 14):
+    # one fresh try before the offline voice.
+    try:
+        return _fish_post(text, stream, voice)
+    except requests.exceptions.ConnectionError as e:
+        if isinstance(e, requests.exceptions.ConnectTimeout):
+            raise
+        print("[tts] Fish Audio connection dropped; trying once more")
+    return _fish_post(text, stream, voice)
+
+
+def _fish_post(text: str, stream: bool, voice: str = None):
     return _http.post(
             FISH_URL,
             headers={
