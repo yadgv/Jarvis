@@ -165,7 +165,7 @@ def test_agency_view_and_actions_need_the_token(tmp_path):
 
 def test_app_has_no_hold_to_talk_and_serves_offline_shell():
     m = _mod()
-    with open(os.path.join(ROOT, "hub", "phone_web", "index.html")) as f:
+    with open(os.path.join(ROOT, "hub", "phone_web", "index.html"), encoding="utf-8") as f:
         page = f.read()
     assert "micBtn" not in page and "Hold to talk" not in page and "SpeechRecognition" not in page
     assert 'id="actBtn"' in page and "/sw.js" in page
