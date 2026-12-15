@@ -377,6 +377,7 @@
       <div class="row"><label>Haptics<small>Small buzz on send and on a reply</small></label><button type="button" class="tog" data-opt="buzz"></button></div>
       <div class="row"><label>Show times<small>Time under each message</small></label><button type="button" class="tog" data-opt="times"></button></div>
       <div class="row"><label>Live cards<small>you / pc / hub at the top</small></label><button type="button" class="tog" data-opt="cards"></button></div>
+      <div class="row"><label>Notifications<small id="pushText">Real push from the hub (iOS 16.4+, app on the Home Screen)</small></label><span class="acts"><button type="button" class="sbtn" id="pushTest" style="display:none">test</button><button type="button" class="sbtn ok" id="pushBtn">turn on</button></span></div>
       <h3>Quick buttons (one per line)</h3>
       <textarea id="quickEdit"></textarea>
       <div class="row"><span></span><span class="acts"><button type="button" class="sbtn" id="quickReset">default</button><button type="button" class="sbtn ok" id="quickSave">save</button></span></div>
@@ -559,7 +560,7 @@
         b.onclick = function () { opts[b.dataset.opt] = !opts[b.dataset.opt]; store(OPT_KEY, opts); paintOpts();
           if (b.dataset.opt === "times") redraw(); if (b.dataset.opt === "voice" && !opts.voice) stopSpeaking(); };
       });
-      $("tokenBtn").onclick = function () { $("quickEdit").value = quickList().join("\n"); paintOpts(); openSheet("setSheet"); };
+      $("tokenBtn").onclick = function () { $("quickEdit").value = quickList().join("\n"); paintOpts(); pushState(); openSheet("setSheet"); };
       $("quickSave").onclick = function () {
         var list = $("quickEdit").value.split("\n").map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 24);
         store(QUICK_KEY, list); paintQuick(); toast("saved");
@@ -651,6 +652,49 @@
       setInterval(checkAlerts, 3000);  // cheap: the widgets are live
       setInterval(checkActions, 20000);
       document.addEventListener("visibilitychange", function () { checkAlerts(); checkActions(); });
+
+      // Push notifications (hub/web_push.py). iOS only allows this from a tap, in the Home Screen app.
+      function b64bytes(s) { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "=";
+        var raw = atob(s), out = new Uint8Array(raw.length); for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i); return out; }
+      function pushState() {
+        if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+          $("pushText").textContent = "Add Hikari to the Home Screen first (Share > Add to Home Screen), then open it from there.";
+          $("pushBtn").style.display = "none"; return;
+        }
+        navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
+          $("pushBtn").textContent = sub ? "turn off" : "turn on"; $("pushTest").style.display = sub ? "" : "none";
+          if (sub) $("pushText").textContent = "On for this phone";
+        }).catch(function () {});
+      }
+      $("pushBtn").onclick = function () {
+        var btn = this; btn.disabled = true;
+        navigator.serviceWorker.ready.then(function (reg) {
+          return reg.pushManager.getSubscription().then(function (sub) {
+            if (sub) {  // turn off
+              return fetch("/push/unsubscribe", { method: "POST", headers: auth({ "Content-Type": "application/json" }),
+                body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(function () {}).then(function () { return sub.unsubscribe(); })
+                .then(function () { toast("notifications off"); $("pushText").textContent = "Off"; });
+            }
+            return Notification.requestPermission().then(function (p) {
+              if (p !== "granted") throw new Error("Notifications not allowed (Settings > Notifications > Hikari)");
+              return fetch("/push/key", { headers: auth() }).then(function (r) { return r.json(); });
+            }).then(function (k) {
+              if (!k.ok) throw new Error(k.why || k.error || "hub can't push yet");
+              return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64bytes(k.key) });
+            }).then(function (s) {
+              var body = s.toJSON(); body.name = /iPad/.test(navigator.userAgent) ? "iPad" : "iPhone";
+              return fetch("/push/subscribe", { method: "POST", headers: auth({ "Content-Type": "application/json" }), body: JSON.stringify(body) })
+                .then(function (r) { return r.json(); });
+            }).then(function (j) { if (j.error) throw new Error(j.error); toast("notifications on"); buzz(10); });
+          });
+        }).catch(function (e) { $("pushText").textContent = e.message || String(e); toast("couldn't turn on"); })
+          .finally(function () { btn.disabled = false; pushState(); });
+      };
+      $("pushTest").onclick = function () {
+        fetch("/push/test", { method: "POST", headers: auth({ "Content-Type": "application/json" }), body: "{}" })
+          .then(function (r) { return r.json(); }).then(function (j) { toast(j.reply || j.error); })
+          .catch(function () { toast("couldn't reach the hub"); });
+      };
 
       // Scenes: tap to run, x to delete your own, form to add one (hub/scenes.py).
       ["purple","blue","red","green","pink","orange","yellow","cyan","teal","magenta","warm white","white","cool white"]
