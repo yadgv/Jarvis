@@ -130,3 +130,4 @@ updated: 2026-12-15
 | 2026-12-15 | Web Push for the phone app (pywebpush<2.2 on the hub, VAPID key on the hub). Every Hub.ping pushes AND still goes to Telegram (backup); WEB_PUSH=0 turns push off |
 | 2026-12-15 | One weekly review: briefing.py's week plan (#312) folded into skills/weekly_review.py (looks back + plans ahead, same 'plan my week' route) |
 | 2026-12-15 | Phone app pages switch from a bottom tab bar (tabs.js), not a pill at the top; Scenes/Settings/Timers/Pinned live in the More sheet. Don't put page links back in the header |
+| 2026-12-15 | Deal finder: free DuckDuckGo search aimed at Canadian stores (CAD), prices read from shop pages, best 3 (one per store, Canadian first, accessory outliers dropped); links to phone; PC asks before opening tabs. 'find this' names the object with free vision only (no Claude). Hub hands deals to the PC when it's on. Never buys |

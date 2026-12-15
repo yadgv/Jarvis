@@ -65,6 +65,7 @@ Tools the model can call. Registered in [[skills-registry]] (`skills/__init__.py
 - [[skills-stocks]]: Share and crypto prices from Yahoo Finance's public chart endpoint (no key)
 - [[skills-research]]: Deep research: parallel searches, sourced report to Documents/Research and his phone; shopping/trip research too (never buys)
 - [[skills-shopping]]: Price watch: 'tell me when this drops under $200'
+- [[skills-deal_finder]]: Deal finder: 'find me a deal on X' / 'find this' (camera); best Canadian links to his phone, then 'open them on the PC?' ([[deals]])
 - [[skills-buzz]]: whats_the_buzz: what people have been saying about a topic over the last 30 days
 - [[skills-calendar_events]]: Read your calendar from a private iCal link (read-only, no sign-in setup); `find_free_time` finds open gaps
 - [[skills-icloud_calendar]]: Add, move and delete events in your iCloud calendar (CalDAV); picks sensible times + travel blocks via [[scheduling]]

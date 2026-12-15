@@ -43,6 +43,7 @@ import requests
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import govee  # noqa: E402  (the Govee light; shared with PC Hikari)
+import deals  # noqa: E402  (deal finder; shared with PC Hikari)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import room_music as music  # noqa: E402  (YouTube audio through the speaker)
 import hub_telegram  # noqa: E402  (answers Telegram while the PC is off)
@@ -2063,6 +2064,47 @@ class Hub:
             return "The camera isn't open yet ({}). Say 'camera check' for details.".format(eye.why_closed)
         return "Waiting for the first picture..."
 
+    def _deals_cmd(self, text):
+        """ "Find me a deal on X" / "find this" (held up to the camera): the PC does it when it's on (it can
+        open the links there after his yes); else the hub searches, sends the links to his phone (push +
+        Telegram) and says the best one. The reply, or None (not a deal request)."""
+        ask = deals.wants(text)
+        if not ask:
+            return None
+        getattr(self, "tools", []).append("deals")
+        pc = getattr(self, "pc", None)
+        if pc is not None and pc.up():
+            reply = pc.ask(text)
+            if reply is not None:
+                self.via_pc = True
+                return reply
+        if not online():
+            return OFFLINE
+        item, use_camera = ask
+        if use_camera:
+            eye = getattr(self, "eye", None)
+            if eye is None or getattr(self, "camera_dev", None) is None:
+                return "I can't see it, sir: the hub's camera is off in keys.env. Tell me what it's called instead."
+            if not eye.is_on():
+                return "The camera is off, sir. Say 'camera on' first, or tell me what it's called."
+            pic = eye.snapshot(max_side=1024)
+            if not pic:
+                return "I couldn't get a picture, sir. Tell me what it's called instead."
+            keys = self.brain.keys()
+            item = deals.identify(lambda q: hub_vision.gemini(pic, q, keys, log) or hub_vision.groq(pic, q, keys, log))
+            self._camera_event("Looked for deals")
+            if not item:
+                return "I couldn't tell what that is, sir. Hold it closer with the label facing me, or tell me its name."
+        if getattr(self, "src", "voice") == "voice":
+            threading.Thread(target=self.voice.say, args=("Looking for deals on {}, sir.".format(item),),
+                             daemon=True).start()
+        oled.show("thinking", "Deals...")
+        picks = deals.find(item, budget=deals.budget_of(_clean(text)))
+        if not picks:
+            return deals.spoken(item, picks)
+        self.ping(deals.message(item, picks))
+        return deals.spoken(item, picks) + " Sent the links to your phone; your PC is off, so open them there."
+
     def _camera_cmd(self, text):
         """Camera commands said to the hub: the hub's own camera first (forgiving matching); the PC only
         when the hub can't see. The reply, or None (not a camera command, or the PC should try)."""
@@ -2220,7 +2262,8 @@ class Hub:
         self.src, self.detail = src, None
         self._learn(text)
         m = getattr(self, "mute", None)
-        reply = (m.handle(text, why=src) if m else None) or self._camera_cmd(text) or self._answer(text)
+        reply = (m.handle(text, why=src) if m else None) or self._deals_cmd(text) or self._camera_cmd(text) or \
+            self._answer(text)
         if text and reply:
             chat_log.record(CHAT_FILE, text, reply, src, t0, detail=self.detail)
             mnd = getattr(self, "mind", None)
