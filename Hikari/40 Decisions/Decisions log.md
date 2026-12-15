@@ -115,3 +115,4 @@ updated: 2026-12-15
 | 2026-12-11 | Camera mirrored by default (ziad asked to flip the feed); upside-down toggle too. Snapshots for vision stay unmirrored so text reads |
 | 2026-12-11 | Nano runs MAXN + jetson_clocks by default for camera speed (HUB_MAX_PERF=0 if a weak supply reboots it); GPU pose looks async from capture |
 | 2026-12-15 | Phone app: dropped hold-to-talk (ziad: useless), keyboard dictation instead. Approve/Deny = Actions sheet on the hub agency queue/ledger, not Web Push (Telegram stays for push) |
+| 2026-12-15 | Camera page "Recent" keeps words only, in memory; photos from the app stay on the phone. Keeps the "nothing recorded on the hub" rule |

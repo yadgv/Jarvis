@@ -170,3 +170,25 @@ def test_app_has_no_hold_to_talk_and_serves_offline_shell():
     assert "micBtn" not in page and "Hold to talk" not in page and "SpeechRecognition" not in page
     assert 'id="actBtn"' in page and "/sw.js" in page
     assert m._STATIC["/sw.js"][0] == "sw.js" and os.path.exists(os.path.join(m.WEB_DIR, "sw.js"))
+
+
+def test_camera_photo_and_ask(tmp_path):
+    m = _mod()
+    asked = []
+    srv = m.start({"PHONE_TOKEN": "tok"}, str(tmp_path / "t"), lambda t: "", lambda *a: None, port=0,
+                  camera_photo=lambda: b"\xff\xd8jpeg", camera_ask=lambda q: asked.append(q) or "A mug, sir.")
+    port = srv.server_address[1]
+    base = "http://127.0.0.1:{}".format(port)
+    try:
+        req = urllib.request.Request(base + "/camera/photo", headers={"Authorization": "Bearer tok"})
+        with urllib.request.urlopen(req, timeout=5) as r:
+            assert r.read() == b"\xff\xd8jpeg" and r.headers["Content-Type"] == "image/jpeg"
+        req = urllib.request.Request(base + "/camera/ask", data=b'{"q": "what is this"}',
+                                     headers={"Authorization": "Bearer tok"})
+        with urllib.request.urlopen(req, timeout=5) as r:
+            assert json.loads(r.read()) == {"reply": "A mug, sir."} and asked == ["what is this"]
+        with pytest.raises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(urllib.request.Request(base + "/camera/photo"), timeout=5)
+        assert e.value.code == 401
+    finally:
+        srv.shutdown()
