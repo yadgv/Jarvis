@@ -94,3 +94,10 @@ where you are, PC on/off, hub temperature. Widget Parameter = a scene name turns
 
 **Status for Siri.** `GET /widget` (same token) returns JSON; `headline` is one sentence ("Next: Math at
 11:00 AM · 2 waiting"). Shortcut: Get Contents of URL > Get Dictionary Value `headline` > Speak Text.
+
+## 7. Push notifications
+
+Re-run `install_nano.sh` once (it adds `pywebpush`). Open Hikari **from the Home Screen** (not Safari), Settings
+(gear) > Notifications > **turn on**, allow, then **test**. Anything the hub would send to Telegram (important
+email, reminders while you're out, alerts) now also pops up from the app; Telegram keeps working as the backup.
+`WEB_PUSH=0` in keys.env turns push off.

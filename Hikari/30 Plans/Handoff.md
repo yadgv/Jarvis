@@ -8,7 +8,7 @@ updated: 2026-12-15
 
 Overwrite this when you stop working. Keep it short.
 
-- **Task:** Dec 15 wave 2 (hub + app): own scenes by voice/app ([[hub-scenes]]), Scriptable Home Screen widget + `GET /widget` ([[hub-widget]]), `/?scene=` deep links; next: Web Push. **Next:** ziad: update hub; app half-moon button = Scenes; widget setup in hub/PHONE.md §6.
+- **Task:** Dec 15 wave 2 (hub + app): own scenes by voice/app ([[hub-scenes]]), Scriptable Home Screen widget + `GET /widget` ([[hub-widget]]), `/?scene=` deep links; real Web Push ([[hub-web_push]], Hub.ping pushes + Telegram). **Next:** ziad: update hub, re-run install_nano.sh once (pywebpush), app Settings > Notifications > turn on > test; half-moon button = Scenes; widget setup hub/PHONE.md §6.
 - **Agent:** Claude
 - **Task:** Dec 15 wave 2 (smarter brain): [[brain-situation]] ('right now' line: next event, weather, timers), [[brain-fresh]] (live facts -> web search first), [[brain-planner]] (multi-job requests all done), steady free brains first ([[brain-providers]]). **Next:** ziad: restart PC Hikari; try 'who won the Leafs game last night?', 'set a 5 minute timer and play lofi', 'do I need a coat?'. Watch `[fresh]`/`[planner]` lines. Also 'plan my week' ([[skills-briefing]] weekly_review) and the hub follows lessons ([[room_hub]] sync).
 - **Task:** Dec 15 hub wave: [[hub-power_guard]] (weak supply/heat -> eco/cool instead of brownout), Groq hearing budget in [[hub-hub_stt]] (spots to helper first, off Groq past 50%), [[hub-offline_math]], 4 GB swap in install_nano.sh, fewer permission asks ([[skills-windows_control]], email_action). **Next:** ziad re-runs install_nano.sh (swap); check `power guard:` and `groq_stt_today` on the Stats page.
