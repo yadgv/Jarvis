@@ -5,7 +5,7 @@ path: room_hub.py
 summary: "The PC side of the room hub (the Jetson Nano speaker, hub/nano_hub.py)"
 aliases: [room_hub.py]
 tags: [code, root]
-updated: 2026-12-08
+updated: 2026-12-15
 ---
 # room_hub.py
 
@@ -44,6 +44,8 @@ whether Python may use the network: choose Allow (private networks).
 
 ## Lines
 202
+
+Dec 15: `/pair` and `/keys` also send `lessons` (from [[brain-lessons]]) so the hub follows his corrections.
 
 Part of [[PC Hikari]]
 

@@ -70,6 +70,8 @@ and these environment variables (all optional):
 ## Lines
 1267
 
+Dec 15: `FreeBrain.think` adds up to 4 matching lessons (state `lessons`, synced from the PC) to the system prompt.
+
 Part of [[Room hub]]
 
 ## Conversations (Dec 2)

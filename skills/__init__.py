@@ -519,6 +519,9 @@ def route(text: str) -> dict:
     if APP_STATUS.search(t) and not BUILD.search(t):
         plan["direct"].append(("claude_code_status", {}))
         plan["exclude"].add("claude_code_status")
+    if briefing.WEEK.search(t):
+        plan["direct"].append(("weekly_review", {}))   # "plan my week": the whole week, not just today
+        plan["exclude"] |= {"weekly_review", "daily_briefing"}
     if phone_test_intent(text):
         plan["direct"].append(("test_phone_alerts", {}))
         plan["exclude"].add("test_phone_alerts")
@@ -763,6 +766,7 @@ FILLERS = {
     "make_document": ("Writing it up now, sir.", "On it, give me a minute."),
     "check_email": ("Checking your email, sir.", "Let's see what's come in."),
     "daily_briefing": ("Pulling that together, sir.", "Right, let me gather that."),
+    "weekly_review": ("Looking over your week, sir.", "Right, let's see the week."),
     "show_diagram": ("Drawing that up for you, sir.", "Sketching it now."),
     "canvas_download": ("Fetching your class files from Canvas, sir.", "Grabbing your class files."),
     "brief_document": ("Reading it now, sir.", "Let me read through it."),
@@ -827,7 +831,7 @@ def _guard():
 NEEDS_INTERNET = {"get_weather", "get_news", "web_search", "whats_the_buzz", "get_calendar_events",
                   "check_email", "reply_email", "add_calendar_event", "delete_calendar_event", "stock_price", "look_at_screen",
                   "use_computer", "plan_claude_code_task", "start_claude_code_task", "plan_new_app", "edit_selected_text",
-                  "daily_briefing", "open_website", "show_diagram", "make_document", "make_3d_model",
+                  "daily_briefing", "weekly_review", "open_website", "show_diagram", "make_document", "make_3d_model",
                   "brief_document", "edit_brief"}
 
 
@@ -839,7 +843,7 @@ TASK_LABELS = {
     "web_search": "Searching the web", "get_weather": "Checking the weather", "get_news": "Getting the news",
     "check_email": "Checking email", "get_calendar_events": "Checking the calendar",
     "show_diagram": "Drawing on the whiteboard", "make_document": "Making the document",
-    "make_3d_model": "Designing the 3D part", "organize_folder": "Sorting {folder}", "play_music": "Starting the music", "daily_briefing": "Getting your briefing",
+    "make_3d_model": "Designing the 3D part", "organize_folder": "Sorting {folder}", "play_music": "Starting the music", "daily_briefing": "Getting your briefing", "weekly_review": "Planning your week",
     "plan_new_app": "Planning the app", "start_claude_code_task": "Starting Claude Code",
     "think_hard": "Thinking hard",
     "brief_document": "Writing the brief", "edit_brief": "Editing the brief",
