@@ -1,6 +1,8 @@
 """Records from the mic until you stop talking."""
 import sys
 
+import re
+
 import numpy as np
 import sounddevice as sd
 
@@ -37,6 +39,32 @@ def _level(device, seconds=0.4) -> float:
     return float(np.abs(data).max())
 
 
+# Not a microphone: what the PC plays (Dec 14: "PC Speaker" was picked because it "heard" a video),
+# and WDM-KS devices, which can't do the blocking reads the voice loop uses ("Blocking API not supported yet").
+_NOT_A_MIC = re.compile(r"speaker|stereo mix|what u hear|loopback|output", re.I)
+
+
+def _usable(i, d) -> bool:
+    if _NOT_A_MIC.search(str(d.get("name") or "")):
+        return False
+    try:
+        api = sd.query_hostapis(d.get("hostapi"))["name"]
+    except Exception:
+        api = ""
+    return "WDM-KS" not in api
+
+
+def _opens(device) -> bool:
+    """The voice loop opens the mic exactly like this; a device that can't would crash it."""
+    try:
+        with sd.InputStream(samplerate=config.SAMPLE_RATE, channels=1, dtype="int16", blocksize=CHUNK,
+                            device=device):
+            return True
+    except Exception as e:
+        print(f"[mic] device {device} can't be used for listening: {e}")
+        return False
+
+
 def check_mic() -> bool:
     """If the chosen mic sends nothing but zeros (muted, blocked in Windows privacy settings, or the default
     input switched to a device that isn't there), try the other microphones and use the first one that
@@ -53,10 +81,10 @@ def check_mic() -> bool:
         print(f"[mic] couldn't list microphones: {e}")
         return False
     for i, d in enumerate(devices):
-        if d.get("max_input_channels", 0) < 1 or i == config.MIC_DEVICE:
+        if d.get("max_input_channels", 0) < 1 or i == config.MIC_DEVICE or not _usable(i, d):
             continue
         try:
-            if _level(i) > mic_health.NEAR_SILENT:
+            if _level(i) > mic_health.NEAR_SILENT and _opens(i):
                 print(f"[mic] using '{d.get('name')}' (device {i}) instead: it can hear")
                 config.MIC_DEVICE = i
                 return True
