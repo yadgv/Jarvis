@@ -616,7 +616,10 @@ PC_WORDS = [
      ("close_app", "window_control")),
     (re.compile(r"\b(?:shut ?down|restart|reboot|sleep|hibernate|sign out|log ?off|log out)\b.*\b(?:pc|computer|"
                 r"laptop|machine)\b|\b(?:pc|computer|laptop)\b.*\b(?:shut ?down|restart|reboot|sleep|hibernate)\b|"
-                r"cancel (?:the )?shut ?down", re.I), ("pc_power",)),
+                r"cancel (?:the )?shut ?down|"
+                # "Pc off", "turn the PC off in 30 mins", "switch off my computer" (log, Dec 14: faked it)
+                r"\b(?:pc|computer|laptop)\s+off\b|\b(?:turn|switch|power|shut)\s+off\s+(?:the |my )?(?:pc|computer|laptop)\b",
+                re.I), ("pc_power",)),
     (re.compile(r"\b(?:wi-?fi|bluetooth)\b", re.I), ("wifi_bluetooth",)),
     (re.compile(r"\b(?:battery|disk|storage|space left|cpu|ram|memory usage|slow|uptime)\b", re.I),
      ("pc_status", "close_app")),
