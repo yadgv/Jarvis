@@ -32,5 +32,8 @@ On the Nano (`~/.jarvis-hub/`): `activity.jsonl` + `activity_seen.json` (what it
 Mind ([[mind]]): `memory/mind/` on the PC, `~/.jarvis-hub/mind/` on the Nano: note folders, `Today.md`, `state.json`, `vectors.json`.
 PC self-upgrade: `memory/upgrades.jsonl` (proposals, council votes, results, undos), `memory/self_upgrade.json` (last auto run, runs today), `memory/upgrades/` (work copies): [[skills-self_upgrade]].
 | permissions.json | `always_allow`: tools that skip the ask-first question (edit by hand) | [[brain-permissions]] |
+| screen_time.json | seconds per app/site label per day (30 days), limits, warned | [[skills-screen_time]] |
+| study_log.json | focused study minutes per day | [[skills-study]], [[skills-school]] |
+| school_headsup.json | day the evening Canvas heads-up last ran | [[skills-school]] |
 | layouts.json | named window layouts + `last session` (autosaved every 10 min) | [[skills-layouts]] |
 | weekly_review.json | ISO week the Sunday review was last sent | [[skills-weekly_review]] |

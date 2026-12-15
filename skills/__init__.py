@@ -76,6 +76,8 @@ from skills import goals  # noqa: E402
 from skills import camera  # noqa: E402
 from skills import layouts  # noqa: E402
 from skills import weekly_review  # noqa: E402
+from skills import screen_time  # noqa: E402
+from skills import school  # noqa: E402
 from skills import quick_fun  # noqa: E402,F401  (plain commands only, no tools)
 import updater  # noqa: E402  (update_hikari, roll_back_update)
 
@@ -144,6 +146,8 @@ MODULES = [
     camera,
     layouts,
     weekly_review,
+    screen_time,
+    school,
 ]
 # Counts conversation turns, so a tool can tell "he said yes" (a later turn)
 # from the model confirming its own draft in the same turn.
@@ -639,6 +643,14 @@ PC_WORDS = [
                 r"second.last|copy (?:back|again))\b", re.I), ("clipboard_history",)),
     (re.compile(r"\b(?:weekly review|review (?:my|the|this) week|how (?:did|was) my week|my week (?:go|went))\b",
                 re.I), ("weekly_review",)),
+    (re.compile(r"\bscreen ?time\b|\bhow (?:long|much time|many hours)\b.*\b(?:on|in|using)\b|"
+                r"\btime (?:i )?(?:spend|spent|wasted?) on\b|\b(?:limit|cap)\b.*\b(?:a|per|each) day\b", re.I),
+     ("screen_time", "screen_limit")),
+    (re.compile(r"\b(?:exams?|midterms?|finals?|tests?|quiz(?:zes)?)\b.*\b(?:when|next|until|coming|left|upcoming)\b|"
+                r"\b(?:when|next|until|upcoming)\b.*\b(?:exams?|midterms?|finals?|tests?|quiz(?:zes)?)\b", re.I),
+     ("exam_countdown",)),
+    (re.compile(r"\bhow (?:much|long|many hours) (?:did |have )?i (?:study|studied|focus|focused)\b|"
+                r"\bstudy (?:time|stats)\b", re.I), ("study_stats",)),
     (re.compile(r"\b(?:install|uninstall|winget|updates? (?:my|all|the) (?:apps|programs))\b", re.I),
      ("manage_apps",)),
     (re.compile(r"\b(?:permissions?|allowed to|without asking|ask (?:me )?(?:first|before))\b", re.I),

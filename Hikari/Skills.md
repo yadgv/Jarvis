@@ -10,7 +10,8 @@ Tools the model can call. Registered in [[skills-registry]] (`skills/__init__.py
 
 ## Study & school
 - [[skills-canvas]]: Canvas (the school's course site): class files into his folders, study notes on them, and what's due
-- [[skills-study]]: Study mode: quizzes from his own notes, Pomodoro sessions and focus nudges
+- [[skills-study]]: Study mode: quizzes from his own notes, Pomodoro sessions and focus nudges (focus minutes logged)
+- [[skills-school]]: 'When's my next exam?', 'how much did I study this week?', evening 'due tomorrow' heads-up
 - [[skills-lecture_notes]]: Lecture and meeting notes: Hikari listens to a class or a call, then writes a summary and the to-dos into Documents/School
 - [[skills-my_files]]: Answers from his own files (RAG): class files, lecture notes and Hikari's memory
 - [[skills-documents]]: Real documents from a sentence: Word, PowerPoint, Excel (with a chart) and PDF
@@ -31,6 +32,7 @@ Tools the model can call. Registered in [[skills-registry]] (`skills/__init__.py
 - [[skills-pc_control]]: Control the computer by voice: open apps, volume, media keys, lock screen
 - [[skills-windows_control]]: Windows, running apps, power, Wi-Fi/Bluetooth, Recycle Bin, screenshots, winget installs, PC status; risky ones ask first ([[brain-permissions]])
 - [[skills-browser_bridge]]: The browser tells Hikari what's on the page: no screenshots, no clicking
+- [[skills-screen_time]]: Screen time per app/site ('how long was I on YouTube today?'), daily limits as a heads-up
 - [[skills-layouts]]: Window layouts: 'save this layout as study', 'restore my study layout', 'restore my last session', 'where was I?'
 - [[skills-hudwin]]: Where Hikari's own windows (whiteboard, 3D viewer, doc workspace) go
 - [[skills-clipboard_tools]]: Smart clipboard: do something with whatever he just copied; clipboard history ('copy the link I copied earlier')

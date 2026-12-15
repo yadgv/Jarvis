@@ -129,3 +129,6 @@ updated: 2026-12-15
 | 2026-12-15 | 'Plan my week' gives a week review with suggestions (weekly_review). Hub chat brain follows the PC's lessons from his corrections |
 | 2026-12-15 | Web Push for the phone app (pywebpush<2.2 on the hub, VAPID key on the hub). Every Hub.ping pushes AND still goes to Telegram (backup); WEB_PUSH=0 turns push off |
 | 2026-12-15 | One weekly review: briefing.py's week plan (#312) folded into skills/weekly_review.py (looks back + plans ahead, same 'plan my week' route) |
+| 2026-12-15 | Phone app pages switch from a bottom tab bar (hub/phone_web/tabs.js), not the top header; the header keeps only page title + icon buttons |
+| 2026-12-15 | Screen time keeps only app/site labels (never window titles); limits are a once-a-day spoken heads-up, never a block |
+| 2026-12-15 | Evening 'due tomorrow' Canvas heads-up at 6 PM, spoken + Telegram, once a day (SCHOOL_HEADSUP_HOUR=0 turns it off) |
