@@ -2726,7 +2726,7 @@ class Hub:
                         camera=self.camera_snap, camera_live=self._camera_live,
                         camera_preview=self._camera_switch if self.camera_dev is not None else None,
                         camera_stats=self._camera_stats if self.camera_dev is not None else None,
-                        health=hub_health.report)
+                        health=hub_health.report, agency=self.agency)
         while True:
             chunk = self.mic.read()
             sound = chunk.any()

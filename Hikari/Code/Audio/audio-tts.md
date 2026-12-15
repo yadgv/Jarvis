@@ -5,7 +5,7 @@ path: audio/tts.py
 summary: "Text-to-speech"
 aliases: [tts.py]
 tags: [code, audio]
-updated: 2026-12-03
+updated: 2026-12-15
 ---
 # audio/tts.py
 

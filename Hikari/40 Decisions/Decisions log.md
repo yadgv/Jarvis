@@ -115,3 +115,4 @@ updated: 2026-12-15
 | 2026-12-11 | Camera mirrored by default (ziad asked to flip the feed); upside-down toggle too. Snapshots for vision stay unmirrored so text reads |
 | 2026-12-15 | Calendar: Hikari adds/moves events and study time without asking (undo stays: "undo that" on the hub, delete on the PC). Flexible things only in waking hours with buffers, prayer times free and travel time from places in .env; a "Travel to X" block goes before anything elsewhere. Email events with no clear time are skipped, never put at midnight ([[scheduling]]) |
 | 2026-12-11 | Nano runs MAXN + jetson_clocks by default for camera speed (HUB_MAX_PERF=0 if a weak supply reboots it); GPU pose looks async from capture |
+| 2026-12-15 | Phone app: dropped hold-to-talk (ziad: useless), keyboard dictation instead. Approve/Deny = Actions sheet on the hub agency queue/ledger, not Web Push (Telegram stays for push) |
