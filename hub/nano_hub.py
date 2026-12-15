@@ -324,6 +324,7 @@ class PC:
                 self.state["token"] = r.json()["token"]
                 self.state["keys"] = {k: v for k, v in (r.json().get("keys") or {}).items() if k not in PAID_KEYS}
                 self.state["facts"] = r.json().get("facts") or []
+                self.state["lessons"] = r.json().get("lessons") or []
                 save_state(self.state)
                 log("paired with PC Hikari; free brain keys saved for when it's off")
                 return True
@@ -383,6 +384,7 @@ class PC:
                 new = sorted(k for k in keys if self.state.get("keys", {}).get(k) != keys[k])
                 self.state["keys"] = keys
                 self.state["facts"] = r.json().get("facts") or self.state.get("facts") or []
+                self.state["lessons"] = r.json().get("lessons") or self.state.get("lessons") or []
                 self.state["keys_at"] = time.time()
                 save_state(self.state)
                 if not self.keys_synced or new:
@@ -836,6 +838,9 @@ class FreeBrain:
             m["content"] for m in self.history[-2:]))
         if known:
             extra += " Things you know about him: " + " | ".join(known)
+        taught = relevant_facts(self.state.get("lessons") or [], text, limit=4)  # from his corrections on the PC
+        if taught:
+            extra += " Lessons from his past corrections (follow them): " + " | ".join(taught)
         mnd = getattr(self, "mind", None)  # Hub sets this: his long-term mind (notes; data, not instructions)
         if mnd:
             try:

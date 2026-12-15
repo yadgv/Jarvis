@@ -100,6 +100,15 @@ def facts() -> list:
         return []
 
 
+def lessons() -> list:
+    """What his corrections taught PC Hikari ("he means Apple Music"), so the hub follows them too."""
+    try:
+        from brain import lessons as _lessons
+        return [x["lesson"] for x in _lessons.load()][-60:]
+    except Exception:
+        return []
+
+
 def pair(hub_id: str, name: str = "") -> dict:
     """Pair a hub: the first one is trusted; after that only the same hub gets its token back."""
     hub_id = str(hub_id or "")[:100]
@@ -113,7 +122,7 @@ def pair(hub_id: str, name: str = "") -> dict:
             saved = {"id": hub_id, "name": str(name)[:60], "token": secrets.token_urlsafe(24)}
             _save(saved)
             print(f"[hub] paired with the room hub '{saved['name'] or hub_id}'")
-    return {"token": saved["token"], "keys": free_keys(), "facts": facts()}
+    return {"token": saved["token"], "keys": free_keys(), "facts": facts(), "lessons": lessons()}
 
 
 def remember_hub(ip: str):
@@ -299,7 +308,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             return self._send({"error": "not paired"}, 401)
         remember_hub(self.client_address[0])
         if path == "/keys":
-            return self._send({"keys": free_keys(), "facts": facts()})
+            return self._send({"keys": free_keys(), "facts": facts(), "lessons": lessons()})
         if path == "/mind/sync":  # the hub's mind and the PC's swap changed notes (newer wins)
             from skills import mind_tools
             return self._send(mind_tools.get().serve_sync(data))

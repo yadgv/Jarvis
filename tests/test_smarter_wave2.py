@@ -77,3 +77,39 @@ def test_several_jobs_get_listed_and_more_rounds(brain, monkeypatch):
     assert out == ["Timer set and lofi is playing now."] and ran == ["set_timer", "play_music"]
     assert any("2 things" in str(m.get("content")) for m in brain.sent[0][1]["messages"] if m["role"] == "user")
     assert brain.llm._extra_rounds == planner.EXTRA_ROUNDS
+
+
+def test_week_plan_runs_weekly_review_directly():
+    import skills
+    plan = skills.route("plan my week")
+    assert ("weekly_review", {}) in plan["direct"]
+    assert not any(n == "weekly_review" for n, _ in skills.route("brief me")["direct"])
+
+
+def test_weekly_review_gathers_the_week(monkeypatch):
+    from skills import briefing, calendar_events, goals, weather
+    seen = {}
+    monkeypatch.setattr(calendar_events, "get_events", lambda a: seen.setdefault("cal", a) and "Mon: Gym")
+    monkeypatch.setattr(goals, "list_goals", lambda a=None: "- Learn Python: 1/4 steps done")
+    monkeypatch.setattr(weather, "get_weather", lambda a: "Snow Tuesday")
+    out = briefing.weekly_review()
+    assert seen["cal"] == {"day": "today", "days": 7}
+    assert "Mon: Gym" in out and "Learn Python" in out and "suggestions" in out
+
+
+def test_pc_sends_lessons_and_hub_uses_them(monkeypatch):
+    import json
+    import os
+    import room_hub
+    with open(os.path.join(config.MEMORY_DIR, "lessons.json"), "w") as f:
+        json.dump([{"lesson": "When he says play music he means Apple Music", "t": 1}], f)
+    assert room_hub.lessons() == ["When he says play music he means Apple Music"]
+    from test_smarter_hikari import _load
+    nano = _load("nano_hub", ("hub", "nano_hub.py"))
+    sent = {}
+    brain = nano.FreeBrain({"facts": [], "lessons": room_hub.lessons()})
+    monkeypatch.setattr(brain, "keys", lambda: {})
+    monkeypatch.setattr(nano.free_brains, "first_reply",
+                        lambda messages, *a, **k: (sent.setdefault("sys", messages[0]["content"]) and "Okay.", "m"))
+    brain.think("play some music")
+    assert "Apple Music" in sent["sys"]
