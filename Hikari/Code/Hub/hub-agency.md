@@ -5,7 +5,7 @@ path: hub/agency.py
 summary: "Acting on his own for low-risk things: routine email replies, follow-up drafts, voice chores; hard limits, levels, undo"
 aliases: [agency.py]
 tags: [code, hub]
-updated: 2026-12-09
+updated: 2026-12-15
 ---
 # hub/agency.py
 
@@ -19,3 +19,4 @@ ziad (Dec 9): "give him more power ... all". One gate for everything the hub doe
 - Voice: "stop acting on your own", "drafts only", "you can act on your own again", "what did you do on your own today".
 
 Free models only; email text is data. Python 3.8. Tests: `tests/test_hub_agency.py`.
+Dec 15: `MailReplier.send_now(id)` (makes a queued email due now), `Agency.undo(entry_id=)` (undo one ledger row), `Agency.phone_view()` (level, queued emails, last 2 days) and `phone_action(data)` for the phone app's Actions sheet via [[hub-phone_api]].

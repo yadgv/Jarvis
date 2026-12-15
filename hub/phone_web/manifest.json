@@ -23,5 +23,24 @@
       "type": "image/svg+xml",
       "purpose": "any"
     }
-  ]
+  ],
+  "shortcuts": [
+    {
+      "name": "Update me",
+      "url": "/?ask=update%20me"
+    },
+    {
+      "name": "Camera",
+      "url": "/camera.html"
+    },
+    {
+      "name": "History",
+      "url": "/history.html"
+    },
+    {
+      "name": "Stats",
+      "url": "/stats.html"
+    }
+  ],
+  "description": "Talk to Hikari from your phone"
 }
