@@ -18,6 +18,7 @@ GREETING = re.compile(
     r"(?: there)?(?: jarvis| hikari| nour| sir| يا نور| نور)?$")
 
 
+
 def _section(name, fn):
     try:
         return f"{name}: {fn()}"

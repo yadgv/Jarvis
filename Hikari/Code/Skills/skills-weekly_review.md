@@ -20,6 +20,7 @@ On demand the model turns it into a short spoken review. Every Sunday at
 WEEKLY_REVIEW_HOUR the plain version goes to his phone (Telegram), once a week.
 
 ## Public names
+- `WEEK` (route regex: 'plan my week', 'how did my week go'; merged from briefing.py's week plan, PR #312)
 - `weekly_review`
 - `gather`
 - `usage`

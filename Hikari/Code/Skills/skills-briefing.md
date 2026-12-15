@@ -5,7 +5,7 @@ path: skills/briefing.py
 summary: "Morning briefing: weather, today's calendar, reminders and a few headlines"
 aliases: [briefing.py]
 tags: [code, skills]
-updated: 2026-12-01
+updated: 2026-12-15
 ---
 # skills/briefing.py
 
@@ -28,5 +28,8 @@ hi"...), and any time you ask for it ("brief me", "what's my day look like").
 
 ## Lines
 87
+
+## Weekly review (Dec 15)
+Weekly review moved to [[skills-weekly_review]] (Dec 15).
 
 Part of [[Skills]]

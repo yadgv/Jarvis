@@ -54,7 +54,7 @@ Tools the model can call. Registered in [[skills-registry]] (`skills/__init__.py
 - [[skills-macros]]: Voice macros: 'when I say 'study time', open Canvas, Apple Music and Notes'
 - [[skills-modes]]: Focus mode and game mode
 - [[skills-briefing]]: Morning briefing: weather, today's calendar, reminders and a few headlines
-- [[skills-weekly_review]]: Weekly review: 'how did my week go?'; Sunday 7 PM to his phone
+- [[skills-weekly_review]]: Weekly review and plan: 'plan my week', 'how did my week go?'; Sunday 7 PM to his phone
 - [[skills-recap]]: 'What did I do today?': a recap of the day from Hikari's own log
 - [[skills-suggestions]]: Approve-later queue: background jobs can suggest an action, and it waits for his yes
 
