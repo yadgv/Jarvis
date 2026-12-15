@@ -12,6 +12,7 @@ updated: 2026-12-09
 |---|---|---|
 | history.json | recent conversation | [[brain-memory]] |
 | facts.json | long-term facts about ziad | [[brain-memory]], [[brain-auto_memory]] |
+| lessons.json | lessons from his corrections | [[brain-lessons]] |
 | settings.json | voice/GUI settings | [[brain-settings]] |
 | answer_cache.json | reused answers | [[brain-cache]] |
 | token_use.json | token counts | [[brain-usage]] |

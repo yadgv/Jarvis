@@ -12,6 +12,7 @@ How Hikari thinks: model choice, memory, safety, settings.
 - [[brain-backup]]: Backup brain: a free model on OpenRouter, used when Claude can't answer (credits ran out, key problem, rate limit)
 - [[brain-cache]]: Answers Hikari has already worked out, reused instead of asking a model again
 - [[brain-language]]: Two languages, two names: Hikari speaks English, Nour speaks Arabic
+- [[brain-lessons]]: Learns from his corrections ('no, I said Tuesday') and follows the lesson later
 - [[brain-llm]]: The brain: Claude, conversation memory, and tools (see skills/)
 - [[brain-local_llm]]: Optional: answer easy questions with a free model running on this PC (Ollama)
 - [[brain-memory]]: Memory that survives restarts

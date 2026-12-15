@@ -115,3 +115,4 @@ updated: 2026-12-15
 | 2026-12-11 | Camera mirrored by default (ziad asked to flip the feed); upside-down toggle too. Snapshots for vision stay unmirrored so text reads |
 | 2026-12-11 | Nano runs MAXN + jetson_clocks by default for camera speed (HUB_MAX_PERF=0 if a weak supply reboots it); GPU pose looks async from capture |
 | 2026-12-15 | Hub chat brain (no tools) never claims an action: fake claims are swapped for 'I can't do that from here right now, sir.' PC brain's claim check covers shut down/pause/turn/add/send/schedule too |
+| 2026-12-15 | Hikari learns from corrections: free model writes a one-line lesson into memory/lessons.json; matching lessons go in the prompt. Never Claude |
