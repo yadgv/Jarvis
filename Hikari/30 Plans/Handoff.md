@@ -8,6 +8,8 @@ updated: 2026-12-15
 
 Overwrite this when you stop working. Keep it short.
 
+- **Task:** Dec 15 wave 3 (PC + intelligence): [[skills-screen_time]] (screen time per app/site, daily limit heads-up, remind when an app opens), [[skills-school]] (exam countdown, study stats from Pomodoro, 6 PM due-tomorrow heads-up), [[hub-hub_search]] (hub chat brain searches first for live facts). App header redo was done by the other wave-3 thread (#316). **Next:** ziad: update PC + hub, restart; try 'how long was I on YouTube today?', 'limit YouTube to an hour a day', 'next time I open Discord remind me to message Sam', 'when's my next exam?', 'how much did I study this week?'; on the hub with the PC off: 'who won the Leafs game last night?'.
+- **Agent:** Claude
 - **Task:** Dec 15 wave 2 (hub + app): own scenes by voice/app ([[hub-scenes]]), Scriptable Home Screen widget + `GET /widget` ([[hub-widget]]), `/?scene=` deep links; real Web Push ([[hub-web_push]], Hub.ping pushes + Telegram). **Next:** ziad: update hub, re-run install_nano.sh once (pywebpush), app Settings > Notifications > turn on > test; half-moon button = Scenes; widget setup hub/PHONE.md §6.
 - **Agent:** Claude
 - **Task:** Dec 15 PC wave two: window layouts + 'where was I?' ([[skills-layouts]]), clipboard history ([[skills-clipboard_tools]]), weekly review Sunday 7 PM to phone ([[skills-weekly_review]]), offline coin/dice/pick/days-until ([[skills-quick_fun]]), Settings toggles (Sundays, Clipboard). **Next:** ziad: update + restart; try 'save this layout as study', close a few windows, 'restore my study layout'; copy a few things then 'what did I copy earlier?'; 'how many days until Christmas'; 'weekly review'.

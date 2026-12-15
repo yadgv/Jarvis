@@ -2,6 +2,7 @@
 
     "How long was I on YouTube today?" / "What's my screen time this week?"
     "Limit YouTube to an hour a day" (a spoken heads-up once he passes it, never a block)
+    "Next time I open Discord, remind me to message Sam" (said when that app/site comes to the front)
 
 Every SAMPLE_EVERY seconds the window in front is counted, unless he's been away
 from the keyboard and mouse for SCREEN_TIME_IDLE_MIN. Only a short label is kept
@@ -199,6 +200,34 @@ def screen_limit(a):
     return msg
 
 
+def remind_on_open(a):
+    app = str(a.get("app") or "").strip()
+    text = str(a.get("text") or "").strip()
+    if not app or not text:
+        return "Which app or site, and what should I remind him of?"
+    name = label(app, app) or app
+    global _dirty
+    with _lock:
+        _get().setdefault("on_open", []).append({"app": name, "text": text[:200]})
+        _dirty = True
+    _flush()
+    return f"Done. Next time {name} is in front, I'll remind you: {text}."
+
+
+def opened(name):
+    """Reminders waiting for `name` (removed once returned)."""
+    global _dirty
+    if not name:
+        return []
+    with _lock:
+        waiting = _get().get("on_open") or []
+        due = [r for r in waiting if r["app"].lower() == name.lower()]
+        if due:
+            _get()["on_open"] = [r for r in waiting if r not in due]
+            _dirty = True
+    return [r["text"] for r in due]
+
+
 def week_line():
     """For the weekly review: 'about 31 hours; most: VS Code 9 hours, YouTube 6 hours'."""
     t = totals("week")
@@ -232,10 +261,15 @@ def start():
         while True:
             time.sleep(SAMPLE_EVERY)
             try:
-                line = add(_sample(), SAMPLE_EVERY)
+                name = _sample()
+                from skills import timers
+                line = add(name, SAMPLE_EVERY)
                 if line:
-                    from skills import timers
                     timers.announce(line)
+                notes = opened(name)
+                if notes:
+                    timers.announce(f"Sir, you opened {name}. You asked me to remind you: " + "; ".join(notes) + ".")
+                    _flush()
                 if time.time() - last_save > SAVE_EVERY:
                     _flush()
                     last_save = time.time()
@@ -252,6 +286,13 @@ SKILLS = [
          "app": {"type": "string", "description": "app or site name; leave out for the top apps"},
          "period": {"type": "string", "enum": ["today", "yesterday", "week"]}}},
      "run": screen_time},
+    {"name": "remind_on_open",
+     "description": ("Reminder tied to an app or site instead of a time: 'next time I open Discord, remind me to "
+                     "message Sam', 'when I'm on Canvas remind me to check the quiz'. Said when it comes to the front."),
+     "parameters": {"type": "object", "properties": {
+         "app": {"type": "string"}, "text": {"type": "string", "description": "what to remind him"}},
+         "required": ["app", "text"]},
+     "run": remind_on_open},
     {"name": "screen_limit",
      "description": ("Daily screen-time limit for an app or site: a spoken heads-up once he passes it (never "
                      "blocks). minutes 0 removes it; no app lists the limits."),

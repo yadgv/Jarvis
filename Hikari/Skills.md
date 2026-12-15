@@ -32,7 +32,7 @@ Tools the model can call. Registered in [[skills-registry]] (`skills/__init__.py
 - [[skills-pc_control]]: Control the computer by voice: open apps, volume, media keys, lock screen
 - [[skills-windows_control]]: Windows, running apps, power, Wi-Fi/Bluetooth, Recycle Bin, screenshots, winget installs, PC status; risky ones ask first ([[brain-permissions]])
 - [[skills-browser_bridge]]: The browser tells Hikari what's on the page: no screenshots, no clicking
-- [[skills-screen_time]]: Screen time per app/site ('how long was I on YouTube today?'), daily limits as a heads-up
+- [[skills-screen_time]]: Screen time per app/site ('how long was I on YouTube today?'), daily limits as a heads-up, reminders when an app opens
 - [[skills-layouts]]: Window layouts: 'save this layout as study', 'restore my study layout', 'restore my last session', 'where was I?'
 - [[skills-hudwin]]: Where Hikari's own windows (whiteboard, 3D viewer, doc workspace) go
 - [[skills-clipboard_tools]]: Smart clipboard: do something with whatever he just copied; clipboard history ('copy the link I copied earlier')

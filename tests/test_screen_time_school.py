@@ -81,3 +81,12 @@ def test_routing_keeps_the_new_tools():
     assert "screen_limit" in skills.pick_tools("limit youtube to an hour a day")
     assert "exam_countdown" in skills.pick_tools("when's my next exam")
     assert "study_stats" in skills.pick_tools("how much did I study this week")
+
+
+def test_remind_on_open_fires_once():
+    _reset()
+    assert "Next time Discord" in screen_time.remind_on_open({"app": "discord", "text": "message Sam"})
+    assert screen_time.opened("YouTube") == []
+    assert screen_time.opened("Discord") == ["message Sam"]
+    assert screen_time.opened("Discord") == []
+    assert "remind_on_open" in skills.pick_tools("next time I open discord remind me to message sam")
