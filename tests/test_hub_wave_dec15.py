@@ -173,3 +173,11 @@ def test_fewer_permission_asks():
     assert er._action_ask({"action": "trash", "search": "amazon"}) == ""
     assert "trash" in er._action_ask({"action": "trash", "search": "amazon", "all": True})
     assert er._action_ask({"action": "archive", "search": "promo", "all": True}) == ""
+
+
+def test_power_guard_ignores_soctherm_boot_lines():
+    pg = _load("power_guard")
+    boot = ("tegra_soctherm 700e2000.soctherm: thermtrip: will shut down when cpu reaches 102500 mC\n"
+            "soctherm: throttle-cfgs: heavy throttle configured\n")
+    assert pg.alarms(boot) == []
+    assert pg.alarms("soctherm: OC ALARM 0x1") and pg.alarms("Under-voltage detected")

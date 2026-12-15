@@ -18,6 +18,11 @@ import health
 LOW_MV = 4750        # the Nano's 5 V input sagging under this means a weak supply or a thin cable
 HOT_C = 75.0
 VERY_HOT_C = 85.0
+BOOT_S = 5 * 60      # kernel lines from the first minutes after boot are setup chatter, not alarms
+# Only real alarms count. health.POWER_WORDS also has bare "soctherm"/"throttl", which match the Nano's
+# normal boot lines (soctherm thermtrip/throttle-cfg setup) and put the hub in eco on every boot.
+ALARM_WORDS = ("under-voltage", "undervoltage", "over-current", "overcurrent", "oc alarm", "brownout",
+               "power budget", "throttling enabled", "throttled")
 CALM_S = 15 * 60     # calm this long before stepping back up
 SAY_EVERY_S = 24 * 3600
 LEVELS = ("full", "eco", "cool")
@@ -48,6 +53,11 @@ def want(reading, new_events):
     return "full", ""
 
 
+def alarms(kern):
+    """The last few kernel lines that are real power alarms (not boot-time setup lines)."""
+    return health._grep(kern or "", ALARM_WORDS, 4)
+
+
 class Guard:
     """apply(level, why) is the hub's hook: it changes the camera and Whisper size. read() and
     clock are swappable for tests."""
@@ -63,9 +73,14 @@ class Guard:
     @staticmethod
     def _read():
         p = health.power() or {}
-        kern = health._run(["journalctl", "-k", "--since", "3 minutes ago", "--no-pager", "-q"], 6)
+        try:
+            up = float(open("/proc/uptime").read().split()[0])
+        except (OSError, ValueError, IndexError):
+            up = BOOT_S
+        kern = "" if up < BOOT_S else health._run(
+            ["journalctl", "-k", "--since", "3 minutes ago", "--no-pager", "-q"], 6)
         return {"mV": p.get("mV"), "temps": health.temps(),
-                "events": health._grep(kern, health.POWER_WORDS, 4)}
+                "events": alarms(kern)}
 
     def tick(self):
         try:

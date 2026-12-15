@@ -103,3 +103,5 @@ Daily log review runs at 9 PM in its own thread.
 - [ ] 2026-12-15 Web Push untested on the real iPhone/Apple endpoint; if Apple says 403 BadJwtToken, set WEB_PUSH_SUB=mailto:<his email> in keys.env. cryptography wheel on the Nano (py3.8 aarch64) assumed from PyPI; install line falls back with a message.
 - [x] 2026-12-15: hub `/live` crashed (datetime vs float) whenever a timer was running, so the app said "can't reach the hub" during timers. Fixed: `running_timers()` in nano_hub.py.
 - [ ] 2026-12-15 Deal finder ([[deals]]) untested live: big stores (Amazon, Best Buy) often block bots, so their price may come from the search snippet or show 'price on the page'; DuckDuckGo HTML layout changes would break `search_html` on the hub (PC uses ddgs first). 'cheapest ...' also catches non-shopping asks like flights.
+
+- Dec 15: hub "Power saving" alert on every boot was a false trigger from soctherm boot lines (fixed, power_guard ALARM_WORDS). If it still shows, the text after the colon says why: low input V = power supply/cable, C = heat.
