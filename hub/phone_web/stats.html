@@ -17,6 +17,9 @@
   .tabs button { flex:1; background:none; border:0; border-bottom:2px solid transparent; color:var(--muted);
                  padding:8px 4px; font:600 12px var(--mono); letter-spacing:.06em; cursor:pointer; }
   .tabs button.on { color:var(--text); border-bottom-color:var(--accent); }
+  .hl { margin:0; padding:0; list-style:none; } .hl li { padding:5px 0 5px 14px; position:relative; font-size:13px; }
+  .hl li::before { content:""; position:absolute; left:2px; top:12px; width:5px; height:5px; border-radius:50%; background:var(--accent); }
+  .hl b { font-weight:600; }
   .pane { display:none; animation:fade .18s ease; } .pane.on { display:block; }
   @keyframes fade { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:none; } }
   .card { padding:16px 0 10px; border-top:1px solid var(--line); }
@@ -84,6 +87,7 @@
 
 <section class="pane" id="p-overview">
   <div class="tiles" id="hero"></div>
+  <div class="card"><h3>Highlights</h3><ul class="hl" id="highlights"></ul></div>
   <div class="card"><h3>Requests per day</h3><div id="ovDaily"></div></div>
   <div class="card"><h3>Right now</h3><div class="tiles three" id="ovLive"></div></div>
 </section>
@@ -384,9 +388,38 @@
       "", "#desk"]);
     if (d) list.splice(1, 0, [mins(d.total_min), "desk this period", delta(d.total_min, d.prev_total_min), "#desk"]);
     tiles($("hero"), list);
+    highlights(s, p, d);
     var ds = s.days || [], labels = ds.map(function (x) { return dayName(x.day); });
     chart($("ovDaily"), ds.map(function (x) { return x.requests; }), { labels: labels, avg: true, xlabels: edges(labels),
       long: ds.map(function (x) { return dayName(x.day, true); }), today: ds.length - 1 });
+  }
+
+  // Plain-English highlights for the period (Dec 15): the few things worth knowing without reading charts.
+  var WD = ["Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays", "Sundays"];
+  function hour12(h) { return (h % 12 || 12) + (h < 12 ? " AM" : " PM"); }
+  function argmax(a) { var b = -1, v = 0; (a || []).forEach(function (x, i) { if (x > v) { v = x; b = i; } }); return b; }
+  function highlights(s, p, d) {
+    var out = [];
+    if (s.requests) {
+      if (p.requests) { var ch = Math.round(100 * (s.requests - p.requests) / p.requests);
+        out.push("<b>" + s.requests + "</b> requests, " + (ch === 0 ? "same as" : Math.abs(ch) + "% " + (ch > 0 ? "more than" : "fewer than")) + " the period before."); }
+      var h = argmax(s.hours); if (h >= 0) out.push("You talk to him most around <b>" + hour12(h) + "</b>.");
+      var w = argmax(s.weekdays); if (w >= 0 && days > 1) out.push("Busiest weekday: <b>" + WD[w] + "</b>.");
+      if (s.busiest_day && days > 1) out.push("Busiest day: <b>" + esc(dayName(s.busiest_day[0], true)) + "</b> (" + s.busiest_day[1] + ").");
+      if (s.tools && s.tools.length) out.push("Most used: <b>" + esc(s.tools[0][0]) + "</b> (" + s.tools[0][1] + "\u00d7)" +
+        (s.tools[1] ? ", then " + esc(s.tools[1][0]) : "") + ".");
+      if (s.faq && s.faq.length) out.push("Most asked: \u201c" + esc(s.faq[0][0]) + "\u201d (" + s.faq[0][1] + "\u00d7).");
+      out.push((s.free_pct == null ? 100 : s.free_pct) + "% answered free" + (s.claude_requests ? ", " + s.claude_requests + " needed Claude." : ", no Claude needed."));
+      if ((s.streak || 0) >= 3) out.push("<b>" + s.streak + "-day</b> streak.");
+    }
+    if (d && d.total_min) {
+      if (d.best_day) out.push("Most desk time: <b>" + esc(dayName(d.best_day[0], true)) + "</b> (" + mins(d.best_day[1]) + ").");
+      if (d.longest_min) out.push("Longest sit: <b>" + mins(d.longest_min) + "</b>" + (d.long_sits ? ", " + d.long_sits + " over an hour without a break." : "."));
+      if (d.prev_total_min) { var dc = Math.round(100 * (d.total_min - d.prev_total_min) / d.prev_total_min);
+        out.push("Desk time " + (dc >= 0 ? "up " : "down ") + Math.abs(dc) + "% vs the period before."); }
+    }
+    $("highlights").innerHTML = out.length ? out.map(function (x) { return "<li>" + x + "</li>"; }).join("")
+      : '<li class="muted">Not enough yet.</li>';
   }
 
   function show(s) {

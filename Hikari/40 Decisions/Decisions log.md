@@ -129,3 +129,4 @@ updated: 2026-12-15
 | 2026-12-15 | 'Plan my week' gives a week review with suggestions (weekly_review). Hub chat brain follows the PC's lessons from his corrections |
 | 2026-12-15 | Web Push for the phone app (pywebpush<2.2 on the hub, VAPID key on the hub). Every Hub.ping pushes AND still goes to Telegram (backup); WEB_PUSH=0 turns push off |
 | 2026-12-15 | One weekly review: briefing.py's week plan (#312) folded into skills/weekly_review.py (looks back + plans ahead, same 'plan my week' route) |
+| 2026-12-15 | Phone app pages switch from a bottom tab bar (tabs.js), not a pill at the top; Scenes/Settings/Timers/Pinned live in the More sheet. Don't put page links back in the header |
