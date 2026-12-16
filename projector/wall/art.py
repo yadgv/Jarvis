@@ -63,6 +63,33 @@ def load(name, size=None):
         return None
 
 
+IMAGE_TYPES = (".png", ".jpg", ".jpeg", ".webp", ".bmp")
+
+
+def own_pictures():
+    """His own Minecraft picture(s) from config WALL_MINECRAFT_IMAGE (a file or a folder), or []."""
+    p = os.path.expanduser(getattr(config, "WALL_MINECRAFT_IMAGE", "") or "")
+    if not p:
+        return []
+    if os.path.isdir(p):
+        return sorted(os.path.join(p, f) for f in os.listdir(p) if f.lower().endswith(IMAGE_TYPES))
+    if os.path.isfile(p):
+        return [p]
+    print(f"[wall] WALL_MINECRAFT_IMAGE not found: {p}")
+    return []
+
+
+def load_file(path, size=None):
+    """PIL image of any picture file (resized to size), or None."""
+    try:
+        from PIL import Image
+        img = Image.open(path).convert("RGB")
+        return img.resize(size, Image.LANCZOS) if size else img
+    except Exception as e:  # noqa: BLE001
+        print(f"[wall] can't open {path}: {e}")
+        return None
+
+
 def ensure(name, prompt=None, done=None):
     """Draw and cache a picture in the background if it isn't cached yet. True if it's already there."""
     if cached(name):
