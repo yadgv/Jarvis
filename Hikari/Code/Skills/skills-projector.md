@@ -12,3 +12,4 @@ updated: 2026-12-16
 Tools: `projector_mode` (wall, desk, off, on, status, toggle), `projector_brightness`, `projector_test`, `projector_screens`. `parse(t)` is called by brain/offline.py before any model. "What mode are you in" only means the projector while it's on (else focus/game mode or the model answer).
 
 Core: [[projector-core]], [[Projector design]].
+- With `PROJECTOR_ON_HUB` (default on) the PC runs these on the room hub instead ([[hub-hub_projector]]).

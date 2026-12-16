@@ -1028,8 +1028,11 @@ class Eye:
         fast = now < self.burst_until or now < self.viewing_until
         g = None
         if self.gpu is not None and now - self.gpu_at >= (GPU_EVERY if fast else PERSON_EVERY):
-            # the hand model only while hand control is on and someone's actually there
-            hands = bool(self.settings.get("gesture") or self._call(self.want_hands)) and fast and (bool(self.people) or now - self.last_seen < 5)
+            # the hand model only while hand control is on and someone's actually there; want_hands() ==
+            # "always" (projector desk mode: the camera looks down at the desk, no body in view) skips that
+            want = self._call(self.want_hands)
+            hands = fast and (want == "always" or (bool(self.settings.get("gesture") or want) and
+                                                    (bool(self.people) or now - self.last_seen < 5)))
             if self.gpu_async:  # the GPU thread takes the newest frame; this loop never waits for it
                 if self.gpu_job is None:
                     self.gpu_at, self.gpu_job = now, (frame, hands, now)

@@ -5,13 +5,37 @@
     "What mode are you in?" (while it's on)     "Projector test" / "show the test pattern"
     "Dim the projector" / "projector to 40%"    "Brighter" / "full brightness projector"
     "Which screen is the projector?"            (Ctrl+Alt+P turns it on/off)
+With PROJECTOR_ON_HUB (default; the projector is on the room hub) the PC sends these to the hub.
 
 The window and modes live in projector/ (see the vault note "Projector
 design"). brain/offline.py calls parse() first, so these need no model.
 """
+import os
 import re
 
 from projector import display, modes
+
+
+def on_hub() -> bool:
+    """The projector is plugged into the room hub (config.PROJECTOR_ON_HUB) and this is PC Hikari."""
+    if os.environ.get("HIKARI_HUB_SIDE"):
+        return False
+    try:
+        import config
+        return bool(getattr(config, "PROJECTOR_ON_HUB", False))
+    except Exception:
+        return False
+
+
+def via_hub(tool, fn):
+    """fn(args), or the same tool run on the room hub when the projector is plugged in there."""
+    def run(args=None):
+        if on_hub():
+            import room_hub
+            return room_hub.projector(tool, args or {}) or \
+                "I couldn't reach the room hub, sir; the projector is plugged in there."
+        return fn(args or {})
+    return run
 
 _MODE = {"wall": "wall", "desk": "desk", "table": "desk"}
 _P = r"(?:the )?projector"
@@ -98,7 +122,7 @@ SKILLS = [
         "parameters": {"type": "object", "properties": {
             "mode": {"type": "string", "enum": ["wall", "desk", "off", "on", "status", "toggle"]}},
             "required": ["mode"]},
-        "run": projector_mode,
+        "run": via_hub("projector_mode", projector_mode),
     },
     {
         "name": "projector_brightness",
@@ -106,18 +130,18 @@ SKILLS = [
         "parameters": {"type": "object", "properties": {
             "percent": {"type": "integer"},
             "change": {"type": "string", "enum": ["dim", "dimmer", "brighter", "full"]}}},
-        "run": projector_brightness,
+        "run": via_hub("projector_brightness", projector_brightness),
     },
     {
         "name": "projector_test",
         "description": "Show (on=true) or hide the projector test pattern: corners, grid, colours, resolution, for focus and aiming.",
         "parameters": {"type": "object", "properties": {"on": {"type": "boolean"}}},
-        "run": projector_test,
+        "run": via_hub("projector_test", projector_test),
     },
     {
         "name": "projector_screens",
         "description": "Which screens the PC sees and which one the projector window would use.",
         "parameters": {"type": "object", "properties": {}},
-        "run": projector_screens,
+        "run": via_hub("projector_screens", projector_screens),
     },
 ]

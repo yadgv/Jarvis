@@ -460,3 +460,7 @@ OFFLINE_VOICES = {
 # Hikari's own pointer (pointer_overlay.py): a glowing arrow that shows you where things are on
 # screen ("where's the export button?", "show me how to add page numbers"). Never moves your mouse.
 POINTER = True
+
+# The projector and the desk webcam plug into the room hub (Jetson Nano), not the PC: projector and desk-mode
+# commands the PC hears are sent to the hub (hub/hub_projector.py). PROJECTOR_ON_HUB=0 in .env = projector on the PC.
+PROJECTOR_ON_HUB = os.getenv("PROJECTOR_ON_HUB", "1").strip().lower() not in ("0", "false", "no", "off")

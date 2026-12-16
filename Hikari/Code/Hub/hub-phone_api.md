@@ -47,3 +47,4 @@ Dec 11 later: GET /camera/stats (phone token; fps, size, device, backend, people
 Dec 15: `GET /agency` + `POST /agency` (phone token) for the app's Actions sheet: `{"do": "cancel"|"send"|"undo", "id"}` or `{"level": 0-2}`, calls [[hub-agency]] `phone_view()` / `phone_action()`. `start(..., agency=)`. Serves `/sw.js` (offline app shell).
 Dec 15 (camera): `GET /camera/photo` (full picture now, preview not needed, not kept on the hub) and `POST /camera/ask {"q"}` (picture read by [[hub-hub_vision]]). `start(..., camera_photo=, camera_ask=)`.
 - Dec 15: serves `/tabs.js` (shared bottom tab bar for the app pages).
+- `"PC POST /x"` routes: fn(pairing_token, body) for PC Hikari; `POST /projector` = projector/desk tools from the PC ([[hub-hub_projector]], Dec 16).

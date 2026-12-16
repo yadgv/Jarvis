@@ -67,6 +67,7 @@ import mute  # noqa: E402  (mute button / "stop listening")
 import health as hub_health  # noqa: E402  (power/heat/mic/hearing self-check for the PC log)
 import camera  # noqa: E402  (webcam: presence, look, room watch, wave; root camera.py)
 import camera_kit  # noqa: E402  (camera wave 2: item memory, scans, posture, gestures, codes, timelapse, health)
+import hub_projector  # noqa: E402  (projector + desk hand tracking on the hub's own screen and camera)
 import agency  # noqa: E402  (acting on his own: routine replies, follow-ups, chores; hard limits, undo)
 import autonomy  # noqa: E402  (fully on its own: unsubscribes ignored promos, adds gym/runs/email dates to calendar)
 import presence  # noqa: E402  (LD2410C desk sensor: lights, screen, desk time, held reminders)
@@ -1908,6 +1909,9 @@ class Hub:
                                   looker=lambda pic, q: camera.free_look(pic, q, self.brain.keys()),
                                   lights=self._kit_lights, action=self._kit_action, deals=self._kit_deals,
                                   send_link=lambda url: self.ping("Link from the QR code: " + url))
+        self.projector = hub_projector.HubProjector(self.eye if self.camera_dev is not None else None, HUB_DIR,
+                                                    log=log, say=lambda t: self.voice.say(t),
+                                                    pc_token=lambda: self.pc.state.get("token"))
         self.mail = mail_watch.MailWatch(HUB_DIR, self.activity)
         self.planner.extra.append(self.mail.tick)
         self.routines = routines.RoutineLearner(HUB_DIR)
@@ -2236,6 +2240,14 @@ class Hub:
                 "GET /camera/hand": lambda q: dict(self.kit.pointer, on=bool(self.kit.settings.get("pointer")),
                                                    age=round(time.time() - (self.kit.pointer.get("at") or 0), 2))}
 
+    def _projector_cmd(self, text):
+        """Projector / desk mode sentences: the projector and camera are on the hub, so always here."""
+        pj = getattr(self, "projector", None)
+        reply = pj.handle(text) if pj is not None else None
+        if reply:
+            self.tools.append("projector")
+        return reply
+
     def _camera_cmd(self, text):
         """Camera commands said to the hub: the hub's own camera first (forgiving matching); the PC only
         when the hub can't see. The reply, or None (not a camera command, or the PC should try)."""
@@ -2399,8 +2411,8 @@ class Hub:
         self.src, self.detail = src, None
         self._learn(text)
         m = getattr(self, "mute", None)
-        reply = (m.handle(text, why=src) if m else None) or self._deals_cmd(text) or self._camera_cmd(text) or \
-            self._answer(text)
+        reply = (m.handle(text, why=src) if m else None) or self._deals_cmd(text) or self._projector_cmd(text) or \
+            self._camera_cmd(text) or self._answer(text)
         if text and reply:
             chat_log.record(CHAT_FILE, text, reply, src, t0, detail=self.detail)
             mnd = getattr(self, "mind", None)
@@ -3082,6 +3094,7 @@ class Hub:
                         routes={"GET /scenes": lambda q: {"scenes": self.scenes.listing()},
                                 "POST /scenes": self.scenes.phone, "GET /widget": self.widget,
                                 "POST /timers": lambda b: {"cancelled": cancel_timer(str((b or {}).get("cancel") or ""))},
+                                "PC POST /projector": self.projector.from_pc,
                                 **self.push.routes(), **self._kit_routes()})
         while True:
             chunk = self.mic.read()

@@ -20,6 +20,7 @@ from projector import events
 
 FPS = 30
 PREVIEW_SIZE = (960, 540)
+SOLE_SCREEN = [False]  # True on the room hub: its only screen (HDMI) is the projector, so go full screen there
 FONT = "Segoe UI" if sys.platform == "win32" else "DejaVu Sans"
 
 
@@ -76,6 +77,8 @@ def pick_monitor(choice=0, found=None):
     found = monitors() if found is None else found
     if not found:
         return None
+    if SOLE_SCREEN[0] and not choice:
+        return found[0][:4]
     if choice and 1 <= int(choice) <= len(found):
         m = found[int(choice) - 1]
         return m[:4]

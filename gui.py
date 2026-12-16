@@ -781,8 +781,9 @@ class JarvisWidget:
             self.toggle_panel()
         elif action == "projector_key":
             import threading
-            from projector import modes as projector_modes
-            threading.Thread(target=lambda: print("[projector]", projector_modes.toggle()), daemon=True).start()
+            from skills import projector as sp  # on the room hub when it's plugged in there (PROJECTOR_ON_HUB)
+            toggle = sp.via_hub("projector_mode", sp.projector_mode)
+            threading.Thread(target=lambda: print("[projector]", toggle({"mode": "toggle"})), daemon=True).start()
 
     def toggle_panel(self):
         """Show or hide the whole text panel (the Settings "Text panel" box, saved)."""
