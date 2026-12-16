@@ -8,6 +8,7 @@ updated: 2026-12-16
 
 Fix plan for these and the Dec 3 critiques: [[Issues and fix plan]].
 
+- [ ] Dec 16: desk mode on the hub untested on hardware: needs the desktop session logged in (X :0) and python3.8-tk; GPU hand points need hikari-vision up, else OpenCV skin (no pinch). Desk apps by voice ('put a timer on the desk') still run on the PC, so they don't show on the hub's projector yet. [[hub-hub_projector]]
 - [x] Dec 16: phone app camera page Smart features switches (gesture shortcuts, hand tracking, ...) turned on then off a second later: the main switches' 1 s stats repaint also matched `.ktog` buttons and wiped their class. Fixed (paint/click only `.tog:not(.ktog)`, 1.5 s hold after a tap so a stale answer can't flip it back); app cache v5.
 
 - [ ] Dec 15 wave 3: [[skills-screen_time]] and [[skills-school]] untested on the real PC: the window sampler needs psutil for app names (else labels come from titles only); time counts only while he's active (5 min idle cutoff), so videos watched without touching the mouse aren't counted. Exam countdown matches words like exam/test/quiz/midterm in Canvas titles only.

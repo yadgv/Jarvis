@@ -242,6 +242,22 @@ def hub_snapshot(timeout: float = 8.0):
         return None
 
 
+def projector(tool: str, args: dict, timeout: float = 15.0):
+    """Run a projector / desk-mode tool on the room hub (the projector is plugged in there). The reply, or None."""
+    saved, hub = _load(), hub_address()
+    if not (hub and saved.get("token")):
+        return None
+    req = urllib.request.Request(f"http://{hub}:{HUB_PHONE_PORT}/projector",
+                                 data=json.dumps({"tool": tool, "args": args or {}}).encode(),
+                                 headers={"X-Hub-Token": saved["token"], "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read(100_000) or b"{}").get("reply")
+    except Exception as e:
+        print(f"[hub] projector {tool} on the room hub failed: {e}")
+        return None
+
+
 def token_ok(token: str) -> bool:
     saved = _load().get("token")
     return bool(saved and token and secrets.compare_digest(str(saved), str(token)))

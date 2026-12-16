@@ -30,6 +30,8 @@ else to the free brains: the same path as talking to it in the room.
   GET/POST /scenes       his scenes: list, {"run": name}, {"save": {...}}, {"delete": name} (hub/scenes.py; phone token)
   GET /widget             tiny status for a Home Screen widget (Scriptable) or a Shortcut (phone token)
   (routes=)               more phone-token routes, {"GET /x": fn(query) -> dict, "POST /x": fn(body) -> dict}
+                          "PC POST /x": fn(pairing_token, body) -> dict (None = not paired), for PC Hikari
+  POST /projector         PC Hikari forwarding a projector/desk tool when PROJECTOR_ON_HUB (pairing token)
   POST /presence {"state": "home"|"away"}  from the iPhone's arrive/leave-home Shortcut automations
                           (same header); {"ok": true, "state": ..}
 
@@ -334,6 +336,22 @@ def make_handler(token, answer, log, stats=None, live=None, pc_alive=None, prese
                 except Exception as e:
                     log("camera ask failed: {}: {}".format(type(e).__name__, e))
                     return self._send({"error": "camera ask failed"}, 500)
+            if "PC POST " + path in routes:  # PC Hikari (its pairing token): fn(token, body) -> dict, None = 401
+                n = int(self.headers.get("Content-Length") or 0)
+                try:
+                    data = json.loads(self.rfile.read(min(n, MAX_BODY)) or b"{}") if n <= MAX_BODY else None
+                except ValueError:
+                    data = None
+                if not isinstance(data, dict):
+                    return self.send_error(400)
+                try:
+                    out = routes["PC POST " + path](self.headers.get("X-Hub-Token", ""), data)
+                except Exception as e:
+                    log("{} failed: {}: {}".format(path, type(e).__name__, e))
+                    return self._send({"error": "{} failed".format(path)}, 500)
+                if out is None:
+                    return self._send({"error": "not paired"}, 401)
+                return self._send(out if isinstance(out, dict) else {"reply": out})
             if "POST " + path in routes:
                 n = int(self.headers.get("Content-Length") or 0)
                 try:

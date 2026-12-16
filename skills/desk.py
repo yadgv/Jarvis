@@ -41,6 +41,22 @@ def desk_control(a=None):
         "calibrated" if st["calibrated"] else "not calibrated yet (say 'calibrate the desk')")
 
 
+def _run(a=None):
+    """desk_control here, or on the room hub when the projector is plugged in there (PROJECTOR_ON_HUB)."""
+    import os
+    if not os.environ.get("HIKARI_HUB_SIDE"):
+        try:
+            import config
+            hub = bool(getattr(config, "PROJECTOR_ON_HUB", False))
+        except Exception:
+            hub = False
+        if hub:
+            import room_hub
+            return room_hub.projector("desk_control", a or {}) or \
+                "I couldn't reach the room hub, sir; the projector is plugged in there."
+    return desk_control(a)
+
+
 def parse(text):
     """(tool, args) for a desk-tracking sentence, else None."""
     t = re.sub(r"[^a-z ]", " ", (text or "").lower())
@@ -70,5 +86,5 @@ SKILLS = [
          "action": {"type": "string", "enum": ["calibrate", "nudge", "reset_nudge", "status"]},
          "direction": {"type": "string", "enum": ["left", "right", "up", "down"]},
          "amount": {"type": "string", "enum": ["tiny", "small", "big"]}}, "required": ["action"]},
-     "run": desk_control},
+     "run": lambda a=None: _run(a)},
 ]

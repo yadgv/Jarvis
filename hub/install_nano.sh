@@ -13,6 +13,9 @@ sudo apt-get update -qq || echo "   (apt update had errors, going on)"
 # Wi-Fi driver. --no-upgrade installs what's missing and leaves installed packages alone.
 sudo apt-get install -y -qq --no-upgrade git alsa-utils pulseaudio-utils libasound2-plugins espeak-ng mpv i2c-tools python3.8 python3.8-venv python3.8-dev \
   || echo "   (apt had errors, often the Nano bootloader package; see Jetson Nano note in the vault. Going on)"
+# The projector window on the hub's HDMI screen (hub/hub_projector.py) needs tkinter for Python 3.8.
+sudo apt-get install -y -qq --no-upgrade python3.8-tk \
+  || echo "   (no python3.8-tk: the projector can't open a window on the hub)"
 sudo usermod -aG audio "$USER" || true
 sudo usermod -aG video "$USER" || true  # the webcam (camera.py)
 # Webcam: never let USB autosuspend put it to sleep (it came back only after a replug), and let the

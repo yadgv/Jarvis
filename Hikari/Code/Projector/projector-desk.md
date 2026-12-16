@@ -18,6 +18,7 @@ Projector points down at the desk, a webcam looks down too; Hikari follows his h
 | `calibrate.py` | 3x3 dots + key dot, lit-minus-dark blobs, homography; tries all 8 flips/turns so a mirrored/sideways camera still works; nudge. memory/desk_calibration.json |
 | `gestures.py` | hover (`hand_move`, data dwell/pinching), pinch start/move/end (hysteresis 0.32/0.45 hand sizes), dwell tap 0.7 s, fist, open palm, two-hand pinch zoom/rotate on `pinch_move.data` |
 | `tracker.py` | `DeskTracker(folder)`: `start()`, `stop()`, `subscribe(cb) -> off`, `process(frame)`, `feed_hands()`, `calibrate(done)`, `status()`. Posts every Event to `projector.events.post`. Holds the webcam; the room camera Eye lets go (its `paused` hook is wrapped at runtime) |
+| `eye.py` | Hub: `EyeSource`/`EyeHands` read the room hub camera Eye's frames + GPU hand points (no MediaPipe on the Nano), `want_hands` ([[hub-hub_projector]]) |
 | `fake.py` | `synth_hand`, `Script` (replay recorded landmarks, JSON), `FakeSource`, `record()` |
 
 Voice: [[skills-desk]]. Camera: DESK_CAMERA_INDEX (config/.env) else CAMERA_INDEX. Tests: tests/test_desk.py + tests/fixtures/desk/.
