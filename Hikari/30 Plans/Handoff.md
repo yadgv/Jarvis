@@ -2,11 +2,13 @@
 type: log
 tags: [handoff, ai]
 summary: "Current task baton between Claude and Gemini; read first, update when you stop"
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 # Handoff
 
 Overwrite this when you stop working. Keep it short.
+
+- **Task:** Dec 16 wave 4 (brain only): fewer [[brain-fresh]]/[[brain-planner]] misfires, better fact recall ([[brain-memory]]), several quick commands in one breath run with no model ([[brain-llm]] `_quick_steps_turn`). **Next:** ziad: restart PC Hikari; try "turn off the lights and set a 10 minute timer" (no model), "remind me to call mom and tell her I'm late" (one reminder), "did the Leafs win last night?". Watch `[planner] ... quick steps` and `[memory] replaced` lines.
 
 - **Task:** Dec 15 wave 3 (PC + intelligence): [[skills-screen_time]] (screen time per app/site, daily limit heads-up, remind when an app opens), [[skills-school]] (exam countdown, study stats from Pomodoro, 6 PM due-tomorrow heads-up), [[hub-hub_search]] (hub chat brain searches first for live facts). App header redo was done by the other wave-3 thread (#316). **Next:** ziad: update PC + hub, restart; try 'how long was I on YouTube today?', 'limit YouTube to an hour a day', 'next time I open Discord remind me to message Sam', 'when's my next exam?', 'how much did I study this week?'; on the hub with the PC off: 'who won the Leafs game last night?'.
 - **Agent:** Claude

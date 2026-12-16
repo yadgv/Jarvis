@@ -729,6 +729,32 @@ def _no_model_turn(request, followup, said, tools_used):
     return False
 
 
+def _quick_steps_turn(parts, followup, said, tools_used):
+    """Wave 4, cheaper routing: "turn off the lights, set a 10 minute timer and lock the PC" when every
+    part is a simple command brain/offline.py understands: each runs directly, no model (a generator;
+    returns True if it answered). Checked before anything runs, so nothing is done twice."""
+    if not getattr(config, "QUICK_COMMANDS", True):
+        return False
+    found = [offline._command(offline._clean(p)) for p in parts]
+    if not all(found) or any(f[0] in ("say", "make_image") or _media_ambiguous(p, f[1])
+                             or (followup and f[0] in _QUICK_NOT_OVERHEARD) for p, f in zip(parts, found)):
+        return False
+    replies = []
+    for name, args in found:
+        out = str(skills.run(name, args)).strip()
+        tools_used.append(f"{name} -> {out[:300]}")
+        if (not out or len(out) > 200 or _QUICK_FAILED.match(out) or out.startswith("[")
+                or re.search(r"\b(?:he|him|his)\b", out, re.I) or not _speakable(out)):
+            return False   # the model words it, told what already ran
+        replies.append(out)
+        usage.saved(name)
+    print(f"[planner] {len(parts)} quick steps, no model: {' | '.join(n for n, _ in found)}")
+    reply = " ".join(replies)
+    said.append(reply)
+    yield reply
+    return True
+
+
 def _music_offer_turn(request, said, tools_used):
     """ "Play some music" -> "Want one of your playlists? The Playlist, Performative, or Quran?", then plays
     the one he picks. No model either way (a generator; returns True if it answered). Naming something
@@ -1000,6 +1026,15 @@ def _think_stream(user_text: str, followup: bool = False, note: str = "", exclud
             if (yield from _no_model_turn(request, followup, said, tools_used)):
                 source["kind"] = "no model"
                 return
+        if parts and light and not paid.straight_to_claude():
+            if (yield from _quick_steps_turn(parts, followup, said, tools_used)):
+                source["kind"] = "no model"
+                return
+            if tools_used:   # some ran, then one needed the model's words: it does only what's left
+                left = parts[len(tools_used):]
+                parts = left if len(left) >= 2 else []
+                if left:
+                    asked = ("[Still to do after those: " + "; ".join(left) + ". Call a tool for each.]\n") + asked
         if not paid.straight_to_claude() and not hard and local_llm.should_use(request, followup, note):
             try:
                 yield from _local_turn(request, said)

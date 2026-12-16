@@ -135,3 +135,4 @@ updated: 2026-12-15
 | 2026-12-15 | Hub chat brain searches DuckDuckGo first for live-fact questions (same rule as PC brain/fresh.py) |
 | 2026-12-15 | Phone app pages switch from a bottom tab bar (tabs.js), not a pill at the top; Scenes/Settings/Timers/Pinned live in the More sheet. Don't put page links back in the header |
 | 2026-12-15 | Deal finder: free DuckDuckGo search aimed at Canadian stores (CAD), prices read from shop pages, best 3 (one per store, Canadian first, accessory outliers dropped); links to phone; PC asks before opening tabs. 'find this' names the object with free vision only (no Claude). Hub hands deals to the PC when it's on. Never buys |
+| 2026-12-16 | Wave 4 brain: a multi-step request whose steps are all quick commands runs with no model; message/reminder text after "and" is never split into a second job; a new fact that fully covers an old one replaces it |
