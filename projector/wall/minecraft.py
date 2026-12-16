@@ -4,8 +4,9 @@ Two looks ("change the scene" flips between them):
 - MinecraftWorld: a hand-drawn pixel world that slowly scrolls (3 parallax
   layers of block hills, trees, square sun and moon, flat clouds), with a
   day/night cycle, stars, and snow/rain/fireflies.
-- MinecraftArt: generated Minecraft-style pictures (art.py, cached), a new one
-  every few minutes, with the same particles and now-playing card on top.
+- MinecraftArt: his own picture (config WALL_MINECRAFT_IMAGE, default the cabin
+  in assets/wall/), or generated Minecraft-style pictures (art.py, cached) when
+  that's set to "", with the now-playing card on top.
 Both show the now-playing card with bars that move to the music.
 """
 import math
@@ -162,7 +163,8 @@ class MinecraftWorld(WallScene):
 
 
 class MinecraftArt(MinecraftWorld):
-    """Generated Minecraft-style pictures, falling back to the drawn world until one is ready."""
+    """His own picture(s) (WALL_MINECRAFT_IMAGE); else generated Minecraft-style pictures,
+    falling back to the drawn world until one is ready."""
     name = "minecraft"
     title = "Minecraft pictures"
     words = ("minecraft picture", "minecraft image", "minecraft art", "minecraft music", "mc")
@@ -174,9 +176,11 @@ class MinecraftArt(MinecraftWorld):
         self.since = 0.0
         self.img = None
         self.img_for = None
+        self.own = art.own_pictures()
 
     def enter(self, ctx):
-        art.warm_all()
+        if not self.own:
+            art.warm_all()
 
     def command(self, what, ctx):
         if any(w in what.lower() for w in ("next", "another", "different", "new")):
@@ -185,6 +189,10 @@ class MinecraftArt(MinecraftWorld):
         return super().command(what, ctx)
 
     def _advance(self):
+        if self.own:
+            self.i = (self.i + 1) % len(self.own)
+            self.since, self.img_for = 0.0, None
+            return
         ready = [n for n in self.names if art.cached(n)]
         if ready:
             cur = self.names[self.i % len(self.names)]
@@ -199,7 +207,21 @@ class MinecraftArt(MinecraftWorld):
         if self.since > ART_EVERY:
             self._advance()
 
+    def _draw_own(self, pen, ctx):
+        path = self.own[self.i % len(self.own)]
+        if self.img_for != path:
+            size = (int(getattr(pen.c, "width", 1280)), int(getattr(pen.c, "height", 720)))
+            self.img = art.load_file(path, size)
+            self.img_for = path
+        if self.img is None:
+            return MinecraftWorld.draw(self, pen, ctx)
+        pen.image(0, 0, 1, 1, self.img)     # his picture as-is (no weather on an indoor scene)
+        now_playing_card(pen, ctx, accent="#55ff77")
+        corner_clock(pen, ctx)
+
     def draw(self, pen, ctx):
+        if self.own:
+            return self._draw_own(pen, ctx)
         name = self.names[self.i % len(self.names)]
         if self.img_for != name:
             size = (int(getattr(pen.c, "width", 1280)), int(getattr(pen.c, "height", 720)))

@@ -112,7 +112,7 @@ SKILLS = [
         "name": "minecraft_music",
         "description": (
             "Play Minecraft music AND put the Minecraft scene on the projector wall. Use for 'play Minecraft "
-            "music', 'Minecraft vibes', 'wall mode, Minecraft'. look: 'minecraft' (generated pictures, default) "
+            "music', 'Minecraft vibes', 'wall mode, Minecraft'. look: 'minecraft' (his Minecraft picture, default) "
             "or 'minecraft world' (the moving pixel world with day and night)."
         ),
         "parameters": {"type": "object", "properties": {

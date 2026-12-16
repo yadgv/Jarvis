@@ -208,3 +208,45 @@ def test_offline_router_and_settings():
     d = settings.app_defaults()
     assert d["projector_key"] == "ctrl+alt+p" and d["projector_monitor"] == 0
     assert settings._clean("projector_brightness", 400, 100) == 100
+
+
+def test_window_shares_the_gui_tk_not_a_second_thread(monkeypatch):
+    """'projector on' from a worker thread (hub request) must open a Toplevel of
+    the GUI's Tk on the GUI thread, not a second Tk() on its own thread (that crashed Hikari)."""
+    import os
+    import threading
+    import time
+    from projector import display
+    if os.name != "nt" and not os.environ.get("DISPLAY"):
+        pytest.skip("no screen")
+    tk = pytest.importorskip("tkinter")
+    try:
+        root = tk.Tk()
+    except Exception:
+        pytest.skip("no Tk")
+    monkeypatch.setitem(display._host, "root", None)
+    try:
+        display.attach(root)
+        d = display.Display()
+        out = {}
+        t = threading.Thread(target=lambda: out.update(ok=d.start(None)))
+        t.start()
+        end = time.time() + 5
+        while t.is_alive() and time.time() < end:
+            root.update()
+            time.sleep(0.01)
+        assert out.get("ok") and d.running and d._thread is None
+        assert isinstance(d._win, tk.Toplevel)
+        for _ in range(10):
+            root.update()
+            time.sleep(0.04)
+        assert d.frames > 0
+        threading.Thread(target=d.stop).start()
+        end = time.time() + 2
+        while d._win is not None and time.time() < end:
+            root.update()
+            time.sleep(0.01)
+        assert not d.running and d._win is None
+    finally:
+        display._host["root"] = None
+        root.destroy()

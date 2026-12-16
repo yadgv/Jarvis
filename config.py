@@ -460,3 +460,7 @@ OFFLINE_VOICES = {
 # Hikari's own pointer (pointer_overlay.py): a glowing arrow that shows you where things are on
 # screen ("where's the export button?", "show me how to add page numbers"). Never moves your mouse.
 POINTER = True
+
+# Projector wall: the "minecraft" scene (and "play Minecraft music") shows this picture.
+# A file or a folder of pictures ("next picture" flips through a folder). "" = generated pictures instead.
+WALL_MINECRAFT_IMAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "wall", "minecraft_cabin.jpg")

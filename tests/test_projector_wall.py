@@ -1,4 +1,5 @@
 """Projector wall scenes (projector/wall/) and the wall voice skill (skills/projector_wall.py)."""
+import os
 import sys
 import types
 from datetime import datetime, timedelta
@@ -32,6 +33,7 @@ def offline(monkeypatch, tmp_path):
     monkeypatch.setattr(art, "folder", lambda: str(tmp_path))
     import config
     monkeypatch.setattr(config, "MEMORY_DIR", str(tmp_path), raising=False)
+    monkeypatch.setattr(config, "WALL_MINECRAFT_IMAGE", "", raising=False)
 
 
 def _mode():
@@ -126,6 +128,42 @@ def test_minecraft_art_uses_cached_picture(tmp_path, monkeypatch):
     c = FakeCanvas()
     m.draw_overlay(c)
     assert any(n == "image" for n, a, k in c.ops)
+
+
+def test_minecraft_uses_his_own_picture(tmp_path, monkeypatch):
+    PIL = pytest.importorskip("PIL.Image")
+    import config
+    pic = tmp_path / "cabin.jpg"
+    PIL.new("RGB", (64, 36), "orange").save(pic)
+    monkeypatch.setattr(config, "WALL_MINECRAFT_IMAGE", str(pic))
+    warmed = []
+    monkeypatch.setattr(art, "warm_all", lambda: warmed.append(1))
+    monkeypatch.setattr(art, "ensure", lambda *a, **k: pytest.fail("must not generate"))
+    m = _mode()
+    m._show("minecraft", fade=False)
+    m.update(0.1)
+    c = FakeCanvas()
+    m.draw_overlay(c)
+    assert any(n == "image" for n, a, k in c.ops) and not warmed
+
+
+def test_minecraft_picture_folder_and_default():
+    import config
+    assert os.path.isfile(config.WALL_MINECRAFT_IMAGE) or config.WALL_MINECRAFT_IMAGE == ""
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    assert os.path.isfile(os.path.join(here, "assets", "wall", "minecraft_cabin.jpg"))
+
+
+def test_minecraft_picture_folder_cycles(tmp_path, monkeypatch):
+    PIL = pytest.importorskip("PIL.Image")
+    import config
+    for n in ("a.png", "b.jpg", "notes.txt"):
+        (tmp_path / n).write_bytes(b"x") if n.endswith("txt") else PIL.new("RGB", (8, 8)).save(tmp_path / n)
+    monkeypatch.setattr(config, "WALL_MINECRAFT_IMAGE", str(tmp_path))
+    s = minecraft.MinecraftArt()
+    assert [os.path.basename(p) for p in s.own] == ["a.png", "b.jpg"]
+    s.command("next picture", None)
+    assert s.i == 1
 
 
 def test_lyrics_lrc_parsing():

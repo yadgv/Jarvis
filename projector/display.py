@@ -12,6 +12,7 @@ and just records them (tests, headless).
 No projector plugged in: start() opens a small preview window on the main
 screen instead (preview=True), so everything can still be tried.
 """
+import queue
 import sys
 import threading
 import time
@@ -32,6 +33,8 @@ def monitors() -> list:
             return _win_monitors()
         except Exception as e:
             print(f"[projector] couldn't list monitors: {e}")
+    if _host["root"] is not None:
+        return []      # can't safely ask the GUI's Tk from here; one screen = preview
     try:
         import tkinter as tk
         r = tk.Tk()
@@ -222,6 +225,45 @@ class Canvas(RecordingCanvas):
         self.tk.create_image(*self.px(x, y), image=photo, anchor="nw")
 
 
+# ---------- the GUI's Tk (one Tk, one thread) ----------
+_host = {"root": None, "thread": None}
+_calls = queue.Queue()
+
+
+def attach(root):
+    """Call once on the GUI thread with the GUI's Tk root: the projector window
+    then lives on that Tk instead of a second Tk on another thread."""
+    _host["root"], _host["thread"] = root, threading.current_thread()
+    _pump()
+
+
+def _pump():
+    root = _host["root"]
+    if root is None:
+        return
+    while True:
+        try:
+            fn = _calls.get_nowait()
+        except queue.Empty:
+            break
+        try:
+            fn()
+        except Exception as e:
+            print(f"[projector] window call failed: {e}")
+    try:
+        root.after(50, _pump)
+    except Exception:          # the GUI closed
+        _host["root"] = None
+
+
+def _on_host(fn):
+    """Run fn on the GUI thread (now, if we're already on it)."""
+    if threading.current_thread() is _host["thread"]:
+        fn()
+    else:
+        _calls.put(fn)
+
+
 # ---------- the window ----------
 class Display:
     def __init__(self):
@@ -238,23 +280,39 @@ class Display:
         self._stop = threading.Event()
         self._ready = threading.Event()
         self._error = None
-        self._root = None
+        self._win = None          # the Tk / Toplevel window while open
+        self._gen = 0             # bumps every start, so an old window's loop ends itself
 
     @property
     def running(self):
-        return bool(self._thread and self._thread.is_alive() and not self._stop.is_set())
+        if self._stop.is_set() or self._win is None:
+            return False
+        return self._thread is None or self._thread.is_alive()
 
     def start(self, rect=None, preview=False) -> bool:
         """Open the window (rect = the projector's monitor; None = preview on
-        the main screen). False and .error if tkinter can't open one."""
+        the main screen). False and .error if tkinter can't open one.
+
+        With the orb GUI running (attach() was called), the window is a
+        Toplevel of the GUI's own Tk, built and drawn on the GUI's thread.
+        A second Tk() on another thread is what crashed Hikari on
+        "projector on" (tkinter/Tcl aren't safe across two interpreters in
+        two threads), so the own-thread Tk is only for runs without the GUI."""
         if self.running:
             return True
         self.rect, self.preview, self._error = rect, preview or rect is None, None
         self._stop.clear()
         self._ready.clear()
-        self._thread = threading.Thread(target=self._run, daemon=True, name="projector")
-        self._thread.start()
-        self._ready.wait(5)
+        self._gen += 1
+        gen = self._gen
+        if _host["root"] is not None:
+            self._thread = None
+            _on_host(lambda: self._open_hosted(gen))
+        else:
+            self._thread = threading.Thread(target=self._run, args=(gen,), daemon=True, name="projector")
+            self._thread.start()
+        if not self._ready.wait(5) and self._error is None:
+            self._error = "the window took too long to open"
         return self._error is None and self.running
 
     @property
@@ -267,11 +325,23 @@ class Display:
         if t and t is not threading.current_thread():
             t.join(2)
         self._thread = None
+        if self._win is not None and _host["root"] is not None:
+            _on_host(self._close_stale)
+
+    def _close_stale(self):
+        """Host thread: close the window now if nothing restarted it meanwhile."""
+        if self._stop.is_set() and self._win is not None:
+            try:
+                self._win.destroy()
+            except Exception:
+                pass
+            self._win = None
 
     def set_brightness(self, pct):
         self.brightness = max(0.05, min(1.0, float(pct) / 100.0))
 
-    def _run(self):
+    def _run(self, gen):
+        """No GUI: our own Tk on our own thread."""
         try:
             import tkinter as tk
             root = tk.Tk()
@@ -279,37 +349,76 @@ class Display:
             self._error = f"no window: {e}"
             self._ready.set()
             return
-        self._root = root
+        if not self._build(root, gen):
+            return
         try:
-            root.title("Hikari projector")
-            root.configure(bg="black")
+            root.mainloop()
+        finally:
+            if self._win is root:
+                self._win = None
+
+    def _open_hosted(self, gen):
+        """GUI thread: a Toplevel of the GUI's Tk."""
+        if gen != self._gen or self._stop.is_set():
+            self._ready.set()
+            return
+        if self._win is not None:      # an old window still closing
+            try:
+                self._win.destroy()
+            except Exception:
+                pass
+            self._win = None
+        try:
+            import tkinter as tk
+            win = tk.Toplevel(_host["root"])
+        except Exception as e:
+            self._error = f"no window: {e}"
+            self._ready.set()
+            return
+        self._build(win, gen)
+
+    def _build(self, win, gen) -> bool:
+        """Set the window up and start its frame loop (on the window's thread)."""
+        try:
+            import tkinter as tk
+            win.title("Hikari projector")
+            win.configure(bg="black")
             if self.preview:
                 w, h = PREVIEW_SIZE
-                root.geometry(f"{w}x{h}+60+60")
+                win.geometry(f"{w}x{h}+60+60")
             else:
                 l, t, w, h = self.rect
-                root.overrideredirect(True)
-                root.geometry(f"{w}x{h}+{l}+{t}")
-                root.attributes("-topmost", True)
-                root.config(cursor="none")
-            cv = tk.Canvas(root, bg="black", highlightthickness=0, width=w, height=h)
+                win.overrideredirect(True)
+                win.geometry(f"{w}x{h}+{l}+{t}")
+                win.attributes("-topmost", True)
+                win.config(cursor="none")
+            cv = tk.Canvas(win, bg="black", highlightthickness=0, width=w, height=h)
             cv.pack(fill="both", expand=True)
-            root.bind("<Escape>", lambda e: self._stop.set())
-            root.protocol("WM_DELETE_WINDOW", self._stop.set)
+            win.bind("<Escape>", lambda e: self._stop.set())
+            win.protocol("WM_DELETE_WINDOW", self._stop.set)
             canvas = Canvas(cv, w, h, self.brightness)
         except Exception as e:
             self._error = f"window setup failed: {e}"
             self._ready.set()
-            root.destroy()
-            return
+            try:
+                win.destroy()
+            except Exception:
+                pass
+            return False
+        self._win = win
         self._ready.set()
         last = time.time()
         fps_t, fps_n = last, 0
 
         def frame():
             nonlocal last, fps_t, fps_n
-            if self._stop.is_set():
-                root.destroy()
+            if self._stop.is_set() or gen != self._gen:
+                try:
+                    win.destroy()
+                except Exception:
+                    pass
+                if self._win is win:
+                    self._win = None
                 return
             now = time.time()
             dt, last = now - last, now
@@ -324,12 +433,9 @@ class Display:
             if now - fps_t >= 2:
                 self.fps, fps_t, fps_n = fps_n / (now - fps_t), now, 0
             spent = (time.time() - now) * 1000
-            root.after(max(1, int(1000 / FPS - spent)), frame)
-        root.after(1, frame)
-        try:
-            root.mainloop()
-        finally:
-            self._root = None
+            win.after(max(1, int(1000 / FPS - spent)), frame)
+        win.after(1, frame)
+        return True
 
     def step(self, canvas, dt):
         """One frame (also used by tests with a RecordingCanvas)."""

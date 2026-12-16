@@ -1130,6 +1130,11 @@ def start():
     except Exception as e:
         print(f"[gui] couldn't load the saved settings: {e}")
     JarvisWidget(root)
+    try:  # the projector window shares this Tk (a second Tk thread crashed Hikari)
+        from projector import display as projector_display
+        projector_display.attach(root)
+    except Exception as e:
+        print(f"[gui] projector link failed: {e}")
     root.lift()
     threading.Thread(target=run_voice_loop, daemon=True).start()
     print("[gui] Hikari is in the top-right corner of your screen. "
