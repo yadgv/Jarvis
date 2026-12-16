@@ -11,7 +11,7 @@ updated: 2026-12-16
 
 - `events.py`: `Event`, `post`, `drain`, `subscribe`.
 - `scene.py`: `Scene`, `SceneObject`.
-- `display.py`: `Display` (Tk thread, 30 fps), `Canvas`, `RecordingCanvas`, `monitors`, `pick_monitor`, `dim`.
+- `display.py`: `Display` (30 fps; with the orb GUI it is a Toplevel of the GUI's Tk on the GUI thread via `attach(root)` from gui.py + a call queue; own Tk thread only without the GUI), `Canvas`, `RecordingCanvas`, `monitors`, `pick_monitor`, `dim`.
 - `modes.py`: `Mode`, `register`, `start/stop/switch/toggle/status`, placeholders, `TestPattern`, auto-off.
 
 Interface: [[Projector design]]. Tests: `tests/test_projector_core.py`. Voice: [[skills-projector]].

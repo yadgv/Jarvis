@@ -464,3 +464,6 @@ POINTER = True
 # The projector and the desk webcam plug into the room hub (Jetson Nano), not the PC: projector and desk-mode
 # commands the PC hears are sent to the hub (hub/hub_projector.py). PROJECTOR_ON_HUB=0 in .env = projector on the PC.
 PROJECTOR_ON_HUB = os.getenv("PROJECTOR_ON_HUB", "1").strip().lower() not in ("0", "false", "no", "off")
+# Projector wall: the "minecraft" scene (and "play Minecraft music") shows this picture.
+# A file or a folder of pictures ("next picture" flips through a folder). "" = generated pictures instead.
+WALL_MINECRAFT_IMAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "wall", "minecraft_cabin.jpg")
