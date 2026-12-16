@@ -85,6 +85,7 @@ class EyeHands:
 
     def detect(self, frame, t):
         eye = self.eye
+        gpu_live = eye.gpu is not None and bool(_call(eye.gpu, "live"))
         skel = eye.skel if eye.skel is not None and eye.clock() - eye.skel_at < FRESH else None
         if skel is not None:
             out = []
@@ -92,9 +93,15 @@ class EyeHands:
                 hand = hand_from_kp(h.get("kp") or {}, float(h.get("score") or 1.0))
                 if hand is not None:
                     out.append(hand)
-            if out or (eye.gpu is not None and _call(eye.gpu, "live")):
+            if out or gpu_live:
                 self.used = "gpu"
                 return out[:2]
+        if gpu_live:
+            # The GPU is running but its newest answer is late (it's slower than the camera). Never mix in the
+            # skin finder then: its fingertip sits somewhere else and has no thumb, so the cursor jumped and
+            # pinches broke every time the two swapped (ziad, Dec 16: "gestures tweaking out").
+            self.used = "gpu"
+            return []
         if self.fallback is None:
             return []
         self.used = "opencv"

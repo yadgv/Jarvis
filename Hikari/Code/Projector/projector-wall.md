@@ -23,3 +23,7 @@ Wall mode for [[projector-core]]: `projector/wall/__init__.py` sets `MODE = Wall
 Config: `WALL_MINECRAFT_IMAGE` (in config.py). Optional (getattr, not in config.py): `WALL_PHOTOS`, `WALL_MINECRAFT_MUSIC` (folder of his own Minecraft songs, played as an .m3u first), `WALL_MINECRAFT_QUERY` (Apple Music search, default "Minecraft Volume Alpha C418").
 
 Tests: `tests/test_projector_wall.py` (every scene 30 frames under 400 draw calls, dark backgrounds, fades, dim/away, skill).
+
+## Wall video (Dec 16)
+- `video.py` `WallVideo`: wall mode loops `WALL_VIDEO_URL` (default youtube h8UpC5JbMU0) full screen. Downloaded once by yt-dlp into `memory/wall_video/` (H.264 <= `WALL_VIDEO_MAX_HEIGHT`, 720). Players: Jetson = GStreamer `nvv4l2decoder ! nvoverlaysink` (hardware, restarted each pass), else mpv `--loop-file=inf`, else ffplay. Sound off unless `WALL_VIDEO_SOUND` (audio as mpv `--audio-file`).
+- While it plays the scenes don't update or draw. Any scene request ('change the scene', 'show the aurora') stops it; `wall_scene` action `video` / `play_video()` brings it back. No URL / player / download = the scenes (fallback).

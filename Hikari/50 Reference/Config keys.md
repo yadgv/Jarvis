@@ -2,7 +2,7 @@
 type: reference
 tags: [config]
 summary: "Every setting name in config.py, grouped; secrets come from .env"
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 # Config keys
 
@@ -28,3 +28,6 @@ Defaults live in `config.py`; secrets/overrides in `.env` (see `.env.example`); 
 
 ## Other
 `WEEKLY_REVIEW` `WEEKLY_REVIEW_HOUR` `CLIPBOARD_HISTORY` `LAYOUT_AUTOSAVE_MIN` (PC wave two; `SCREEN_TIME` `SCREEN_TIME_IDLE_MIN` `SCHOOL_HEADSUP_HOUR` wave three; first two and clipboard also in the Settings window) `ON_PI` `LOG_FILE` `BROWSER` `BACKGROUND_TASKS` `FILE_FOLDERS` `ARDUINO_PORT` `ARDUINO_BAUD` `ARDUINO_DEVICES` `ARDUINO_SENSORS` `APPS` `BROWSER_BRIDGE` `BROWSER_BRIDGE_PORT` `DICTATION_KEY` `MODE` `POINTER`
+| `WALL_VIDEO_URL` | YouTube video wall mode loops (default h8UpC5JbMU0; "" = scenes) |
+| `WALL_VIDEO_SOUND` | 1 = play its sound (default off) |
+| `WALL_VIDEO_MAX_HEIGHT` | download height, default 720 |

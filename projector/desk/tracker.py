@@ -208,7 +208,7 @@ class DeskTracker:
         if self.finder is not None and hasattr(self.finder, "close"):
             self.finder.close()
             self.finder = None
-        self._emit(self.gestures.update([], self.clock()))  # end any pinch still open
+        self._emit(self.gestures.end_all(self.clock()))  # end any pinch still open
 
     def _loop(self):
         misses, last = 0, self.clock()

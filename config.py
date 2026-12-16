@@ -467,3 +467,8 @@ PROJECTOR_ON_HUB = os.getenv("PROJECTOR_ON_HUB", "1").strip().lower() not in ("0
 # Projector wall: the "minecraft" scene (and "play Minecraft music") shows this picture.
 # A file or a folder of pictures ("next picture" flips through a folder). "" = generated pictures instead.
 WALL_MINECRAFT_IMAGE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "wall", "minecraft_cabin.jpg")
+# Projector wall mode plays this YouTube video full screen on a loop (ziad, Dec 16): downloaded once with
+# yt-dlp, played by mpv. "" = the old drawn scenes. 'change the scene' switches to the scenes; .env can override.
+WALL_VIDEO_URL = os.getenv("WALL_VIDEO_URL", "https://www.youtube.com/watch?v=h8UpC5JbMU0")
+WALL_VIDEO_SOUND = os.getenv("WALL_VIDEO_SOUND", "0").strip().lower() in ("1", "true", "yes", "on")  # off: hub speaker stays free
+WALL_VIDEO_MAX_HEIGHT = int(os.getenv("WALL_VIDEO_MAX_HEIGHT", "720") or 720)  # the Nano decodes 720p smoothly

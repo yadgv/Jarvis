@@ -20,6 +20,7 @@ DWELL, DWELL_R = 0.7, 0.015        # tap: still this long within this radius (pr
 REARM = 0.04                       # move this far after a tap before the next one
 POSE_HOLD = 0.35                   # fist/open palm must hold this long
 EDGE = 0.08                        # ignore hands this far outside the projected area
+GONE = 0.3                         # a hand missing this long is gone (short drop-outs keep its pinch/state)
 
 
 class _State:
@@ -28,6 +29,7 @@ class _State:
         self.anchor, self.anchor_t, self.tapped = None, t, False
         self.pose, self.pose_t, self.pose_sent = None, t, None
         self.last = None
+        self.seen = t
 
 
 class Gestures:
@@ -46,12 +48,22 @@ class Gestures:
             st = self.hands.get(h.id)
             if st is None:
                 st = self.hands[h.id] = _State(t)
+            st.seen = t
             ev.extend(self._hand(h, st, t))
-        for hid in [k for k in self.hands if k not in seen]:  # gone
+        # gone: only after GONE s unseen. The hub's GPU hand points skip frames now and then; ending the pinch on
+        # every skip made pinch_end/pinch_start flicker and reset taps and poses (Dec 16 "tweaking out").
+        for hid in [k for k in self.hands if k not in seen and t - self.hands[k].seen > GONE]:
             st = self.hands.pop(hid)
             if st.pinching and st.last is not None:
                 ev.append(make("pinch_end", st.last[0], st.last[1], hid, t))
         ev.extend(self._two_hands(inside, t, ev))
+        return ev
+
+    def end_all(self, t):
+        """Tracking stopped: end every open pinch now."""
+        ev = [make("pinch_end", st.last[0], st.last[1], hid, t) for hid, st in self.hands.items()
+              if st.pinching and st.last is not None]
+        self.hands, self.two = {}, None
         return ev
 
     def _hand(self, h, st, t):

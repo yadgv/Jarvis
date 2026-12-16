@@ -64,6 +64,7 @@ class HubProjector:
             from projector.desk.eye import EyeHands, EyeSource, want_hands
             from projector.desk.tracker import DeskTracker
             display.SOLE_SCREEN[0] = True
+            display.FPS = 20  # the Nano also runs the camera, GPU vision and hearing; 30 fps Tk starved them
             self.tracker = DeskTracker(self.folder, source=EyeSource(self.eye), finder=EyeHands(self.eye),
                                        log=self.log)
             want_hands(self.eye, lambda: bool(self.tracker and self.tracker.running))

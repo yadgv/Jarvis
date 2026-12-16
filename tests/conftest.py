@@ -7,6 +7,7 @@ import types
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ.setdefault("ANTHROPIC_API_KEY", "test-key")
+os.environ["WALL_VIDEO_URL"] = ""  # no YouTube downloads in tests (tests/test_wall_video.py sets its own)
 
 
 def _stub(name, **attrs):

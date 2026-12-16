@@ -102,9 +102,11 @@ def wall_scene(a):
         said = a.get("say") or scene
         out = wall.scene_command(said)
         return out or f"The {wall.scene_name()} scene doesn't do '{said}'."
+    if action == "video":
+        return "Playing the wall video." if wall.play_video() else "There's no wall video set (WALL_VIDEO_URL)."
     if action == "status":
         return f"On the wall: {wall.scene_name()}."
-    return "Say show, next, previous, dim, brighter, brightness, command or a music action."
+    return "Say video, show, next, previous, dim, brighter, brightness, command or a music action."
 
 
 SKILLS = [
@@ -126,13 +128,13 @@ SKILLS = [
             "starfield, galaxy, clock, weather, calendar, lyrics, photos, pomodoro); next/previous ('change the "
             "scene'); dim / brighter / brightness (value 10-100) ('dim the wall'); next_track / previous_track / "
             "pause_music; command + say for the scene itself ('make it snow', 'make it night', 'next picture', "
-            "'start the focus timer for 50', 'pause the timer'); status. NOT for 'wall mode'/'desk mode'/"
+            "'start the focus timer for 50', 'pause the timer'); video ('play the wall video': the YouTube loop wall mode starts with); status. NOT for 'wall mode'/'desk mode'/"
             "'projector off' alone (the projector tool does those)."
         ),
         "parameters": {"type": "object", "properties": {
             "action": {"type": "string", "enum": ["show", "next", "previous", "dim", "brighter", "brightness",
                                                   "next_track", "previous_track", "pause_music", "command",
-                                                  "status"]},
+                                                  "video", "status"]},
             "scene": {"type": "string"},
             "value": {"type": "number"},
             "say": {"type": "string", "description": "His words, for action command"}},
