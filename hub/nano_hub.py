@@ -66,6 +66,7 @@ import later  # noqa: E402  (lights off at 11 / remind me at 7 / wake me at 6:45
 import mute  # noqa: E402  (mute button / "stop listening")
 import health as hub_health  # noqa: E402  (power/heat/mic/hearing self-check for the PC log)
 import camera  # noqa: E402  (webcam: presence, look, room watch, wave; root camera.py)
+import camera_kit  # noqa: E402  (camera wave 2: item memory, scans, posture, gestures, codes, timelapse, health)
 import agency  # noqa: E402  (acting on his own: routine replies, follow-ups, chores; hard limits, undo)
 import autonomy  # noqa: E402  (fully on its own: unsubscribes ignored promos, adds gym/runs/email dates to calendar)
 import presence  # noqa: E402  (LD2410C desk sensor: lights, screen, desk time, held reminders)
@@ -1902,6 +1903,11 @@ class Hub:
                               on_nudge=lambda m: self.voice.say(
                                   "Sir, you've been at the desk for {} minutes. Time to stand up and stretch?".format(m)),
                               busy=self.muted, gpu=camera.GpuVision())
+        self.kit = camera_kit.Kit(HUB_DIR, self.eye, log=log, say=lambda t: self.voice.say(t),
+                                  alert=self._camera_alert,
+                                  looker=lambda pic, q: camera.free_look(pic, q, self.brain.keys()),
+                                  lights=self._kit_lights, action=self._kit_action, deals=self._kit_deals,
+                                  send_link=lambda url: self.ping("Link from the QR code: " + url))
         self.mail = mail_watch.MailWatch(HUB_DIR, self.activity)
         self.planner.extra.append(self.mail.tick)
         self.routines = routines.RoutineLearner(HUB_DIR)
@@ -2172,12 +2178,76 @@ class Hub:
         self.ping(deals.message(item, picks))
         return deals.spoken(item, picks) + " Sent the links to your phone; your PC is off, so open them there."
 
+    # --- camera wave 2 (camera_kit.py) ---
+    def _kit_lights(self, on):
+        """Auto lights (on=True) or the 'lights' gesture (on=None: flip)."""
+        flip = on is None
+        if flip:
+            on = not getattr(self, "_kit_light_on", False)
+        self._kit_light_on = bool(on)
+        self._lights([("on" if on else "off", None)], "camera")
+        self.why.add("turned your light " + ("on" if on else "off"),
+                     "your hand gesture" if flip else "it got dark while you were at the desk")
+
+    def _kit_action(self, act):
+        """A gesture shortcut's action, run like something he said (so the hub's own handling applies)."""
+        if act == "stop_talking":  # the hub has no way to cut its own voice mid-sentence yet
+            log("camera: gesture stop_talking (nothing to stop on the hub)")
+            return False
+        words = act[4:] if act.startswith("say:") else {
+            "yes": "yes", "no": "no", "next": "next song", "previous": "previous song", "volume_up": "volume up",
+            "volume_down": "volume down",
+            "play_pause": "pause the music" if music.playing() else "resume the music"}.get(act)
+        if not words:
+            return False
+        reply = self.answer(words, "gesture")
+        if reply:
+            self.voice.say(reply)
+        return True
+
+    def _kit_deals(self, item):
+        picks = deals.find(item)
+        if picks:
+            self.ping(deals.message(item, picks))
+        return deals.spoken(item, picks) + (" Links are on your phone." if picks else "")
+
+    def _kit_set(self, data):
+        """POST /camera/kit from the phone camera page: {"set": {"posture": true, ...}} or {"say": "scan this page"}
+        or {"gesture": "peace", "action": "next"}."""
+        data = data or {}
+        said = []
+        for k, v in (data.get("set") or {}).items():
+            if k in camera_kit.KIT_SETTINGS and isinstance(v, bool):
+                said.append(self.kit.switch(k, v))
+        if data.get("gesture"):
+            said.append(self.kit.map_gesture(str(data["gesture"]).replace("_", " "), str(data.get("action") or "")))
+        if data.get("say"):
+            said.append(self.kit.handle(str(data["say"])[:200]) or "That isn't a camera command I know.")
+        return {"reply": " ".join(x for x in said if x), "state": self.kit.state()}
+
+    def _kit_routes(self):
+        """Phone-token routes for camera wave 2 (none when the hub has no camera)."""
+        if self.camera_dev is None:
+            return {}
+        return {"GET /camera/health": lambda q: self.kit.health(),
+                "GET /camera/kit": lambda q: {"state": self.kit.state(), "gestures": list(camera_kit.GESTURES),
+                                              "actions": list(camera_kit.ACTIONS)},
+                "POST /camera/kit": self._kit_set,
+                "GET /camera/hand": lambda q: dict(self.kit.pointer, on=bool(self.kit.settings.get("pointer")),
+                                                   age=round(time.time() - (self.kit.pointer.get("at") or 0), 2))}
+
     def _camera_cmd(self, text):
         """Camera commands said to the hub: the hub's own camera first (forgiving matching); the PC only
         when the hub can't see. The reply, or None (not a camera command, or the PC should try)."""
         eye = getattr(self, "eye", None)
         if eye is None or self.camera_dev is None:
             return None
+        kit = getattr(self, "kit", None)
+        reply = kit.handle(text) if kit is not None else None
+        if reply:
+            self.tools.append("camera")
+            self._camera_event("Camera: " + _clean(text)[:60])
+            return reply
         kind = camera.command(text, loose=True)
         if not kind:
             return None
@@ -3012,7 +3082,7 @@ class Hub:
                         routes={"GET /scenes": lambda q: {"scenes": self.scenes.listing()},
                                 "POST /scenes": self.scenes.phone, "GET /widget": self.widget,
                                 "POST /timers": lambda b: {"cancelled": cancel_timer(str((b or {}).get("cancel") or ""))},
-                                **self.push.routes()})
+                                **self.push.routes(), **self._kit_routes()})
         while True:
             chunk = self.mic.read()
             sound = chunk.any()

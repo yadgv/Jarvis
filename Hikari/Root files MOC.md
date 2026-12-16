@@ -2,7 +2,7 @@
 type: moc
 tags: [moc, root]
 summary: "Top-level scripts in the repo root."
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 # Root files MOC
 
@@ -35,6 +35,7 @@ Top-level scripts in the repo root.
 - [[try_voices]]: Hear the offline voices (used when there's no internet) and pick one
 - [[ui_events]]: A tiny bridge between the voice loop and any window (gui.py)
 - [[camera]]: Webcam core for PC and hub (presence, wave, break nudges, room watch, free vision)
+- [[camera_kit]]: Camera wave 2: item memory, scans, posture/eye breaks, timeline, timelapse, package watch, gesture shortcuts, codes, colour, privacy timer, health, hand pointer
 - [[deals]]: Deal finder core for PC and hub (free DuckDuckGo search, Canadian stores, page prices, best 3)
 - [[mind]]: Hikari's mind (linked notes, background tasks, idle thinker, sync)
 - [[scheduling]]: Sensible calendar times + travel time from his saved places (PC + hub)

@@ -34,6 +34,7 @@ Tools the model can call. Registered in [[skills-registry]] (`skills/__init__.py
 - [[skills-browser_bridge]]: The browser tells Hikari what's on the page: no screenshots, no clicking
 - [[skills-screen_time]]: Screen time per app/site ('how long was I on YouTube today?'), daily limits as a heads-up, reminders when an app opens
 - [[skills-layouts]]: Window layouts: 'save this layout as study', 'restore my study layout', 'restore my last session', 'where was I?'
+- [[skills-projector_apps]]: Projector desk apps by voice: 'put a timer / the arc reactor / a ruler on the desk', 'save this desk as study' ([[Projector desk apps]])
 - [[skills-hudwin]]: Where Hikari's own windows (whiteboard, 3D viewer, doc workspace) go
 - [[skills-clipboard_tools]]: Smart clipboard: do something with whatever he just copied; clipboard history ('copy the link I copied earlier')
 - [[skills-text_tools]]: Copy the selected text and paste text into whatever app has focus
@@ -47,7 +48,7 @@ Tools the model can call. Registered in [[skills-registry]] (`skills/__init__.py
 - [[skills-reminders]]: Reminders for any day and time
 - [[skills-timers]]: Timers and alarms (says the timer's exact end time)
 - [[skills-projector_wall]]: Projector wall: 'play Minecraft music' (music + Minecraft scene), 14 scenes, 'change the scene', 'dim the wall', 'make it snow' ([[projector-wall]])
-- [[skills-camera]]: Webcam: 'what's this?', 'read this label', 'check my homework', camera on/off, room watch, wave, break nudges ([[camera]])
+- [[skills-camera]]: Webcam: 'what's this?', 'read this label', 'check my homework', camera on/off, room watch, wave, break nudges ([[camera]]); `camera_more` = wave 2 ('where are my keys?', scans, gestures, timelapse...; [[camera_kit]])
 - [[skills-desk]]: Desk mode hands: 'calibrate the desk', nudge the cursor, tracking status ([[projector-desk]])
 - [[skills-goals]]: Goals: 'my goal is to...', planned steps and check-ins every few days
 - [[skills-habits]]: Habits and goals, tracked by voice

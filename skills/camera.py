@@ -14,12 +14,15 @@ import tempfile
 import time
 
 import camera as cam
+import camera_kit
 import config
 
 CALL_APPS = ("zoom.exe", "teams.exe", "ms-teams.exe", "discord.exe", "obs64.exe", "obs32.exe", "skype.exe",
              "slack.exe", "webexmta.exe", "facetime.exe", "camera.exe", "windowscamera.exe")
 _eye = None
+_kit = None
 _running = False
+_light = {"on": False}
 _calls = {"at": 0.0, "busy": False}
 
 
@@ -98,11 +101,66 @@ def _game_on():
 
 
 def eye():
-    global _eye
+    global _eye, _kit
     if _eye is None:
         _eye = cam.Eye(config.MEMORY_DIR, device=getattr(config, "CAMERA_INDEX", 0), log=print,
                        on_wave=_wave, on_nudge=_nudge, on_alert=_alert, busy=_game_on, paused=_call_app_running)
+        home = os.path.expanduser("~")
+        _kit = camera_kit.Kit(config.MEMORY_DIR, _eye, log=print, say=_say, alert=_alert, looker=_free_look,
+                              picture=_picture, lights=_lights, action=_gesture_action, deals=_deals,
+                              send_link=_send_link, scans=os.path.join(home, "Documents", "Hikari Scans"),
+                              timelapses=os.path.join(home, "Videos", "Hikari Timelapses"))
     return _eye
+
+
+def kit():
+    eye()
+    return _kit
+
+
+# --- camera wave 2 hooks (camera_kit.py) ---
+def _free_look(picture, question):
+    """Free vision only (Gemini, GitHub Models): wave-2 jobs never ask for Claude."""
+    from brain import vision
+    return vision.look(base64.standard_b64encode(picture).decode("ascii"), question, cam.LOOK_SYSTEM)
+
+
+def _lights(on):
+    """Auto lights (True) or the 'lights' gesture (None = flip)."""
+    import govee
+    on = (not _light["on"]) if on is None else bool(on)
+    _light["on"] = on
+    return govee.control("on" if on else "off")
+
+
+def _gesture_action(act):
+    """A gesture shortcut: media keys and 'stop talking' here; yes/no and 'say:...' run as if he said them."""
+    if act == "stop_talking":
+        from audio import tts
+        tts.stop()
+        return True
+    if act in ("play_pause", "next", "previous", "volume_up", "volume_down"):
+        from skills import pc_control
+        if pc_control.IS_WINDOWS:
+            pc_control._press(act, 5 if act.startswith("volume") else 1)
+            return True
+        return False
+    words = act[4:] if act.startswith("say:") else act if act in ("yes", "no") else None
+    main = sys.modules.get("__main__")
+    if words and hasattr(main, "respond"):
+        main.respond(words)
+        return True
+    return False
+
+
+def _deals(item):
+    from skills import deal_finder
+    return deal_finder.find_deals({"item": item})
+
+
+def _send_link(url):
+    from skills import phone
+    phone.notify("Link from the QR code: " + url)
 
 
 def start():
@@ -215,6 +273,20 @@ def show_camera():
     return "Sent what the camera sees to your phone, sir."
 
 
+def camera_more(a=None):
+    """Camera wave 2, by his own words (camera_kit.command parses them)."""
+    a = a or {}
+    words = str(a.get("request") or "").strip()
+    k = kit()
+    reply = k.handle(words) if words else None
+    if reply:
+        return reply
+    return ("I didn't catch which camera job that was. I can: find things ('where are my keys?'), scan a page or "
+            "whiteboard, scan a QR code or barcode, pick a colour, gesture shortcuts, posture and eye breaks, a desk "
+            "timeline, timelapse, package watch, auto lights, privacy mode, camera health, hand tracking, and look "
+            "at a recipe, plant, pet, desk, bag, drawing, food, book or outfit.")
+
+
 SKILLS = [
     {"name": "look_with_camera", "description": (
         "Look through the webcam at something he's holding up or pointing at: 'what's this?', 'what am I "
@@ -235,4 +307,16 @@ SKILLS = [
                                                "preview_on", "preview_off"]},
          "minutes": {"type": "integer"}}, "required": ["action"]},
      "run": camera_settings},
+    {"name": "camera_more", "description": (
+        "More webcam jobs; pass his exact words as request. Where did I leave my keys/wallet/AirPods (last-seen "
+        "log), remember what's on my desk, item memory on/off, scan this page/whiteboard into a note, scan a QR "
+        "code or barcode (link to phone, product deals), what colour is this, how bright is it, gesture shortcuts "
+        "on/off and 'map thumbs up to next song', posture nudges, eye breaks (20-20-20), desk timeline ('how long "
+        "was I at my desk today?'), start/stop a timelapse, package watch, auto lights, privacy mode for N minutes, "
+        "camera health, hand tracking for the projector, read this recipe, how's my plant, check on my cat, is my "
+        "desk clean, is my bag packed, what did I draw, count these, translate this, calories in this, what book "
+        "is this, how do I look, describe the room, can you see my phone."),
+     "parameters": {"type": "object", "properties": {
+         "request": {"type": "string", "description": "his words, as he said them"}}, "required": ["request"]},
+     "run": camera_more},
 ]
