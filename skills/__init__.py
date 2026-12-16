@@ -38,6 +38,7 @@ from skills import ui_automation  # noqa: E402
 from skills import weather  # noqa: E402
 from skills import whiteboard  # noqa: E402
 from skills import files  # noqa: E402
+from skills import projector_wall  # noqa: E402
 from skills import documents  # noqa: E402
 from skills import cad  # noqa: E402
 from skills import web_search  # noqa: E402
@@ -157,6 +158,7 @@ MODULES = [
     school,
     projector,
     desk,
+    projector_wall,
 ]
 # Counts conversation turns, so a tool can tell "he said yes" (a later turn)
 # from the model confirming its own draft in the same turn.
