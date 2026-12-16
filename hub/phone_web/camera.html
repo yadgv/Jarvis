@@ -65,6 +65,13 @@
   <button class="btn" id="read">read it</button>
   <button class="btn" id="full">full screen</button>
 </div>
+<div class="tools">
+  <button class="btn kdo" data-say="scan this page" title="Straighten, clean and read a page into a note">scan page</button>
+  <button class="btn kdo" data-say="scan the whiteboard">whiteboard</button>
+  <button class="btn kdo" data-say="scan this qr code" title="QR link to your phone; barcode to deals">code</button>
+  <button class="btn kdo" data-say="what color is this">colour</button>
+  <button class="btn kdo" data-say="remember what's on my desk" title="For 'where are my keys?'">remember desk</button>
+</div>
 <p id="answer"></p>
 <div class="shots" id="shots"></div>
 <p id="err"></p>
@@ -99,6 +106,25 @@
   <div class="set"><label>Break nudge<small>Stand-up reminder after sitting this long</small></label>
     <div class="seg" data-k="nudge" data-num="1"><button data-v="0">off</button><button data-v="30">30m</button><button data-v="50">50m</button><button data-v="90">90m</button></div></div>
   <div class="set"><label>Reset camera<small>Unplug and replug in software</small></label><button class="btn" id="reset">reset</button></div>
+</section>
+
+<section>
+  <h3>Smart features</h3>
+  <p class="muted" style="margin:0 0 6px">All off until you turn them on. Logs keep words and times only.</p>
+  <div class="set"><label>Gesture shortcuts<small>Hold a sign for a second (map below)</small></label><button class="tog ktog" data-kk="shortcuts"></button></div>
+  <div class="set"><label>Hand tracking<small>Index fingertip + pinch for the desk projector</small></label><button class="tog ktog" data-kk="pointer"></button></div>
+  <div class="set"><label>Item memory<small>Notes what's on the desk every 10 min for "where are my keys?"</small></label><button class="tog ktog" data-kk="items"></button></div>
+  <div class="set"><label>Posture nudges<small>Head low or too close for a minute</small></label><button class="tog ktog" data-kk="posture"></button></div>
+  <div class="set"><label>Eye breaks<small>20-20-20 every 20 min at the screen</small></label><button class="tog ktog" data-kk="eyes"></button></div>
+  <div class="set"><label>Desk timeline<small>When you sat at the desk today</small></label><button class="tog ktog" data-kk="timeline"></button></div>
+  <div class="set"><label>Package watch<small>Something new left in view: photo to your phone</small></label><button class="tog ktog" data-kk="package"></button></div>
+  <div class="set"><label>Auto lights<small>Dark while you're at the desk: light on</small></label><button class="tog ktog" data-kk="auto_lights"></button></div>
+  <div id="gmap"></div>
+</section>
+
+<section>
+  <h3>Health</h3>
+  <dl class="kv" id="health"><dt>-</dt><dd>-</dd></dl>
 </section>
 
 <section>
@@ -239,6 +265,59 @@
   tick(); stats();
   setInterval(tick, 1000);
   setInterval(stats, 1000);
+})();
+</script>
+<script>
+(function () {  // camera wave 2: smart features, gesture map, health, quick jobs (camera_kit.py)
+  var token = localStorage.getItem("hikari_phone_token") || "", acts = [], gests = [];
+  function $(id) { return document.getElementById(id); }
+  function auth(x) { return Object.assign({ Authorization: "Bearer " + token }, x || {}); }
+  var NAMES = { thumbs_up: "thumbs up", thumbs_down: "thumbs down", peace: "peace", point: "point", fist: "fist", three: "three fingers", rock: "rock on" };
+  function paint(st) {
+    document.querySelectorAll(".ktog").forEach(function (b) { b.className = "tog ktog" + (st[b.dataset.kk] ? " on" : ""); });
+    var box = $("gmap"); box.innerHTML = ""; var m = st.gestures || {};
+    gests.forEach(function (g) {
+      var row = document.createElement("div"); row.className = "set";
+      var l = document.createElement("label"); l.textContent = NAMES[g] || g; row.appendChild(l);
+      var sel = document.createElement("select"); sel.className = "btn";
+      var cur = m[g] || "nothing", opts = acts.slice(); if (opts.indexOf(cur) < 0) opts.push(cur);
+      opts.forEach(function (a) { var o = document.createElement("option"); o.value = a; o.textContent = a.replace("say:", "say: ").replace("_", " ");
+        if (a === cur) o.selected = true; sel.appendChild(o); });
+      sel.onchange = function () { post({ gesture: g, action: sel.value }); };
+      row.appendChild(sel); box.appendChild(row);
+    });
+  }
+  function post(body, btn) {
+    var old = btn && btn.textContent; if (btn) { btn.textContent = "..."; btn.disabled = true; }
+    return fetch("/camera/kit", { method: "POST", headers: auth({ "Content-Type": "application/json" }), body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { if (j.reply) $("answer").textContent = j.reply; if (j.state) paint(j.state); if (j.error) $("err").textContent = j.error; })
+      .catch(function (e) { $("err").textContent = e.message; })
+      .then(function () { if (btn) { btn.textContent = old; btn.disabled = false; } });
+  }
+  function load() {
+    if (!token) return;
+    fetch("/camera/kit", { cache: "no-store", headers: auth() }).then(function (r) { return r.json(); })
+      .then(function (j) { if (!j.state) return; acts = j.actions || []; gests = j.gestures || []; paint(j.state); }).catch(function () {});
+  }
+  function health() {
+    if (document.hidden || !token) return;
+    fetch("/camera/health", { cache: "no-store", headers: auth() }).then(function (r) { return r.json(); }).then(function (h) {
+      if (!h.checks) return; var dl = $("health"); dl.innerHTML = "";
+      h.checks.forEach(function (c) { var dt = document.createElement("dt"); dt.textContent = (c.ok ? "\u2713 " : "\u2717 ") + c.name;
+        var dd = document.createElement("dd"); dd.textContent = c.detail; if (!c.ok) dd.style.color = "var(--claude)";
+        dl.appendChild(dt); dl.appendChild(dd); });
+      var n = h.counts || {}, dt = document.createElement("dt"), dd = document.createElement("dd");
+      dt.textContent = "Smart counts"; dd.textContent = n.gestures + " gestures, " + n.posture + " posture, " + n.eyes + " eye breaks, " +
+        n.packages + " packages, " + n.item_scans + " desk scans" + (h.timelapse != null ? ", timelapse " + h.timelapse + " frames" : "") +
+        (h.last_gesture ? " (last: " + h.last_gesture + ")" : "");
+      dl.appendChild(dt); dl.appendChild(dd);
+    }).catch(function () {});
+  }
+  document.querySelectorAll(".ktog").forEach(function (b) { b.onclick = function () {
+    var s = {}; s[b.dataset.kk] = !b.classList.contains("on"); b.classList.toggle("on"); post({ set: s }); }; });
+  document.querySelectorAll(".kdo").forEach(function (b) { b.onclick = function () { $("answer").textContent = ""; post({ say: b.dataset.say }, b); }; });
+  load(); health(); setInterval(health, 5000);
 })();
 </script>
 <script src="/tabs.js"></script>

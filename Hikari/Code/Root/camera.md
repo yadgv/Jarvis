@@ -5,7 +5,7 @@ path: camera.py
 summary: "Webcam core (PC + hub, py3.8): motion/person presence, hand control (opt-in), break nudges, room watch snapshots, free vision, camera on/off; nothing recorded"
 aliases: [camera.py]
 tags: [code, root, camera, hub]
-updated: 2026-12-11
+updated: 2026-12-16
 ---
 # camera.py
 
@@ -37,3 +37,5 @@ Troubleshooting: `diagnose()` (OpenCV? /dev/video*? video group? opens? sends fr
 - `Eye`, `Motion`, `Wave`, `SitTimer`, `Settings`, `free_look`, `command`, `QUESTIONS`, `LOOK_SYSTEM`, `jpeg`, `open_device`
 
 Used by [[skills-camera]] (PC) and [[hub-nano_hub]]. Part of [[Root files MOC]]
+
+Extras (Dec 16): `Eye.extras` = fns(eye, frame, now, events) run after each frame (errors logged once a minute, never fatal); `Eye.want_hands()` asks the GPU for hand skeletons when gesture shortcuts or hand tracking are on. Used by [[camera_kit]].
