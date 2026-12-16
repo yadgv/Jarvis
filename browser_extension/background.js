@@ -50,9 +50,52 @@ async function sendFind(query) {
   await post("/found", res);
 }
 
+// "Loop the video", "skip 30 seconds", "play it at 1.5x": runs in the page (every frame, so embedded
+// players work too). Picks the playing video, else the biggest one on screen.
+function videoCmd(cmd) {
+  const vids = Array.from(document.querySelectorAll("video")).filter(v => v.readyState > 0 || v.src || v.currentSrc);
+  if (!vids.length) return {ok: false, error: "no video"};
+  const area = v => { const r = v.getBoundingClientRect(); return r.width * r.height; };
+  const v = vids.find(x => !x.paused && !x.ended) || vids.sort((a, b) => area(b) - area(a))[0];
+  const n = Number(cmd.value);
+  switch (cmd.action) {
+    case "loop_on": v.loop = true; break;
+    case "loop_off": v.loop = false; break;
+    case "loop_toggle": v.loop = !v.loop; break;
+    case "pause": v.pause(); break;
+    case "play": v.play().catch(() => {}); break;
+    case "restart": v.currentTime = 0; v.play().catch(() => {}); break;
+    case "seek": if (isFinite(n)) v.currentTime = Math.max(0, n); break;
+    case "skip": if (isFinite(n)) v.currentTime = Math.max(0, v.currentTime + n); break;
+    case "speed": if (isFinite(n) && n > 0) v.playbackRate = Math.min(4, Math.max(0.25, n)); break;
+    default: break;   // "status"
+  }
+  return {ok: true, playing: !v.paused, loop: v.loop, time: v.currentTime, duration: isFinite(v.duration) ? v.duration : 0,
+          rate: v.playbackRate, title: document.title, url: location.href, top: window === window.top};
+}
+
+async function sendVideo(raw) {
+  let cmd = {};
+  try { cmd = JSON.parse(raw); } catch (e) { /* bad command */ }
+  // The tab in front first, then any tab playing sound (music in the background).
+  const front = await activeTab();
+  const audible = await chrome.tabs.query({audible: true});
+  const tabs = [front, ...audible].filter((t, i, all) => t && all.findIndex(x => x && x.id === t.id) === i);
+  let res = {ok: false, error: "no video"};
+  for (const tab of tabs) {
+    try {
+      const out = await chrome.scripting.executeScript({target: {tabId: tab.id, allFrames: true}, func: videoCmd, args: [cmd]});
+      const hits = out.map(r => r.result).filter(r => r && r.ok);
+      if (hits.length) { res = hits.find(r => r.playing) || hits[0]; break; }
+    } catch (e) { /* a browser page: no scripts allowed */ }
+  }
+  await post("/video", res);
+}
+
 async function handle(want) {
   if (want === "html") await sendHtml();
   if (want && want.startsWith("find:")) await sendFind(want.slice(5));
+  if (want && want.startsWith("video:")) await sendVideo(want.slice(6));
 }
 
 chrome.runtime.onMessage.addListener((msg, sender) => {

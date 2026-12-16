@@ -82,6 +82,23 @@ def find(query: str, timeout: float = 4.0):
         return dict(_found) if _found.get("found") else None
 
 
+_video = {}
+_video_ready = threading.Event()
+
+
+def video(action: str, value=None, timeout: float = 4.0):
+    """Control the video in his browser (loop_on/off/toggle, play, pause, restart, seek, skip, speed, status).
+    The extension's answer ({ok, playing, loop, time, duration, rate, title}), or None if it didn't answer."""
+    if not connected():
+        return None
+    _video_ready.clear()
+    _wants.put("video:" + json.dumps({"action": action, "value": value}))
+    if not _video_ready.wait(timeout):
+        return None
+    with _lock:
+        return dict(_video)
+
+
 def to_screen(r: dict):
     """(x, y, w, h) in screen pixels from the extension's page rect (CSS pixels in the tab)."""
     dpr = float(r.get("dpr") or 1)
@@ -193,6 +210,13 @@ class _Handler(http.server.BaseHTTPRequestHandler):
                                                         "screenY", "outerWidth", "outerHeight", "innerWidth",
                                                         "innerHeight")})
             _found_ready.set()
+            return self._send({"ok": True})
+        if path == "/video":
+            with _lock:
+                _video.clear()
+                _video.update({k: data.get(k) for k in ("ok", "error", "playing", "loop", "time", "duration",
+                                                        "rate", "title", "url")})
+            _video_ready.set()
             return self._send({"ok": True})
         if path == "/html":
             with _lock:

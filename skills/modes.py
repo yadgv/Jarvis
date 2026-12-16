@@ -33,6 +33,7 @@ _lock = threading.Lock()
 _focus = {"until": 0.0, "sites": [], "minutes": 0, "timer": None, "saved": None}
 _game = {"on": False, "asked": None, "asked_at": 0.0, "open": False}   # asked: the window he was asked about
 _held = []          # things he'd have been told unprompted, kept for later
+_focus_offer = {"at": 0.0, "minutes": 30}   # "Want focus mode for half an hour?" (skills/screen_time.py)
 _started = False
 
 
@@ -220,10 +221,26 @@ _SWITCH = re.compile(r"\W*(?:hey jarvis\W*)?(?:turn |switch |put )?(?:on |off )?
                      r"(?:please)?\W*", re.I)
 
 
+def offer_focus(minutes=30):
+    """Hikari just asked "Want focus mode for half an hour?": a plain yes in the next two minutes starts it."""
+    _focus_offer.update(at=time.time(), minutes=minutes)
+
+
+_YES_FOCUS = re.compile(r"\W*(?:yes|yeah|yep|yup|sure|ok(?:ay)?|please|go ahead|do it|let'?s do it|start it)"
+                        r"(?:\W+(?:please|sir|thanks|go ahead|do it|focus mode|start it))*\W*", re.I)
+
+
 def quick(text: str):
-    """His answer to "Want game mode on?", or "game mode on/off": the reply,
+    """His answer to "Want game mode on?" / "Want focus mode...?", or "game mode on/off": the reply,
     with no model. None when it's neither."""
     t = (text or "").strip()
+    if _focus_offer["at"] and time.time() - _focus_offer["at"] < ANSWER_WITHIN and not focus_on():
+        if _YES_FOCUS.fullmatch(t) or _NO.fullmatch(t):
+            _focus_offer["at"] = 0.0
+        if _YES_FOCUS.fullmatch(t):
+            return start_focus({"minutes": _focus_offer["minutes"]})
+        if _NO.fullmatch(t):
+            return "Okay, no focus mode."
     if _SWITCH.fullmatch(t):
         off = re.search(r"\boff\b", t, re.I)
         return set_game_mode({"mode": "off" if off else "on"})
@@ -331,7 +348,27 @@ def _begin(minutes, sites, until=None, saved=None):
             _focus["timer"].cancel()
         _focus.update(until=until, sites=list(sites), minutes=minutes, timer=t, saved=saved)
     memory._write(FILE, {"until": until, "sites": list(sites), "minutes": minutes, "saved": saved})
+    _focus["began"] = time.time()
+    try:
+        from skills import screen_time
+        screen_time.session_begin()
+    except Exception as e:  # noqa: BLE001
+        print(f"[focus] screen time: {e}")
     t.start()
+
+
+def _session_report():
+    """What he used during the focus session (from screen time), and the minutes go into study stats."""
+    began = _focus.pop("began", 0.0)
+    try:
+        from skills import screen_time, study
+        spent = screen_time.session_end()
+        if began:
+            study.log_study((time.time() - began) / 60)
+        return screen_time.session_line(spent, list(_focus["sites"]) + screen_time.FOCUS_APPS)
+    except Exception as e:  # noqa: BLE001
+        print(f"[focus] session report: {e}")
+        return ""
 
 
 def _end(checkin=False):
@@ -342,12 +379,14 @@ def _end(checkin=False):
         _focus.update(until=0.0, timer=None, saved=None)
     _notifications(False, saved)
     memory._write(FILE, {})
+    used = _session_report()
     if checkin:
         say = getattr(timers.announce, "inner", timers.announce)
-        say(f"Sir, your {minutes} minute focus session is over. Nicely done. "
+        say(f"Sir, your {minutes:g} minute focus session is over. Nicely done. " + (used + " " if used else "") +
             "How did it go? Want a short break or another round?")
     if not game_on():
         _release_held()
+    return used
 
 
 def start_focus(a):
@@ -367,15 +406,24 @@ def stop_focus(a=None):
     if not focus_on():
         return "Focus mode isn't on."
     left = (_focus["until"] - time.time()) / 60
-    _end()
-    return f"Focus mode off, with {left:.0f} minutes to spare. Notifications are back on."
+    used = _end()
+    return (f"Focus mode off, with {left:.0f} minutes to spare. Notifications are back on." +
+            (f" {used}" if used else ""))
 
 
 def focus_status(a=None):
     if not focus_on():
         return "Focus mode is off." + (" Game mode is on." if game_on() else "")
     left = (_focus["until"] - time.time()) / 60
-    return f"Focus mode: {left:.0f} minutes left."
+    so_far = ""
+    try:
+        from skills import screen_time
+        with screen_time._lock:
+            spent = dict(screen_time._session or {})
+        so_far = screen_time.session_line(spent, list(_focus["sites"]) + screen_time.FOCUS_APPS)
+    except Exception:  # noqa: BLE001
+        pass
+    return f"Focus mode: {left:.0f} minutes left." + (f" So far: {so_far}" if so_far else "")
 
 
 def set_game_mode(a):
@@ -393,7 +441,8 @@ SKILLS = [
         "name": "start_focus",
         "description": ("Focus mode for a while ('focus for 45 minutes', 'study mode'): turns off Windows "
                         "notifications, closes distracting sites (YouTube, Reddit, TikTok...) if he opens "
-                        "them, holds back non-urgent remarks, and checks in when the time is up."),
+                        "them, nudges him off Discord/Steam/games and apps past their daily limit, holds back "
+                        "non-urgent remarks, and checks in at the end with what he used (screen time)."),
         "parameters": {
             "type": "object",
             "properties": {

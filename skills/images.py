@@ -104,11 +104,8 @@ def parse(t: str):
     return None
 
 
-def make_image(a):
-    prompt = (a.get("prompt") or "").strip()
-    if not prompt:
-        return "What should the picture show?"
-    size = a.get("shape") or "square"
+def draw(prompt, size="square"):
+    """(PNG/JPEG bytes or None, [reasons it failed]) from the free picture services."""
     data, errors = None, []
     for name, fn in (("Cloudflare", _cloudflare), ("Pollinations", _pollinations)):
         try:
@@ -119,6 +116,22 @@ def make_image(a):
         if data:
             print(f"[images] {name} drew it (free)")
             break
+    return data, errors
+
+
+def folder(sub=""):
+    """Pictures/Hikari (or a folder inside it), created if needed."""
+    path = os.path.join(_folder(), sub) if sub else _folder()
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+def make_image(a):
+    prompt = (a.get("prompt") or "").strip()
+    if not prompt:
+        return "What should the picture show?"
+    size = a.get("shape") or "square"
+    data, errors = draw(prompt, size)
     if not data:
         reason = errors[-1] if errors else "no picture came back"
         return f"I couldn't make the picture, sir: {reason}. Try again in a minute."

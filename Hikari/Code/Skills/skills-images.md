@@ -5,7 +5,7 @@ path: skills/images.py
 summary: "Pictures from a sentence (Muse Image parity), free only: Cloudflare FLUX schnell if keys, else Pollinations keyless; saved to Pictures/Hikari"
 aliases: [images.py]
 tags: [code, skills]
-updated: 2026-12-10
+updated: 2026-12-16
 ---
 # skills/images.py
 
@@ -18,5 +18,7 @@ Pictures from a sentence, free only: Cloudflare Workers AI FLUX schnell when CLO
 
 ## Lines
 107
+
+**Dec 16:** `draw(prompt, size)` -> (bytes, reasons) and `folder(sub)` for other skills (deck pictures).
 
 Part of [[Skills]]

@@ -135,4 +135,8 @@ updated: 2026-12-15
 | 2026-12-15 | Hub chat brain searches DuckDuckGo first for live-fact questions (same rule as PC brain/fresh.py) |
 | 2026-12-15 | Phone app pages switch from a bottom tab bar (tabs.js), not a pill at the top; Scenes/Settings/Timers/Pinned live in the More sheet. Don't put page links back in the header |
 | 2026-12-15 | Deal finder: free DuckDuckGo search aimed at Canadian stores (CAD), prices read from shop pages, best 3 (one per store, Canadian first, accessory outliers dropped); links to phone; PC asks before opening tabs. 'find this' names the object with free vision only (no Claude). Hub hands deals to the PC when it's on. Never buys |
+| 2026-12-16 | Video control (loop/skip/seek/speed) goes through the Hikari eyes extension (v1.3, runs in the page); no extension = honest 'can't', VLC/Media Player use their own loop keys |
+| 2026-12-16 | 'Add images to the presentation' = add_deck_images: free AI pictures only (Cloudflare/Pollinations), max 6 per run, his own deck saved as a copy |
+| 2026-12-16 | Focus mode uses screen time: session summary at the end, nudges (not closes) desktop apps like Discord/Steam or apps past their limit, focus minutes count as study time; passing a daily limit offers focus mode, never starts it alone |
+| 2026-12-16 | App reminders fire when the app is opened/switched to, can repeat ('every time') or expire ('this week'); `list_app_reminders` lists/cancels |
 | 2026-12-16 | Wave 4 brain: a multi-step request whose steps are all quick commands runs with no model; message/reminder text after "and" is never split into a second job; a new fact that fully covers an old one replaces it |
