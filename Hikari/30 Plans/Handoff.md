@@ -8,6 +8,7 @@ updated: 2026-12-16
 
 Overwrite this when you stop working. Keep it short.
 
+- **Task:** Dec 16 wall video + gesture jitter (Claude): wall mode loops `WALL_VIDEO_URL` ([[projector-wall]] video.py, GPU decode on the Nano, muted); gesture shortcuts/hand control once per hold and off in desk mode; desk pinch survives GPU drop-outs ([[projector-desk]]). Hub crash = likely over-current/low RAM ([[Known issues]]). **Next:** ziad: update hub, say 'wall mode' (first time downloads ~1 min); `journalctl -u jarvis-hub | grep wall` if no video.
 - **Task:** Dec 16 projector on the hub ([[hub-hub_projector]]): phone camera page switches flipping off fixed (PR #331); desk mode + hand tracking run on the Nano (projector on HDMI, hands from the Eye's GPU points, OpenCV fallback), PC forwards projector/desk tools (`PROJECTOR_ON_HUB`). **Next:** ziad: update PC + hub, re-run install_nano.sh once (python3.8-tk), stay logged in on the Nano desktop; say 'projector test', then 'desk mode' (calibrates first, hands off). If no window: `journalctl -u jarvis-hub | grep projector`. Desk apps by voice still PC-only.
 - **Task:** Dec 16 projector crash fix + own Minecraft picture (Claude): [[projector-core]] display now a Toplevel of the orb's Tk (gui.py `attach`), [[projector-wall]] "minecraft" = `WALL_MINECRAFT_IMAGE` (his cabin picture). **Next:** ziad: update + restart PC, say "projector on" / "play Minecraft music". Projector + webcam are on the hub; the window still opens on the PC (preview if the PC sees one screen). Showing it on the hub's HDMI is not built.
 

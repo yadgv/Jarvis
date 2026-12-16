@@ -107,23 +107,52 @@ class WallMode(Mode):
         self.away = 1.0
         self.toast = ("", 0.0)
         self.first = st.get("scene") or "minecraft"
+        self.video = None             # WallVideo while the wall plays the YouTube loop (video.py)
+
+    def _start_video(self):
+        if not self.live:
+            return False
+        try:
+            from projector.wall.video import WallVideo
+            v = WallVideo()
+        except Exception as e:
+            print(f"[wall] video: {e}")
+            return False
+        if not v.enabled():
+            return False
+        self.video = v
+        return v.start()
+
+    def _stop_video(self):
+        v, self.video = self.video, None
+        if v is not None:
+            v.stop()
 
     # ---------- core hooks ----------
     def start(self, scene=None):
         if self.ctx is None:
             self.ctx = Context(live=self.live)
-        self._show(self.first, fade=False)
+        self._show(self.first, fade=False)  # drawn under the video; shows by itself if the video fails
+        self._start_video()
 
     def stop(self):
+        self._stop_video()
         if self.current:
             self.current.leave(self.ctx)
         if self.ctx:
             self.ctx.stop()
             self.ctx = None
 
+    def video_on(self):
+        """The YouTube loop is on screen: the scenes stop drawing (saves the hub's CPU and power)."""
+        v = self.video
+        return v is not None and not v.failed and v.state == "playing"
+
     def update(self, dt):
         if self.ctx is None:
             self.start()
+        if self.video_on():
+            return
         dt = min(dt, 0.1)
         self.ctx.tick(dt)
         if self.fading:
@@ -142,7 +171,7 @@ class WallMode(Mode):
             self.toast = (self.toast[0], self.toast[1] - dt)
 
     def draw_overlay(self, canvas):
-        if self.ctx is None or self.current is None:
+        if self.ctx is None or self.current is None or self.video_on():
             return
         k = max(0.0, min(1.0, self.user * self.away * self.fade))
         pen = getattr(self, "_pen", None)
@@ -178,14 +207,21 @@ class WallMode(Mode):
             self.pending, self.fading = cls, -1
         return cls
 
+    def play_video(self):
+        """'play the wall video': back to the YouTube loop. True if it's starting."""
+        self._stop_video()
+        return self._start_video()
+
     def set_scene(self, name):
         cls = find(name)
         if cls is None:
             return None
+        self._stop_video()  # asking for a scene means he wants the scene, not the video
         self._show(cls.name)
         return cls.title
 
     def next_scene(self, step=1):
+        self._stop_video()
         cur = self.current.name if self.current else CYCLE[0]
         i = CYCLE.index(cur) if cur in CYCLE else -1
         name = CYCLE[(i + step) % len(CYCLE)]
@@ -212,6 +248,8 @@ class WallMode(Mode):
         self.ctx.hint_track = {"title": title, "artist": artist} if title else {}
 
     def scene_name(self):
+        if self.video is not None and not self.video.failed:
+            return "the wall video"
         target = self.pending or (type(self.current) if self.current else None)
         return target.title if target else ""
 

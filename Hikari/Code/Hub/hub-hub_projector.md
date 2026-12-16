@@ -17,3 +17,5 @@ ziad's projector and webcam plug into the main Nano, so the [[projector-core]] w
 - PC: `config.PROJECTOR_ON_HUB` (default on) makes PC projector/desk tools and Ctrl+Alt+P call `room_hub.projector()` -> `POST /projector` (pairing token, [[hub-phone_api]] `"PC POST /x"` routes).
 - Install: `python3.8-tk` (install_nano.sh). Calibration saved in ~/.jarvis-hub/desk_calibration.json.
 - Not on the hub yet: desk apps by voice (skills/projector_apps.py still runs on the PC). Tests: tests/test_hub_projector.py.
+
+- Dec 16: projector display runs at 20 fps on the hub (was 30); the wall plays its video with the GPU decoder ([[projector-wall]]).

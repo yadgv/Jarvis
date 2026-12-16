@@ -496,22 +496,37 @@ def fingertip_from_kp(kp):
     return tip[0], tip[1], pinch
 
 
+def _desk_hands(eye):
+    """True while projector desk mode reads the hands (want_hands() == "always")."""
+    fn = getattr(eye, "want_hands", None)
+    try:
+        return bool(fn) and fn() == "always"
+    except Exception:
+        return False
+
+
 class GestureHold:
     """The same gesture for GESTURE_HOLD seconds fires once; then a GESTURE_GAP cooldown."""
     def __init__(self, hold=GESTURE_HOLD, gap=GESTURE_GAP, grace=0.35):
         self.hold, self.gap, self.grace = hold, gap, grace
         self.name, self.start, self.seen_at, self.last = None, None, -1e9, -1e9
+        self.fired = None  # the sign that fired; it won't fire again until the hand goes down
 
     def feed(self, name, now):
         if name in (None, "open"):
             if now - self.seen_at > self.grace:
-                self.name, self.start = None, None
+                self.name, self.start, self.fired = None, None, None
             return None
         if name != self.name:
+            if name == self.fired:  # a one-frame flicker back to the sign that just fired
+                self.name, self.seen_at = name, now
+                return None
             self.name, self.start = name, now
         self.seen_at = now
+        if self.fired == name:  # held on after firing: once per sign, lower the hand to repeat
+            return None
         if now - self.start >= self.hold and now - self.last >= self.gap:
-            self.last, self.start = now, now
+            self.last, self.start, self.fired = now, now, name
             return name
         return None
 
@@ -975,6 +990,10 @@ class Kit:
                             "at": now}
             eye.burst_until = max(eye.burst_until, now + 1.0)  # keep looking fast while a hand is up
         if not self.settings.get("shortcuts"):
+            return
+        if _desk_hands(eye):
+            # desk mode: his hands are working the projector (pointing, fists, pinches), not giving shortcuts
+            self.hold.feed(None, now)
             return
         fired = self.hold.feed(name, now)
         if fired:

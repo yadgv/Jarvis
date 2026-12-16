@@ -229,6 +229,7 @@ class PalmHold:
         self.start = self.anchor = self.seen_at = None
         self.last = -1e9
         self.palm = None
+        self.latched = False  # fired; waits for the hand to go down
 
     def progress(self, now):
         return 0.0 if self.start is None else min(1.0, (now - self.start) / self.hold)
@@ -239,6 +240,10 @@ class PalmHold:
         if palm is None or palm[1] < self.fingers:
             if self.seen_at is None or now - self.seen_at > self.gap:
                 self.start = self.anchor = None
+                self.latched = False  # hand down: the next hold can fire
+            return None
+        if self.latched:  # fired already: put the hand down first (no repeat every few s)
+            self.seen_at = now
             return None
         box, fingers = palm
         centre = ((box[0] + box[1]) / 2, (box[2] + box[3]) / 2)
@@ -248,6 +253,7 @@ class PalmHold:
         if now - self.start >= self.hold and now - self.last >= self.cooldown:
             self.last, held = now, now - self.start
             self.start = self.anchor = None
+            self.latched = True
             return "open hand ({} fingers) held {:.1f} s at x={:.2f} y={:.2f}".format(fingers, held, *centre)
         return None
 
@@ -1112,7 +1118,12 @@ class Eye:
         handish = (BIG_MOVE * 0.5 <= share <= 0.35 and b is not None and b[1] - b[0] <= 0.4)
         self.wave.feed(x if handish else None, now)  # (drawn only; the wave no longer does anything)
         look = False
-        if self.settings.get("gesture") and fast and gpu_on:
+        # desk mode (projector) reads the hands as a cursor: hand control would mute/unmute every time he
+        # opened his hand on the desk (Dec 16 "gestures tweaking out"), so it rests while desk mode runs
+        desk = self._call(self.want_hands) == "always"
+        if desk:
+            self.palm_hold.feed(None, now)
+        elif self.settings.get("gesture") and fast and gpu_on:
             if g is not None:  # the GPU hand skeleton: the hand with the most straight fingers
                 hands = [hf for hf in (hand_from_kp(hd.get("kp") or {}) for hd in g.get("hands") or []) if hf]
                 self.palm, self.palm_at, look = (max(hands, key=lambda hf: hf[1]) if hands else None), now, True
