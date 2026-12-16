@@ -171,10 +171,13 @@
       if ($("pic").style.display === "block") setTimeout(tick, Math.max(0, 70 - (Date.now() - last)));  // ~12 fps
     });
   }
+  var hold = 0;  // ms time until stats may repaint the switches
   function paint(s) {
     var c = s.settings || {};
     var on = { camera: c.on, on: c.preview, overlay: c.overlay, gesture: c.gesture, mirror: c.mirror, flip: c.flip };
-    document.querySelectorAll(".tog").forEach(function (b) { b.className = "tog" + (on[b.dataset.k] ? " on" : ""); });
+    // Only this section's switches (the Smart features ones, .ktog, are painted by the script below), and not
+    // while a tap is on its way (an older stats answer would flip it back).
+    if (Date.now() >= hold) document.querySelectorAll(".tog:not(.ktog)").forEach(function (b) { b.className = "tog" + (on[b.dataset.k] ? " on" : ""); });
     document.querySelectorAll(".seg").forEach(function (g) {
       var cur = g.dataset.k === "nudge" ? String(c.nudge_min == null ? "" : c.nudge_min) : c[g.dataset.k];
       g.querySelectorAll("button").forEach(function (b) { b.className = cur === b.dataset.v ? "on" : ""; }); });
@@ -211,11 +214,11 @@
   function send(body) {
     fetch("/camera/preview", { method: "POST", headers: auth({ "Content-Type": "application/json" }), body: JSON.stringify(body) })
       .then(function (r) { return r.json(); })
-      .then(function (j) { if (j.error) $("err").textContent = j.error; stats(); if (body.on === false) show(false, "Preview is off."); tick(); })
+      .then(function (j) { hold = 0; if (j.error) $("err").textContent = j.error; stats(); if (body.on === false) show(false, "Preview is off."); tick(); })
       .catch(function (e) { $("err").textContent = e.message; });
   }
-  document.querySelectorAll(".tog").forEach(function (b) { b.onclick = function () {
-    var body = {}; body[b.dataset.k] = !b.classList.contains("on"); b.classList.toggle("on"); send(body); }; });
+  document.querySelectorAll(".tog:not(.ktog)").forEach(function (b) { b.onclick = function () {
+    var body = {}; body[b.dataset.k] = !b.classList.contains("on"); b.classList.toggle("on"); hold = Date.now() + 1500; send(body); }; });
   document.querySelectorAll(".seg button").forEach(function (b) { b.onclick = function () {
     var g = b.parentNode, body = {}; body[g.dataset.k] = g.dataset.num ? +b.dataset.v : b.dataset.v; send(body); }; });
   // Photo: a full picture now (even with the preview off). Kept on this phone only: tap one to save or share it.
