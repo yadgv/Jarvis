@@ -7,8 +7,9 @@ import re
 
 _LIVE = re.compile(
     r"\b(?:latest|newest|most recent|currently|current|right now|these days|as of now|this (?:week|month|season|year)|"
-    r"today'?s|tonight'?s|yesterday'?s|last night'?s|"
-    r"who won|won the|score (?:of|in)|final score|standings|"
+    r"today'?s|tonight'?s|yesterday'?s|last night'?s|last night|tonight|yesterday|"
+    r"who won|won the|(?:did|do|does) (?:the )?[\w.'-]+(?: [\w.'-]+){0,3} (?:win|lose|beat|play)|"
+    r"who(?:'s| is) (?:winning|playing)|score (?:of|in)|final score|standings|"
     r"price of|how much (?:is|are|does|do) .{2,40} cost|cost of|"
     r"release date|(?:come|came) out|coming out|launch(?:es|ed)? (?:on|in|when)|"
     r"still (?:alive|open|available|running)|open (?:now|today|on)|"
@@ -23,11 +24,22 @@ _SKIP = re.compile(
     r"headlines|volume|battery|song|playing|email|mail|screen|this|that|it)\b", re.I)
 
 
+# Wave 4 misfires: the words above also show up in questions that don't change. Electric "current",
+# sums with a year in them, history ("who won world war 2", "what happened in 1066") and definitions.
+_NOT_LIVE = re.compile(
+    r"\b(?:current (?:through|in (?:a|the) (?:circuit|wire|resistor)|flow|across|of \d)|"
+    r"amps?|volts?|voltage|resistor|resistance|ohms?|circuit|"
+    r"history|historical|ancient|century|medieval|world war|ww ?(?:1|2|i|ii)|dinosaurs?|"
+    r"(?:in|of|from) (?:1\d{3}|200\d|201\d)|"
+    r"mean(?:s|ing)?|definition|define|synonym|spell|how many (?:days|weeks|months|hours|minutes) (?:are )?(?:in|until|till))\b|"
+    r"\d\s*(?:%|percent|plus|minus|times|divided|[-+*/x^])\s*(?:of\s+)?\d", re.I)
+
+
 def needs_search(text: str) -> bool:
     t = (text or "").strip()
     if len(t.split()) < 3 or len(t) > 220:
         return False
-    return bool(_QUESTION.search(t) and _LIVE.search(t) and not _SKIP.search(t))
+    return bool(_QUESTION.search(t) and _LIVE.search(t) and not _SKIP.search(t) and not _NOT_LIVE.search(t))
 
 
 def query(text: str) -> str:

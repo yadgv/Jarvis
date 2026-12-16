@@ -91,6 +91,14 @@ def add_fact(fact: str) -> str:
     facts = load_facts()
     if fact.lower() in (f.lower() for f in facts):
         return "Already remembered."
+    new = terms(fact)
+    if len(new) >= 2:
+        # Wave 4: an older fact the new one fully covers ("my sister is Mona" -> "my sister Mona is 12")
+        # goes, so recall doesn't bring back two versions of the same thing.
+        old = [f for f in facts if terms(f) and terms(f) < new]
+        if old:
+            print(f"[memory] replaced by a fuller fact: {old}")
+            facts = [f for f in facts if f not in old]
     facts.append(fact)
     facts = facts[-config.MAX_FACTS:]
     _write("facts.json", facts)
@@ -134,14 +142,42 @@ _ALIASES = {
         "ram": "ram",
         "prefer": "prefer prefers preferred preference preferences",
         "food": "food foods meal meals dinner lunch supper dish dishes",
-        "name": "name names named",
+        "name": "name names named called",
+        # Wave 4: the words he asks with aren't always the words the fact was saved with.
+        "birthday": "birthday birthdays born bday",
+        "mom": "mom mum mother mama",
+        "dad": "dad father baba papa",
+        "sibling": "sister sisters brother brothers sibling siblings",
+        "friend": "friend friends buddy bestie",
+        "school": "school class classes course courses teacher teachers grade semester",
+        "exam": "exam exams test tests midterm midterms final finals quiz",
+        "allergy": "allergy allergies allergic",
+        "like": "like likes love loves favorite favourite fav enjoy enjoys",
+        "hate": "hate hates dislike dislikes",
+        "car": "car cars drive drives vehicle",
+        "phone": "phone phones iphone",
+        "work": "work works job jobs shift shifts boss",
+        "live": "live lives living home address",
     }.items()
     for word in words.split()
 }
 
 
+def _stem(word: str) -> str:
+    """Plural/tense ending off ("games" -> "game", "played" -> "play"), so they match."""
+    for end in ("ing", "ies", "ed", "es", "s"):
+        if len(word) > len(end) + 3 and word.endswith(end):
+            return word[:-len(end)] + ("y" if end == "ies" else "")
+    return word
+
+
 def terms(text: str) -> set:
-    return {_ALIASES.get(word, word) for word in re.findall(r"[^\W_]+", text.casefold()) if word not in _STOP}
+    out = set()
+    for word in re.findall(r"[^\W_]+", text.casefold()):
+        if word in _STOP:
+            continue
+        out.add(_ALIASES.get(word) or _ALIASES.get(_stem(word)) or _stem(word))
+    return out
 
 
 def relevant_facts(facts: list, about: str, limit: int, newest: int = 5) -> list:
