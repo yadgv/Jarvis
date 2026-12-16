@@ -115,82 +115,137 @@ def ocr_screen(hwnd=None) -> str:
     return ocr_image(img)
 
 
-def ocr_image(img) -> str:
-    try:
-        import asyncio
-        from winrt.windows.graphics.imaging import BitmapAlphaMode, BitmapPixelFormat, SoftwareBitmap
-        from winrt.windows.media.ocr import OcrEngine
-        from winrt.windows.storage.streams import DataWriter
-    except ImportError:
-        print("[sight] Windows OCR needs: python -m pip install winrt-runtime winrt-Windows.Media.Ocr "
-              "winrt-Windows.Graphics.Imaging winrt-Windows.Storage.Streams winrt-Windows.Foundation "
-              "winrt-Windows.Foundation.Collections winrt-Windows.Globalization")
-        return ""
-    # Windows OCR reads up to OcrEngine.max_image_dimension (about 10000 px) a side.
-    w, h = img.size
-    if max(w, h) > 9000:
-        scale = 9000 / max(w, h)
-        img = img.resize((int(w * scale), int(h * scale)))
-        w, h = img.size
-
-    async def run():
-        engine = OcrEngine.try_create_from_user_profile_languages()
-        if engine is None:
-            return ""
-        writer = DataWriter()
-        writer.write_bytes(img.tobytes())
-        bitmap = SoftwareBitmap.create_copy_from_buffer(writer.detach_buffer(), BitmapPixelFormat.RGBA8, w, h,
-                                                        BitmapAlphaMode.PREMULTIPLIED)
-        result = await engine.recognize_async(bitmap)
-        return "\n".join(line.text for line in result.lines)
-
-    try:
-        return asyncio.run(run())[:MAX_TEXT]
-    except Exception as e:
-        print(f"[sight] Windows OCR failed: {type(e).__name__}: {e}")
-        return ""
+OCR_PACKAGES = ("winrt-runtime winrt-Windows.Media.Ocr winrt-Windows.Graphics.Imaging winrt-Windows.Storage "
+                "winrt-Windows.Storage.Streams winrt-Windows.Security.Cryptography winrt-Windows.Foundation "
+                "winrt-Windows.Foundation.Collections winrt-Windows.Globalization")
+_ocr_route = {"good": None, "warned": False}   # the bitmap route that worked last time on this PC
 
 
-def ocr_words(img, offset=(0, 0)):
-    """[(line number, word, x, y, w, h)] in screen pixels, from Windows OCR; [] if unavailable.
-    For pointing at things drawn as pixels (skills/pointer.py)."""
-    try:
-        import asyncio
-        from winrt.windows.graphics.imaging import BitmapAlphaMode, BitmapPixelFormat, SoftwareBitmap
-        from winrt.windows.media.ocr import OcrEngine
-        from winrt.windows.storage.streams import DataWriter
-    except ImportError:
-        return []
+def _scaled(img):
+    """(RGBA image, scale): Windows OCR reads up to OcrEngine.max_image_dimension (about 10000 px) a side."""
     img = img.convert("RGBA")
     w, h = img.size
     scale = 1.0
     if max(w, h) > 9000:
         scale = 9000 / max(w, h)
         img = img.resize((int(w * scale), int(h * scale)))
-        w, h = img.size
+    return img, scale
 
-    async def run():
-        engine = OcrEngine.try_create_from_user_profile_languages()
-        if engine is None:
-            return []
-        writer = DataWriter()
-        writer.write_bytes(img.tobytes())
-        bitmap = SoftwareBitmap.create_copy_from_buffer(writer.detach_buffer(), BitmapPixelFormat.RGBA8, w, h,
-                                                        BitmapAlphaMode.PREMULTIPLIED)
-        result = await engine.recognize_async(bitmap)
-        out = []
-        for n, line in enumerate(result.lines):
-            for word in line.words:
-                r = word.bounding_rect
-                out.append((n, word.text, offset[0] + r.x / scale, offset[1] + r.y / scale,
-                            r.width / scale, r.height / scale))
-        return out
 
+# Dec 5 log: "TypeError: Invalid parameter count" from Windows OCR. pywinrt changed how byte buffers
+# go in between releases (DataWriter.write_bytes took a list, then any buffer), so the screenshot
+# reaches OCR by whichever route this PC's winrt accepts: raw bytes, a CryptographicBuffer, or a PNG
+# decoded by Windows itself (no byte passing at all).
+async def _bitmap_raw(img):
+    from winrt.windows.graphics.imaging import BitmapAlphaMode, BitmapPixelFormat, SoftwareBitmap
+    from winrt.windows.storage.streams import DataWriter
+    writer = DataWriter()
+    data = img.tobytes()
     try:
-        return asyncio.run(run())
-    except Exception as e:
-        print(f"[sight] Windows OCR failed: {type(e).__name__}: {e}")
+        writer.write_bytes(data)
+    except TypeError:
+        writer.write_bytes(list(data))
+    return SoftwareBitmap.create_copy_from_buffer(writer.detach_buffer(), BitmapPixelFormat.RGBA8,
+                                                  img.size[0], img.size[1], BitmapAlphaMode.PREMULTIPLIED)
+
+
+async def _bitmap_crypto(img):
+    from winrt.windows.graphics.imaging import BitmapPixelFormat, SoftwareBitmap
+    from winrt.windows.security.cryptography import CryptographicBuffer
+    buf = CryptographicBuffer.create_from_byte_array(img.tobytes())
+    return SoftwareBitmap.create_copy_from_buffer(buf, BitmapPixelFormat.RGBA8, img.size[0], img.size[1])
+
+
+async def _bitmap_png(img):
+    import tempfile
+    from winrt.windows.graphics.imaging import BitmapDecoder
+    from winrt.windows.storage import FileAccessMode, StorageFile
+    fd, path = tempfile.mkstemp(suffix=".png", prefix="hikari-ocr-")
+    os.close(fd)
+    try:
+        img.save(path, "PNG")
+        f = await StorageFile.get_file_from_path_async(path)
+        stream = await f.open_async(FileAccessMode.READ)
+        try:
+            decoder = await BitmapDecoder.create_async(stream)
+            return await decoder.get_software_bitmap_async()
+        finally:
+            try:
+                stream.close()
+            except Exception:  # noqa: BLE001
+                pass
+    finally:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+
+
+BITMAP_ROUTES = (("raw", _bitmap_raw), ("crypto", _bitmap_crypto), ("png", _bitmap_png))
+
+
+async def _recognize(img):
+    """Windows OcrResult for a PIL image (None: no OCR language installed). Raises when no route works."""
+    from winrt.windows.media.ocr import OcrEngine
+    engine = OcrEngine.try_create_from_user_profile_languages()
+    if engine is None:
+        return None
+    routes = sorted(BITMAP_ROUTES, key=lambda r: r[0] != _ocr_route["good"])
+    errors = []
+    for name, make in routes:
+        try:
+            bitmap = await make(img)
+            result = await engine.recognize_async(bitmap)
+        except (TypeError, ValueError, OSError, ImportError, RuntimeError) as e:
+            errors.append(f"{name}: {type(e).__name__}: {e}")
+            continue
+        if _ocr_route["good"] != name:
+            print(f"[sight] Windows OCR works via the {name} route")
+        _ocr_route["good"] = name
+        return result
+    raise RuntimeError("; ".join(errors) or "no route")
+
+
+def _run_ocr(img):
+    """OcrResult or None, never raises (prints why once)."""
+    try:
+        import asyncio
+        import winrt.windows.media.ocr  # noqa: F401
+    except ImportError:
+        if not _ocr_route["warned"]:
+            _ocr_route["warned"] = True
+            print("[sight] Windows OCR needs: python -m pip install " + OCR_PACKAGES)
+        return None
+    try:
+        return asyncio.run(_recognize(img))
+    except Exception as e:  # noqa: BLE001
+        print(f"[sight] Windows OCR failed: {type(e).__name__}: {e}. If it keeps failing: "
+              "python -m pip install --upgrade " + OCR_PACKAGES)
+        return None
+
+
+def ocr_image(img) -> str:
+    img, _ = _scaled(img)
+    result = _run_ocr(img)
+    if result is None:
+        return ""
+    return "\n".join(line.text for line in result.lines)[:MAX_TEXT]
+
+
+def ocr_words(img, offset=(0, 0)):
+    """[(line number, word, x, y, w, h)] in screen pixels, from Windows OCR; [] if unavailable.
+    For pointing at things drawn as pixels (skills/pointer.py)."""
+    img, scale = _scaled(img)
+    result = _run_ocr(img)
+    if result is None:
         return []
+    out = []
+    for n, line in enumerate(result.lines):
+        for word in line.words:
+            r = word.bounding_rect
+            out.append((n, word.text, offset[0] + r.x / scale, offset[1] + r.y / scale,
+                        r.width / scale, r.height / scale))
+    return out
 
 
 # ---------- putting it together ----------

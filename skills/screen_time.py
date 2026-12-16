@@ -3,6 +3,10 @@
     "How long was I on YouTube today?" / "What's my screen time this week?"
     "Limit YouTube to an hour a day" (a spoken heads-up once he passes it, never a block)
     "Next time I open Discord, remind me to message Sam" (said when that app/site comes to the front)
+    "Every time I open Steam, ask if my homework's done" (repeats); "what app reminders do I have?"
+    Focus mode (skills/modes.py) counts what he used during the session, nudges him when a
+    distracting app (Discord, Steam...) or one past its daily limit comes up, and passing a limit
+    offers a focus session.
 
 Every SAMPLE_EVERY seconds the window in front is counted, unless he's been away
 from the keyboard and mouse for SCREEN_TIME_IDLE_MIN. Only a short label is kept
@@ -67,6 +71,13 @@ def _data():
 
 
 _cache = None
+_session = None        # {label: seconds} while a focus session runs (skills/modes.py)
+_front = {"name": ""}  # what was in front at the last look, so app reminders fire on opening it
+_nudged = {}           # label -> time of the last "that's not focus work" nudge
+FOCUS_NUDGE_EVERY = 300
+# Desktop apps that pull him away during focus mode (sites are closed by skills/modes.py).
+FOCUS_APPS = ["Discord", "Steam", "Roblox", "Minecraft", "Netflix", "WhatsApp", "Instagram", "TikTok",
+              "Snapchat", "Twitch", "Epic Games"]
 
 
 def _get():
@@ -100,6 +111,8 @@ def add(name, seconds, now=None):
         d = _get()
         today = d["days"].setdefault(day, {})
         today[name] = today.get(name, 0) + seconds
+        if _session is not None:
+            _session[name] = _session.get(name, 0) + seconds
         _dirty = True
         limit = d["limits"].get(name.lower())
         warned = d["warned"].setdefault(day, [])
@@ -200,32 +213,130 @@ def screen_limit(a):
     return msg
 
 
+def _same_app(want, name):
+    """'discord' matches 'Discord'; 'google docs' matches 'Google Docs'; 'docs' matches it too."""
+    w, n = (want or "").lower().strip(), (name or "").lower().strip()
+    if not w or not n:
+        return False
+    return w == n or (len(w) >= 4 and (w in n or n in w))
+
+
 def app_reminder(a):
     app = str(a.get("app") or "").strip()
     text = str(a.get("text") or "").strip()
     if not app or not text:
         return "Which app or site, and what should I remind him of?"
     name = label(app, app) or app
+    every = bool(a.get("every"))
+    days = float(a.get("days") or 0)
+    item = {"app": name, "text": text[:200], "set": time.time()}
+    if every:
+        item["every"] = True
+    if days > 0:
+        item["until"] = time.time() + days * 86400
     global _dirty
     with _lock:
-        _get().setdefault("on_open", []).append({"app": name, "text": text[:200]})
+        waiting = _get().setdefault("on_open", [])
+        if any(_same_app(r["app"], name) and r["text"].lower() == item["text"].lower() for r in waiting):
+            return f"That one's already set for {name}."
+        waiting.append(item)
         _dirty = True
     _flush()
-    return f"Done. Next time {name} is in front, I'll remind you: {text}."
+    now_open = _same_app(name, _front["name"])
+    when = "Every time" if every else "Next time"
+    return (f"Done. {when} you open {name}, I'll remind you: {text}." +
+            (" (It's open now, so from the next time you switch to it.)" if now_open else "") +
+            (f" Until {datetime.fromtimestamp(item['until']).strftime('%A')}." if days > 0 else ""))
 
 
 def opened(name):
-    """Reminders waiting for `name` (removed once returned)."""
+    """Reminders for `name`, just brought to the front (one-off ones removed once returned, old ones dropped)."""
     global _dirty
     if not name:
         return []
+    now = time.time()
     with _lock:
         waiting = _get().get("on_open") or []
-        due = [r for r in waiting if r["app"].lower() == name.lower()]
-        if due:
-            _get()["on_open"] = [r for r in waiting if r not in due]
+        keep = [r for r in waiting if r.get("until", now + 1) > now]
+        due = [r for r in keep if _same_app(r["app"], name)]
+        keep = [r for r in keep if r not in due or r.get("every")]
+        if due or len(keep) != len(waiting):
+            _get()["on_open"] = keep
             _dirty = True
     return [r["text"] for r in due]
+
+
+def list_app_reminders(a=None):
+    """List, or cancel (cancel = an app name, or 'all'), the notes tied to opening an app or site."""
+    a = a or {}
+    cancel = str(a.get("cancel") or "").strip()
+    global _dirty
+    with _lock:
+        waiting = _get().get("on_open") or []
+        if cancel:
+            gone = waiting if cancel.lower() == "all" else [r for r in waiting if _same_app(cancel, r["app"]) or
+                                                             cancel.lower() in r["text"].lower()]
+            _get()["on_open"] = [r for r in waiting if r not in gone]
+            _dirty = bool(gone) or _dirty
+    if cancel:
+        _flush()
+        return f"Cancelled {len(gone)} of them." if gone else f"There's nothing set for {cancel}."
+    if not waiting:
+        return "No app reminders set."
+    return "App reminders: " + "; ".join(
+        f"{r['app']}{' (every time)' if r.get('every') else ''}: {r['text']}" for r in waiting) + "."
+
+
+# ----- focus sessions (skills/modes.py) -----
+def session_begin():
+    global _session
+    with _lock:
+        _session = {}
+
+
+def session_end():
+    """{label: seconds} counted since session_begin(), and stop counting."""
+    global _session
+    with _lock:
+        out, _session = dict(_session or {}), None
+    return out
+
+
+def session_line(spent, distracting=()):
+    """'Mostly VS Code (30 minutes) and Word (10 minutes); 4 minutes on YouTube.'"""
+    if not spent:
+        return ""
+    bad = {k for k in spent if any(_same_app(d, k) for d in distracting)}
+    good = sorted(((k, v) for k, v in spent.items() if k not in bad and v >= 60), key=lambda kv: -kv[1])[:3]
+    off = sum(v for k, v in spent.items() if k in bad)
+    out = ("Mostly " + " and ".join(f"{k} ({nice(v)})" for k, v in good)) if good else ""
+    if off >= 60:
+        names = ", ".join(sorted(bad))
+        out += ("; " if out else "") + f"{nice(off)} on {names}"
+    return (out + ".") if out else ""
+
+
+def focus_check(name, now=None):
+    """During focus mode, a nudge line when a distracting app (or one past its daily limit) is in front."""
+    now = now or time.time()
+    try:
+        from skills import modes
+        if not modes.focus_on():
+            return ""
+        left = max(1, round((modes._focus["until"] - now) / 60))
+    except Exception:  # noqa: BLE001
+        return ""
+    if not name:
+        return ""
+    limit = _get()["limits"].get(name.lower())
+    over = limit and totals("today").get(name, 0) >= limit
+    if not (over or any(_same_app(app, name) for app in FOCUS_APPS)):
+        return ""
+    if now - _nudged.get(name, 0) < FOCUS_NUDGE_EVERY:
+        return ""
+    _nudged[name] = now
+    why = " You're past today's limit on it, too." if over else ""
+    return f"Sir, that's {name}, and you're in focus mode: {left} minutes left.{why} Back to it?"
 
 
 def week_line():
@@ -262,14 +373,25 @@ def start():
             time.sleep(SAMPLE_EVERY)
             try:
                 name = _sample()
-                from skills import timers
+                from skills import modes, timers
+                say = getattr(timers.announce, "inner", timers.announce)   # not held back by focus mode
                 line = add(name, SAMPLE_EVERY)
                 if line:
-                    timers.announce(line)
-                notes = opened(name)
-                if notes:
-                    timers.announce(f"Sir, you opened {name}. You asked me to remind you: " + "; ".join(notes) + ".")
-                    _flush()
+                    if modes.focus_on():
+                        say(line)
+                    else:
+                        say(line + " Want focus mode for half an hour?")
+                        modes.offer_focus(30)
+                nudge = focus_check(name)
+                if nudge:
+                    say(nudge)
+                if name and name != _front["name"]:
+                    notes = opened(name)
+                    if notes:
+                        say(f"Sir, you opened {name}. You asked me to remind you: " + "; ".join(notes) + ".")
+                        _flush()
+                if name:
+                    _front["name"] = name
                 if time.time() - last_save > SAVE_EVERY:
                     _flush()
                     last_save = time.time()
@@ -290,9 +412,16 @@ SKILLS = [
      "description": ("Note tied to an app or site instead of a time, said when that app/site comes to the front: "
                      "'next time I open Discord, ... message Sam', 'when I'm on Canvas, ... check the quiz'."),
      "parameters": {"type": "object", "properties": {
-         "app": {"type": "string"}, "text": {"type": "string", "description": "what to remind him"}},
+         "app": {"type": "string"}, "text": {"type": "string", "description": "what to remind him"},
+         "every": {"type": "boolean", "description": "true for 'every time / whenever I open it' (repeats)"},
+         "days": {"type": "number", "description": "only for this many days, if he said ('this week' = 7)"}},
          "required": ["app", "text"]},
      "run": app_reminder},
+    {"name": "list_app_reminders",
+     "description": ("List the notes tied to opening an app or site, or cancel them (cancel = the app's name, "
+                     "or 'all')."),
+     "parameters": {"type": "object", "properties": {"cancel": {"type": "string"}}},
+     "run": list_app_reminders},
     {"name": "screen_limit",
      "description": ("Daily screen-time limit for an app or site: a spoken heads-up once he passes it (never "
                      "blocks). minutes 0 removes it; no app lists the limits."),
