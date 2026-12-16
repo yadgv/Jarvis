@@ -5,22 +5,32 @@ Each hook is a plain function that can be swapped (tests, the hub, the core):
 Defaults reach into Hikari lazily and never raise: a missing feature shows
 as "--" on the desk instead of breaking the frame.
 """
+import threading
 import time
 
 _cache = {}
 
 
+_busy = set()
+
+
 def _cached(key, secs, fn):
+    """Last value at once; refresh in the background when older than secs, so
+    a slow network never stalls a projector frame. None until the first fetch."""
     hit = _cache.get(key)
-    if hit and time.time() - hit[0] < secs:
-        return hit[1]
-    try:
-        val = fn()
-    except Exception as e:  # never break a frame
-        print("[desk apps] %s: %s" % (key, e))
-        val = hit[1] if hit else None
-    _cache[key] = (time.time(), val)
-    return val
+    if (hit is None or time.time() - hit[0] >= secs) and key not in _busy:
+        _busy.add(key)
+
+        def fetch():
+            try:
+                val = fn()
+            except Exception as e:  # never break a frame
+                print("[desk apps] %s: %s" % (key, e))
+                val = hit[1] if hit else None
+            _cache[key] = (time.time(), val)
+            _busy.discard(key)
+        threading.Thread(target=fetch, daemon=True, name="desk-" + key).start()
+    return hit[1] if hit else None
 
 
 def _weather():

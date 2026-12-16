@@ -4,10 +4,10 @@
     desk.add("timer", seconds=300)      desk.remove_matching("timer")
     desk.save_layout("study")           desk.load_layout("study")
 
-The live projector Scene comes from projector.modes.scene() (the core) when
-desk mode is running; otherwise the desk keeps its own Scene, so voice adds
-still work and show up when desk mode starts (desk mode can call
-desk.attach(scene)). Layouts live in memory/desk_layouts.json; the current
+The desk keeps its apps in its own Scene and mirrors them into the live
+projector scene (projector.modes.scene()) while desk mode is on, through a
+display hook; voice adds made with the projector off show up when desk mode
+starts. Desk mode can also call get_desk().attach(scene) in its start(). Layouts live in memory/desk_layouts.json; the current
 desk is kept as "last desk" so a restart brings it back.
 """
 import threading
@@ -45,46 +45,81 @@ def _overlap(a, b, pad=0.01):
 
 
 class Desk(object):
+    """Keeps the apps in its own Scene (the truth) and mirrors them into the
+    live projector scene whenever desk mode is on (each mode start makes a
+    new Scene, so the mirror follows it). Pass scene= to use one directly."""
+
     def __init__(self, scene=None, read=_store_read, write=_store_write):
-        self._scene = scene
+        self._fixed = scene
         self._own = Scene()
+        self._live = None
+        self._hooked = False
         self.read, self.write = read, write
 
-    # ---- scene ----------------------------------------------------------
     @property
     def scene(self):
-        if self._scene is not None:
-            return self._scene
+        return self._fixed if self._fixed is not None else self._own
+
+    def live_scene(self):
+        """The projector's scene while desk mode is on, else None."""
+        if self._fixed is not None:
+            return None
         try:
             from projector import modes
-            live = modes.scene()
-            if live is not None:
-                self.attach(live)
-                return live
+            if modes.current_name() == "desk":
+                return modes.scene()
         except Exception:
             pass
-        return self._own
+        return None
+
+    def sync(self, dt=0):
+        """Display hook (every frame): follow desk mode's scene."""
+        live = self.live_scene()
+        if live is not self._live:
+            self._live = live
+            if live is not None:
+                have = set(id(o) for o in live.objects)
+                for o in self.scene.objects:
+                    if id(o) not in have:
+                        live.add(o)
+
+    def _hook(self):
+        if self._hooked or self._fixed is not None:
+            return
+        try:
+            from projector import display
+            disp = display.get()
+            if self.sync not in disp.hooks:
+                disp.hooks.append(self.sync)
+            self._hooked = True
+        except Exception:
+            pass
 
     def attach(self, scene):
-        """Desk mode started: move anything added while it was off onto the live scene."""
-        if scene is self._scene:
-            return
-        for o in list(self._own.objects):
-            if isinstance(o, DeskObject):
-                self._own.remove(o)
+        """For desk mode's start(scene): put the desk apps on it now."""
+        self._live = scene
+        have = set(id(o) for o in scene.objects)
+        for o in self.scene.objects:
+            if id(o) not in have:
                 scene.add(o)
-        self._scene = scene
-
-    def detach(self):
-        """Desk mode stopped: keep the apps so they come back next time."""
-        if self._scene is None:
-            return
-        for o in self.objects():
-            self._own.add(o)
-        self._scene = None
 
     def objects(self):
         return [o for o in self.scene.objects if isinstance(o, DeskObject)]
+
+    def _scene_add(self, obj):
+        self._hook()
+        self.sync()
+        self.scene.add(obj)
+        if self._live is not None:
+            self._live.add(obj)
+
+    def _scene_remove(self, obj):
+        for sc in (self.scene, self._live):
+            if sc is not None:
+                try:
+                    sc.remove(obj)
+                except Exception:
+                    pass
 
     # ---- add / remove ---------------------------------------------------
     def free_spot(self, w, h):
@@ -111,15 +146,12 @@ class Desk(object):
             obj.setup()
         obj.desk = self
         obj.z = -100 if kind == "grid" else max([o.z for o in self.objects()] + [0]) + 1
-        self.scene.add(obj)
+        self._scene_add(obj)
         self.autosave()
         return obj
 
     def remove(self, obj):
-        try:
-            self.scene.remove(obj)
-        except Exception:
-            pass
+        self._scene_remove(obj)
         self.autosave()
 
     def find(self, words):
@@ -145,14 +177,13 @@ class Desk(object):
         if not everything and hits and registry.find_kind(words or "") and len(hits) > 1:
             hits = [max(hits, key=lambda o: o.z)]          # 'remove the timer' = the newest one
         for o in hits:
-            self.scene.remove(o)
+            self._scene_remove(o)
         if hits:
             self.autosave()
         return hits
 
     def clear(self):
-        for o in self.objects():
-            self.scene.remove(o)
+        self.clear_quiet()
         self.autosave()
 
     def describe(self):
@@ -175,11 +206,11 @@ class Desk(object):
             obj.apply_dict(d)
             obj.desk = self
             obj.z = -100 if obj.kind == "grid" else len(self.objects()) + 1
-            self.scene.add(obj)
+            self._scene_add(obj)
 
     def clear_quiet(self):
         for o in self.objects():
-            self.scene.remove(o)
+            self._scene_remove(o)
 
     def autosave(self):
         with _lock:
