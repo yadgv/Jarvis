@@ -498,9 +498,10 @@ VIOLET, GOLD, GREEN = (196, 138, 155), (80, 190, 230), (120, 220, 120)  # BGR, f
 
 
 def draw_overlay(frame, motion, wave, people=None, seen=False, share=0.0, heads=(), palm=None, hold=0.0,
-                 gesture=False, skel=None):
+                 gesture=False, skel=None, note=""):
     """What the camera picks up, drawn on a copy of the frame: moving areas (violet), the hand patch it tracks
-    (gold box + its recent path), people found (green), and a status line (motion %, wave turns, seen)."""
+    (gold box + its recent path), people found (green), and a status line (motion %, wave turns, seen), plus
+    `note` (why there's no skeleton, e.g. the GPU pose helper is down) so the phone says it instead of guessing."""
     if cv2 is None or frame is None:
         return frame
     f = np.ascontiguousarray(np.asarray(frame).copy())
@@ -541,6 +542,8 @@ def draw_overlay(frame, motion, wave, people=None, seen=False, share=0.0, heads=
         cv2.rectangle(f, (int(x0 * w), int(y0 * h)), (int(x1 * w), int(y1 * h) - 1), GREEN, 1)
     text = "motion {:.1f}%  hand control {}  {}".format(share * 100, "on" if gesture else "off",
                                                         "someone here" if seen else "nobody")
+    if note:
+        text += "  |  " + note
     cv2.rectangle(f, (0, 0), (w, 22), (0, 0, 0), -1)
     cv2.putText(f, text, (6, 16), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (235, 235, 240), 1, cv2.LINE_AA)
     return f
@@ -906,12 +909,13 @@ class Eye:
             if self.jpeg_cache[0] == key:  # same picture asked again (phone faster than the camera): no re-encode
                 return self.jpeg_cache[2]
             if self.settings.get("overlay") and now >= self.safe_until:
+                skel, note = self.overlay_skeleton(now)
                 try:
                     frame = draw_overlay(frame, self.motion, self.wave,
                                          self.people if now - self.people_at < 15 else None, self.seen(), self.share,
                                          self.heads, palm=self.palm if now - self.palm_at < 1 else None,
                                          hold=self.palm_hold.progress(now), gesture=bool(self.settings.get("gesture")),
-                                         skel=self.skel if now - self.skel_at < 1 else None)
+                                         skel=skel, note=note)
                 except Exception as e:
                     self.fail("skeleton overlay", e)
             pic = jpeg(frame, 640, 70)
@@ -920,6 +924,19 @@ class Eye:
         except Exception as e:
             self.fail("preview", e)
             return None
+
+    def overlay_skeleton(self, now):
+        """(skeleton to draw or None, note for the status line). A busy Nano (projector, wall video, local
+        Whisper) answers poses late: keep the last one for up to 3 s (twice the lag) instead of 1 s, and when
+        the GPU helper isn't answering say so, rather than the skeleton just vanishing (Dec 16)."""
+        g = self.gpu
+        keep = max(1.0, min(3.0, 2 * self.pose_lag))
+        skel = self.skel if self.skel is not None and now - self.skel_at < keep else None
+        if g is None or skel is not None:
+            return skel, ""
+        if not g.live():
+            return None, "no skeleton: " + str(g.why or "GPU pose helper down")[:48]
+        return None, "skeleton late (GPU busy)"
 
     def fail(self, where, e):
         """Note an error, log it once a minute, and drop to the safe mode (1 fps preview, no overlay) for 10 min."""
