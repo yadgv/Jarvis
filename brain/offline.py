@@ -145,6 +145,10 @@ def _command(t: str, macros: bool = True):
     fun = quick_fun.parse(t)
     if fun:
         return fun
+    from skills import projector_apps   # "put a timer on the desk", "save this desk as study"
+    desk = projector_apps.parse(t)
+    if desk:
+        return desk
     from skills import layouts   # "save this layout as study", "restore my study layout"
     layout = layouts.parse(t)
     if layout:
