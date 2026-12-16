@@ -22,6 +22,9 @@ else to the free brains: the same path as talking to it in the room.
   GET /camera/photo       one full webcam picture for the phone app's Photo button (phone token); not kept on the hub
   POST /camera/ask {"q": ..}  a picture now, read by a free vision model (hub/hub_vision.py); {"reply": ..}
   GET /camera/snap        one webcam JPEG for PC Hikari (header X-Hub-Token: the pairing token); never saved
+  GET /camera/health      camera health checks (light, focus, frames, GPU, errors) + wave-2 counts (camera_kit; routes=)
+  GET/POST /camera/kit    wave-2 switches + gesture map; POST {"set": {..}} / {"gesture", "action"} / {"say": ".."}
+  GET /camera/hand        index fingertip {x, y, pinch, gesture, age} 0..1 for the desk projector ("hand tracking" on)
   GET /agency             Actions panel: autonomy level, emails waiting to go out, what he did lately (phone token)
   POST /agency {"do": "cancel"|"send"|"undo", "id": ..} or {"level": 0-2}  approve/deny from the app (phone token)
   GET/POST /scenes       his scenes: list, {"run": name}, {"save": {...}}, {"delete": name} (hub/scenes.py; phone token)

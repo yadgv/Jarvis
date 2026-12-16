@@ -35,7 +35,7 @@ Code that runs on the Jetson Nano room hub. See [[Room hub]].
 - [[hub-web_push]]: real push notifications to the iPhone app (Hub.ping pushes too)
 - [[hub-widget]]: GET /widget for the Scriptable Home Screen widget / Siri
 - [[hub-mute]]: mute button / 'stop listening'; phone or Telegram 'unmute'
-- [[camera]]: webcam on the hub (HUB_CAMERA): desk presence when there's no LD2410C, wave = pause music / mute, room watch photos to Telegram, 'what's this?' via free vision, GET /camera/snap for the PC
+- [[camera]]: webcam on the hub (HUB_CAMERA): desk presence when there's no LD2410C, wave = pause music / mute, room watch photos to Telegram, 'what's this?' via free vision, GET /camera/snap for the PC; wave 2 [[camera_kit]] (GET /camera/health, GET/POST /camera/kit, GET /camera/hand)
 - [[hub-presence]]: LD2410C desk sensor: light off when away, OLED dim, desk time, held reminders
 - Council of AIs: `Hub.council` in [[hub-nano_hub]] (engine [[council]]); PC holds it when on
 - [[hub-chat_log]]: chat history for the phone app's History page and download

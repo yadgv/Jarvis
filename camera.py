@@ -789,6 +789,9 @@ class Eye:
         self.started, self.fps, self.size, self.errors, self.reset_asked = clock(), 0.0, None, 0, False
         self.counts = {"arrivals": 0, "gestures": 0, "nudges": 0, "alerts": 0, "frames": 0}
         self.last_gesture, self.last_gesture_at = "", -1e9
+        self.extras = []               # fn(eye, frame, now, events) after every frame (camera_kit.Kit)
+        self.want_hands = None         # fn() -> True: ask the GPU for hand skeletons too (gesture shortcuts)
+        self.extra_err_at = -1e9
 
     def _open(self):
         """Open the camera (the node that worked last time first); remember the node that works."""
@@ -1026,7 +1029,7 @@ class Eye:
         g = None
         if self.gpu is not None and now - self.gpu_at >= (GPU_EVERY if fast else PERSON_EVERY):
             # the hand model only while hand control is on and someone's actually there
-            hands = bool(self.settings.get("gesture")) and fast and (bool(self.people) or now - self.last_seen < 5)
+            hands = bool(self.settings.get("gesture") or self._call(self.want_hands)) and fast and (bool(self.people) or now - self.last_seen < 5)
             if self.gpu_async:  # the GPU thread takes the newest frame; this loop never waits for it
                 if self.gpu_job is None:
                     self.gpu_at, self.gpu_job = now, (frame, hands, now)
@@ -1132,6 +1135,14 @@ class Eye:
             events.append("nudge")
             self.counts["nudges"] += 1
             self._call(self.on_nudge, minutes)
+        for fn in list(self.extras):  # camera_kit watchers; one failing never stops the loop
+            try:
+                fn(self, frame, now, events)
+            except Exception as e:
+                if now - self.extra_err_at > 60:
+                    self.extra_err_at = now
+                    self.log("camera: extra {} failed: {}: {}".format(getattr(fn, "__name__", "?"),
+                                                                       type(e).__name__, e))
         return events
 
     def _watch(self, now, empty):

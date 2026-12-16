@@ -2,7 +2,7 @@
 type: decision
 tags: [decision, log]
 summary: "Dated list of product decisions ziad made; check before changing behaviour"
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 # Decisions log
 
@@ -142,6 +142,7 @@ updated: 2026-12-15
 | 2026-12-16 | Focus mode uses screen time: session summary at the end, nudges (not closes) desktop apps like Discord/Steam or apps past their limit, focus minutes count as study time; passing a daily limit offers focus mode, never starts it alone |
 | 2026-12-16 | App reminders fire when the app is opened/switched to, can repeat ('every time') or expire ('this week'); `list_app_reminders` lists/cancels |
 | 2026-12-16 | Wave 4 brain: a multi-step request whose steps are all quick commands runs with no model; message/reminder text after "and" is never split into a second job; a new fact that fully covers an old one replaces it |
+| 2026-12-16 | Camera wave 2 ([[camera_kit]]): every new watcher (item memory, posture, eye breaks, desk timeline, package watch, gesture shortcuts, auto lights, hand tracking) is off until he turns it on; logs keep words and times only; pictures are saved only for a scan or timelapse he asked for; wave-2 vision is free models only (no Claude) |
 | 2026-12-16 | Projector runs straight from the PC as a second screen (Tk window, 30 fps), not via a Display Nano for now; coordinates normalized 0..1 in projector space; modes plug in via `MODE` in projector/<name>/ with a placeholder fallback ([[Projector design]]) |
 | 2026-12-16 | Projector auto-off counts hands, projector commands and PC input (default 90 min); no projector = preview window on the main screen, never an error |
 | 2026-12-16 | Wall scenes draw through `Pen` (brightness on every colour) so dim, fades and 'he left the room' work for every scene; 'minecraft' = generated Minecraft-style pictures (cached, free), 'minecraft world' = the drawn pixel world; Minecraft music = his folder, else Apple Music 'Minecraft Volume Alpha', else YouTube ([[projector-wall]]) |
