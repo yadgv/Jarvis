@@ -22,6 +22,30 @@ The main hub finds it by itself, pairs once, says hello every 30 s and hands ove
    `wget -qO- https://raw.githubusercontent.com/yadgv/Jarvis/main/hub/install_helper.sh | bash`
 5. Power: both boards on their own 5V 3A USB-C supplies.
 
+## Split hub: camera Nano + AI Nano (optional)
+The main hub ran out of RAM and power with the webcam, GPU poses and projector on top of the voice loop.
+Split them with one line in each board's `~/.jarvis-hub/keys.env`:
+
+| Board | keys.env | Runs |
+|---|---|---|
+| A (Wi-Fi, webcam, projector) | `HUB_ROLE=camera` | camera, hikari-vision, desk/wall projector, phone app + PC front door, Telegram only while B is down |
+| B (helper, on the cable) | `HUB_ROLE=ai` | helper (local brain, Whisper) + the whole voice hub: wake word, brains, Telegram, mail, agency, mind |
+
+How it works: A passes every phone/PC request except `/camera*`, `/projector`, `/peer` to B over the cable.
+B sends camera/projector/deal sentences to A (`POST /peer`); A sends gestures, hand control and anything
+it wants said to B. Both use the helper pairing token. If B is down, A answers the phone, PC and Telegram
+itself (no voice: the speakerphone is on B); B without A just has no camera.
+
+Setup (after the helper steps above work):
+1. Move the EMEET speakerphone (and any OLED/mute button) to B.
+2. On A: `scp ~/.jarvis-hub/{keys.env,hub.json,phone_token} <user>@10.42.0.<n>:~/.jarvis-hub/` (B then
+   answers as the same hub, so the PC and phone app need no re-pairing).
+3. On B: `bash ~/Jarvis/hub/install_nano.sh` (installs jarvis-hub there too), add `HUB_ROLE=ai` to keys.env.
+4. On A: add `HUB_ROLE=camera` to keys.env. Restart both: `sudo systemctl restart jarvis-hub`.
+5. Back to one board: delete the `HUB_ROLE` lines (or `HUB_ROLE=all`) and restart.
+B finds A at 10.42.0.1 (link_helper.sh); set `HUB_PEER=<address>` on B if yours differs.
+
+Log: `journalctl -u jarvis-hub -f` on each board shows `role camera|ai` at start and `split hub:` lines.
 Log: `journalctl -u jarvis-helper -f` (helper), `docker logs hikari-llm` (its brain).
 Pair with a different hub: on the helper `rm ~/.jarvis-helper/token && sudo systemctl restart jarvis-helper`.
 Smarter but slower brain: `HELPER_MODEL=ggml-org/Qwen3-1.7B-GGUF:Q4_K_M bash install_helper.sh`.

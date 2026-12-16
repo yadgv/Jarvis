@@ -211,3 +211,27 @@ def test_bottom_tab_bar_on_every_page_and_tidy_top():
     assert 'id="moreBtn"' in top and 'id="actBtn"' in top
     assert 'id="sceneBtn"' not in top and 'id="tokenBtn"' not in top  # moved into the More sheet
     assert 'id="moreSheet"' in page and 'id="sceneBtn"' in page and 'id="tokenBtn"' in page
+
+
+def test_split_hub_camera_nano_passes_requests_on_and_falls_back(tmp_path):
+    """HUB_ROLE=camera: the phone talks to the camera Nano, the AI Nano answers; /peer stays local; AI Nano
+    down -> the camera Nano answers like the old single hub."""
+    ai, cam = _mod(), _mod()
+    b = ai.start({"PHONE_TOKEN": "tok"}, str(tmp_path / "b"), lambda t: "from AI", lambda *a: None, port=0)
+    a = cam.start({"PHONE_TOKEN": "tok"}, str(tmp_path / "a"), lambda t: "from camera", lambda *a: None, port=0,
+                  routes={"PC POST /peer": lambda tok, body: {"local": True}})
+    ai.PEERS.add("127.0.0.1")
+    to = ["http://127.0.0.1:{}".format(b.server_address[1])]
+    cam.PROXY["to"] = lambda: to[0]
+    port = a.server_address[1]
+    try:
+        assert _post(port, {"text": "hi"}, "tok") == {"reply": "from AI"}
+        req = urllib.request.Request("http://127.0.0.1:{}/peer".format(port), data=b"{}", method="POST",
+                                     headers={"Content-Type": "application/json", "X-Hub-Token": "x"})
+        with urllib.request.urlopen(req, timeout=5) as r:
+            assert json.loads(r.read()) == {"local": True}
+        b.shutdown()
+        b.server_close()
+        assert _post(port, {"text": "hi"}, "tok") == {"reply": "from camera"}
+    finally:
+        a.shutdown()

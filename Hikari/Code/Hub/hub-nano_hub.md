@@ -116,3 +116,7 @@ Webcam (Dec 11): `self.eye` ([[camera]]) with HUB_CAMERA; `_camera_cmd` runs rig
 Dec 11: `transcribe()` order Groq → Cloudflare → helper → Gemini (not spots) → local base.en/tiny.en, see [[hub-hub_stt]]; vocab prompt on requests only. Mute changes logged with the reason.
 Dec 15: `_camera_photo`, `_camera_ask` (free vision via [[hub-hub_vision]]), `_camera_event` (in-memory last 20 camera events, words only: desk arrive/leave, hand control, room watch, photos, looks) shown as "Recent" via `/camera/stats` `events`. `_camera_switch` takes `nudge` (break nudge minutes).
 - Dec 16: light commands with a time go to `light_later` first ([[hub-later]]); alarms / 'remind me at' in `fixed_command`; `cancel_timer` + `POST /timers`.
+
+## Split hub (HUB_ROLE, Dec 16)
+`HUB_ROLE` in keys.env: `all` (default), `camera` (`_run_camera`: no mic/wake loop, eye + projector + phone API; `phone_api.PROXY` passes non-camera requests to the AI Nano; `voice.say`, hand control and gesture answers go to it via `_peer`; Telegram only while PC and AI Nano are off), `ai` (camera off; camera/projector/deal sentences go to the camera Nano as `{"cam": text}`). Route `PC POST /peer` (`_from_peer`, helper token). Other Nano down = 30 s rest, then done locally. Setup: hub/HELPER.md "Split hub". Test: tests/test_phone_api.py split hub.
+

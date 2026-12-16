@@ -14,6 +14,7 @@ Code that runs on the Jetson Nano room hub. See [[Room hub]].
 - Mind: `Hub.mind` ([[mind]]): voice commands, recall in prompts, journal, thinker on the helper's local model, checks, sync with PC
 - [[hub-helper_link]]: The second Nano seen from the hub: find, pair, use its local brain + speech-to-text
 - [[hub-helper_node]]: Runs on the second Nano: local brain (llama.cpp), Whisper base.en, Telegram standby
+- Split hub: `HUB_ROLE=camera|ai` in keys.env splits the hub over two Nanos ([[hub-nano_hub]] "Split hub", hub/HELPER.md)
 - [[hub-free_brains]]: Free cloud brains for the hub, hedged requests (2nd asked after 2.5 s)
 - [[hub-hub_claude]]: Claude while the PC is off (Claude Code in Docker or the API, monthly cap)
 - [[hub-hub_upgrade]]: "Upgrade yourself" at the hub: to the PC, or Claude Code here if the PC stays off 3 h
