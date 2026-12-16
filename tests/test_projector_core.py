@@ -117,7 +117,7 @@ def fake_display(monkeypatch):
 
 def test_modes_start_switch_stop_and_remember(fake_display):
     assert "preview" in modes.start("desk")
-    assert modes.current_name() == "desk" and isinstance(modes.current(), modes.DeskPlaceholder)
+    assert modes.current_name() == "desk" and isinstance(modes.current(), modes._resolve("desk"))  # real desk mode
     assert fake_display.scene is modes.scene() and fake_display.mode is modes.current()
     assert modes.switch("wall").startswith("Wall mode")
     assert modes.last_mode() == "wall"

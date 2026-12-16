@@ -82,6 +82,7 @@ from skills import screen_time  # noqa: E402
 from skills import video  # noqa: E402
 from skills import school  # noqa: E402
 from skills import projector  # noqa: E402
+from skills import desk  # noqa: E402
 from skills import quick_fun  # noqa: E402,F401  (plain commands only, no tools)
 import updater  # noqa: E402  (update_hikari, roll_back_update)
 
@@ -155,6 +156,7 @@ MODULES = [
     video,
     school,
     projector,
+    desk,
 ]
 # Counts conversation turns, so a tool can tell "he said yes" (a later turn)
 # from the model confirming its own draft in the same turn.

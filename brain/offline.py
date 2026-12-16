@@ -153,6 +153,10 @@ def _command(t: str, macros: bool = True):
     proj = projector.parse(t)
     if proj:
         return proj
+    from skills import desk   # "calibrate the desk", "move the cursor left a bit"
+    dk = desk.parse(t)
+    if dk:
+        return dk
     light = govee.parse(t)
     if light:
         return "light", {"action": light[0], "value": light[1]} if light[1] is not None else {"action": light[0]}
