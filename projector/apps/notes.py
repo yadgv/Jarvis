@@ -130,7 +130,7 @@ class Label(DeskObject):
             DeskObject.draw(self, c)
             return
         size = min(self.h * 0.7, self.w / max(len(self.text), 1) * 1.9 * 16 / 9.0 * 0.5)
-        c.text(self.x + 0.005, self.y + self.h / 2, self.text, size=size * 1.06, color=mix(CYAN, f=0.6), align="left", bold=True)
+        c.text(self.x + 0.003, self.y + self.h / 2 + 0.004, self.text, size=size, color=mix(CYAN, f=0.6), align="left", bold=True)
         c.text(self.x, self.y + self.h / 2, self.text, size=size, color=WHITE, align="left", bold=True)
 
     def draw_content(self, c, x, y, w, h):

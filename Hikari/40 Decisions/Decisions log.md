@@ -2,7 +2,7 @@
 type: decision
 tags: [decision, log]
 summary: "Dated list of product decisions ziad made; check before changing behaviour"
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 # Decisions log
 
@@ -144,3 +144,4 @@ updated: 2026-12-15
 | 2026-12-16 | Wave 4 brain: a multi-step request whose steps are all quick commands runs with no model; message/reminder text after "and" is never split into a second job; a new fact that fully covers an old one replaces it |
 | 2026-12-16 | Projector runs straight from the PC as a second screen (Tk window, 30 fps), not via a Display Nano for now; coordinates normalized 0..1 in projector space; modes plug in via `MODE` in projector/<name>/ with a placeholder fallback ([[Projector design]]) |
 | 2026-12-16 | Projector auto-off counts hands, projector commands and PC input (default 90 min); no projector = preview window on the main screen, never an error |
+| 2026-12-16 | Desk apps: every desk object drags by its title bar (or body if it doesn't use it), resizes by the corner or two-hand pinch, closes with its x; fist = the app's clear. Desk apps live in their own Desk and are mirrored into desk mode's scene; layouts are 'desk' phrases so they never clash with window layouts ([[Projector desk apps]]) |

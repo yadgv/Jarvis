@@ -2,7 +2,7 @@
 type: moc
 tags: [moc, skills]
 summary: "Every skill in skills/, grouped, one line each"
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 # Skills
 
@@ -34,6 +34,7 @@ Tools the model can call. Registered in [[skills-registry]] (`skills/__init__.py
 - [[skills-browser_bridge]]: The browser tells Hikari what's on the page: no screenshots, no clicking
 - [[skills-screen_time]]: Screen time per app/site ('how long was I on YouTube today?'), daily limits as a heads-up, reminders when an app opens
 - [[skills-layouts]]: Window layouts: 'save this layout as study', 'restore my study layout', 'restore my last session', 'where was I?'
+- [[skills-projector_apps]]: Projector desk apps by voice: 'put a timer / the arc reactor / a ruler on the desk', 'save this desk as study' ([[Projector desk apps]])
 - [[skills-hudwin]]: Where Hikari's own windows (whiteboard, 3D viewer, doc workspace) go
 - [[skills-clipboard_tools]]: Smart clipboard: do something with whatever he just copied; clipboard history ('copy the link I copied earlier')
 - [[skills-text_tools]]: Copy the selected text and paste text into whatever app has focus

@@ -66,13 +66,16 @@ def classify(pts, aspect=1.0):
         if chord / L > 0.9:
             return "line", [pts[0], pts[-1]]
         return "free", pts
-    cx = sum(p[0] for p in sp) / len(sp)
-    cy = sum(p[1] for p in sp) / len(sp)
-    radii = [math.hypot(p[0] - cx, p[1] - cy) for p in sp]
+    # roundness against the stroke's own box, so ovals count as circles too
+    x0, x1 = min(p[0] for p in sp), max(p[0] for p in sp)
+    y0, y1 = min(p[1] for p in sp), max(p[1] for p in sp)
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    rx, ry = max((x1 - x0) / 2, 1e-9), max((y1 - y0) / 2, 1e-9)
+    radii = [math.hypot((p[0] - cx) / rx, (p[1] - cy) / ry) for p in sp]
     mean = sum(radii) / len(radii)
     cv = math.sqrt(sum((r - mean) ** 2 for r in radii) / len(radii)) / max(mean, 1e-9)
     corners = _corners_closed(sp, 0.06 * L)
-    if cv < 0.12 or (cv < 0.2 and len(corners) > 4):
+    if cv < 0.07 or (cv < 0.1 and len(corners) > 4):
         xs = [p[0] for p in pts]
         ys = [p[1] for p in pts]
         return "circle", ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, (max(xs) - min(xs)) / 2, (max(ys) - min(ys)) / 2)

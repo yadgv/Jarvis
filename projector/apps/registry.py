@@ -42,6 +42,8 @@ ALIASES = {
     "dice": "dice", "die": "dice",
     "coin": "coin",
 }
+for _k in KINDS:
+    ALIASES.setdefault(_k, _k)
 for _m in MODELS:
     ALIASES.setdefault(_m, "model")
 ALIASES.update({"reactor": "model", "dna": "model", "earth": "model"})

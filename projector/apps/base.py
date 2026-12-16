@@ -246,8 +246,9 @@ class DeskObject(SceneObject):
         canvas.text(self.x + 0.01, self.y + b / 2, self.title, size=b * 0.55, color=c, align="left", bold=True)
         # close x
         cx, cy, s = self.x + self.w - HANDLE * 0.8, self.y + b / 2, b * 0.22
-        canvas.line(cx - s, cy - s, cx + s, cy + s, color=mix(c, f=0.3), width=2)
-        canvas.line(cx - s, cy + s, cx + s, cy - s, color=mix(c, f=0.3), width=2)
+        sx = s / getattr(canvas, "aspect", 16 / 9.0)
+        canvas.line(cx - sx, cy - s, cx + sx, cy + s, color=mix(c, f=0.3), width=2)
+        canvas.line(cx - sx, cy + s, cx + sx, cy - s, color=mix(c, f=0.3), width=2)
         # resize corner
         hx, hy = self.x + self.w, self.y + self.h
         canvas.line(hx - HANDLE, hy - 0.004, hx - 0.004, hy - HANDLE, color=mix(c, f=0.3), width=2)
