@@ -5,7 +5,7 @@ path: skills/documents.py
 summary: "Real documents from a sentence: Word, PowerPoint, Excel (with a chart) and PDF"
 aliases: [documents.py]
 tags: [code, skills]
-updated: 2026-12-01
+updated: 2026-12-16
 ---
 # skills/documents.py
 
@@ -48,5 +48,7 @@ skills/diagram.render_chart), and can save it to Excel too.
 
 ## Lines
 873
+
+**Dec 16 (wave 4):** `add_deck_images` tool: one free AI picture per content slide (max 6, [[skills-images]] `draw`), saved in Pictures/Hikari/<deck title>, slide layout switches to text left + picture right; Hikari's own deck is rebuilt in place, his own as a copy (`_save_rebuilt`, shared with restyle). Runs in the background.
 
 Part of [[Skills]]

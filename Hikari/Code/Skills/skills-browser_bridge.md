@@ -5,7 +5,7 @@ path: skills/browser_bridge.py
 summary: "The browser tells Hikari what's on the page: no screenshots, no clicking"
 aliases: [browser_bridge.py]
 tags: [code, skills]
-updated: 2026-12-01
+updated: 2026-12-16
 ---
 # skills/browser_bridge.py
 
@@ -33,5 +33,7 @@ Only the extension can post here: requests must come from a browser extension
 
 ## Lines
 219
+
+**Dec 16:** `video(action, value)`: the extension (v1.3) runs the command on the playing/biggest <video> in the front tab or a tab playing sound (all frames). Used by [[skills-video]].
 
 Part of [[Skills]]

@@ -216,6 +216,20 @@ def _footer(s, title, i, total, t, font, PP_ALIGN):
     _text(s, 11.4, 6.85, 1.3, 0.4, f"{i} / {total}", 11, grey, font, align=PP_ALIGN.RIGHT)
 
 
+def _picture(slide, path, x, y, w, h):
+    """A picture fitted inside the box (x, y, w, h inches), centred, aspect kept."""
+    from pptx.util import Inches
+    try:
+        from PIL import Image
+        with Image.open(path) as im:
+            iw, ih = im.size
+    except Exception:  # noqa: BLE001
+        iw, ih = 1, 1
+    scale = min(w / iw, h / ih)
+    pw, ph = iw * scale, ih * scale
+    slide.shapes.add_picture(path, Inches(x + (w - pw) / 2), Inches(y + (h - ph) / 2), Inches(pw), Inches(ph))
+
+
 def build_slides(spec, path, theme=None):
     from pptx import Presentation
     from pptx.chart.data import CategoryChartData
@@ -264,6 +278,9 @@ def build_slides(spec, path, theme=None):
         heading = sec.get("heading") or spec["title"]
         # Three layouts in turn, so the deck doesn't look the same on every slide.
         layout = ("list", "cards", "split")[(i - 1) % 3]
+        picture = sec.get("image") if sec.get("image") and os.path.exists(str(sec.get("image"))) else ""
+        if picture:
+            layout = "list"     # text on the left, the picture on the right
         if layout == "cards" and 2 <= len(items) <= 4 and all(len(str(b)) <= 90 for b in items):
             header(s, heading)
             n, gap = len(items), 0.3
@@ -302,7 +319,7 @@ def build_slides(spec, path, theme=None):
         header(s, heading)
         _text(s, 11.3, 0.25, 1.8, 1.0, f"{i:02d}", 40, t["accent2"] if not t.get("band") else "FFFFFF", font,
               bold=True, align=PP_ALIGN.RIGHT)
-        width = 7.4 if side else 11.6
+        width = 7.4 if side or picture else 11.6
         tb = s.shapes.add_textbox(Inches(0.9), Inches(1.95), Inches(width), Inches(4.8))
         tf = tb.text_frame
         tf.word_wrap = True
@@ -316,7 +333,11 @@ def build_slides(spec, path, theme=None):
             run.text = str(b)
             run.font.size, run.font.name = Pt(22 if len(items) <= 4 else 19), font
             run.font.color.rgb = _rgb(t["text"])
-        if side:
+        if picture:
+            _picture(s, picture, 8.6, 1.95, 4.1, 4.6)
+            if side:
+                _text(s, 0.9, 6.5, 7.4, 0.6, side, 13, t["accent2"] if t["dark"] else "8A8F98", font)
+        elif side:
             card = _box(s, 8.7, 1.95, 3.9, 4.6, t["card"], MSO_SHAPE.ROUNDED_RECTANGLE)
             card.adjustments[0] = 0.08
             _box(s, 8.7, 1.95, 3.9, 0.1, t["accent2"])
@@ -620,6 +641,89 @@ def import_docx(path):
     return {"title": title or os.path.splitext(os.path.basename(path))[0], "sections": sections}
 
 
+def _save_rebuilt(doc, theme, tag):
+    """Rebuild doc["spec"] with `theme`: Hikari's own file in place, his own file (or one that's open and
+    locked) as a copy beside it. (path, words for where it went)."""
+    from skills import files
+    path = doc["path"]
+    try:
+        if not doc["mine"]:
+            raise PermissionError("his own file: never overwritten")
+        _build(doc["kind"], doc["spec"], path, theme)
+        where = f"the same file, {files._show(path)}"
+    except PermissionError:
+        # PowerPoint/Word has it open (Windows locks it): save the new version beside it.
+        stem, ext = os.path.splitext(path)
+        path = files._unique(f"{stem} ({tag}){ext}")
+        _build(doc["kind"], doc["spec"], path, theme)
+        files._log("make", [("", path)])
+        where = (f"{files._show(path)} (a new copy; his original is untouched)" if not doc["mine"]
+                 else f"{files._show(path)} (the old one was open, so it couldn't be replaced)")
+    _remember(doc["kind"], doc["spec"], path, theme)
+    return path, where
+
+
+MAX_DECK_IMAGES = 6
+_NO_TEXT = ", clean modern illustration, no text, no letters, no watermark"
+
+
+def _slide_prompt(title, sec):
+    bits = [str(sec.get("heading") or "")] + [str(b) for b in (sec.get("bullets") or [])[:2]]
+    if sec.get("text") and len(bits) < 3:
+        bits.append(str(sec["text"])[:120])
+    about = ". ".join(b for b in bits if b)[:300]
+    return f"{title}: {about}{_NO_TEXT}"
+
+
+def add_deck_images(a):
+    """Pictures on his deck's slides (the one open, one he names, or the last one Hikari made), drawn by the
+    free picture services; one per slide, at most MAX_DECK_IMAGES. Runs as a background job."""
+    import copy
+    import time
+    from skills import files, images
+    doc, err = find_doc(a.get("file") or "")
+    if err:
+        return err
+    if doc["kind"] != "slides":
+        return "I can only add pictures to slide decks so far. Say so; don't claim you added any."
+    doc = dict(doc, spec=copy.deepcopy(doc["spec"]))
+    sections = doc["spec"].get("sections") or []
+    wanted = [int(n) for n in (a.get("slides") or []) if str(n).isdigit()]
+    picks = [i for i in range(len(sections)) if (i + 1 in wanted if wanted else not sections[i].get("image"))]
+    picks = picks[:int(a.get("count") or MAX_DECK_IMAGES)][:MAX_DECK_IMAGES]
+    if not picks:
+        return "Every slide already has a picture. Say so in one line."
+    title = doc["spec"].get("title") or ""
+    where_pics = images.folder(re.sub(r'[<>:"/\\|?*\x00-\x1f]', "", title)[:60].strip() or "Slides")
+    made, reasons = 0, []
+    for i in picks:
+        prompt = _slide_prompt(title, sections[i]) if not a.get("style") else \
+            _slide_prompt(title, sections[i]).replace(_NO_TEXT, f", {a['style']}{_NO_TEXT}")
+        data, errors = images.draw(prompt, "square")
+        if not data and errors and "busy" in errors[-1]:
+            time.sleep(16)               # Pollinations' keyless limit is about one picture per 15 s
+            data, errors = images.draw(prompt, "square")
+        if not data:
+            reasons += errors
+            continue
+        path = os.path.join(where_pics, f"slide {i + 2}.png")
+        with open(path, "wb") as f:
+            f.write(data)
+        sections[i]["image"] = path
+        made += 1
+    if not made:
+        why = reasons[-1] if reasons else "no picture came back"
+        return (f"I couldn't add any pictures: {why}. Tell him honestly, in one line, and offer to try again "
+                "in a minute.")
+    path, where = _save_rebuilt(doc, doc.get("theme") or DEFAULT_THEME, "with pictures")
+    if a.get("open", True):
+        files.open_file({"path": path})
+    missed = len(picks) - made
+    return (f"Added {made} picture{'s' * (made != 1)} to the deck"
+            f"{f' ({missed} failed: ' + (reasons[-1] if reasons else 'no picture') + ')' if missed else ''}, "
+            f"one per slide on the right, saved as {where}. Say so in one short sentence.")
+
+
 def restyle_document(a):
     """New look for his deck or Word document (the one open, one he names, or the last one Hikari made),
     same content. Hikari's own files are restyled in place; his own are saved as a copy beside them."""
@@ -630,21 +734,7 @@ def restyle_document(a):
     if doc["kind"] not in ("slides", "word"):
         return "I can only restyle slide decks and Word documents."
     theme = pick_theme(a.get("style") or "", doc.get("theme") or "")
-    path = doc["path"]
-    try:
-        if not doc["mine"]:
-            raise PermissionError("his own file: never overwritten")
-        _build(doc["kind"], doc["spec"], path, theme)
-        where = f"the same file, {files._show(path)}"
-    except PermissionError:
-        # PowerPoint/Word has it open (Windows locks it): save the new look beside it.
-        stem, ext = os.path.splitext(path)
-        path = files._unique(f"{stem} ({theme}){ext}")
-        _build(doc["kind"], doc["spec"], path, theme)
-        files._log("make", [("", path)])
-        where = (f"{files._show(path)} (a new copy; his original is untouched)" if not doc["mine"]
-                 else f"{files._show(path)} (the old one was open, so it couldn't be replaced)")
-    _remember(doc["kind"], doc["spec"], path, theme)
+    path, where = _save_rebuilt(doc, theme, theme)
     if a.get("open", True):
         files.open_file({"path": path})
     return (f"Restyled it with the {theme} design (a different layout every few slides), same content, saved as "
@@ -842,6 +932,20 @@ SKILLS = [
             "file": {"type": "string", "description": "the file's name if he said one; empty = the one open "
                                                       "or the one you just made"}}},
         "run": restyle_document,
+    },
+    {
+        "name": "add_deck_images",
+        "description": ("Add pictures/images to a slide deck ('add images to the presentation', 'put pictures "
+                        "on my slides'): the one open in PowerPoint, one he names, or the one you just made. "
+                        "Draws one free AI picture per slide (up to 6) and saves the deck. Never say you're "
+                        "adding pictures without calling this."),
+        "parameters": {"type": "object", "properties": {
+            "file": {"type": "string", "description": "the deck's name if he said one; empty = the one he's on"},
+            "slides": {"type": "array", "items": {"type": "integer"},
+                       "description": "only these content slides (1 = first after the title), if he said"},
+            "count": {"type": "integer", "description": "how many pictures, if he said (max 6)"},
+            "style": {"type": "string", "description": "a picture style if he asked: photo, cartoon, watercolor"}}},
+        "run": add_deck_images,
     },
     {
         "name": "write_script",

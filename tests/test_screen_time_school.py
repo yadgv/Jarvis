@@ -85,7 +85,7 @@ def test_routing_keeps_the_new_tools():
 
 def test_app_reminder_fires_once():
     _reset()
-    assert "Next time Discord" in screen_time.app_reminder({"app": "discord", "text": "message Sam"})
+    assert "Next time you open Discord" in screen_time.app_reminder({"app": "discord", "text": "message Sam"})
     assert screen_time.opened("YouTube") == []
     assert screen_time.opened("Discord") == ["message Sam"]
     assert screen_time.opened("Discord") == []

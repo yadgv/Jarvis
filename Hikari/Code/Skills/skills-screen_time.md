@@ -5,7 +5,7 @@ path: skills/screen_time.py
 summary: "Screen time per app/site on the PC, daily limits as a spoken heads-up (never blocks)"
 aliases: [screen_time.py]
 tags: [code, skills]
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 # skills/screen_time.py
 
@@ -20,5 +20,7 @@ Also `app_reminder`: 'next time I open Discord, remind me to message Sam' (said 
 - `label`, `add`, `totals`, `week_line`, `start`
 
 Tests: tests/test_screen_time_school.py.
+
+**Dec 16 (wave 4):** app reminders fire when the app comes to the front (not while it already is), match loosely ('docs' = Google Docs), can repeat (`every`, 'every time I open Steam...'), expire (`days`), skip duplicates; `list_app_reminders` lists/cancels. Focus mode link: `session_begin/session_end/session_line` count what he used during a [[skills-modes]] focus session; `focus_check` nudges (5 min apart) when Discord/Steam/games (FOCUS_APPS) or an app past its limit is in front during focus; passing a limit outside focus asks "Want focus mode for half an hour?" (yes starts it). Tests: tests/test_pc_wave4.py.
 
 Part of [[Skills]]

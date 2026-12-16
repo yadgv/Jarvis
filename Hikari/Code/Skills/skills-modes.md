@@ -5,7 +5,7 @@ path: skills/modes.py
 summary: "Focus mode and game mode"
 aliases: [modes.py]
 tags: [code, skills]
-updated: 2026-12-01
+updated: 2026-12-16
 ---
 # skills/modes.py
 
@@ -47,5 +47,7 @@ quiet_ui() each frame.
 
 ## Lines
 433
+
+**Dec 16 (wave 4):** focus sessions count app use via [[skills-screen_time]] (focus_status 'So far...', check-in/stop say what he used, minutes go to study stats); `offer_focus` + `quick` handle 'yes' to 'Want focus mode for half an hour?'.
 
 Part of [[Skills]]

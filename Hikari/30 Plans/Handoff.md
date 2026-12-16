@@ -2,12 +2,14 @@
 type: log
 tags: [handoff, ai]
 summary: "Current task baton between Claude and Gemini; read first, update when you stop"
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 # Handoff
 
 Overwrite this when you stop working. Keep it short.
 
+- **Task:** Dec 16 PC wave 4: Windows OCR TypeError fix (3 routes, [[skills-sight]]), `video_control` ([[skills-video]], extension v1.3), `add_deck_images` ([[skills-documents]]), focus mode + screen time (session summary, Discord/Steam nudges, limit offers focus; [[skills-modes]], [[skills-screen_time]]), smarter app reminders (every time / days / list+cancel). Skills map line for skills-video not added (shared map lines left to the map owner). **Next:** ziad: update PC, restart, reload the Hikari eyes extension; try 'read my screen' on an image (watch `[sight] Windows OCR works via`), 'loop the video' on YouTube, 'add images to the presentation', 'focus mode for 30 minutes' then open Discord, 'every time I open Steam remind me to do homework'.
+- **Agent:** Claude
 - **Task:** Dec 15 wave 3 (PC + intelligence): [[skills-screen_time]] (screen time per app/site, daily limit heads-up, remind when an app opens), [[skills-school]] (exam countdown, study stats from Pomodoro, 6 PM due-tomorrow heads-up), [[hub-hub_search]] (hub chat brain searches first for live facts). App header redo was done by the other wave-3 thread (#316). **Next:** ziad: update PC + hub, restart; try 'how long was I on YouTube today?', 'limit YouTube to an hour a day', 'next time I open Discord remind me to message Sam', 'when's my next exam?', 'how much did I study this week?'; on the hub with the PC off: 'who won the Leafs game last night?'.
 - **Agent:** Claude
 - **Task:** Dec 15 deal finder ([[deals]], [[skills-deal_finder]], hub `_deals_cmd`): "find me a deal on X" / "find this" (camera, free vision) -> best 3 Canadian links to phone; PC asks to open them, yes opens all. PC off: hub sends links via push + Telegram. **Next:** ziad: update PC + hub; try "find me a good deal on AirPods Pro", say yes to open; hold something up and say "find this".

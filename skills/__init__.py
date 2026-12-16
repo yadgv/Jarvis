@@ -79,6 +79,7 @@ from skills import camera  # noqa: E402
 from skills import layouts  # noqa: E402
 from skills import weekly_review  # noqa: E402
 from skills import screen_time  # noqa: E402
+from skills import video  # noqa: E402
 from skills import school  # noqa: E402
 from skills import quick_fun  # noqa: E402,F401  (plain commands only, no tools)
 import updater  # noqa: E402  (update_hikari, roll_back_update)
@@ -150,6 +151,7 @@ MODULES = [
     layouts,
     weekly_review,
     screen_time,
+    video,
     school,
 ]
 # Counts conversation turns, so a tool can tell "he said yes" (a later turn)
@@ -228,7 +230,7 @@ _FILES = _re.compile(r"\b(files?|folders?|downloads|desktop|documents|pictures|o
                      r"\b(?:find|where(?:'s| is| are)|locate|open) my\b|\bresume\b|\bcv\b)", _re.I)
 _DOCS = _re.compile(r"\b(word doc(?:ument)?|docx|power ?point|slides?|slide deck|presentation|excel|spreadsheet|"
                     r"pdf|graph|chart|plot)\b", _re.I)
-DOC_TOOLS = ("make_document", "show_chart")
+DOC_TOOLS = ("make_document", "show_chart", "add_deck_images")
 _CAD = _re.compile(r"\b(3d|three d|print(?:able)?|printer|openscad|scad|stl|cad|bracket|enclosure|phone stand|"
                    r"mount|model (?:of|for)|taller|shorter|wider|thicker|thinner)\b", _re.I)
 CAD_TOOLS = ("make_3d_model", "show_3d_model", "open_in_openscad")
@@ -665,6 +667,21 @@ PC_WORDS = [
      ("exam_countdown",)),
     (re.compile(r"\bhow (?:much|long|many hours) (?:did |have )?i (?:study|studied|focus|focused)\b|"
                 r"\bstudy (?:time|stats)\b", re.I), ("study_stats",)),
+    # "Loop the video", "put it on repeat", "skip 30 seconds", "play it at 1.5x" (Dec 15 log: no tool, so a
+    # free model just said it was looping).
+    (re.compile(r"\b(?:loop|looping|on repeat|repeat (?:the|this|it)|replay)\b|\b(?:skip|go back|rewind|fast ?forward|"
+                r"jump to)\b.*\b(?:seconds?|secs?|minutes?|mins?|\d+:\d\d)\b|\b(?:playback )?speed\b|"
+                r"\b\d(?:\.\d+)?x speed\b|\bat \d(?:\.\d+)?x\b|\b(?:video|lecture|clip)\b.*\b(?:from the start|"
+                r"start over|restart)\b", re.I), ("video_control",)),
+    # "Add images to the presentation" (Dec 10 log: "pulling in images now" with no tool).
+    (re.compile(r"\b(?:add|put|insert|include|pull in|stick)\b.*\b(?:images?|pictures?|photos?|pics?|visuals?)\b.*"
+                r"\b(?:slides?|deck|presentation|powerpoint|ppt)\b|\b(?:slides?|deck|presentation|powerpoint)\b.*"
+                r"\b(?:needs?|with|more) (?:some )?(?:images?|pictures?|photos?|visuals?)\b", re.I), ("add_deck_images",)),
+    (re.compile(r"\bfocus (?:mode|session|time)\b|\bhelp me (?:focus|stay focused)\b|\block (?:me )?in\b", re.I),
+     ("start_focus", "stop_focus", "focus_status")),
+    (re.compile(r"\b(?:app|site) reminders?\b|\breminders? (?:for|when) (?:i )?(?:open|am on)\b|"
+                r"\b(?:every ?time|whenever) i (?:open|start|launch|go on|get on)\b", re.I),
+     ("app_reminder", "list_app_reminders")),
     (re.compile(r"\b(?:install|uninstall|winget|updates? (?:my|all|the) (?:apps|programs))\b", re.I),
      ("manage_apps",)),
     (re.compile(r"\b(?:permissions?|allowed to|without asking|ask (?:me )?(?:first|before))\b", re.I),
