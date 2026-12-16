@@ -38,6 +38,7 @@ from skills import ui_automation  # noqa: E402
 from skills import weather  # noqa: E402
 from skills import whiteboard  # noqa: E402
 from skills import files  # noqa: E402
+from skills import projector_wall  # noqa: E402
 from skills import documents  # noqa: E402
 from skills import cad  # noqa: E402
 from skills import web_search  # noqa: E402
@@ -81,6 +82,7 @@ from skills import weekly_review  # noqa: E402
 from skills import screen_time  # noqa: E402
 from skills import video  # noqa: E402
 from skills import school  # noqa: E402
+from skills import projector  # noqa: E402
 from skills import quick_fun  # noqa: E402,F401  (plain commands only, no tools)
 import updater  # noqa: E402  (update_hikari, roll_back_update)
 
@@ -153,6 +155,8 @@ MODULES = [
     screen_time,
     video,
     school,
+    projector,
+    projector_wall,
 ]
 # Counts conversation turns, so a tool can tell "he said yes" (a later turn)
 # from the model confirming its own draft in the same turn.

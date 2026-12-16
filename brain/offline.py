@@ -149,6 +149,10 @@ def _command(t: str, macros: bool = True):
     layout = layouts.parse(t)
     if layout:
         return layout
+    from skills import projector   # "wall mode", "desk mode", "projector off"
+    proj = projector.parse(t)
+    if proj:
+        return proj
     light = govee.parse(t)
     if light:
         return "light", {"action": light[0], "value": light[1]} if light[1] is not None else {"action": light[0]}
