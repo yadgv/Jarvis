@@ -39,3 +39,5 @@ Troubleshooting: `diagnose()` (OpenCV? /dev/video*? video group? opens? sends fr
 Used by [[skills-camera]] (PC) and [[hub-nano_hub]]. Part of [[Root files MOC]]
 
 Extras (Dec 16): `Eye.extras` = fns(eye, frame, now, events) run after each frame (errors logged once a minute, never fatal); `Eye.want_hands()` asks the GPU for hand skeletons when gesture shortcuts or hand tracking are on. Used by [[camera_kit]].
+
+Skeleton overlay (Dec 16, "camera doesn't show the skeleton anymore"): `Eye.overlay_skeleton(now)` keeps the last GPU skeleton for up to 3 s (2x pose lag, was a flat 1 s) and, when there's none, writes why on the preview's status line (`no skeleton: <gpu why>` or `skeleton late (GPU busy)`). The skeleton only ever comes from the GPU pose helper (hikari-vision); on OpenCV there are only boxes.

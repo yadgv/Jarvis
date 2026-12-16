@@ -874,3 +874,19 @@ def test_gpu_runs_in_its_own_thread(tmp_path):
         _t.sleep(0.01)
     assert _t.time() - t0 < 1.0  # 30 frames never waited for the 50 ms GPU looks
     assert e.skel is not None and e.pose_fps > 0 and e.stats()["lag_ms"] is not None
+
+
+def test_overlay_skeleton_survives_a_slow_gpu_and_says_why_when_its_down(tmp_path):
+    e, clock = make_eye(tmp_path, gpu=FakeGpu())
+    e.step(blank(), clock[0])
+    assert e.overlay_skeleton(clock[0])[0] is not None
+    e.pose_lag = 1.2  # busy Nano: poses come back late; the last one stays up to 2x the lag
+    assert e.overlay_skeleton(clock[0] + 2.0)[0] is not None
+    skel, note = e.overlay_skeleton(clock[0] + 3.5)
+    assert skel is None and "late" in note
+    e.gpu.live = lambda: False
+    e.gpu.why = "pose helper installed but not running"
+    skel, note = e.overlay_skeleton(clock[0] + 3.5)
+    assert skel is None and "not running" in note
+    e2, c2 = make_eye(tmp_path)  # no GPU at all (PC): nothing to say
+    assert e2.overlay_skeleton(c2[0]) == (None, "")
