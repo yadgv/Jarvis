@@ -37,7 +37,7 @@ it wants said to B. Both use the helper pairing token. If B is down, A answers t
 itself (no voice: the speakerphone is on B); B without A just has no camera.
 
 Setup (after the helper steps above work):
-1. Move the EMEET speakerphone, the OLED, the LD2410C desk sensor and any mute button to B (A runs none of them in camera mode).
+1. Move the EMEET speakerphone (and any mute button) to B. The OLED and LD2410C desk sensor can stay on A: A runs the desk sensor (welcome back, lights, debrief spoken on B) and its OLED mirrors B's listening/thinking/speaking.
 2. On A: `scp ~/.jarvis-hub/{keys.env,hub.json,phone_token} <user>@10.42.0.<n>:~/.jarvis-hub/` (B then
    answers as the same hub, so the PC and phone app need no re-pairing).
 3. On B: `bash ~/Jarvis/hub/install_nano.sh` (installs jarvis-hub there too), add `HUB_ROLE=ai` to keys.env.
