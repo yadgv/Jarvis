@@ -8,6 +8,7 @@ updated: 2026-12-16
 
 Overwrite this when you stop working. Keep it short.
 
+- **Task:** Dec 16 projector wall scenes (Claude): [[projector-wall]] (14 scenes, Minecraft pictures + pixel world, fades, dim, away-dim) + [[skills-projector_wall]] ('play Minecraft music'). **Next:** ziad: update + restart, 'wall mode', 'play Minecraft music' (first time draws the pictures, needs internet), 'change the scene', 'dim the wall', 'make it night'. Optional: `python3.13 -m pip install winrt-Windows.Media.Control soundcard` for real song names and music-reactive bars.
 - **Task:** Dec 16 projector desk apps ([[Projector desk apps]], [[skills-projector_apps]]): 19 hand-movable apps (notes, to-do, labels, timers, pomodoro, stopwatch, clock, weather, calendar, music card, photos, links, sketch pad + sketch-to-shape, 3D wireframe holograms incl. STL, ruler, cutting-mat grid, calculator, dice, coin), voice add/remove, desk layouts. **Next:** ziad: update the PC; 'desk mode' then 'put the arc reactor hologram on the desk'; once hand tracking is in, pinch the title bar to drag. Set PROJECTOR_DESK_W_CM/H_CM.
 
 - **Task:** Dec 16 projector core (Claude): projector/ events, scene, display, modes ([[Projector design]], PR #325) + [[skills-projector]] voice tools, Ctrl+Alt+P, Settings > Projector. Wall/desk/apps are other threads. **Next:** ziad: plug in the projector, Win+P > Extend, update + restart; say 'projector test', then 'wall mode' / 'desk mode'. Watch `[projector]` lines.
