@@ -19,6 +19,9 @@ and these environment variables (all optional):
   HUB_MIC, HUB_SPEAKER   ALSA devices, e.g. plughw:CARD=EMEET  (default: the first EMEET/USB card)
   HUB_PC                 the PC's address, if finding it on the network doesn't work
   HUB_WAKE_THRESHOLD     0.5 (lower = wakes more easily)
+  HUB_ROLE (keys.env)    all (default: one Nano does everything) | camera | ai: two Nanos on a cable, see
+                         hub/HELPER.md "Split hub". camera = webcam, projector, phone/PC front door (passes the
+                         rest to the AI Nano, and does it all itself while that Nano is down); ai = voice, brains.
 """
 import collections
 import difflib
@@ -1868,10 +1871,22 @@ class Hub:
         self.brain = FreeBrain(self.state)
         self.helper = helper_link.Helper(os.path.join(HUB_DIR, "helper.json"), log, self.brain.keys, self.pc.up)
         _HELPER[0] = self.helper
+        self.role = (env_keys().get("HUB_ROLE") or os.getenv("HUB_ROLE") or "all").strip().lower()
+        self._peer_down = 0.0
+        if self.role == "ai":  # the helper (local brain + Whisper) runs on this same board
+            try:
+                with open(os.path.expanduser("~/.jarvis-helper/token")) as f:
+                    self.helper.state.update(host="127.0.0.1", token=f.read().strip())
+            except OSError:
+                log("split hub: no ~/.jarvis-helper/token yet (pair the camera Nano with this helper first)")
+            phone_api.PEERS.add(self._peer_host())
         mic_dev, spk_dev = devices()
-        log("microphone", mic_dev, "| speaker", spk_dev)
+        log("role", self.role, "| microphone", mic_dev, "| speaker", spk_dev)
         self.voice = Voice(spk_dev)
-        self.mic = Mic(mic_dev)
+        if self.role == "camera":  # the AI Nano has the speakerphone: speak there while it's up
+            say = self.voice.say
+            self.voice.say = lambda text: None if self._peer({"say": text}) else say(text)
+        self.mic = Mic(mic_dev) if self.role != "camera" else None
         self.noise = 300.0
         self.activity = hub_tasks.ActivityLog(HUB_DIR)
         self.pc.on_news = lambda text: self.activity.add("upgrade", text, important=True)
@@ -1897,7 +1912,7 @@ class Hub:
         self.planner = proactive.Planner(HUB_DIR, self.brain.keys, week_events, self.nudger, HOME[:2])
         self.mute = mute.Mute(os.path.join(HUB_DIR, "muted.json"), on_change=self._mute_changed, log=log)
         self._mute_changed(self.mute.active())
-        dev = (env_keys().get("HUB_CAMERA") or os.getenv("HUB_CAMERA") or "0").strip().lower()
+        dev = "off" if self.role == "ai" else (env_keys().get("HUB_CAMERA") or os.getenv("HUB_CAMERA") or "0").strip().lower()
         self.camera_dev = None if dev in ("off", "no", "none", "-1") else int(dev) if dev.isdigit() else dev
         self.eye = camera.Eye(HUB_DIR, device=self.camera_dev or 0, log=log, on_presence=self._camera_presence,
                               on_wave=self._camera_wave, on_alert=self._camera_alert, away=self.phone.away,
@@ -1994,6 +2009,8 @@ class Hub:
     def _camera_wave(self, reason=""):
         """Hand control (an open hand held still, only when he turned it on): pause/resume the music if it's
         playing, else mute / unmute. Each trigger is logged with why, to trace false ones."""
+        if getattr(self, "role", "all") == "camera" and self._peer({"wave": reason}):
+            return  # music and the mic are on the AI Nano
         self._camera_event("Hand control: " + ("music" if music.playing() else "mute") +
                            (" ({})".format(reason) if reason else ""))
         if music.playing():
@@ -2229,6 +2246,45 @@ class Hub:
             said.append(self.kit.handle(str(data["say"])[:200]) or "That isn't a camera command I know.")
         return {"reply": " ".join(x for x in said if x), "state": self.kit.state()}
 
+    # --- split hub (HUB_ROLE camera / ai): the two Nanos talk over the cable (POST /peer, helper token) ---
+    def _peer_host(self):
+        if self.role == "camera":
+            return self.helper.host()  # the AI Nano runs the helper
+        return env_keys().get("HUB_PEER") or "10.42.0.1"  # link_helper.sh gives the camera Nano this address
+
+    def _peer(self, body, timeout=(2, 90)):
+        """POST /peer on the other Nano: its JSON, or None (single hub, or it's down: do it here)."""
+        if getattr(self, "role", "all") not in ("camera", "ai"):
+            return None
+        tok = self.helper.state.get("token")
+        if not tok or time.time() < self._peer_down:
+            return None
+        try:
+            r = requests.post("http://{}:{}/peer".format(self._peer_host(), phone_api.PORT), json=body,
+                              headers={"X-Hub-Token": tok}, timeout=timeout)
+            r.raise_for_status()
+            return r.json()
+        except (requests.RequestException, ValueError) as e:
+            self._peer_down = time.time() + 30
+            log("split hub: other Nano not answering ({}); doing it here".format(type(e).__name__))
+            return None
+
+    def _from_peer(self, token, body):
+        """POST /peer from the other Nano. None = wrong token (401)."""
+        tok = self.helper.state.get("token") or ""
+        if not (tok and hmac.compare_digest(str(token), tok)):
+            return None
+        if "cam" in body:  # camera Nano: only camera / projector / deal sentences, else no reply
+            t = str(body["cam"])[:500]
+            return {"reply": self._deals_cmd(t) or self._projector_cmd(t) or self._camera_cmd(t)}
+        if "ask" in body:  # AI Nano: a gesture shortcut's words
+            return {"reply": self.answer(str(body["ask"])[:2000], str(body.get("src") or "gesture"))}
+        if "say" in body:
+            threading.Thread(target=self.voice.say, args=(str(body["say"])[:2000],), daemon=True).start()
+        if "wave" in body:
+            threading.Thread(target=self._camera_wave, args=(str(body["wave"])[:100],), daemon=True).start()
+        return {"ok": True, "role": self.role}
+
     def _kit_routes(self):
         """Phone-token routes for camera wave 2 (none when the hub has no camera)."""
         if self.camera_dev is None:
@@ -2411,8 +2467,13 @@ class Hub:
         self.src, self.detail = src, None
         self._learn(text)
         m = getattr(self, "mute", None)
-        reply = (m.handle(text, why=src) if m else None) or self._deals_cmd(text) or self._projector_cmd(text) or \
-            self._camera_cmd(text) or self._answer(text)
+        if getattr(self, "role", "all") == "ai":  # the webcam and projector are on the camera Nano
+            reply = (m.handle(text, why=src) if m else None) or (self._peer({"cam": text}) or {}).get("reply") or \
+                self._answer(text)
+        else:
+            reply = (m.handle(text, why=src) if m else None) or self._deals_cmd(text) or self._projector_cmd(text) or \
+                self._camera_cmd(text) or (self._peer({"ask": text, "src": src}) or {}).get("reply") or \
+                self._answer(text)
         if text and reply:
             chat_log.record(CHAT_FILE, text, reply, src, t0, detail=self.detail)
             mnd = getattr(self, "mind", None)
@@ -3019,7 +3080,46 @@ class Hub:
             # after a question or a suggestion, give him time to think it over
             deadline = time.time() + FOLLOW_UP * (2 if invites_answer(reply) else 1)
 
+    def _start_phone_api(self):
+        phone_api.start(self.brain.keys(), os.path.join(HUB_DIR, "phone_token"),
+                    lambda t: self.answer(t, "phone"), log, history=self.history_for,
+                    stats=self.stats, live=self.live, pc_alive=self.pc.heard_from, presence=self.phone,
+                    camera=self.camera_snap, camera_live=self._camera_live,
+                    camera_preview=self._camera_switch if self.camera_dev is not None else None,
+                    camera_stats=self._camera_stats if self.camera_dev is not None else None,
+                    camera_photo=self._camera_photo if self.camera_dev is not None else None,
+                    camera_ask=self._camera_ask if self.camera_dev is not None else None,
+                    health=hub_health.report, agency=self.agency,
+                    routes={"GET /scenes": lambda q: {"scenes": self.scenes.listing()},
+                            "POST /scenes": self.scenes.phone, "GET /widget": self.widget,
+                            "POST /timers": lambda b: {"cancelled": cancel_timer(str((b or {}).get("cancel") or ""))},
+                            "PC POST /projector": self.projector.from_pc, "PC POST /peer": self._from_peer,
+                            **self.push.routes(), **self._kit_routes()})
+
+    def _run_camera(self):
+        """HUB_ROLE=camera: webcam, projector and the phone/PC front door. No mic loop; the AI Nano does the
+        talking and the background jobs. While it's down the phone, PC and Telegram are answered here.
+        shortcut: background jobs (mail, agency, mind, calendar) pause while the AI Nano is down; run them
+        here too if that matters."""
+        phone_api.PROXY["to"] = lambda: "http://{}:{}".format(self._peer_host(), phone_api.PORT) \
+            if self._peer_host() else None
+        threading.Thread(target=self.helper.loop, daemon=True, name="helper-nano").start()
+        threading.Thread(target=self.nightly_updates, daemon=True).start()
+        threading.Thread(target=self.guard_loop, daemon=True, name="power-guard").start()
+        threading.Thread(target=hub_telegram.loop, daemon=True,  # only while the PC and the AI Nano are both off
+                         args=(self.brain.keys, lambda: self.pc.up() or self._peer({"ping": 1}, (2, 3)) is not None,
+                               lambda t: self.answer(t, "telegram"), log, GROQ_STT)).start()
+        if self.camera_dev is not None:
+            self.eye.start()
+        self._start_phone_api()
+        log("camera Nano ready: the AI Nano at {} does the talking".format(self._peer_host() or "(not found yet)"))
+        while True:
+            watchdog_ping()
+            time.sleep(5)
+
     def run(self):
+        if self.role == "camera":
+            return self._run_camera()
         from openwakeword.model import Model
         import openwakeword.utils
         try:
@@ -3082,20 +3182,7 @@ class Hub:
         threading.Thread(target=self.guard_loop, daemon=True, name="power-guard").start()
         threading.Thread(target=self.planner.loop, daemon=True, name="proactive").start()
         threading.Thread(target=self.mind.loop, kwargs={"sync": self._mind_sync}, daemon=True, name="mind").start()
-        phone_api.start(self.brain.keys(), os.path.join(HUB_DIR, "phone_token"),
-                        lambda t: self.answer(t, "phone"), log, history=self.history_for,
-                        stats=self.stats, live=self.live, pc_alive=self.pc.heard_from, presence=self.phone,
-                        camera=self.camera_snap, camera_live=self._camera_live,
-                        camera_preview=self._camera_switch if self.camera_dev is not None else None,
-                        camera_stats=self._camera_stats if self.camera_dev is not None else None,
-                        camera_photo=self._camera_photo if self.camera_dev is not None else None,
-                        camera_ask=self._camera_ask if self.camera_dev is not None else None,
-                        health=hub_health.report, agency=self.agency,
-                        routes={"GET /scenes": lambda q: {"scenes": self.scenes.listing()},
-                                "POST /scenes": self.scenes.phone, "GET /widget": self.widget,
-                                "POST /timers": lambda b: {"cancelled": cancel_timer(str((b or {}).get("cancel") or ""))},
-                                "PC POST /projector": self.projector.from_pc,
-                                **self.push.routes(), **self._kit_routes()})
+        self._start_phone_api()
         while True:
             chunk = self.mic.read()
             sound = chunk.any()

@@ -49,12 +49,19 @@ import socketserver
 import threading
 import time
 import sys
+import urllib.error
 import urllib.parse
+import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import chat_log  # noqa: E402  (chat history, /history)
 
 PORT = 47332
+# Split hub (nano_hub.py HUB_ROLE): the camera Nano passes every request but these to the AI Nano over the
+# cable; PROXY["to"]() is the AI Nano's base URL or None. PEERS: addresses whose X-Hikari-From is believed.
+LOCAL_PATHS = ("/camera", "/projector", "/peer")
+PROXY = {"to": None, "down_until": 0.0}
+PEERS = set()
 MAX_BODY = 16 * 1024
 TAILSCALE = ipaddress.ip_network("100.64.0.0/10")
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "phone_web")
@@ -146,6 +153,43 @@ def make_handler(token, answer, log, stats=None, live=None, pc_alive=None, prese
                 return False
             return True
 
+        def _ip(self):
+            """The asker's address (the phone's or PC's, also when the camera Nano passed it on)."""
+            ip = self.client_address[0]
+            return (self.headers.get("X-Hikari-From") or ip) if ip in PEERS else ip
+
+        def _proxied(self, path):
+            """Camera Nano: hand the request to the AI Nano and relay its answer. False = do it here
+            (a camera path, or the AI Nano is down: then this Nano answers like the old single hub)."""
+            to = PROXY["to"] and PROXY["to"]()
+            if not to or path.startswith(LOCAL_PATHS) or time.time() < PROXY["down_until"]:
+                return False
+            n = int(self.headers.get("Content-Length") or 0)
+            body = self.rfile.read(n) if 0 < n <= 8 * 1024 * 1024 else None
+            if body is not None:
+                import io
+                self.rfile = io.BytesIO(body)  # still readable if we end up answering here
+            headers = {k: v for k, v in self.headers.items() if k.lower() not in ("host", "connection")}
+            headers["X-Hikari-From"] = self._ip()
+            req = urllib.request.Request(to + self.path, data=body, headers=headers, method=self.command)
+            try:
+                r = urllib.request.urlopen(req, timeout=120)
+            except urllib.error.HTTPError as e:
+                r = e  # the AI Nano's own 401/404: pass it on
+            except (OSError, ValueError) as e:
+                PROXY["down_until"] = time.time() + 30
+                log("AI Nano not answering ({}); answering here".format(type(e).__name__))
+                return False
+            data = r.read()
+            self.send_response(r.status if hasattr(r, "status") else r.code)
+            for k in ("Content-Type", "Cache-Control", "Content-Disposition"):
+                if r.headers.get(k):
+                    self.send_header(k, r.headers[k])
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self._write(data)
+            return True
+
         def _authorized(self):
             got = self.headers.get("Authorization", "").replace("Bearer", "", 1).strip()
             return bool(got) and hmac.compare_digest(got, token)
@@ -166,6 +210,8 @@ def make_handler(token, answer, log, stats=None, live=None, pc_alive=None, prese
             if not self._ok():
                 return
             path = self.path.partition("?")[0]
+            if self._proxied(path):
+                return
             if path == "/ping":
                 return self._send({"hikari": True})
             if "GET " + path in routes:
@@ -278,7 +324,7 @@ def make_handler(token, answer, log, stats=None, live=None, pc_alive=None, prese
             self.send_error(404)
 
         def do_POST(self):
-            if not self._ok():
+            if not self._ok() or self._proxied(self.path.partition("?")[0]):
                 return
             if self.path.partition("?")[0] == "/pc-alive":  # PC Hikari reporting in (its pairing token)
                 n = int(self.headers.get("Content-Length") or 0)
@@ -290,7 +336,7 @@ def make_handler(token, answer, log, stats=None, live=None, pc_alive=None, prese
                     want_health = bool(data.get("health"))  # PC asks for the hub self-check (hub/health.py)
                 except (ValueError, AttributeError, TypeError):
                     woke, news, want_health = False, [], False
-                tok, ip = self.headers.get("X-Hub-Token", ""), self.client_address[0]
+                tok, ip = self.headers.get("X-Hub-Token", ""), self._ip()
                 kw = {}
                 if woke:
                     kw["woke"] = True
@@ -397,7 +443,7 @@ def make_handler(token, answer, log, stats=None, live=None, pc_alive=None, prese
                 return self._send({"ok": True, "state": state})
             if presence:
                 try:
-                    presence.phone_request(self.client_address[0])  # asked over the home Wi-Fi = he's home
+                    presence.phone_request(self._ip())  # asked over the home Wi-Fi = he's home
                 except Exception as e:
                     log("presence: {}".format(e))
             text = str(data.get("text", "")).strip()[:2000]
