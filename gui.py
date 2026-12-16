@@ -779,6 +779,10 @@ class JarvisWidget:
                 self._take_keyboard()
         elif action == "panel_key":
             self.toggle_panel()
+        elif action == "projector_key":
+            import threading
+            from projector import modes as projector_modes
+            threading.Thread(target=lambda: print("[projector]", projector_modes.toggle()), daemon=True).start()
 
     def toggle_panel(self):
         """Show or hide the whole text panel (the Settings "Text panel" box, saved)."""

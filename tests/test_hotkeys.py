@@ -23,10 +23,11 @@ def test_pynput_format():
 
 
 def test_pick_skips_clashes():
-    assert hotkeys.pick({}) == {"ctrl+alt+j": "type_key", "ctrl+alt+h": "panel_key"}
-    assert hotkeys.pick({"type_key": "f9"}, dictation_key="f9") == {"ctrl+alt+h": "panel_key"}
-    assert hotkeys.pick({"type_key": "ctrl+alt+h"}) == {"ctrl+alt+h": "type_key"}
-    assert hotkeys.pick({"type_key": "nonsense"}) == {"ctrl+alt+j": "type_key", "ctrl+alt+h": "panel_key"}
+    P = {"ctrl+alt+p": "projector_key"}
+    assert hotkeys.pick({}) == {"ctrl+alt+j": "type_key", "ctrl+alt+h": "panel_key", **P}
+    assert hotkeys.pick({"type_key": "f9"}, dictation_key="f9") == {"ctrl+alt+h": "panel_key", **P}
+    assert hotkeys.pick({"type_key": "ctrl+alt+h"}) == {"ctrl+alt+h": "type_key", **P}
+    assert hotkeys.pick({"type_key": "nonsense"}) == {"ctrl+alt+j": "type_key", "ctrl+alt+h": "panel_key", **P}
 
 
 def test_saved_in_settings():

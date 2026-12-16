@@ -142,3 +142,5 @@ updated: 2026-12-15
 | 2026-12-16 | Focus mode uses screen time: session summary at the end, nudges (not closes) desktop apps like Discord/Steam or apps past their limit, focus minutes count as study time; passing a daily limit offers focus mode, never starts it alone |
 | 2026-12-16 | App reminders fire when the app is opened/switched to, can repeat ('every time') or expire ('this week'); `list_app_reminders` lists/cancels |
 | 2026-12-16 | Wave 4 brain: a multi-step request whose steps are all quick commands runs with no model; message/reminder text after "and" is never split into a second job; a new fact that fully covers an old one replaces it |
+| 2026-12-16 | Projector runs straight from the PC as a second screen (Tk window, 30 fps), not via a Display Nano for now; coordinates normalized 0..1 in projector space; modes plug in via `MODE` in projector/<name>/ with a placeholder fallback ([[Projector design]]) |
+| 2026-12-16 | Projector auto-off counts hands, projector commands and PC input (default 90 min); no projector = preview window on the main screen, never an error |
