@@ -160,7 +160,7 @@ def start():
                 if _canvas_ready() and due():
                     send()
             except Exception as e:  # noqa: BLE001
-                print(f"[school] heads-up: {e}")
+                print(f"[school] heads-up failed: {type(e).__name__}: {e}")
             time.sleep(900)
     threading.Thread(target=loop, daemon=True, name="school-headsup").start()
 

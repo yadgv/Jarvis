@@ -547,7 +547,9 @@ def main():
                         continue
                     mic_errors = 0
                 if kind == "mic_dead":
-                    stream = mic_problem("dead", stream)
+                    # Always a fresh stream: Dec 15 log, a quick test recording heard the mic fine, so
+                    # the old (silent) stream was restarted and went "dead" again thousands of times.
+                    stream = mic_problem("dead", stream, reopen=True)
                     continue
                 if kind == "task_result":
                     # A background job finished: tell him now, while it's quiet.
