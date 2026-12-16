@@ -1,11 +1,13 @@
 ---
 type: plan
 tags: [plan, hardware, hub, vision, projector]
-summary: "ON HOLD until hardware arrives: projected Hikari (wall + desk), camera calibration, paper drawings, finger interaction, Arduino sim, wall media"
-updated: 2026-12-11
-status: on-hold
+summary: "ACTIVE (Dec 16): projected Hikari (wall + desk), camera calibration, paper drawings, finger interaction, Arduino sim, wall media"
+updated: 2026-12-16
+status: active
 ---
 # Projector and camera plan
+
+**Dec 16: ACTIVE.** ziad plugs the projector into the PC (no Display Nano for now): Mode 1 wall (ambient, Minecraft music art), Mode 2 desk (projector + camera pointing down, hands tracked, objects movable). Core built: [[Projector design]]. Built in parallel: projector/wall/, projector/desk/ (hands + calibration), projector/apps/.
 
 **Dec 11:** the webcam part without the projector is built (presence, look/read/homework, room watch, wave, break nudges): see [[camera]], [[skills-camera]]. Projector phases still on hold.
 

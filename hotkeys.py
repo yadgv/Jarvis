@@ -2,13 +2,14 @@
 
   ctrl+alt+j   type to Hikari: opens the text box with the cursor in it
   ctrl+alt+h   show or hide the whole text panel next to the orb
+  ctrl+alt+p   projector on/off (projector/modes.py)
 
 Written like "ctrl+alt+j", "ctrl+shift+space" or "f8". Uses pynput (already
 needed for F9 dictation); does nothing if it isn't installed.
 """
 import re
 
-DEFAULTS = {"type_key": "ctrl+alt+j", "panel_key": "ctrl+alt+h"}
+DEFAULTS = {"type_key": "ctrl+alt+j", "panel_key": "ctrl+alt+h", "projector_key": "ctrl+alt+p"}
 MODIFIERS = {"ctrl": "<ctrl>", "control": "<ctrl>", "alt": "<alt>", "shift": "<shift>",
              "win": "<cmd>", "windows": "<cmd>", "cmd": "<cmd>"}
 NAMED = {"space", "tab", "enter", "esc", "home", "end", "insert", "delete", "page_up", "page_down",
@@ -106,7 +107,7 @@ def start(prefs: dict, on_action, dictation_key: str = "") -> dict:
         print(f"[hotkeys] couldn't start the shortcuts: {e}")
         _listener = None
         return {}
-    names = {"type_key": "type to Hikari", "panel_key": "show/hide the text"}
+    names = {"type_key": "type to Hikari", "panel_key": "show/hide the text", "projector_key": "projector on/off"}
     print("[hotkeys] " + ", ".join(f"{c.upper()} = {names[a]}" for c, a in combos.items()))
     return combos
 

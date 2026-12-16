@@ -112,6 +112,10 @@ def app_defaults() -> dict:
         "temperature_unit": str(_orig("TEMPERATURE_UNIT", "celsius")),
         "clipboard_history": bool(_orig("CLIPBOARD_HISTORY", True)),
         "weekly_review": bool(_orig("WEEKLY_REVIEW", True)),
+        "projector_monitor": 0,        # 0 = automatic (the screen that isn't the main one), 1.. = that screen
+        "projector_brightness": 100,   # % (projector/display.py dims every colour)
+        "projector_auto_off": 90,      # minutes with no hands, no command and no PC input (0 = never)
+        "projector_key": "ctrl+alt+p", # shortcut: projector on/off (hotkeys.py)
     }
 
 
@@ -141,7 +145,7 @@ def _clean(key, value, default):
         return value if value in ORB_SIZES else default
     if key == "corner":
         return value if value in CORNERS else default
-    if key in ("type_key", "panel_key"):
+    if key in ("type_key", "panel_key", "projector_key"):
         import hotkeys
         return hotkeys.normal(str(value or "")) or default
     if key == "temperature_unit":
@@ -153,7 +157,8 @@ def _clean(key, value, default):
             v = int(float(value))
         except (TypeError, ValueError):
             return default
-        limits = {"wake_sensitivity": (1, 10), "followup_seconds": (0, 60), "whiteboard_opacity": (40, 100), "hide_after": (0, 1800), "panel_seconds": (2, 60)}
+        limits = {"wake_sensitivity": (1, 10), "followup_seconds": (0, 60), "whiteboard_opacity": (40, 100), "hide_after": (0, 1800), "panel_seconds": (2, 60),
+                  "projector_monitor": (0, 8), "projector_brightness": (5, 100), "projector_auto_off": (0, 600)}
         lo, hi = limits.get(key, (v, v))
         return max(lo, min(hi, v))
     return str(value or "").strip()[:120]
