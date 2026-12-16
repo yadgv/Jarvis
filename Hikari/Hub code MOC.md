@@ -2,7 +2,7 @@
 type: moc
 tags: [moc, hub]
 summary: "Code that runs on the Jetson Nano room hub. See [[Room hub]]."
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 # Hub code MOC
 
@@ -31,6 +31,7 @@ Code that runs on the Jetson Nano room hub. See [[Room hub]].
 - [[hub-power_guard]]: weak supply / heat -> eco or cool mode (camera, Whisper size), back to full when calm
 - [[hub-offline_math]]: sums and unit conversions, offline
 - [[hub-scenes]]: his own scenes (light + music), voice + app Scenes sheet
+- [[hub-later]]: lights at a set time, alarms, 'remind me at 7' (Dec 16)
 - [[hub-web_push]]: real push notifications to the iPhone app (Hub.ping pushes too)
 - [[hub-widget]]: GET /widget for the Scriptable Home Screen widget / Siri
 - [[hub-mute]]: mute button / 'stop listening'; phone or Telegram 'unmute'

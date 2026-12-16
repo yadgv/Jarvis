@@ -62,6 +62,7 @@ import quick_replies  # noqa: E402  (time/date/hello replies shared with PC Hika
 import stats_log  # noqa: E402  (one line per request, for the Stats page; shared with PC Hikari)
 import hub_tasks  # noqa: E402  (what it does on its own: activity log, email watcher)
 import hub_stt  # noqa: E402  (Cloudflare/Gemini/local Whisper when Groq rests)
+import later  # noqa: E402  (lights off at 11 / remind me at 7 / wake me at 6:45)
 import mute  # noqa: E402  (mute button / "stop listening")
 import health as hub_health  # noqa: E402  (power/heat/mic/hearing self-check for the PC log)
 import camera  # noqa: E402  (webcam: presence, look, room watch, wave; root camera.py)
@@ -443,10 +444,13 @@ def fixed_command(text, speak=None, now=None, keys=None, remind=None):
     """The commands that work with no brain at all. The reply, or None.
     remind(text): where a due "remind me in..." goes (the desk sensor holds it while he's away); default speak."""
     t = _clean(text)
+    now = now or datetime.now()
+    timed = light_later(text, keys, now)  # "lights off in 2 hours" is scheduled, not done now (Dec 16)
+    if timed:
+        return timed
     light = govee.handle(text, (keys or {}).get("GOVEE_API_KEY"))
     if light:
         return light
-    now = now or datetime.now()
     if PRAYER_WORDS.search(t):
         return prayer_answer(t, now)
     quick = quick_replies.answer(t, "hub", now)  # time, date, hello: shared with the PC (persona/commands.json)
@@ -472,10 +476,68 @@ def fixed_command(text, speak=None, now=None, keys=None, remind=None):
             threading.Thread(target=_ring, args=(when, out, say), daemon=True).start()
         return "Timer set for {}, sir. It ends at {}.".format(_say_duration(secs),
                                                               when.strftime("%I:%M %p").lstrip("0"))
+    if later.is_alarm(t) or later.is_remind_at(t):  # "wake me at 7" / "remind me at 7:30 pm to call mom"
+        when = later.when(t, now, duration)
+        if not when:
+            return None
+        _timers.append((when, t))
+        what = reminder_text(t)
+        alarm = later.is_alarm(t)
+        if speak:
+            say = ("Good morning, sir. It's {}.".format(when.strftime("%I:%M %p").lstrip("0")) if alarm
+                   else "Sir, a reminder: {}.".format(what) if what else "Sir, it's time.")
+            threading.Thread(target=_ring, args=(when, speak if alarm else (remind or speak), say), daemon=True).start()
+        if alarm:
+            return "Alarm set for {}, sir.".format(later.say_at(when, now))
+        return ("I'll remind you {} to {}, sir.".format(_at_words(when, now), what) if what
+                else "Reminder set for {}, sir.".format(later.say_at(when, now)))
     return None
 
 
+def _at_words(when, now):
+    return "at " + later.say_at(when, now) if when.date() == now.date() else later.say_at(when, now)
+
+
+_LIGHT_WORDS = re.compile(r"\b(?:lights?|bulb|govee|lamp)\b")
+
+
+def light_later(text, keys=None, now=None):
+    """'turn the lights off in 2 hours' / 'lights off at 11 pm' / 'set a timer for 1 hour to dim the lights':
+    schedules the light itself (it shows in the Timers sheet as "lights off"). The reply, or None."""
+    t = _clean(text)
+    if not _LIGHT_WORDS.search(t):
+        return None
+    now = now or datetime.now()
+    when = later.when(t, now, duration)
+    if not when:
+        return None
+    rest = later.strip_time(t)
+    found = govee.parse(rest)
+    if not found:
+        m = re.search(r"\b(?:to|and)\s+(.+)$", rest)
+        found = govee.parse(m.group(1)) if m else None
+    if not found:
+        return None
+    action, value = found
+    label = {"on": "lights on", "off": "lights off", "brightness": "lights to {}%".format(value),
+             "colour": "lights {}".format(value)}.get(action, "lights")
+    _timers.append((when, label))
+    key = (keys or {}).get("GOVEE_API_KEY")
+    threading.Thread(target=_ring, args=(when, lambda _t: govee.control(action, value, key), ""), daemon=True).start()
+    doing = {"on": "turn the lights on", "off": "turn the lights off",
+             "brightness": "set the lights to {}%".format(value)}.get(action, "make the lights {}".format(value))
+    return "Okay sir, I'll {} {}.".format(doing, _at_words(when, now))
+
+
+def cancel_timer(label):
+    """Cancels the timers with this exact label (the app's x button). How many went."""
+    n = len(_timers)
+    _timers[:] = [x for x in _timers if x[1] != label]
+    return n - len(_timers)
+
+
 POWER_ASK = re.compile(r"\b(power (mode|saving)|are you (running )?(hot|overheating)|how(?:'s| is) your power|"
+                       r"(?:hub|your|nano) temp(?:erature)?s?|how (?:hot|warm) (?:are you|is the hub|is the nano)|"
                        r"how are you holding up)\b")
 
 
@@ -536,7 +598,7 @@ def _say_duration(secs):
 
 def reminder_text(t):
     """"remind me in 10 minutes to call mom" -> "call mom" ("" for a plain timer)."""
-    m = re.match(r"remind me in .*?\b(?:to|that|about)\s+(.+)", t)
+    m = re.match(r"remind me (?:in|at|by|tonight|tomorrow|this evening|in the morning)\b.*?\b(?:to|that|about)\s+(.+)", t)
     return m.group(1).strip(" .") if m else ""
 
 
@@ -2526,6 +2588,10 @@ class Hub:
             tools.append("music")
             return reply, False
         key = self.brain.keys().get("GOVEE_API_KEY")
+        timed = light_later(part, self.brain.keys())  # "lights off at 11": later, not now
+        if timed:
+            tools.append("lights")
+            return timed, True
         found = govee.parse(part)
         if not found and after_light:  # "turn the lights on and set to 50%": the second half is the light too
             bare = re.sub(r"^(?:and |then |also )?(?:set|turn|make|change|put|dim)?\s*(?:it|them)?\s*", "", _clean(part))
@@ -2945,6 +3011,7 @@ class Hub:
                         health=hub_health.report, agency=self.agency,
                         routes={"GET /scenes": lambda q: {"scenes": self.scenes.listing()},
                                 "POST /scenes": self.scenes.phone, "GET /widget": self.widget,
+                                "POST /timers": lambda b: {"cancelled": cancel_timer(str((b or {}).get("cancel") or ""))},
                                 **self.push.routes()})
         while True:
             chunk = self.mic.read()

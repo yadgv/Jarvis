@@ -108,4 +108,5 @@ Daily log review runs at 9 PM in its own thread.
 - Dec 15: hub "Power saving" alert on every boot was a false trigger from soctherm boot lines (fixed, power_guard ALARM_WORDS). If it still shows, the text after the colon says why: low input V = power supply/cable, C = heat.
 - [x] 2026-12-16: right-now context never read the calendar (naive vs aware datetimes in situation.next_event). Fixed.
 - [ ] 2026-12-16: PC mic went "dead" about every minute all Dec 15 (old stream restarted, never reopened). Now reopens fresh each time; if it still repeats, the mic itself sends silence (Windows mute/privacy/HyperX unplugged).
-- [ ] 2026-12-16: hub heard "lights to off" (?) and set a plain 5 h "lights_off" timer, then said the lights would switch off at 11:13 PM. A timer does not control the lights.
+- [x] 2026-12-16: hub heard "lights to off" (?) and set a plain 5 h "lights_off" timer, then said the lights would switch off at 11:13 PM. A timer does not control the lights. Fixed on the hub ([[hub-later]]: the light itself is scheduled). If the PC brain set it (set_timer tool), that side is the PC thread's.
+- [ ] 2026-12-16: hub alarms / 'remind me at' / scheduled lights live in memory only (like timers): a hub restart or the 3 AM update drops them.

@@ -2,7 +2,7 @@
 type: note
 tags: [architecture, phone, plan]
 summary: "Chosen path: Siri Shortcut + home-screen web app (free, no Mac needed)."
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 # Phone app
 
@@ -22,3 +22,4 @@ Chosen path: Siri Shortcut + home-screen web app (free, no Mac needed).
 - Dec 15 wave 2: Scenes sheet (half-moon button; run built-ins + his own, add/delete; [[hub-scenes]]), `/?scene=movie` deep link + manifest shortcuts, Home Screen widget via Scriptable (`/hikari-widget.js`, [[hub-widget]]), `GET /widget` headline for Siri. Setup: `hub/PHONE.md` §6.
 - Dec 15 wave 2b: real push notifications (Settings > Notifications > turn on, test). Needs install_nano.sh re-run once (pywebpush). Telegram still gets the same messages.
 - Dec 15 wave 3 (ziad: top was cramped): bottom tab bar on every page (talk / history / stats / camera, `tabs.js`, talk tab shows the Actions count). Talk top = HIKARI + gold check (only when something waits) + `···` More sheet (Actions, Scenes, Timers, Pinned, Settings). Other pages: title + their own controls. Added: "now" line under the cards (next event from `/widget`, timer, music; tap = Timers), Timers sheet (live countdowns, 1-60 min presets, reminders, cancel all; ring on the hub speaker), Pinned replies (hold a reply 0.5 s; phone only, last 30), Stats Overview "Highlights" (plain-English: change vs before, peak hour, busiest weekday/day, top skill, most asked, free %, streak, desk bests).
+- Dec 16 wave 4: Lights sheet in More (on/off, 25/50/100%, colours, off in 15/30/60 min or at a time; [[hub-later]]), x to cancel one timer (`POST /timers`), reminder 'at a time…'. Shell cache v4.

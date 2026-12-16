@@ -1,6 +1,6 @@
 // Hikari phone app: opens instantly and still shows the app shell when the hub can't be reached.
 // Network first (so updates show at once), cached copy only as a fallback. API calls are never cached.
-var CACHE = "hikari-shell-v3";
+var CACHE = "hikari-shell-v4";
 var SHELL = ["/", "/history.html", "/stats.html", "/camera.html", "/app.css", "/orb.js", "/tabs.js", "/manifest.json",
              "/icon.svg", "/icon-180.png"];
 self.addEventListener("install", function (e) {

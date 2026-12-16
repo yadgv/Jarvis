@@ -69,6 +69,7 @@ class Guard:
         self.calm_since = None
         self.seen = set()
         self.said_at = -1e18
+        self.last = {}
 
     @staticmethod
     def _read():
@@ -85,6 +86,7 @@ class Guard:
     def tick(self):
         try:
             r = self.read()
+            self.last = r
             new = [e for e in r.get("events") or [] if e not in self.seen]
             self.seen.update(new)
             level, why = want(r, new)
@@ -119,6 +121,8 @@ class Guard:
 
     def status(self):
         """For 'how are you holding up' / the Stats page."""
+        t = hottest((self.last or {}).get("temps"))
+        heat = " The hottest part is {:.0f} C.".format(t) if t is not None else ""
         if self.level == "full":
-            return "Running at full power, sir."
-        return "I'm in {} mode, sir: {}.".format("power-saving" if self.level == "eco" else "cool-down", self.why)
+            return "Running at full power, sir." + heat
+        return "I'm in {} mode, sir: {}.{}".format("power-saving" if self.level == "eco" else "cool-down", self.why, heat)
