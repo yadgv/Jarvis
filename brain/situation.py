@@ -32,10 +32,20 @@ def _until(minutes):
     return f"in {h} h" + (f" {m} min" if m >= 10 else "")
 
 
+def _naive(dt):
+    """Local time with no timezone attached (aware times are converted to local first)."""
+    if isinstance(dt, datetime) and dt.tzinfo:
+        return dt.astimezone().replace(tzinfo=None)
+    return dt
+
+
 def next_event(events, now=None):
     """The next timed (not all-day) event that hasn't ended, as a short phrase. events: the
     tuples from calendar_events.events_between."""
-    now = now or datetime.now().astimezone()
+    now = _naive(now or datetime.now())
+    # calendar_events gives local times without a timezone; Dec 15 log: comparing them with an aware
+    # "now" failed every time ("can't compare offset-naive and offset-aware datetimes").
+    events = [(_naive(e[0]), e[1], _naive(e[2])) + tuple(e[3:]) for e in events]
     timed = sorted((e for e in events if not e[1] and e[2] > now), key=lambda e: e[0])
     if not timed:
         return ""

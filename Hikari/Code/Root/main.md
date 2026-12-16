@@ -5,7 +5,7 @@ path: main.py
 summary: "HIKARI - Phase 1: wake word -> listen -> think -> speak"
 aliases: [main.py]
 tags: [code, root]
-updated: 2026-12-08
+updated: 2026-12-16
 ---
 # main.py
 
@@ -44,3 +44,5 @@ Dec 3: `mic_problem(kind, stream)` for [[mic_health]]: check_mic, reopen the str
 
 Dec 7: on a voice wake, calls `room_hub.claim_wake()` so the room hub doesn't answer too.
 Dec 8: starts `self_upgrade.start()` (hourly "doing badly?" check).
+
+- Dec 16: a "dead" mic (a minute of silence) always reopens a fresh stream, even if a test recording hears the mic. Dec 15 log: restarting the old stream left it silent and it went "dead" thousands of times.
