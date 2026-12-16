@@ -257,9 +257,10 @@
     .scene small { display: block; color: var(--muted); font: 10px -apple-system, sans-serif; margin-top: 4px; }
     .scene.mine { border-color: var(--glow); }
     .scene i { position: absolute; top: 4px; right: 7px; font-style: normal; color: var(--muted); }
-    .sheet input[type=text], .sheet select { width: 100%; background: transparent; border: 1px solid var(--line);
+    .sheet input[type=text], .sheet input[type=time], .sheet select { width: 100%; background: transparent; border: 1px solid var(--line);
       border-radius: 6px; color: var(--text); font: 14px -apple-system, sans-serif; padding: 7px 8px; }
     .sheet input[type=range] { width: 100%; }
+    .sheet input[type=time] { width: auto; color-scheme: dark; }
     .toast { position: fixed; left: 50%; bottom: calc(118px + env(safe-area-inset-bottom)); transform: translateX(-50%);
       background: var(--line); color: var(--text); font: 12px var(--mono); padding: 6px 12px; border-radius: 999px;
       opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 30; }
@@ -419,6 +420,7 @@
         <button type="button" id="moreAct">Actions<small id="moreActText">nothing waiting</small></button>
         <button type="button" id="sceneBtn">Scenes<small>movie, study, your own</small></button>
         <button type="button" id="timerBtn">Timers<small id="moreTimerText">none running</small></button>
+        <button type="button" id="lightBtn">Lights<small>on, off, dim, off later</small></button>
         <button type="button" id="pinBtn">Pinned<small id="morePinText">hold a reply to pin it</small></button>
         <button type="button" id="tokenBtn">Settings<small>voice, quick buttons, push</small></button>
       </div>
@@ -432,9 +434,22 @@
       <div class="presets"><button type="button" class="sbtn" data-min="1">1 min</button><button type="button" class="sbtn" data-min="5">5 min</button><button type="button" class="sbtn" data-min="10">10 min</button><button type="button" class="sbtn" data-min="25">25 min</button><button type="button" class="sbtn" data-min="45">45 min</button><button type="button" class="sbtn" data-min="60">1 hour</button></div>
       <h3>Reminder</h3>
       <input type="text" id="remWhat" placeholder="What (e.g. take the laundry out)" autocomplete="off">
-      <div class="row"><select id="remIn"><option value="10">in 10 minutes</option><option value="20">in 20 minutes</option><option value="30" selected>in 30 minutes</option><option value="60">in 1 hour</option><option value="120">in 2 hours</option></select>
+      <div class="row"><select id="remIn"><option value="10">in 10 minutes</option><option value="20">in 20 minutes</option><option value="30" selected>in 30 minutes</option><option value="60">in 1 hour</option><option value="120">in 2 hours</option><option value="at">at a time…</option></select>
+        <input type="time" id="remAt" value="19:00" aria-label="remind me at" hidden>
         <span class="acts"><button type="button" class="sbtn ok" id="remSet">remind me</button></span></div>
       <div class="row"><small>Timers ring on the hub speaker.</small><button type="button" class="sbtn no" id="timerCancel">cancel all</button></div>
+    </div>
+  </div>
+  <div class="sheet" id="lightSheet" role="dialog" aria-modal="true">
+    <div class="in">
+      <h2>LIGHTS <button type="button" data-close>close</button></h2>
+      <div class="presets"><button type="button" class="sbtn ok" data-light="turn the lights on">on</button><button type="button" class="sbtn no" data-light="turn the lights off">off</button><button type="button" class="sbtn" data-light="set the lights to 25%">25%</button><button type="button" class="sbtn" data-light="set the lights to 50%">50%</button><button type="button" class="sbtn" data-light="set the lights to 100%">100%</button></div>
+      <h3>Colour</h3>
+      <div class="presets"><button type="button" class="sbtn" data-light="make the lights warm white">warm</button><button type="button" class="sbtn" data-light="make the lights white">white</button><button type="button" class="sbtn" data-light="make the lights purple">purple</button><button type="button" class="sbtn" data-light="make the lights blue">blue</button><button type="button" class="sbtn" data-light="make the lights red">red</button></div>
+      <h3>Off later</h3>
+      <div class="presets"><button type="button" class="sbtn" data-light="turn the lights off in 15 minutes">in 15 min</button><button type="button" class="sbtn" data-light="turn the lights off in 30 minutes">in 30 min</button><button type="button" class="sbtn" data-light="turn the lights off in 1 hour">in 1 hour</button></div>
+      <div class="row"><input type="time" id="lightAt" value="23:00" aria-label="lights off at"><span class="acts"><button type="button" class="sbtn ok" id="lightAtSet">off at this time</button></span></div>
+      <small style="color:var(--muted)">Scheduled ones show in Timers, where you can cancel them.</small>
     </div>
   </div>
   <div class="sheet" id="pinSheet" role="dialog" aria-modal="true">
@@ -603,7 +618,8 @@
         return (h ? h + ":" + (m < 10 ? "0" : "") : "") + m + ":" + (x < 10 ? "0" : "") + x; }
       function timerName(label) {
         var t = String(label || "").replace(/^(hikari|nour)[, ]+/i, "");
-        var m = t.match(/\bto (.+)$/i); return m ? m[1] : /remind/i.test(t) ? "reminder" : "timer"; }
+        if (/^lights\b/i.test(t)) return t;
+        var m = t.match(/\bto (.+)$/i); return m ? m[1] : /remind/i.test(t) ? "reminder" : /alarm|wake/i.test(t) ? "alarm" : "timer"; }
       function paintTimers() {
         var gone = (Date.now() - timersAt) / 1000, live = timers.filter(function (t) { return t[1] - gone > 0; });
         $("moreTimerText").textContent = live.length ? timerName(live[0][0]) + " · " + left(live[0][1] - gone) : "none running";
@@ -614,9 +630,21 @@
           var r = document.createElement("div"); r.className = "row";
           var a = document.createElement("span"); a.textContent = timerName(t[0]);
           var b = document.createElement("span"); b.className = "tleft"; b.textContent = left(t[1] - gone);
-          r.appendChild(a); r.appendChild(b); box.appendChild(r);
+          var x = document.createElement("button"); x.type = "button"; x.className = "sbtn no"; x.textContent = "\u00d7";
+          x.setAttribute("aria-label", "cancel " + timerName(t[0]));
+          x.onclick = function () { cancelTimer(t[0]); };
+          r.appendChild(a); r.appendChild(b); r.appendChild(x); box.appendChild(r);
         });
       }
+      function cancelTimer(label) {  // the x on one timer (Dec 16): POST /timers {cancel: label}
+        fetch("/timers", { method: "POST", headers: auth({ "Content-Type": "application/json" }), body: JSON.stringify({ cancel: label }) })
+          .then(function (r) { return r.json(); }).then(function (d) {
+            timers = timers.filter(function (t) { return t[0] !== label; }); paintTimers();
+            toast(d.cancelled ? "cancelled" : "already gone"); })
+          .catch(function () { toast("couldn't reach the hub"); });
+      }
+      function clock12(v) { var p = String(v || "").split(":"), h = +p[0], m = p[1] || "00";
+        return (h % 12 || 12) + ":" + m + (h < 12 ? " am" : " pm"); }
       setInterval(paintTimers, 1000);
       $("timerBtn").onclick = function () { openSheet("timerSheet"); paintTimers(); };
       $("today").onclick = function () { openSheet("timerSheet"); paintTimers(); };
@@ -625,10 +653,15 @@
       $("remSet").onclick = function () {
         var what = $("remWhat").value.trim(), n = +$("remIn").value;
         if (!what) return toast("what should I remind you?");
+        if ($("remIn").value === "at") { quietAsk("remind me at " + clock12($("remAt").value) + " to " + what); $("remWhat").value = ""; return; }
         quietAsk("remind me in " + (n >= 60 && n % 60 === 0 ? (n / 60) + (n === 60 ? " hour" : " hours") : n + " minutes") + " to " + what);
         $("remWhat").value = "";
       };
       $("timerCancel").onclick = function () { quietAsk("cancel the timers"); };
+      $("remIn").onchange = function () { $("remAt").hidden = $("remIn").value !== "at"; };
+      $("lightBtn").onclick = function () { openSheet("lightSheet"); };
+      document.querySelectorAll("[data-light]").forEach(function (b) { b.onclick = function () { quietAsk(b.dataset.light); }; });
+      $("lightAtSet").onclick = function () { quietAsk("turn the lights off at " + clock12($("lightAt").value)); };
 
       // "Now" line: next calendar event (from /widget, every minute) + timer + what's playing (from /live).
       var nextEvent = "";

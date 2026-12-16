@@ -5,7 +5,7 @@ path: hub/nano_hub.py
 summary: "Hikari room hub: runs on the Jetson Nano (or a Pi) with a USB speakerphone"
 aliases: [nano_hub.py]
 tags: [code, hub]
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 # hub/nano_hub.py
 
@@ -115,3 +115,4 @@ Webcam (Dec 11): `self.eye` ([[camera]]) with HUB_CAMERA; `_camera_cmd` runs rig
 
 Dec 11: `transcribe()` order Groq → Cloudflare → helper → Gemini (not spots) → local base.en/tiny.en, see [[hub-hub_stt]]; vocab prompt on requests only. Mute changes logged with the reason.
 Dec 15: `_camera_photo`, `_camera_ask` (free vision via [[hub-hub_vision]]), `_camera_event` (in-memory last 20 camera events, words only: desk arrive/leave, hand control, room watch, photos, looks) shown as "Recent" via `/camera/stats` `events`. `_camera_switch` takes `nudge` (break nudge minutes).
+- Dec 16: light commands with a time go to `light_later` first ([[hub-later]]); alarms / 'remind me at' in `fixed_command`; `cancel_timer` + `POST /timers`.

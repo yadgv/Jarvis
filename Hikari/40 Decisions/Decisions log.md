@@ -135,3 +135,5 @@ updated: 2026-12-15
 | 2026-12-15 | Hub chat brain searches DuckDuckGo first for live-fact questions (same rule as PC brain/fresh.py) |
 | 2026-12-15 | Phone app pages switch from a bottom tab bar (tabs.js), not a pill at the top; Scenes/Settings/Timers/Pinned live in the More sheet. Don't put page links back in the header |
 | 2026-12-15 | Deal finder: free DuckDuckGo search aimed at Canadian stores (CAD), prices read from shop pages, best 3 (one per store, Canadian first, accessory outliers dropped); links to phone; PC asks before opening tabs. 'find this' names the object with free vision only (no Claude). Hub hands deals to the PC when it's on. Never buys |
+| 2026-12-16 | Hub light commands with a time ('off in 2 hours', 'at 11 pm') are scheduled for real ([[hub-later]]), never a plain timer; alarms and 'remind me at' stay in the hub's in-memory timers |
+| 2026-12-16 | Frontend connectors (Figma starter/view seat, Base44, Canva) not used for the phone app: it is hand-written HTML served by the hub; Playwright phone screenshots check it instead |

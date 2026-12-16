@@ -2,11 +2,13 @@
 type: log
 tags: [handoff, ai]
 summary: "Current task baton between Claude and Gemini; read first, update when you stop"
-updated: 2026-12-15
+updated: 2026-12-16
 ---
 # Handoff
 
 Overwrite this when you stop working. Keep it short.
+
+- **Task:** Dec 16 wave 4, hub + app thread (PC and brain ran as separate threads): [[hub-later]] lights at a set time (real, not a plain timer), alarms, 'remind me at 7 to...'; hub temperature answer ([[hub-power_guard]]); app Lights sheet, x on one timer, reminder at a time. **Next:** ziad: update the hub, reopen the app; try 'turn the lights off in 30 minutes', 'wake me at 7', 'how hot are you'.
 
 - **Task:** Dec 15 wave 3 (PC + intelligence): [[skills-screen_time]] (screen time per app/site, daily limit heads-up, remind when an app opens), [[skills-school]] (exam countdown, study stats from Pomodoro, 6 PM due-tomorrow heads-up), [[hub-hub_search]] (hub chat brain searches first for live facts). App header redo was done by the other wave-3 thread (#316). **Next:** ziad: update PC + hub, restart; try 'how long was I on YouTube today?', 'limit YouTube to an hour a day', 'next time I open Discord remind me to message Sam', 'when's my next exam?', 'how much did I study this week?'; on the hub with the PC off: 'who won the Leafs game last night?'.
 - **Agent:** Claude
