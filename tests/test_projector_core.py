@@ -177,3 +177,34 @@ def test_auto_off_after_quiet(fake_display, monkeypatch):
     monkeypatch.setattr(threading, "Thread", lambda target, daemon: type("T", (), {"start": lambda s: target()})())
     modes._auto_off(0.03)
     assert stopped
+
+
+def test_voice_commands_parse_without_a_model():
+    from skills import projector as p
+    assert p.parse("wall mode") == ("projector_mode", {"mode": "wall"})
+    assert p.parse("switch to desk mode") == ("projector_mode", {"mode": "desk"})
+    assert p.parse("turn off the projector") == ("projector_mode", {"mode": "off"})
+    assert p.parse("projector on") == ("projector_mode", {"mode": "on"})
+    assert p.parse("what mode is the projector in") == ("projector_mode", {"mode": "status"})
+    assert p.parse("projector to 40%") == ("projector_brightness", {"percent": 40})
+    assert p.parse("dim the projector") == ("projector_brightness", {"change": "dim"})
+    assert p.parse("projector test") == ("projector_test", {"on": True})
+    assert p.parse("game mode") is None and p.parse("what mode are you in") is None   # projector off
+
+
+def test_voice_tools_run(fake_display):
+    from skills import projector as p
+    assert p.projector_mode({"mode": "desk"}).startswith("Desk mode")
+    assert "Desk mode" in p.projector_mode({"mode": "status"})
+    assert p.parse("what mode are you in") == ("projector_mode", {"mode": "status"})   # now it's on
+    assert p.projector_brightness({"change": "dim"}) == "Projector at 70%, sir."
+    assert "No projector" in p.projector_screens({})
+    assert p.projector_mode({"mode": "off"}) == "Projector off, sir."
+
+
+def test_offline_router_and_settings():
+    from brain import offline, settings
+    assert offline._command(offline._clean("Desk mode.")) == ("projector_mode", {"mode": "desk"})
+    d = settings.app_defaults()
+    assert d["projector_key"] == "ctrl+alt+p" and d["projector_monitor"] == 0
+    assert settings._clean("projector_brightness", 400, 100) == 100

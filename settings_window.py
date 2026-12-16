@@ -47,6 +47,7 @@ class SettingsWindow:
         self._look(self._card(left, "Look"))
         self._listening(self._card(right, "Listening"))
         self._brain(self._card(right, "Brain and extras"))
+        self._projector(self._card(left, "Projector"))
 
         bar = tk.Frame(self.win, bg=BG)
         bar.pack(fill="x", padx=14, pady=(4, 12))
@@ -211,6 +212,28 @@ class SettingsWindow:
             self._row(card, "Start", self._check("start_at_login", "Start Hikari with Windows"))
 
     # ----- actions -----
+    def _projector(self, card):
+        try:
+            from projector import display
+            found = display.monitors()
+        except Exception:
+            found = []
+        screens = ["automatic"] + [f"{i}: {w}x{h}{' (main)' if p else ''}" for i, (l, t, w, h, p) in enumerate(found, 1)]
+        var = tk.StringVar(value=screens[min(int(self.values.get("projector_monitor") or 0), len(screens) - 1)])
+        self.vars["projector_monitor_choice"] = var
+        self._row(card, "Screen", lambda p: ttk.Combobox(p, textvariable=var, values=screens, state="readonly", width=16,
+                                                         style="J.TCombobox"),
+                  note="the projector (set Windows to Extend)")
+        self._row(card, "Brightness", self._slider("projector_brightness", 5, 100, step=5), note="%")
+        self._row(card, "Auto off", self._slider("projector_auto_off", 0, 300, step=15), note="minutes idle (0 = never)")
+        self._row(card, "Shortcut", self._text_entry("projector_key"), note="e.g. ctrl+alt+p: projector on/off")
+        self._row(card, "Try it", lambda p: self._button(p, "Test pattern", self._projector_test))
+
+    def _projector_test(self):
+        import threading
+        from projector import modes as projector_modes
+        threading.Thread(target=lambda: self.status.set(projector_modes.test_pattern(True)), daemon=True).start()
+
     def show(self):
         self.win.deiconify()
         self.win.lift()
@@ -287,6 +310,9 @@ class SettingsWindow:
         choice = out.pop("corner_choice", "keep where I put it")
         if choice in settings.CORNERS:
             out["corner"], out["position"] = choice, None
+        screen = out.pop("projector_monitor_choice", None)
+        if screen is not None:
+            out["projector_monitor"] = 0 if screen == "automatic" else int(str(screen).split(":")[0])
         if out.get("mic") == DEFAULT_MIC:
             out["mic"] = ""
         return out
