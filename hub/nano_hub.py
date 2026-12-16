@@ -1880,6 +1880,13 @@ class Hub:
             except OSError:
                 log("split hub: no ~/.jarvis-helper/token yet (pair the camera Nano with this helper first)")
             phone_api.PEERS.add(self._peer_host())
+            show = oled.show  # the OLED is on the camera Nano: mirror listening/thinking/speaking there
+
+            def mirror(state, text=""):
+                show(state, text)
+                threading.Thread(target=self._peer, args=({"oled": [state, str(text)[:200]]}, (1, 3)),
+                                 daemon=True).start()
+            oled.show = mirror
         mic_dev, spk_dev = devices()
         log("role", self.role, "| microphone", mic_dev, "| speaker", spk_dev)
         self.voice = Voice(spk_dev)
@@ -2279,6 +2286,8 @@ class Hub:
             return {"reply": self._deals_cmd(t) or self._projector_cmd(t) or self._camera_cmd(t)}
         if "ask" in body:  # AI Nano: a gesture shortcut's words
             return {"reply": self.answer(str(body["ask"])[:2000], str(body.get("src") or "gesture"))}
+        if "oled" in body and isinstance(body["oled"], list) and body["oled"]:
+            oled.show(str(body["oled"][0]), str(body["oled"][1] if len(body["oled"]) > 1 else ""))
         if "say" in body:
             threading.Thread(target=self.voice.say, args=(str(body["say"])[:2000],), daemon=True).start()
         if "wave" in body:
@@ -3109,6 +3118,11 @@ class Hub:
         threading.Thread(target=hub_telegram.loop, daemon=True,  # only while the PC and the AI Nano are both off
                          args=(self.brain.keys, lambda: self.pc.up() or self._peer({"ping": 1}, (2, 3)) is not None,
                                lambda t: self.answer(t, "telegram"), log, GROQ_STT)).start()
+        for k, v in env_keys().items():  # same HUB_OLED/HUB_PRESENCE settings as run()
+            if k.startswith(("HUB_OLED", "HUB_PRESENCE", "HUB_CAMERA", "HUB_LIGHTS_AWAY", "HUB_SCREEN_", "HUB_EMPTY")):
+                os.environ.setdefault(k, v)
+        oled.start(log=log)  # the OLED and desk sensor stay wired to this board; the AI Nano sends its states
+        self.desk.start()
         if self.camera_dev is not None:
             self.eye.start()
         self._start_phone_api()
