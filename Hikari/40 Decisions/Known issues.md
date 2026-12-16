@@ -9,6 +9,7 @@ updated: 2026-12-16
 Fix plan for these and the Dec 3 critiques: [[Issues and fix plan]].
 
 - [ ] Dec 15 wave 3: [[skills-screen_time]] and [[skills-school]] untested on the real PC: the window sampler needs psutil for app names (else labels come from titles only); time counts only while he's active (5 min idle cutoff), so videos watched without touching the mouse aren't counted. Exam countdown matches words like exam/test/quiz/midterm in Canvas titles only.
+- [ ] Dec 16 wave 4: fresh/planner misfire fixes are from made-up examples (no `[fresh]`/`[planner]` lines in the PC log yet). Fuller-fact replace only fires when the old fact's words are all in the new one; a changed fact ("exam Tuesday" -> "exam Thursday") still keeps both.
 - [ ] Dec 15 wave 2: [[brain-fresh]] and [[brain-planner]] are regex rules: watch `[fresh]` / `[planner]` in jarvis.log for misfires (a live question missed, or one request split wrongly). [[brain-situation]]'s first turn after start has no calendar/weather yet (filled in the background). Hub chat brain has fresh search since wave 3 ([[hub-hub_search]]); still no situation/planner.
 
 - [x] Dec 15: Hikari put things on the calendar at bad times and ignored travel. Now [[scheduling]]: waking hours, buffers, prayer times, travel from saved places. Open: OSRM demo/Nominatim are free public servers (rate limits; cached); drive times have no live traffic. ziad needs to fill HOME/SCHOOL/WORK_ADDRESS and PLACES in .env.
