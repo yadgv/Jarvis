@@ -36,7 +36,7 @@ def find_display(env=None, uid=None, home=None):
     env = os.environ if env is None else env
     env.setdefault("DISPLAY", ":0")
     if not env.get("XAUTHORITY"):
-        uid = os.getuid() if uid is None else uid
+        uid = getattr(os, "getuid", lambda: 0)() if uid is None else uid
         home = os.path.expanduser("~") if home is None else home
         for path in ["/run/user/{}/gdm/Xauthority".format(uid), os.path.join(home, ".Xauthority")] + \
                 sorted(glob.glob("/tmp/xauth*")):

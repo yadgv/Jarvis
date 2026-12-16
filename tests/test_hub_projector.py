@@ -133,14 +133,19 @@ def test_find_display_sets_display_and_xauthority(tmp_path):
     assert hub_projector.find_display(env) == ":1" and env["XAUTHORITY"] == "/x"
 
 
+_FIND = hub_projector.find_display
+
+
 def _undo():
     from projector import modes
+    hub_projector.find_display = _FIND
     modes._registry.pop("desk", None)  # the hub's desk factory must not leak into other tests
     display.SOLE_SCREEN[0] = False
     os.environ.pop("HIKARI_HUB_SIDE", None)
 
 
 def _ready_projector(eye=None):
+    hub_projector.find_display = lambda: ":0"  # never touch this machine's DISPLAY in tests
     hp = hub_projector.HubProjector(eye or FakeEye(), "/tmp", log=lambda *a: None, pc_token=lambda: "tok")
     assert hp._ready(), hp.error
     calls = []
