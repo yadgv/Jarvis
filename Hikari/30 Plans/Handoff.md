@@ -2,11 +2,13 @@
 type: log
 tags: [handoff, ai]
 summary: "Current task baton between Claude and Gemini; read first, update when you stop"
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 # Handoff
 
 Overwrite this when you stop working. Keep it short.
+
+- **Task:** Dec 17 split hub fixes (Claude): desk sensor logic moves to B (A forwards readings), Govee LAN scan + phone Wi-Fi check done by A for B (B is behind NAT), home/away B->A, no GPU vision on B ([[hub-nano_hub]] Split hub). **Next:** ziad: update both Nanos; on B make sure `HUB_ROLE=ai` is in keys.env, re-run install_nano.sh there (turns hikari-vision off on B), restart both.
 
 - **Task:** Dec 16 split hub (Claude): `HUB_ROLE=camera` on Nano A (webcam, projector, phone/PC front door, proxies the rest) and `HUB_ROLE=ai` on Nano B (helper + voice hub), [[hub-nano_hub]] "Split hub". Untested on hardware. **Next:** ziad: follow hub/HELPER.md "Split hub" (move speakerphone to B, copy keys.env/hub.json/phone_token, set roles, restart both); check `role` and `split hub:` in `journalctl -u jarvis-hub`.
 - **Task:** Dec 16 camera skeleton missing (Claude): [[camera]] preview keeps late GPU poses up to 3 s and says why there's no skeleton on the status line. Likely cause: Nano out of RAM (141 MB free) so hikari-vision is slow/down. **Next:** ziad: update hub, open camera page, read the status line; if "not running", `sudo systemctl restart hikari-vision`.

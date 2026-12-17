@@ -35,13 +35,19 @@ How it works: A passes every phone/PC request except `/camera*`, `/projector`, `
 B sends camera/projector/deal sentences to A (`POST /peer`); A sends gestures, hand control and anything
 it wants said to B. Both use the helper pairing token. If B is down, A answers the phone, PC and Telegram
 itself (no voice: the speakerphone is on B); B without A just has no camera.
+A also does B's look at the home Wi-Fi (B is behind A's NAT): the Govee light's LAN scan and the phone's
+Wi-Fi/MAC check. A sends the desk sensor's readings to B once a second, so the desk logic (light, welcome back,
+debrief, held reminders, wake gate) runs on B; A only runs it while B is down. B tells A home/away.
 
 Setup (after the helper steps above work):
 1. Move the EMEET speakerphone (and any mute button) to B. The OLED and LD2410C desk sensor can stay on A: A runs the desk sensor (welcome back, lights, debrief spoken on B) and its OLED mirrors B's listening/thinking/speaking.
 2. On A: `scp ~/.jarvis-hub/{keys.env,hub.json,phone_token} <user>@10.42.0.<n>:~/.jarvis-hub/` (B then
    answers as the same hub, so the PC and phone app need no re-pairing).
-3. On B: `bash ~/Jarvis/hub/install_nano.sh` (installs jarvis-hub there too), add `HUB_ROLE=ai` to keys.env.
+3. On B: first add `HUB_ROLE=ai` to `~/.jarvis-hub/keys.env`, then `bash ~/Jarvis/hub/install_nano.sh` (installs
+   jarvis-hub there too; with the role set it skips the camera's GPU vision, which would eat B's RAM, and B never
+   starts as a second full hub).
 4. On A: add `HUB_ROLE=camera` to keys.env. Restart both: `sudo systemctl restart jarvis-hub`.
+   Already installed B without the role? Add it and re-run install_nano.sh on B (turns hikari-vision off there).
 5. Back to one board: delete the `HUB_ROLE` lines (or `HUB_ROLE=all`) and restart.
 B finds A at 10.42.0.1 (link_helper.sh); set `HUB_PEER=<address>` on B if yours differs.
 

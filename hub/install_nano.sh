@@ -145,7 +145,12 @@ elif [ -f /etc/systemd/system/hikari-perf.service ]; then
   sudo systemctl disable -q --now hikari-perf 2>/dev/null || true
   echo "   max performance off (HUB_MAX_PERF=0)"
 fi
-export DIR; bash "$DIR/hub/install_gpu_vision.sh" || echo "   (GPU vision skipped: the camera uses OpenCV)"
+if grep -qsi '^HUB_ROLE=ai' "$HOME/.jarvis-hub/keys.env"; then  # split hub: the camera is on the other Nano
+  sudo systemctl disable -q --now hikari-vision 2>/dev/null || true
+  echo "   skipped: HUB_ROLE=ai (no camera here; saves the RAM for the helper's brain)"
+else
+  export DIR; bash "$DIR/hub/install_gpu_vision.sh" || echo "   (GPU vision skipped: the camera uses OpenCV)"
+fi
 echo "   GPU vision status: $(cat "$HOME/.jarvis-hub/gpu_vision_status" 2>/dev/null || echo unknown)"
 echo "   (check any time: cat ~/.jarvis-hub/gpu_vision_status; build log: tail -f ~/.jarvis-hub/gpu-vision-install.log)"
 echo
