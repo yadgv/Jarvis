@@ -445,6 +445,9 @@ def mic_problem(kind, stream, reopen=False):
         stream = _reopen()  # the old one is left stopped: it's on the dead device
     else:
         stream.start()
+    if ok and kind == "dead" and config.MIC_DEVICE == before:
+        mic_health.shared.false_alarm()   # the test heard it: a quiet room, not a dead mic; stay quiet
+        return stream
     if mic_health.shared.should_say(kind):
         say(mic_health.SAY[kind] + ("" if ok else MIC_TIP))
     return stream

@@ -2,11 +2,16 @@
 type: issue
 tags: [issue]
 summary: "Open problems as of Dec 2 2026; update when fixed"
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 # Known issues
 
 Fix plan for these and the Dec 3 critiques: [[Issues and fix plan]].
+
+- [x] Dec 17: PC mic "dead" fired every minute in a quiet room (Intel mic array peaks under NEAR_SILENT; 3,849 stream reopens). Now a false alarm (mic test hears it) doubles the wait up to 30 min, real speech resets it ([[mic_health]], [[main]]).
+- [x] Dec 17: room hub quick commands ("resume the music") always went to the model (HUB_NOTE made the note "not light"); it asked about playlists or said "music's back" with no tool, 5 times. Hub requests now use the no-model quick commands ([[brain-llm]] `_light_note`).
+- [ ] Dec 17: "projector on" from the room hub twice ended in a silent PC restart (no traceback). faulthandler now writes native crash stacks to jarvis.log ([[gui]]); read them next time. Voice "projector on" on the PC was fine.
+- [ ] Dec 17: hub "mic: fell behind" (Nano too slow) and Groq Whisper 429s still daily; Optimize-hub thread.
 
 - [ ] Dec 16: split hub (`HUB_ROLE`) untested on hardware. While the AI Nano is down, the camera Nano answers phone/PC/Telegram but has no voice, and mail/agency/mind/calendar jobs pause. B can't find the PC by broadcast (behind A's NAT): it uses hub.json's saved address and the heartbeat A passes on. [[hub-nano_hub]]
 - [ ] Dec 16: desk mode on the hub untested on hardware: needs the desktop session logged in (X :0) and python3.8-tk; GPU hand points need hikari-vision up, else OpenCV skin (no pinch). Desk apps by voice ('put a timer on the desk') still run on the PC, so they don't show on the hub's projector yet. [[hub-hub_projector]]
