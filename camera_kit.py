@@ -623,7 +623,7 @@ class Timeline:
     def __init__(self, folder):
         self.path = os.path.join(folder, "camera_timeline.json")
         self.data = _load_json(self.path, {})
-        self.open, self.saved_at = None, 0.0
+        self.open, self.saved_at, self.dirty = None, 0.0, False
 
     def feed(self, seen, now):
         day = datetime.fromtimestamp(now).strftime("%Y-%m-%d")
@@ -633,10 +633,12 @@ class Timeline:
                 self.data.setdefault(day, []).append([now, now])
             self.open[1] = now
             self.data[day][-1][1] = now
+            self.dirty = True
         else:
             self.open = None
-        if now - self.saved_at > 60 or not seen:
+        if self.dirty and (now - self.saved_at > 60 or not seen):  # empty room: no rewrite every 5 s
             if now - self.saved_at > 5:
+                self.dirty = False
                 for d in sorted(self.data)[:-14]:
                     del self.data[d]
                 _save_json(self.path, self.data)

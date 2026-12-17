@@ -87,8 +87,11 @@ class Guard:
         try:
             r = self.read()
             self.last = r
-            new = [e for e in r.get("events") or [] if e not in self.seen]
+            events = r.get("events") or []
+            new = [e for e in events if e not in self.seen]
             self.seen.update(new)
+            if len(self.seen) > 500:  # journalctl only looks 3 minutes back: older lines needn't be kept
+                self.seen = set(events)
             level, why = want(r, new)
             now = self.clock()
             if LEVELS.index(level) > LEVELS.index(self.level):

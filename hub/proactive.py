@@ -332,8 +332,10 @@ class Planner:
             place = (e.get("where") or "").strip()
             left = (e["start"] - now).total_seconds() / 60.0
             if place and not ONLINE_PLACE.search(place):
+                had = place in self.places
                 drive = self.travel(place, self.home, self.places)
-                _write(self.cache_path, self.places)
+                if not had and place in self.places:  # a cache hit changed nothing: no rewrite every minute
+                    _write(self.cache_path, self.places)
                 if drive is not None:
                     w = self.weather(self.home) if left <= drive + self.buffer + 25 else None
                     extra = {"snow": 10, "rain": 5}.get(wet(w and w["code"]), 0)
