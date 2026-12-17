@@ -8,6 +8,7 @@ updated: 2026-12-17
 
 Overwrite this when you stop working. Keep it short.
 
+- **Task:** Dec 17 Nano RAM/CPU pass (Claude): GPU poses max ~12/s, one local Whisper in RAM, wake loop lighter. Gemini `agy -p` needs a command allow-rule before it can read files. **Next:** lazy OpenCV import on the AI Nano ([[Known issues]]).
 - **Task:** Dec 17 split hub fixes (Claude): desk sensor logic moves to B (A forwards readings), Govee LAN scan + phone Wi-Fi check done by A for B (B is behind NAT), home/away B->A, no GPU vision on B ([[hub-nano_hub]] Split hub). **Next:** ziad: update both Nanos; on B make sure `HUB_ROLE=ai` is in keys.env, re-run install_nano.sh there (turns hikari-vision off on B), restart both.
 - **Task:** Dec 17 log fixes (Claude, "Fix new errors across PC and hubs"): quiet-room mic "dead" backoff ([[mic_health]]), hub quick commands skip the model ([[brain-llm]]), faulthandler in jarvis.log ([[gui]]), time-proof hub wave 4 test. **Next:** after an update, check jarvis.log for `Fatal Python error` / `Thread 0x` stacks if "projector on" from the hub restarts Hikari again. Other threads: two-hub split, hub optimisation (Gemini), skeleton.
 

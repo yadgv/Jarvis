@@ -268,7 +268,7 @@ BODY_LINKS = (("left_shoulder", "right_shoulder"), ("left_shoulder", "left_elbow
               ("nose", "neck"))
 HAND_LINKS = tuple(("palm", f + "_1") for f in FINGERS) + tuple(
     (f + "_" + str(i), f + "_" + str(i + 1)) for f in FINGERS for i in (1, 2, 3))
-GPU_EVERY = 0.04   # fast mode: ask for a pose as often as the GPU answers (it runs in its own thread)
+GPU_EVERY = 0.08   # fast mode: up to ~12 poses/s (0.04 = 25/s starved a 2 GB Nano; Dec 17)
 GPU_WIDTH = 320    # frames sent to the GPU helper at this width (poseNet works at 224x224 inside anyway)
 VIEW_EVERY_GPU = 0.03  # with the GPU doing the looking, the preview can run at the camera's ~25-30 fps
 ECO_VIEW_EVERY = 0.25  # power guard eco/cool: preview + skeleton at about 4 fps (less CPU, still a skeleton)

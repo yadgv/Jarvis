@@ -157,3 +157,4 @@ updated: 2026-12-16
 | 2026-12-17 | Split hub sync: the desk sensor stays wired to A but its logic runs on B (readings forwarded each second); A does B's home-network looks (Govee scan, phone Wi-Fi); B with `HUB_ROLE=ai` never gets GPU vision ([[hub-nano_hub]]) |
 | 2026-12-17 | Quiet-room "dead mic" false alarms back off (x2 per false alarm, max 30 min, reset by speech) instead of reopening the stream every minute; room hub requests get the no-model quick commands like the PC ([[mic_health]], [[brain-llm]]) |
 | 2026-12-17 | Power-guard eco/cool slows the camera (Eye.eco) but never hides the skeleton; the error safe mode is short (60 s, doubling while errors continue) so the skeleton always comes back on its own ([[camera]]) |
+| 2026-12-17 | Nano RAM/CPU pass (ziad): GPU poses capped at ~12/s, one local Whisper model in RAM. Gemini headless (`agy -p`) can't read files without a command allow-rule in its settings, so Claude did it ([[camera]], [[hub-nano_hub]]) |
