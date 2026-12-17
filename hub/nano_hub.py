@@ -109,6 +109,7 @@ UPDATE_ASK = re.compile(r"\bupdate (yourself|the hub|the room hub|hikari)\b|\bup
                         r"\bcheck for updates?\b")
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PC_PORT = 47330
+DESK_KEYS = ("state", "move_cm", "move_energy", "still_cm", "still_energy", "dist_cm")  # presence.parse()
 HOME = (43.91, -78.74, "Courtice")  # weather for the free brains
 GROQ_STT = "https://api.groq.com/openai/v1/audio/transcriptions"
 FISH_URL = "https://api.fish.audio/v1/tts"
@@ -1887,6 +1888,16 @@ class Hub:
                 threading.Thread(target=self._peer, args=({"oled": [state, str(text)[:200]]}, (1, 3)),
                                  daemon=True).start()
             oled.show = mirror
+            level = oled.presence  # the desk logic runs here now (readings come from the camera Nano)
+
+            def mirror_level(lvl):
+                level(lvl)
+                threading.Thread(target=self._peer, args=({"screen": str(lvl)}, (1, 3)), daemon=True).start()
+            oled.presence = mirror_level
+            # Behind the camera Nano's NAT this board can't see the home Wi-Fi's multicast (Govee scan) or
+            # ARP table (the phone's MAC): the camera Nano looks for both.
+            scan = govee.scan
+            govee.scan = lambda wait=2.0: (self._peer({"govee_ip": 1}, (2, 8)) or {}).get("ip") or scan(wait)
         mic_dev, spk_dev = devices()
         log("role", self.role, "| microphone", mic_dev, "| speaker", spk_dev)
         self.voice = Voice(spk_dev)
@@ -1915,6 +1926,8 @@ class Hub:
             debrief=self._debrief, home=HOME[:2], morning=self._good_morning)
         self.phone = phone_presence.PhonePresence(HUB_DIR, self.brain.keys, log, on_change=self._phone_moved)
         self.brain.where = self.phone.note
+        if self.role == "ai":
+            self.phone.probe = self._phone_probe
         self.nudger = proactive.Nudger(HUB_DIR, self._remind, self.ping, self.why, out=self.phone.away)
         self.planner = proactive.Planner(HUB_DIR, self.brain.keys, week_events, self.nudger, HOME[:2])
         self.mute = mute.Mute(os.path.join(HUB_DIR, "muted.json"), on_change=self._mute_changed, log=log)
@@ -2285,6 +2298,25 @@ class Hub:
         if "cam" in body:  # camera Nano: only camera / projector / deal sentences, else no reply
             t = str(body["cam"])[:500]
             return {"reply": self._deals_cmd(t) or self._projector_cmd(t) or self._camera_cmd(t)}
+        if "desk" in body and isinstance(body["desk"], list):  # AI Nano: the desk sensor's readings
+            got = [{k: int(v) for k, v in r.items() if k in DESK_KEYS and isinstance(v, (int, float))}
+                   for r in body["desk"][:20] if isinstance(r, dict)]
+            if got:
+                self.desk.feed(got)
+            return {"ok": True}
+        if "govee_ip" in body:  # camera Nano: the light's LAN address (the AI Nano can't scan from behind NAT)
+            return {"ip": govee.lan_ip()}
+        if "phone_wifi" in body:  # camera Nano: is his phone on the home Wi-Fi? (its own PHONE_IP/MAC keys)
+            keys = self.brain.keys() or {}
+            ip, mac = str(keys.get("PHONE_IP") or "").strip(), str(keys.get("PHONE_MAC") or "").strip()
+            return {"seen": bool((ip or mac) and phone_presence.phone_on_wifi(ip, mac))}
+        if body.get("phone") in ("home", "away"):  # camera Nano: his phone's state, for the camera's away gate
+            with self.phone.lock:
+                self.phone.s.update(state=body["phone"], since=time.time(), via="ai nano")
+                self.phone._save()
+            return {"ok": True}
+        if "screen" in body:  # camera Nano: the OLED dims/wakes with the desk sensor (judged on the AI Nano)
+            oled.presence(str(body["screen"]))
         if "ask" in body:  # AI Nano: a gesture shortcut's words
             return {"reply": self.answer(str(body["ask"])[:2000], str(body.get("src") or "gesture"))}
         if "oled" in body and isinstance(body["oled"], list) and body["oled"]:
@@ -2294,6 +2326,36 @@ class Hub:
         if "wave" in body:
             threading.Thread(target=self._camera_wave, args=(str(body["wave"])[:100],), daemon=True).start()
         return {"ok": True, "role": self.role}
+
+    def _phone_probe(self, ip, mac, run=None):
+        """AI Nano: the phone's Wi-Fi look, done by the camera Nano (it shares the phone's network)."""
+        r = self._peer({"phone_wifi": 1}, (2, 40))
+        if r is not None and "seen" in r:
+            return bool(r["seen"])
+        return phone_presence.phone_on_wifi(ip, mac)
+
+    def _desk_to_peer(self):
+        """Camera Nano: send the desk sensor's readings to the AI Nano once a second. The desk logic (light,
+        welcome back, debrief, held reminders, wake gate) runs there, where the voice and reminders are;
+        here it only runs while the AI Nano is down."""
+        feed, tick, recent = self.desk.feed, self.desk.tick, collections.deque(maxlen=10)
+        sent = [0.0]
+
+        def fwd(readings, now=None):
+            feed(readings, now)
+            recent.extend(readings)
+
+        def send():
+            while True:
+                time.sleep(1.0)
+                batch = list(recent)
+                recent.clear()
+                if batch and self._peer({"desk": batch}, (1, 3)) is not None:
+                    sent[0] = time.time()
+
+        self.desk.feed = fwd
+        self.desk.tick = lambda now=None: None if time.time() - sent[0] < 5 else tick(now)
+        threading.Thread(target=send, daemon=True, name="desk-to-ai").start()
 
     def _kit_routes(self):
         """Phone-token routes for camera wave 2 (none when the hub has no camera)."""
@@ -2388,6 +2450,8 @@ class Hub:
     def _phone_moved(self, state, via, after):
         """He got home or left (his phone said so): note it for "update me". Leaving: lights and music off;
         home after dark: lights on (HUB_AWAY_LIGHTS=0 turns that off)."""
+        if getattr(self, "role", "all") == "ai":  # the camera Nano's room watch goes by it
+            threading.Thread(target=self._peer, args=({"phone": state}, (2, 5)), daemon=True).start()
         if state == "home":
             self.activity.add("presence", "You got home at {}".format(datetime.now().strftime("%I:%M %p").lstrip("0")))
         else:
@@ -3123,6 +3187,7 @@ class Hub:
             if k.startswith(("HUB_OLED", "HUB_PRESENCE", "HUB_CAMERA", "HUB_LIGHTS_AWAY", "HUB_SCREEN_", "HUB_EMPTY")):
                 os.environ.setdefault(k, v)
         oled.start(log=log)  # the OLED and desk sensor stay wired to this board; the AI Nano sends its states
+        self._desk_to_peer()
         self.desk.start()
         if self.camera_dev is not None:
             self.eye.start()
