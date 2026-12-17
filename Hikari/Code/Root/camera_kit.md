@@ -5,7 +5,7 @@ path: camera_kit.py
 summary: "Camera wave 2 (PC + hub, py3.8): item memory, page/whiteboard scans, posture + eye breaks, desk timeline, timelapse, package watch, gesture shortcuts, colour, QR/barcode, light, privacy timer, health, hand pointer"
 aliases: [camera_kit.py]
 tags: [code, root, camera, hub]
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 # camera_kit.py
 
@@ -27,3 +27,5 @@ Every watcher is OFF until he turns it on (by voice or the phone camera page "Sm
 - One-shot free-vision questions (`QUESTIONS`): recipe, plant, pet, desk tidy, bag (his checklist in settings `bag`), drawing, count, translate, food, book, outfit, room, "can you see my phone".
 
 Wave-2 jobs never use Claude (free vision only). Tests: tests/test_camera_kit.py. Part of [[Root files MOC]].
+
+- Dec 17: Timeline writes camera_timeline.json only when desk time changed (was every 5 s in an empty room).

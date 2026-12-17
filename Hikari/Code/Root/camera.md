@@ -44,3 +44,5 @@ Skeleton overlay (Dec 16, "camera doesn't show the skeleton anymore"): `Eye.over
 
 Skeleton gone for good (Dec 17 fix): the hub's power guard ([[hub-power_guard]]) put the camera in the error safe mode (no overlay) for 15 min and re-armed it every minute while eco/cool lasted (OC alarms, heat), and never lifted it on `full`, so the skeleton vanished forever. Now `Eye.eco(seconds, why)` is separate: slower loop (`ECO_VIEW_EVERY` ~4 fps), skeleton stays (kept 3 s), status line says `power saving (why)`, `stats()['eco']`; `full` lifts it. Error safe mode (`fail`) is 60 s, doubling to 10 min only while errors keep coming (`stats()['safe_s']`). The GPU pose thread can't die (try/finally), and a job older than `GPU_STUCK` 15 s restarts it (`_gpu_thread`). `GpuVision` rests 3, 6, 12 ... 30 s after misses (was a flat 30 s), 1 s look timeout (was 0.6).
 - Dec 17: `GPU_EVERY` 0.08 (max ~12 poses/s, was 25/s) to leave CPU for the rest of the Nano.
+
+- Dec 17: `HIKARI_NO_CV2=1` (set by nano_hub on HUB_ROLE=ai) skips `import cv2`; `camera.cv2` is then None.

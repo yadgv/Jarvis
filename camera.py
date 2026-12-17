@@ -26,6 +26,8 @@ import numpy as np
 os.environ.setdefault("OPENCV_LOG_LEVEL", "SILENT")  # OpenCV's own warnings filled the hub's journal (Dec 11)
 os.environ.setdefault("OPENCV_VIDEOIO_PRIORITY_OBSENSOR", "0")  # not an Orbbec depth camera: skip that backend
 try:
+    if os.getenv("HIKARI_NO_CV2") == "1":  # the AI Nano (HUB_ROLE=ai) has no camera: save ~40 MB of RAM
+        raise ImportError("HIKARI_NO_CV2")
     import cv2
 except Exception:  # not installed (tests, a PC without it): presence/look just say so
     cv2 = None

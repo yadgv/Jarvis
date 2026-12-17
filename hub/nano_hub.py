@@ -68,6 +68,22 @@ import hub_stt  # noqa: E402  (Cloudflare/Gemini/local Whisper when Groq rests)
 import later  # noqa: E402  (lights off at 11 / remind me at 7 / wake me at 6:45)
 import mute  # noqa: E402  (mute button / "stop listening")
 import health as hub_health  # noqa: E402  (power/heat/mic/hearing self-check for the PC log)
+
+
+def _early_role():
+    """HUB_ROLE before Hub() exists (keys.env, then the environment), so the AI Nano can skip OpenCV."""
+    try:
+        with open(os.path.expanduser("~/.jarvis-hub/keys.env"), encoding="utf-8-sig") as f:
+            m = re.search(r"^\s*(?:export\s+)?HUB_ROLE\s*=\s*['\"]?(\w+)", f.read(), re.M)
+        if m:
+            return m.group(1).lower()
+    except OSError:
+        pass
+    return (os.getenv("HUB_ROLE") or "all").strip().lower()
+
+
+if _early_role() == "ai":  # no camera on this board: camera.py skips `import cv2` (~40 MB on a 2 GB Nano)
+    os.environ.setdefault("HIKARI_NO_CV2", "1")
 import camera  # noqa: E402  (webcam: presence, look, room watch, wave; root camera.py)
 import camera_kit  # noqa: E402  (camera wave 2: item memory, scans, posture, gestures, codes, timelapse, health)
 import hub_projector  # noqa: E402  (projector + desk hand tracking on the hub's own screen and camera)
@@ -609,8 +625,8 @@ def reminder_text(t):
 
 
 def _ring(when, speak, text="Sir, your timer is done."):
-    while datetime.now() < when:
-        time.sleep(0.5)
+    while datetime.now() < when:  # sleep up to the ring time (max 30 s a nap) instead of waking twice a second
+        time.sleep(max(0.05, min(30.0, (when - datetime.now()).total_seconds())))
     if any(w == when for w, _ in _timers):
         _timers[:] = [x for x in _timers if x[0] != when]
         speak(text)
@@ -835,17 +851,31 @@ def email_note(text, keys):
 KEYS_FILE = os.path.join(HUB_DIR, "keys.env")
 
 
+_ENV_CACHE = {}
+
+
 def env_keys(path=None):
-    """Keys in ~/.jarvis-hub/keys.env (GROQ_API_KEY=gsk_...): a copy of the PC's .env works as-is."""
+    """Keys in ~/.jarvis-hub/keys.env (GROQ_API_KEY=gsk_...): a copy of the PC's .env works as-is.
+    Read again only when the file changes (it was opened and parsed many times a minute)."""
+    p = path or KEYS_FILE
+    try:
+        st = os.stat(p)
+        stamp = (st.st_mtime_ns, st.st_size)
+        if p in _ENV_CACHE and _ENV_CACHE[p][0] == stamp:
+            return dict(_ENV_CACHE[p][1])
+    except OSError:
+        stamp = None
     out = {}
     try:
-        with open(path or KEYS_FILE, encoding="utf-8-sig") as f:  # a .env saved on Windows may start with a BOM
+        with open(p, encoding="utf-8-sig") as f:  # a .env saved on Windows may start with a BOM
             for line in f:
                 k, _, v = line.strip().partition("=")
                 k = re.sub(r"^export\s+", "", k)
                 v = v.strip().strip('"').strip("'")
                 if k.strip() and v and not k.startswith("#"):
                     out[k.strip()] = v
+        if stamp is not None:
+            _ENV_CACHE[p] = (stamp, dict(out))
     except OSError as e:
         quiet("hub", e)
     return out
