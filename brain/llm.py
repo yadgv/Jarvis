@@ -966,6 +966,9 @@ def _light_note(note: str) -> bool:
     import room_context
     rest = note or ""
     rest = rest.replace("[He's answering the question you just asked him.]\n", "")
+    # Dec 16 log: "resume the music" from the room hub went to the model 5 times (it asked about playlists
+    # or said "music's back" with no tool). The hub's own note is light too: quick commands run directly.
+    rest = re.sub(r"\[Said out loud to the room hub\b[^\]]*\]\n", "", rest)
     rest = re.sub(re.escape(room_context.NOTE.split("{text}")[0]) + r".*?\]\n", "", rest, flags=re.S)
     return not rest.strip()
 

@@ -113,6 +113,7 @@ class PhonePresence:
     def __init__(self, folder, keys=dict, log=print, on_change=None):
         self.path = os.path.join(folder, "phone_presence.json")
         self.keys, self.log, self.on_change = keys, log, on_change
+        self.probe = None  # split hub (nano_hub.py): another board looks for the phone on the Wi-Fi
         self.lock = threading.Lock()
         self.s = {}
         try:
@@ -188,7 +189,7 @@ class PhonePresence:
         ip, mac = str(keys.get("PHONE_IP") or "").strip(), str(keys.get("PHONE_MAC") or "").strip()
         if not ip and not mac:
             return None
-        if phone_on_wifi(ip, mac, run):
+        if (self.probe or phone_on_wifi)(ip, mac, run):
             self.seen_on_wifi(now)
             return True
         seen = self.s.get("wifi_seen")

@@ -19,6 +19,10 @@ DEAD_SECONDS = 60.0   # pure zeros for this long: the device or driver is gone
 NEAR_SILENT = 8
 DEAF_TURNS = 4        # woken turns in a row that heard nothing usable
 SAY_EVERY = 3600.0    # tell him at most once an hour per kind
+# Dec 16 log: a quiet room on the Intel mic array (noise 5) peaks under NEAR_SILENT, so "dead" fired
+# every minute (3,849 times) and the stream was reopened each time though the mic test heard it fine.
+# Each false alarm doubles the wait, up to this; real speech puts it back to a minute.
+DEAD_MAX_SECONDS = 1800.0
 
 # What Whisper "hears" in silence or hum.
 _JUNK = {"", "you", "thank you.", "thanks for watching", "thanks for watching!", "thank you for watching",
@@ -39,7 +43,12 @@ def is_junk(text):
 class MicHealth:
     def __init__(self, dead_seconds=DEAD_SECONDS, deaf_turns=DEAF_TURNS, say_every=SAY_EVERY, clock=time.time):
         self.dead_seconds, self.deaf_turns, self.say_every, self.clock = dead_seconds, deaf_turns, say_every, clock
+        self.base_dead = dead_seconds
         self.zero_seconds, self.empty_turns, self.said = 0.0, 0, {}
+
+    def false_alarm(self):
+        """The mic test heard the mic after a "dead": just a quiet room. Wait longer next time."""
+        self.dead_seconds = min(DEAD_MAX_SECONDS, self.dead_seconds * 2)
 
     def chunk(self, peak, seconds):
         """Every mic chunk: its loudest sample. "dead" once a minute of pure zeros has passed."""
@@ -56,6 +65,7 @@ class MicHealth:
         """After each woken turn's speech-to-text. "deaf" after DEAF_TURNS empty ones in a row."""
         if not is_junk(text):
             self.empty_turns = 0
+            self.dead_seconds = self.base_dead   # he talked: the mic works, back to the quick check
             return None
         self.empty_turns += 1
         if self.empty_turns >= self.deaf_turns:
