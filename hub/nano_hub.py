@@ -1241,7 +1241,7 @@ def to_wav(samples, rate=RATE):
     return buf.getvalue()
 
 
-_local_whisper = {}  # model name -> faster_whisper.WhisperModel, loaded on first use
+_local_whisper = {}  # model name -> faster_whisper.WhisperModel, loaded on first use; at most one at a time
 
 
 _HELPER = [None]  # the helper Nano (helper_link.Helper), set by Hub
@@ -1376,8 +1376,14 @@ def transcribe(samples, keys, spot=False):
     if _local_stt_ok():
         try:
             name = hub_stt.local_model(keys, spot)
+            if spot and _local_whisper:  # a name spot uses whichever model is already in RAM
+                name = next(iter(_local_whisper))
             if name not in _local_whisper:
                 from faster_whisper import WhisperModel
+                if _local_whisper:  # one model at a time: tiny.en + base.en both stayed in RAM (Dec 17)
+                    _local_whisper.clear()
+                    import gc
+                    gc.collect()
                 t0 = time.time()
                 _local_whisper[name] = WhisperModel(name, device="cpu", compute_type="int8", cpu_threads=3)
                 log("local Whisper {} loaded in {:.1f}s ({} MB free)".format(name, time.time() - t0, hub_stt.free_mb()))
@@ -3204,7 +3210,8 @@ class Hub:
             self.mic_problem(mic_health.shared.chunk(1 if sound else 0, CHUNK / RATE))
             if sound and dead_alert():
                 alerts.clear("mic")  # sound is back
-            self.noise = 0.995 * self.noise + 0.005 * loudness(chunk)
+            level = loudness(chunk)  # once per chunk (was worked out three times, 12x a second)
+            self.noise = 0.995 * self.noise + 0.005 * level
             if self.voice.busy():  # talking on its own (welcome back, debrief, reminder): don't wake on our own voice
                 was_busy = True
                 continue
@@ -3222,11 +3229,11 @@ class Hub:
                 spotter = NameSpotter()
                 self.mic.flush()
             # quiet + nobody at the desk for a while (working sensor only): skip the wake model
-            scores = gate.scores(model.predict, chunk, loudness(chunk) > max(300.0, self.noise * 2))
+            scores = gate.scores(model.predict, chunk, level > max(300.0, self.noise * 2))
             woken = max(scores.values() or [0]) >= threshold
             rest = None
             self.name_wake = False
-            word = spotter.feed(chunk, loudness(chunk) > max(400.0, self.noise * 3))
+            word = spotter.feed(chunk, level > max(400.0, self.noise * 3))
             if word is not None and not woken and budget.ok():
                 heard = transcribe(word, self.brain.keys(), spot=True)
                 if heard:

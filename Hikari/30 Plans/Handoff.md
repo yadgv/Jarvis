@@ -8,6 +8,8 @@ updated: 2026-12-17
 
 Overwrite this when you stop working. Keep it short.
 
+- **Task:** Dec 17 Nano RAM/CPU pass (Claude): GPU poses max ~12/s, one local Whisper in RAM, wake loop lighter. Gemini `agy -p` needs a command allow-rule before it can read files. **Next:** lazy OpenCV import on the AI Nano ([[Known issues]]).
+
 - **Task:** Dec 17 skeleton turning off forever (Claude): root cause = power guard eco kept the camera's no-overlay safe mode on forever; now eco only slows it, error safe mode 60 s growing, GPU thread self-restarts ([[camera]]). **Next:** ziad: update the hub; camera page status line says `power saving (...)` when eco is on; skeleton should stay.
 - **Task:** Dec 16 split hub (Claude): `HUB_ROLE=camera` on Nano A (webcam, projector, phone/PC front door, proxies the rest) and `HUB_ROLE=ai` on Nano B (helper + voice hub), [[hub-nano_hub]] "Split hub". Untested on hardware. **Next:** ziad: follow hub/HELPER.md "Split hub" (move speakerphone to B, copy keys.env/hub.json/phone_token, set roles, restart both); check `role` and `split hub:` in `journalctl -u jarvis-hub`.
 - **Task:** Dec 16 camera skeleton missing (Claude): [[camera]] preview keeps late GPU poses up to 3 s and says why there's no skeleton on the status line. Likely cause: Nano out of RAM (141 MB free) so hikari-vision is slow/down. **Next:** ziad: update hub, open camera page, read the status line; if "not running", `sudo systemctl restart hikari-vision`.
