@@ -5,7 +5,7 @@ path: hub/room_music.py
 summary: "Music on the room hub: YouTube audio through the speaker (Apple Music has no Linux player)"
 aliases: [room_music.py]
 tags: [code, hub]
-updated: 2026-12-01
+updated: 2026-12-17
 ---
 # hub/room_music.py
 
@@ -43,3 +43,5 @@ Runs on Python 3.8 (the Nano).
 367
 
 Part of [[Room hub]]
+
+Split hub (Dec 17): the AI Nano forwards these calls to the camera Nano, so music plays from the projector's HDMI speaker ([[hub-nano_hub]]).

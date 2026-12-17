@@ -133,6 +133,27 @@ if ! grep -qs '^HUB_SWAP=0' "$HOME/.jarvis-hub/keys.env" && [ "${SWAP_MB:-0}" -l
     && (grep -qs swapfile-hikari /etc/fstab || echo '/swapfile-hikari none swap sw,pri=1 0 0' | sudo tee -a /etc/fstab >/dev/null) \
     && echo "   4 GB swap file on (zram stays first)" || echo "   (swap file failed; fine)"
 fi
+# The projector is this board's HDMI screen: never blank it or lock the desktop after a while idle.
+# HUB_SCREEN_BLANK=1 in keys.env skips this (and the AI Nano of a split hub has no projector).
+if ! grep -qsiE '^HUB_(ROLE=ai|SCREEN_BLANK=1)' "$HOME/.jarvis-hub/keys.env"; then
+  sudo mkdir -p /etc/X11/xorg.conf.d
+  printf '%s\n' 'Section "ServerFlags"' '  Option "BlankTime" "0"' '  Option "StandbyTime" "0"' \
+    '  Option "SuspendTime" "0"' '  Option "OffTime" "0"' 'EndSection' 'Section "Extensions"' \
+    '  Option "DPMS" "Disable"' 'EndSection' | sudo tee /etc/X11/xorg.conf.d/10-hikari-noblank.conf >/dev/null
+  mkdir -p "$HOME/.config/autostart"
+  printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Hikari screen awake' 'X-GNOME-Autostart-enabled=true' \
+    "Exec=sh -c 'xset s off; xset s noblank; xset -dpms; gsettings set org.gnome.desktop.session idle-delay 0; gsettings set org.gnome.desktop.screensaver lock-enabled false; gsettings set org.gnome.desktop.screensaver idle-activation-enabled false; gsettings set org.gnome.settings-daemon.plugins.power idle-dim false'" \
+    > "$HOME/.config/autostart/hikari-screen-awake.desktop"
+  BUS="unix:path=/run/user/$(id -u)/bus"
+  for kv in "org.gnome.desktop.session idle-delay 0" "org.gnome.desktop.screensaver lock-enabled false" \
+            "org.gnome.desktop.screensaver idle-activation-enabled false" \
+            "org.gnome.settings-daemon.plugins.power idle-dim false" \
+            "org.gnome.settings-daemon.plugins.power sleep-inactive-ac-type 'nothing'"; do
+    eval "DBUS_SESSION_BUS_ADDRESS=$BUS gsettings set $kv" 2>/dev/null || true
+  done
+  (DISPLAY=:0 xset s off && DISPLAY=:0 xset s noblank && DISPLAY=:0 xset -dpms) 2>/dev/null \
+    && echo "   projector screen: blanking off" || echo "   projector screen: blanking off from next login"
+fi
 sudo systemctl daemon-reload
 sudo systemctl enable -q jarvis-hub
 sudo systemctl restart jarvis-hub

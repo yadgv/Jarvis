@@ -5,7 +5,7 @@ path: hub/hub_projector.py
 summary: "Projector + desk hand tracking on the hub (projector on HDMI, webcam on USB): full screen window, hands from the Eye's GPU points, voice, PC forward"
 aliases: [hub_projector.py]
 tags: [code, hub, projector, desk]
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 # hub/hub_projector.py
 
@@ -19,3 +19,6 @@ ziad's projector and webcam plug into the main Nano, so the [[projector-core]] w
 - Not on the hub yet: desk apps by voice (skills/projector_apps.py still runs on the PC). Tests: tests/test_hub_projector.py.
 
 - Dec 16: projector display runs at 20 fps on the hub (was 30); the wall plays its video with the GPU decoder ([[projector-wall]]).
+
+## Screen never blanks (Dec 17)
+`keep_screen_on` (camera Nano start + first projector use): `xset s off/noblank/-dpms` + GNOME idle/lock off on :0, every 10 min. Skipped with `HUB_SCREEN_BLANK=1`, `HUB_PRESENCE_MONITOR=1` or no X screen. install_nano.sh also writes `/etc/X11/xorg.conf.d/10-hikari-noblank.conf` and a login autostart (`~/.config/autostart/hikari-screen-awake.desktop`).

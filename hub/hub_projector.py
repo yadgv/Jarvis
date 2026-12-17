@@ -46,6 +46,66 @@ def find_display(env=None, uid=None, home=None):
     return env["DISPLAY"]
 
 
+_AWAKE = [False]
+NO_BLANK = [["xset", "s", "off"], ["xset", "s", "noblank"], ["xset", "-dpms"]]
+GNOME_AWAKE = [("org.gnome.desktop.session", "idle-delay", "0"),
+               ("org.gnome.desktop.screensaver", "lock-enabled", "false"),
+               ("org.gnome.desktop.screensaver", "idle-activation-enabled", "false"),
+               ("org.gnome.settings-daemon.plugins.power", "idle-dim", "false"),
+               ("org.gnome.settings-daemon.plugins.power", "sleep-inactive-ac-type", "'nothing'")]
+
+
+def screen_awake_once(run=None, env=None):
+    """Turn off X screen blanking + DPMS and the desktop's idle blank/lock. True if xset worked."""
+    import subprocess
+    run = run or subprocess.run
+    env = dict(os.environ if env is None else env)
+    find_display(env)
+    ok = True
+    for cmd in NO_BLANK:
+        try:
+            ok = run(cmd, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5).returncode == 0 and ok
+        except Exception:
+            ok = False
+    uid = getattr(os, "getuid", lambda: 0)()
+    bus = "/run/user/{}/bus".format(uid)
+    if os.path.exists(bus):
+        env.setdefault("DBUS_SESSION_BUS_ADDRESS", "unix:path=" + bus)
+    for schema, key, value in GNOME_AWAKE:  # no GNOME/gsettings: ignored
+        try:
+            run(["gsettings", "set", schema, key, value], env=env, stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL, timeout=5)
+        except Exception:
+            pass
+    return ok
+
+
+def keep_screen_on(log=print, every=600):
+    """The hub's HDMI screen is the projector: keep it from blanking after a while with no mouse/keyboard.
+    Done now and every 10 min (the desktop can switch it back after a re-login). HUB_SCREEN_BLANK=1 skips
+    it; HUB_PRESENCE_MONITOR=1 (screen off when he leaves) also skips it."""
+    if _AWAKE[0] or os.getenv("HUB_SCREEN_BLANK") == "1" or os.getenv("HUB_PRESENCE_MONITOR") == "1" \
+            or not os.path.exists("/tmp/.X11-unix/X0"):  # no desktop screen (tests, a headless board)
+        return False
+    _AWAKE[0] = True
+    import threading
+    import time
+
+    def loop():
+        said = False
+        while True:
+            try:
+                ok = screen_awake_once()
+            except Exception:
+                ok = False
+            if not said:
+                log("projector screen: blanking off" if ok else "projector screen: xset failed (no desktop logged in?)")
+                said = ok
+            time.sleep(every)
+    threading.Thread(target=loop, daemon=True, name="screen-awake").start()
+    return True
+
+
 class HubProjector:
     def __init__(self, eye, folder, log=print, say=None, pc_token=None):
         self.eye, self.folder, self.log, self.say = eye, folder, log, say
@@ -64,6 +124,7 @@ class HubProjector:
             from projector.desk.eye import EyeHands, EyeSource, want_hands
             from projector.desk.tracker import DeskTracker
             display.SOLE_SCREEN[0] = True
+            keep_screen_on(self.log)
             display.FPS = 20  # the Nano also runs the camera, GPU vision and hearing; 30 fps Tk starved them
             self.tracker = DeskTracker(self.folder, source=EyeSource(self.eye), finder=EyeHands(self.eye),
                                        log=self.log)
