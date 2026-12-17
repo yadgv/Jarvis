@@ -1143,10 +1143,24 @@ def start():
     root.mainloop()
 
 
+def _crash_trace():
+    """Dec 16 log: 'projector on' from the room hub twice ended in a silent restart (no traceback;
+    a native Tk/Tcl or audio crash). faulthandler writes every thread's stack to jarvis.log then."""
+    import faulthandler
+    try:
+        out = sys.stderr if sys.stderr is not None and hasattr(sys.stderr, "fileno") else None
+        if out is not None:
+            out.fileno()
+            faulthandler.enable(file=out, all_threads=True)
+    except Exception:  # no real file behind stderr (tests, IDE consoles)
+        pass
+
+
 def launch():
     if sys.stdout is None and config.LOG_FILE:
         # Started at login with pythonw (no console): keep everything in jarvis.log.
         sys.stdout = sys.stderr = open(config.LOG_FILE, "a", encoding="utf-8", buffering=1)
+    _crash_trace()
     if ui_events.already_running():
         print("[gui] Hikari is already running (look for the orb in the corner).")
         return
