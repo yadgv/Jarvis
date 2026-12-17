@@ -8,6 +8,7 @@ updated: 2026-12-17
 
 Overwrite this when you stop working. Keep it short.
 
+- **Task:** Dec 17 projector speaker + screen sleep (Claude): camera Nano speaks/plays via HDMI audio (projector speaker), B forwards music there, projector screen never blanks ([[hub-nano_hub]], [[hub-hub_projector]]). Gemini bridge not reachable from the cloud thread. **Next:** ziad: re-run install_nano.sh on A, update B, restart both; 'play Bohemian Rhapsody'; `pactl list short sinks` on A if silent.
 - **Task:** Dec 17 Gemini Nano pass (Claude ran Gemini/agy for the read, reviewed and applied 6 of its 10 ideas) on branch `gemini/nano-opt`, not merged: AI Nano skips OpenCV, keys.env cached, lighter timers, fewer SD writes ([[Decisions log]]). **Next:** Claude reviews + merges; ziad: update both Nanos, check `free -m` on B. Skipped ideas in [[Known issues]].
 - **Task:** Dec 17 Nano RAM/CPU pass (Claude): GPU poses max ~12/s, one local Whisper in RAM, wake loop lighter. Gemini `agy -p` needs a command allow-rule before it can read files. **Next:** lazy OpenCV import on the AI Nano ([[Known issues]]).
 - **Task:** Dec 17 split hub fixes (Claude): desk sensor logic moves to B (A forwards readings), Govee LAN scan + phone Wi-Fi check done by A for B (B is behind NAT), home/away B->A, no GPU vision on B ([[hub-nano_hub]] Split hub). **Next:** ziad: update both Nanos; on B make sure `HUB_ROLE=ai` is in keys.env, re-run install_nano.sh there (turns hikari-vision off on B), restart both.

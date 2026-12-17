@@ -49,6 +49,10 @@ import govee  # noqa: E402  (the Govee light; shared with PC Hikari)
 import deals  # noqa: E402  (deal finder; shared with PC Hikari)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import room_music as music  # noqa: E402  (YouTube audio through the speaker)
+MUSIC_CALLS = ("handle", "play", "stop", "stop_music", "duck", "skip")  # split hub: run on the camera Nano
+MUSIC_WORDS = re.compile(r"\b(?:play|put on|queue|music|songs?|tunes|pause|hold|resume|unpause|continue|skip|next|"
+                         r"previous|back|replay|again|volume|louder|quieter|softer|lower|turn|playlist|shuffle|stop|"
+                         r"shut|kill|end|close|cut|enough|off|playing|singing|youtube|chromium)\b")
 import hub_telegram  # noqa: E402  (answers Telegram while the PC is off)
 import hub_vision  # noqa: E402  (free vision for the phone camera page)
 import phone_api  # noqa: E402  (the iPhone: Siri Shortcut / web app)
@@ -1067,6 +1071,30 @@ def find_card():
     return usb
 
 
+def hdmi_profile():
+    """The Nano's PulseAudio often starts its HDMI card on the analog profile (no HDMI sink, so a speaker on
+    the projector/TV stays silent). Switch it to HDMI stereo; the new sinks listing, or None."""
+    try:
+        cards = subprocess.run(["pactl", "list", "short", "cards"], stdout=subprocess.PIPE,
+                               stderr=subprocess.DEVNULL, timeout=5).stdout.decode()
+        done = False
+        for line in cards.splitlines():
+            parts = line.split("\t")
+            if len(parts) > 1 and ("hda" in parts[1].lower() or "hdmi" in parts[1].lower()):
+                for prof in ("output:hdmi-stereo", "output:hdmi-stereo-extra1"):
+                    if subprocess.run(["pactl", "set-card-profile", parts[1], prof], stdout=subprocess.DEVNULL,
+                                      stderr=subprocess.DEVNULL, timeout=5).returncode == 0:
+                        log("audio: {} set to {}".format(parts[1], prof))
+                        done = True
+                        break
+        if not done:
+            return None
+        return subprocess.run(["pactl", "list", "short", "sinks"], stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL, timeout=5).stdout.decode()
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
 def pulse_devices():
     """When the desktop's PulseAudio is running it holds the EMEET ("Device or resource busy"),
     so go through it: point its default speaker and mic at the EMEET and use ALSA's "pulse" device."""
@@ -1080,18 +1108,30 @@ def pulse_devices():
     if not sinks.strip():
         return None
 
-    def pick(listing, skip_monitor=False):
+    def pick(listing, skip_monitor=False, wants=("emeet", "usb")):
         names = [line.split("\t")[1] for line in listing.splitlines() if "\t" in line]
         if skip_monitor:
             names = [n for n in names if not n.endswith(".monitor")]
-        for want in ("emeet", "usb"):
+        for want in wants:
             for n in names:
-                if want in n.lower():
+                if want and want in n.lower():
                     return n
         return None
-    sink, source = pick(sinks), pick(sources, skip_monitor=True)
+    # HUB_SINK (keys.env) = part of a sink's name to force it. With no speakerphone (the camera Nano of a
+    # split hub) the speaker is the one on the projector, i.e. HDMI audio.
+    force = (env_keys().get("HUB_SINK") or os.getenv("HUB_SINK") or "").strip().lower()
+    sink = pick(sinks, wants=(force, "emeet", "usb", "hdmi"))
+    if not sink:
+        sinks = hdmi_profile() or sinks
+        sink = pick(sinks, wants=(force, "hdmi"))
+    source = pick(sources, skip_monitor=True)
     if sink:
         os.environ["PULSE_SINK"] = sink
+        try:  # also the default, for players that ignore PULSE_SINK
+            subprocess.run(["pactl", "set-default-sink", sink], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           timeout=5)
+        except (OSError, subprocess.SubprocessError) as e:
+            quiet("hub", e)
     if source:
         os.environ["PULSE_SOURCE"] = source
     # The desktop can leave the speakerphone muted or at 0% (then he's silent and hears only
@@ -1934,6 +1974,7 @@ class Hub:
             # ARP table (the phone's MAC): the camera Nano looks for both.
             scan = govee.scan
             govee.scan = lambda wait=2.0: (self._peer({"govee_ip": 1}, (2, 8)) or {}).get("ip") or scan(wait)
+            self._music_to_peer()
         mic_dev, spk_dev = devices()
         log("role", self.role, "| microphone", mic_dev, "| speaker", spk_dev)
         self.voice = Voice(spk_dev)
@@ -2326,6 +2367,53 @@ class Hub:
             log("split hub: other Nano not answering ({}); doing it here".format(type(e).__name__))
             return None
 
+    def _music_to_peer(self):
+        """AI Nano: music plays on the camera Nano, out of the projector's speaker (its HDMI audio). Each
+        room_music call goes there; while it's down (or HUB_MUSIC_HERE=1) the music plays here as before."""
+        if (env_keys().get("HUB_MUSIC_HERE") or os.getenv("HUB_MUSIC_HERE") or "") == "1":
+            return
+        local = {n: getattr(music, n) for n in MUSIC_CALLS + ("playing", "now_playing")}
+        seen = {"t": 0.0, "playing": False, "title": "", "remote": False}
+
+        def call(name):
+            def run(*args):
+                if name == "handle" and not MUSIC_WORDS.search(music._words(args[0] if args else "")):
+                    return None  # not about music: no trip over the cable
+                if name == "duck":  # every wake: don't wait for it
+                    local["duck"](*args)
+                    if seen["remote"]:
+                        threading.Thread(target=self._peer, args=({"music": ["duck", bool(args[0])]}, (1, 3)),
+                                         daemon=True).start()
+                    return None
+                r = self._peer({"music": [name] + list(args)}, (2, 60))
+                if r is None or "music" not in r:
+                    return local[name](*args)
+                seen.update(t=time.time(), playing=bool(r.get("playing")), title=r.get("title") or "", remote=True)
+                return r["music"]
+            return run
+
+        def state():
+            if time.time() - seen["t"] > 3:
+                r = self._peer({"music": ["state"]}, (1, 2))
+                if r is None or "music" not in r:
+                    return None
+                seen.update(t=time.time(), playing=bool(r.get("playing")), title=r.get("title") or "", remote=True)
+            return seen
+
+        for n in MUSIC_CALLS:
+            setattr(music, n, call(n))
+        music.playing = lambda: local["playing"]() or bool((state() or {}).get("playing"))
+        music.now_playing = lambda: local["now_playing"]() or ((state() or {}).get("title") or "")
+        log("split hub: music plays on the camera Nano (projector speaker)")
+
+    def _music_cmd(self, body):
+        """Camera Nano: a room_music call from the AI Nano."""
+        name, args = str(body[0]), body[1:2]
+        out = getattr(music, name)(*args) if name in MUSIC_CALLS else None
+        if not (out is None or isinstance(out, (str, bool, int, float))):
+            out = str(out)
+        return {"music": out, "playing": music.playing(), "title": music.now_playing()}
+
     def _from_peer(self, token, body):
         """POST /peer from the other Nano. None = wrong token (401)."""
         tok = self.helper.state.get("token") or ""
@@ -2334,6 +2422,8 @@ class Hub:
         if "cam" in body:  # camera Nano: only camera / projector / deal sentences, else no reply
             t = str(body["cam"])[:500]
             return {"reply": self._deals_cmd(t) or self._projector_cmd(t) or self._camera_cmd(t)}
+        if isinstance(body.get("music"), list) and body["music"]:  # AI Nano: music out of the projector speaker
+            return self._music_cmd(body["music"])
         if "desk" in body and isinstance(body["desk"], list):  # AI Nano: the desk sensor's readings
             got = [{k: int(v) for k, v in r.items() if k in DESK_KEYS and isinstance(v, (int, float))}
                    for r in body["desk"][:20] if isinstance(r, dict)]
@@ -3220,8 +3310,10 @@ class Hub:
                          args=(self.brain.keys, lambda: self.pc.up() or self._peer({"ping": 1}, (2, 3)) is not None,
                                lambda t: self.answer(t, "telegram"), log, GROQ_STT)).start()
         for k, v in env_keys().items():  # same HUB_OLED/HUB_PRESENCE settings as run()
-            if k.startswith(("HUB_OLED", "HUB_PRESENCE", "HUB_CAMERA", "HUB_LIGHTS_AWAY", "HUB_SCREEN_", "HUB_EMPTY")):
+            if k.startswith(("HUB_OLED", "HUB_PRESENCE", "HUB_CAMERA", "HUB_LIGHTS_AWAY", "HUB_SCREEN_", "HUB_EMPTY",
+                             "WALL_")):  # WALL_VIDEO_SOUND=1 etc. for the projector's wall video
                 os.environ.setdefault(k, v)
+        hub_projector.keep_screen_on(log)  # the projector is this board's screen: never blank it
         oled.start(log=log)  # the OLED and desk sensor stay wired to this board; the AI Nano sends its states
         self._desk_to_peer()
         self.desk.start()
@@ -3261,7 +3353,8 @@ class Hub:
         threading.Thread(target=self.helper.loop, daemon=True, name="helper-nano").start()
         threading.Thread(target=self.upgrader.loop, daemon=True, name="upgrade-queue").start()
         for k, v in env_keys().items():  # HUB_OLED_SH1106=1 and friends can live in keys.env
-            if k.startswith(("HUB_OLED", "HUB_PRESENCE", "HUB_CAMERA", "HUB_LIGHTS_AWAY", "HUB_SCREEN_", "HUB_EMPTY")):
+            if k.startswith(("HUB_OLED", "HUB_PRESENCE", "HUB_CAMERA", "HUB_LIGHTS_AWAY", "HUB_SCREEN_", "HUB_EMPTY",
+                             "WALL_")):  # WALL_VIDEO_SOUND=1 etc. for the projector's wall video
                 os.environ.setdefault(k, v)
         oled.start(song=music.now_playing, log=log)
         button = env_keys().get("HUB_MUTE_GPIO") or os.getenv("HUB_MUTE_GPIO")
