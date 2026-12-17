@@ -34,6 +34,7 @@ def test_light_later_schedules_the_light_not_a_plain_timer(monkeypatch):
     nano = _load("nano_hub")
     done = []
     monkeypatch.setattr(nano.govee, "control", lambda a, v=None, k=None: done.append((a, v)) or "ok")
+    monkeypatch.setattr(nano, "_ring", lambda *a, **k: None)  # NOW is fixed: on a later real day the ring fired at once
     del nano._timers[:]
     try:
         assert nano.fixed_command("turn the lights off in 5 hours", now=NOW) == \
