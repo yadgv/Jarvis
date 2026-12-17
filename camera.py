@@ -271,6 +271,8 @@ HAND_LINKS = tuple(("palm", f + "_1") for f in FINGERS) + tuple(
 GPU_EVERY = 0.04   # fast mode: ask for a pose as often as the GPU answers (it runs in its own thread)
 GPU_WIDTH = 320    # frames sent to the GPU helper at this width (poseNet works at 224x224 inside anyway)
 VIEW_EVERY_GPU = 0.03  # with the GPU doing the looking, the preview can run at the camera's ~25-30 fps
+ECO_VIEW_EVERY = 0.25  # power guard eco/cool: preview + skeleton at about 4 fps (less CPU, still a skeleton)
+GPU_STUCK = 15.0       # a pose job older than this = the GPU thread died or hung: drop it and start a new one
 
 
 def _dist(a, b):
@@ -321,11 +323,12 @@ def gpu_status(path="~/.jarvis-hub/gpu_vision_status"):
 
 class GpuVision:
     """Client for hub/gpu_vision.py over its local socket. look() -> {"people": [...], "hands": [...]} or None
-    (no helper: the caller uses OpenCV). After a failure it rests 30 s before trying again."""
-    def __init__(self, path=None, timeout=0.6):
+    (no helper: the caller uses OpenCV). After a failure it rests 3 s, then 6, 12 ... 30 s while it keeps failing
+    (a busy Nano misses a look now and then; a flat 30 s rest each time hid the skeleton most of the time, Dec 17)."""
+    def __init__(self, path=None, timeout=1.0):
         self.path = os.path.expanduser(path or os.getenv("HUB_VISION_SOCK") or "~/.jarvis-hub/vision.sock")
         self.timeout, self.sock, self.down_until, self.ms, self.ok_at = timeout, None, 0.0, 0, 0.0
-        self.why = "not tried yet"
+        self.why, self.fails = "not tried yet", 0
 
     def ready(self):
         return time.time() >= self.down_until and os.path.exists(self.path)
@@ -334,7 +337,8 @@ class GpuVision:
         return time.time() - self.ok_at < 5
 
     def _drop(self, why):
-        self.why, self.down_until = why, time.time() + 30
+        self.fails += 1
+        self.why, self.down_until = why, time.time() + min(30, 3 * 2 ** (self.fails - 1))
         try:
             if self.sock is not None:
                 self.sock.close()
@@ -371,7 +375,7 @@ class GpuVision:
             res = json.loads(buf.decode())
             if res.get("error"):
                 raise RuntimeError(res["error"])
-            self.ms, self.ok_at, self.why = res.get("ms", 0), time.time(), "working"
+            self.ms, self.ok_at, self.why, self.fails = res.get("ms", 0), time.time(), "working", 0
             return res
         except Exception as e:
             self._drop("{}: {}".format(type(e).__name__, e))
@@ -787,6 +791,8 @@ class Eye:
         self.people, self.share = None, 0.0
         self.face, self.heads, self.heads_at, self.head_seen = None, [], -1e9, -1e9
         self.last_error, self.error_at, self.safe_until = "", -1e9, -1e9
+        self.safe_for = 0              # length of the current error safe mode (60 s, doubling to 10 min)
+        self.eco_until, self.eco_why = -1e9, ""  # power guard eco/cool: slower loop, skeleton stays
         self.open_lock, self.wake = threading.Lock(), threading.Event()
         self.resetter, self.resets = resetter, 0
         SAVED_DEVICE[0] = self.settings.get("device") or ""
@@ -841,9 +847,9 @@ class Eye:
             return "The camera is off (its light is off too). Say 'camera on' to turn it back on."
         if self.cap is None:
             return "The camera is on, but I can't open it ({}).".format(self.why_closed)
-        if self.error():
+        if self.error() and self.clock() < self.safe_until:
             return "The camera is on, but something went wrong: {}. I've dropped to the safe mode (slow preview, " \
-                   "no skeleton) for 10 minutes.".format(self.error())
+                   "no skeleton) for {} more seconds.".format(self.error(), int(self.safe_until - self.clock()))
         if self.clock() - self.last_frame_at > 5:
             return ("I have the camera open{}, but it hasn't sent a picture for {} seconds."
                     .format(" (" + LAST_OPEN["used"] + ")" if LAST_OPEN["used"] else "",
@@ -925,27 +931,40 @@ class Eye:
             self.fail("preview", e)
             return None
 
+    def eco(self, seconds, why=""):
+        """Power guard eco/cool (weak supply, heat): the loop slows down, but the skeleton stays on (Dec 17: this
+        used to reuse the error safe mode, re-armed every minute, so the skeleton vanished for good). 0 = off."""
+        self.eco_until, self.eco_why = (self.clock() + seconds, why) if seconds > 0 else (-1e9, "")
+
+    def in_eco(self, now=None):
+        return (self.clock() if now is None else now) < self.eco_until
+
     def overlay_skeleton(self, now):
         """(skeleton to draw or None, note for the status line). A busy Nano (projector, wall video, local
         Whisper) answers poses late: keep the last one for up to 3 s (twice the lag) instead of 1 s, and when
         the GPU helper isn't answering say so, rather than the skeleton just vanishing (Dec 16)."""
         g = self.gpu
-        keep = max(1.0, min(3.0, 2 * self.pose_lag))
+        keep = 3.0 if self.in_eco(now) else max(1.0, min(3.0, 2 * self.pose_lag))
         skel = self.skel if self.skel is not None and now - self.skel_at < keep else None
+        eco = "power saving ({}), slower".format(self.eco_why[:30]) if self.in_eco(now) else ""
         if g is None or skel is not None:
-            return skel, ""
+            return skel, eco
         if not g.live():
             return None, "no skeleton: " + str(g.why or "GPU pose helper down")[:48]
-        return None, "skeleton late (GPU busy)"
+        return None, "skeleton late (" + (eco or "GPU busy") + ")"
 
     def fail(self, where, e):
-        """Note an error, log it once a minute, and drop to the safe mode (1 fps preview, no overlay) for 10 min."""
+        """Note an error, log it once a minute, and drop to the safe mode (1 fps preview, no overlay): 60 s, doubling
+        while errors keep coming, up to 10 min; a quiet spell resets it (it used to be a flat 10 min that any
+        recurring error re-armed, so the skeleton never came back)."""
         now = self.clock()
         text = "{} failed: {}: {}".format(where, type(e).__name__, e)
         if text != self.last_error or now - self.error_at > 60:
             import traceback
             self.log("camera: " + text + " | " + traceback.format_exc().strip().splitlines()[-3:][0].strip())
-        self.last_error, self.error_at, self.safe_until = text, now, now + 600
+        quiet = now - self.error_at > max(self.safe_for, 60) + 60
+        self.safe_for = 60 if quiet or not self.safe_for else min(600, self.safe_for * 2)
+        self.last_error, self.error_at, self.safe_until = text, now, now + self.safe_for
         self.errors += 1
 
     def error(self):
@@ -993,6 +1012,8 @@ class Eye:
             "last_gesture": self.last_gesture,
             "last_gesture_ago": int(now - self.last_gesture_at) if self.last_gesture else None,
             "counts": dict(self.counts), "errors": self.errors, "error": self.error(), "resets": self.resets,
+            "eco": self.eco_why if self.in_eco(now) else "",
+            "safe_s": max(0, int(self.safe_until - now)),
             "uptime": int(now - self.started),
             "settings": {k: self.settings.get(k) for k in ("on", "preview", "overlay", "gesture", "watch",
                                                            "sensitivity", "nudge_min", "mirror", "flip")},
@@ -1057,6 +1078,10 @@ class Eye:
             hands = fast and (want == "always" or (bool(self.settings.get("gesture") or want) and
                                                     (bool(self.people) or now - self.last_seen < 5)))
             if self.gpu_async:  # the GPU thread takes the newest frame; this loop never waits for it
+                job = self.gpu_job
+                if job is not None and now - job[2] > GPU_STUCK:  # (a dead thread left it: no skeleton ever again)
+                    self.gpu_job = None
+                    self._gpu_thread("pose job stuck {:.0f} s".format(now - job[2]))
                 if self.gpu_job is None:
                     self.gpu_at, self.gpu_job = now, (frame, hands, now)
                     self.gpu_ready.set()
@@ -1278,6 +1303,8 @@ class Eye:
             now = self.clock()
             fast = now < self.viewing_until and now >= self.safe_until
             view = VIEW_EVERY_GPU if self.gpu is not None and self.gpu.live() else VIEW_EVERY
+            if self.in_eco(now):
+                view = max(view, ECO_VIEW_EVERY)
             sleep(view if fast else BURST_EVERY if now < self.burst_until else IDLE_EVERY)
 
     def _pose_done(self, asked, now):
@@ -1288,22 +1315,35 @@ class Eye:
 
     def gpu_loop(self):
         """Pose looks in their own thread: the camera loop keeps capturing and previewing while the GPU works."""
-        while True:
+        me = threading.current_thread()
+        while getattr(self, "gpu_thread", me) is me:  # a newer thread took over: this one stops
             self.gpu_ready.wait(5)
             self.gpu_ready.clear()
             job = self.gpu_job
             if job is None:
                 continue
-            frame, hands, asked = job
             try:
+                frame, hands, asked = job
                 res = self.gpu.look(frame, hands=hands)
-            except Exception as e:
-                self.fail("GPU vision", e)
-                res = None
-            if res is not None:
-                self._pose_done(asked, self.clock())
-                self.gpu_done = res
-            self.gpu_job = None
+                if res is not None:
+                    self._pose_done(asked, self.clock())
+                    self.gpu_done = res
+            except Exception as e:  # nothing may kill this thread: a dead one left the job set = no skeleton forever
+                try:
+                    self.fail("GPU vision", e)
+                except Exception:
+                    pass
+            finally:
+                if self.gpu_job is job:
+                    self.gpu_job = None
+
+    def _gpu_thread(self, why=""):
+        """Start (or replace) the pose thread."""
+        if why:
+            self.log("camera: restarting the GPU pose thread ({})".format(why))
+        t = threading.Thread(target=self.gpu_loop, daemon=True, name="camera-gpu")
+        self.gpu_thread = t
+        t.start()
 
     def start(self):
         if not getattr(self, "running", False):
@@ -1312,7 +1352,7 @@ class Eye:
             atexit.register(self.close)
             if self.gpu is not None:
                 self.gpu_async = True
-                threading.Thread(target=self.gpu_loop, daemon=True, name="camera-gpu").start()
+                self._gpu_thread()
             threading.Thread(target=self.loop, daemon=True, name="camera").start()
         return self
 
