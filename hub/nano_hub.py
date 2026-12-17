@@ -1953,11 +1953,12 @@ class Hub:
                                                                  home=lambda: not self.phone.away())]
 
     def _power_level(self, level, why):
-        """power_guard.py: eco/cool = tiny.en and the camera's 1 fps safe mode; cool also closes previews."""
+        """power_guard.py: eco/cool = tiny.en and a slower camera (the skeleton stays; Dec 17 it used the error
+        safe mode, re-armed every minute, which hid the skeleton for good); cool also closes previews."""
         hub_stt.ECO[0] = level != "full"
         eye = getattr(self, "eye", None)
-        if eye is not None and level != "full":
-            eye.safe_until = eye.clock() + 900
+        if eye is not None:
+            eye.eco(900 if level != "full" else 0, why)
             if level == "cool":
                 eye.viewing_until = 0
 

@@ -890,3 +890,49 @@ def test_overlay_skeleton_survives_a_slow_gpu_and_says_why_when_its_down(tmp_pat
     assert skel is None and "not running" in note
     e2, c2 = make_eye(tmp_path)  # no GPU at all (PC): nothing to say
     assert e2.overlay_skeleton(c2[0]) == (None, "")
+
+
+def test_power_saving_keeps_the_skeleton_and_lifts(tmp_path):
+    """Dec 17: the power guard re-armed the error safe mode every minute, so the skeleton never came back."""
+    e, clock = make_eye(tmp_path, gpu=FakeGpu())
+    e.step(blank(), clock[0])
+    e.eco(900, "input 4.70 V")
+    assert e.safe_until < clock[0]  # eco is not the error safe mode: the overlay still draws
+    skel, note = e.overlay_skeleton(clock[0] + 2.5)
+    assert skel is not None and "power saving" in note
+    assert e.stats()["eco"]
+    e.eco(0)
+    assert not e.in_eco() and e.overlay_skeleton(clock[0])[1] == ""
+
+
+def test_safe_mode_is_short_and_grows_only_while_errors_keep_coming(tmp_path):
+    e, clock = make_eye(tmp_path)
+    e.fail("frame", ValueError("x"))
+    assert e.safe_until - clock[0] == 60
+    clock[0] += 30
+    e.fail("frame", ValueError("x"))
+    assert e.safe_until - clock[0] == 120
+    clock[0] += 2000  # a quiet spell: back to 60 s
+    e.fail("frame", ValueError("x"))
+    assert e.safe_until - clock[0] == 60
+
+
+def test_stuck_gpu_job_is_dropped_and_the_thread_restarted(tmp_path):
+    e, clock = make_eye(tmp_path, gpu=FakeGpu())
+    started = []
+    e._gpu_thread = lambda why="": started.append(why)
+    e.gpu_async, e.viewing_until = True, clock[0] + 100
+    e.gpu_job = (blank(), False, clock[0] - camera.GPU_STUCK - 1)  # left behind by a dead thread
+    e.step(blank(), clock[0])
+    assert started and "stuck" in started[0]
+    assert e.gpu_job is not None and e.gpu_job[2] == clock[0]  # a fresh job went out
+
+
+def test_gpu_client_rests_briefly_then_longer(tmp_path):
+    import time as _t
+    g = camera.GpuVision(path=os.path.join(str(tmp_path), "none.sock"))
+    g._drop("timeout")
+    first = g.down_until - _t.time()
+    g._drop("timeout")
+    g._drop("timeout")
+    assert first <= 3.1 and g.down_until - _t.time() > 10

@@ -2,7 +2,7 @@
 type: issue
 tags: [issue]
 summary: "Open problems as of Dec 2 2026; update when fixed"
-updated: 2026-12-16
+updated: 2026-12-17
 ---
 # Known issues
 
@@ -119,5 +119,5 @@ Daily log review runs at 9 PM in its own thread.
 - [ ] 2026-12-16: desk hand tracking untested on the real camera/projector: pinch thresholds (0.32/0.45), dwell 0.7 s, calibration blob thresholds and fps are guesses. MediaPipe needs a manual install (see [[projector-desk]] / Handoff). OpenCV fallback is rough under projector light (skin colour shifts).
 - [ ] 2026-12-16: wall scenes tested headless only (render check + tests). Track name/position needs `pip install winrt-Windows.Media.Control`; real audio-reactive needs `pip install soundcard` (else a soft fake beat). Minecraft pictures need internet once (free picture services); until cached the drawn pixel world shows.
 - [ ] 2026-12-16: desk apps tested with synthetic hand events and a PIL preview only (no projector/camera yet). Tune on the real desk: hit sizes (HANDLE in projector/apps/base.py), pinch jitter while drawing, and set PROJECTOR_DESK_W_CM/H_CM so the ruler reads true. The tk Canvas draws no glow blur, so lines may look thinner than the preview.
-- [ ] 2026-12-16 Camera skeleton gone after PRs #333/#334: hub log showed 141 MB free RAM, load 4.5, OC ALARM, local Whisper loaded; the skeleton only comes from the GPU pose helper, so a starved/stopped hikari-vision = no skeleton (late poses were dropped after 1 s). Preview now keeps poses up to 3 s and prints the reason on its status line. If it says "not running": `sudo systemctl restart hikari-vision`; real fix = less RAM use on the Nano (projector off, wall video off). [[camera]]
+- [x] 2026-12-17 fixed (power guard eco re-armed the no-overlay safe mode every minute; see [[camera]]). Was: 2026-12-16 Camera skeleton gone after PRs #333/#334: hub log showed 141 MB free RAM, load 4.5, OC ALARM, local Whisper loaded; the skeleton only comes from the GPU pose helper, so a starved/stopped hikari-vision = no skeleton (late poses were dropped after 1 s). Preview now keeps poses up to 3 s and prints the reason on its status line. If it says "not running": `sudo systemctl restart hikari-vision`; real fix = less RAM use on the Nano (projector off, wall video off). [[camera]]
 - [ ] 2026-12-16 Hub crashed after 'wall mode': PC log shows hub `soctherm: OC ALARM` over-current events and ~215 MB free RAM at the time. Wall scenes no longer draw while the video plays, Tk 20 fps, GPU decode; the power supply (5 V 4 A barrel + J48 jumper) is still the root risk. Wall video/gesture fixes untested on hardware.
