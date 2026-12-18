@@ -161,7 +161,9 @@ def _command(t: str, macros: bool = True):
     dk = desk.parse(t)
     if dk:
         return dk
-    light = govee.parse(t)
+    # Whisper's usual mishearings of "lights off" (Dec 15-16 log: "Let's off." got "Sounds good" and a video
+    # pause; "Late to off" became a 5-hour timer).
+    light = govee.parse("lights off" if re.fullmatch(r"(?:let'?s|lets|late to|light'?s to|lights to) off", t) else t)
     if light:
         return "light", {"action": light[0], "value": light[1]} if light[1] is not None else {"action": light[0]}
     import quick_replies   # time and date: same patterns and words as the hub (persona/commands.json)

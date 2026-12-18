@@ -614,7 +614,7 @@ def phone_send_intent(text: str) -> bool:
                  text or "", re.I):
         return False      # nothing named to send: the model asks what (or what to write)
     if not re.search(r"\b(?:link|url|address|page|site|tab|slides?|deck|presentation|powerpoint|script|document|"
-                     r"doc|brief|summary|file|pdf|screen|this|that|it)\b", text or "", re.I):
+                     r"doc|brief|summary|file|pdf|screen|this|that|it|them|those|deals?|links)\b", text or "", re.I):
         return False      # "send my shopping list...": the model writes the words itself
     return bool(PHONE_SEND.search(text or "")) and not phone_test_intent(text)
 

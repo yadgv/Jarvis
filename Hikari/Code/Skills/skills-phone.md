@@ -5,7 +5,7 @@ path: skills/phone.py
 summary: "Reaching him on his phone when he's away from the PC"
 aliases: [phone.py]
 tags: [code, skills]
-updated: 2026-12-14
+updated: 2026-12-17
 ---
 # skills/phone.py
 
@@ -40,3 +40,5 @@ Needs the Telegram bot set up (telegram_bot.py).
 
 Part of [[Skills]]
 - Dec 11 log: "send this link to my phone" uses a link he copied when none is on screen (it had sent the page title).
+
+- Dec 17: "send them / the deals / the links to my phone" right after a deal search sends the real deal links (the model had invented example.com-style URLs).

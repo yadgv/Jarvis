@@ -5,7 +5,7 @@ path: brain/offline.py
 summary: "The basics with no internet"
 aliases: [offline.py]
 tags: [code, brain]
-updated: 2026-12-10
+updated: 2026-12-17
 ---
 # brain/offline.py
 
@@ -48,3 +48,5 @@ Part of [[Brain MOC]]
 Dec 3: "what's the time in Tokyo" no longer answers with local time (goes to the model). Patterns frozen; covered by `tests/phrases.txt`.
 Dec 3: time/date now come from [[quick_replies]] (shared with the hub).
 - Dec 10 log: "pause/play/stop the video (on my PC)" is a quick media command; the hub model had said "Paused it" four times without calling anything.
+
+- Dec 17: misheard "lights off" ("let's off", "late to off") runs the light quick command.

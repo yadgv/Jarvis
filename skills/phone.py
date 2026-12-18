@@ -119,6 +119,7 @@ def test_phone(a=None):
 
 TELEGRAM_FILE_LIMIT = 50 * 1024 * 1024    # a bot can send files up to 50 MB
 _URL = re.compile(r"https?://\S+")
+_DEALS_REF = re.compile(r"\b(?:them|those|the deals?|deal links?|the links|these links|all three|all of them)\b", re.I)
 
 
 def _what(request: str, a: dict) -> str:
@@ -181,6 +182,15 @@ def send_to_phone(a=None):
                 telegram_bot.notify(re.sub(r"<[^>]+>", "", workspace._ws["doc"])[:3900])
                 return "Sent the brief to his phone (Telegram)."
             return "There's no brief to send. Offer to brief what's on his screen first."
+        # "Send them to my phone" after a deal search: the real deal links. Dec 16 log: the model made up
+        # "amazon.ca/dp/example1" links and the page title of another window went instead.
+        if _DEALS_REF.search(request) or re.search(r"https?://\S*example", text):
+            from skills import deal_finder
+            msg = deal_finder.recent_message()
+            if msg:
+                telegram_bot.notify(msg)
+                print("[phone] sent the last deal links to Telegram")
+                return "Sent the deal links to his phone (Telegram)."
         from skills import sight
         seen = sight.read()
         url = seen.get("url") or ""

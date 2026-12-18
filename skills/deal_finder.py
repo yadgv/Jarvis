@@ -44,6 +44,21 @@ def _load():
         return {}
 
 
+RECENT_MINUTES = 15
+
+
+def recent_message():
+    """The phone message for the last deal search, if it was in the last RECENT_MINUTES, else ''."""
+    try:
+        if time.time() - os.path.getmtime(_last_path()) > RECENT_MINUTES * 60:
+            return ""
+    except OSError:
+        return ""
+    last = _load()
+    picks = [p for p in last.get("picks") or [] if p.get("url")]
+    return deals.message(last.get("item", "that"), picks) if picks else ""
+
+
 def _camera_item():
     """(search words, None) for what he's holding, or (None, why not)."""
     from skills import camera
