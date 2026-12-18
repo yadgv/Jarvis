@@ -65,6 +65,8 @@ def wants(text):
     if not _ASK.search(t) or _NOT.search(t):
         return None
     item = t
+    # Dec 16 log: "...and send them to my phone" became part of the search words.
+    item = re.sub(r"\b(?:and|then|&)\s+(?:send|text|put|share|open|show)\b.*$", " ", item)
     item = re.sub(r"^(?:hey |ok |okay )?(?:hikari|nour|jarvis)\b,? ?", "", item)
     item = re.sub(r"\b(?:can|could|would) you\b|\bplease\b|\bi want\b|\bi need\b|\bhelp me\b", " ", item)
     item = re.sub(r"\b(?:find|get|look for|search for|hunt for|check|shop (?:around )?for|where (?:can|could|should) "
