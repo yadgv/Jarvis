@@ -2107,8 +2107,10 @@ class Hub:
     def _camera_wave(self, reason=""):
         """Hand control (an open hand held still, only when he turned it on): pause/resume the music if it's
         playing, else mute / unmute. Each trigger is logged with why, to trace false ones."""
-        if getattr(self, "role", "all") == "camera" and self._peer({"wave": reason}):
-            return  # music and the mic are on the AI Nano
+        # split hub: the music plays here (projector speaker, Dec 17), the mic is on the AI Nano: pause the
+        # music here, else the AI Nano mutes/unmutes (it used to send every wave there, where no music plays)
+        if getattr(self, "role", "all") == "camera" and not music.playing() and self._peer({"wave": reason}):
+            return
         self._camera_event("Hand control: " + ("music" if music.playing() else "mute") +
                            (" ({})".format(reason) if reason else ""))
         if music.playing():

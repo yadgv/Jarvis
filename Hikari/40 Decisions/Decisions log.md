@@ -2,7 +2,7 @@
 type: decision
 tags: [decision, log]
 summary: "Dated list of product decisions ziad made; check before changing behaviour"
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 # Decisions log
 
@@ -160,3 +160,4 @@ updated: 2026-12-17
 | 2026-12-17 | Nano RAM/CPU pass (ziad): GPU poses capped at ~12/s, one local Whisper model in RAM. Gemini headless (`agy -p`) can't read files without a command allow-rule in its settings, so Claude did it ([[camera]], [[hub-nano_hub]]) |
 | 2026-12-17 | Gemini Nano pass (branch gemini/nano-opt): no OpenCV on HUB_ROLE=ai (`HIKARI_NO_CV2`), keys.env parsed only when it changes, timer threads nap until due (max 30 s), camera timeline and travel cache only written when changed, power-guard `seen` capped at 500 ([[hub-nano_hub]], [[camera]], [[camera_kit]]) |
 | 2026-12-17 | Projector speaker (ziad): hub audio falls back to the HDMI sink (projector speaker) when there's no EMEET/USB speaker; split hub plays music on the camera Nano (projector speaker), Hikari's voice stays on B's speakerphone; projector screen never blanks (xset/GNOME/xorg) ([[hub-nano_hub]], [[hub-hub_projector]]) |
+| 2026-12-18 | Gestures fix: hands watched ~4x/s while gestures are on and he is in view (not only after a big move); GPU client waits for the hand model to load; helper connection 60 s; split hub hand control pauses music on the camera Nano (where it plays) and only sends mute/unmute to B ([[camera]], [[hub-nano_hub]]) |

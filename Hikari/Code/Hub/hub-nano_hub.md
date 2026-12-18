@@ -5,7 +5,7 @@ path: hub/nano_hub.py
 summary: "Hikari room hub: runs on the Jetson Nano (or a Pi) with a USB speakerphone"
 aliases: [nano_hub.py]
 tags: [code, hub]
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 # hub/nano_hub.py
 
@@ -118,7 +118,7 @@ Dec 15: `_camera_photo`, `_camera_ask` (free vision via [[hub-hub_vision]]), `_c
 - Dec 16: light commands with a time go to `light_later` first ([[hub-later]]); alarms / 'remind me at' in `fixed_command`; `cancel_timer` + `POST /timers`.
 
 ## Split hub (HUB_ROLE, Dec 16)
-`HUB_ROLE` in keys.env: `all` (default), `camera` (`_run_camera`: no mic/wake loop, eye + projector + phone API; `phone_api.PROXY` passes non-camera requests to the AI Nano; `voice.say`, hand control and gesture answers go to it via `_peer`; Telegram only while PC and AI Nano are off), `ai` (camera off; camera/projector/deal sentences go to the camera Nano as `{"cam": text}`). Route `PC POST /peer` (`_from_peer`, helper token). OLED + desk sensor run on the camera Nano; the AI Nano mirrors `oled.show` there (`{"oled": [state, text]}`). Dec 17: A sends desk readings to B each second (`{"desk": [...]}`, `_desk_to_peer`), so B runs the desk logic (A's `desk.tick` only while B is down) and mirrors `oled.presence` back (`{"screen"}`); B behind NAT asks A for the Govee LAN IP (`{"govee_ip"}`) and the phone Wi-Fi look (`{"phone_wifi"}`, `PhonePresence.probe`); B tells A home/away (`{"phone"}`). install_nano.sh skips GPU vision with `HUB_ROLE=ai`. shortcut: no song line on the OLED. Other Nano down = 30 s rest, then done locally. Setup: hub/HELPER.md "Split hub". Test: tests/test_phone_api.py split hub.
+`HUB_ROLE` in keys.env: `all` (default), `camera` (`_run_camera`: no mic/wake loop, eye + projector + phone API; `phone_api.PROXY` passes non-camera requests to the AI Nano; `voice.say`, hand control and gesture answers go to it via `_peer`; Telegram only while PC and AI Nano are off), `ai` (camera off; camera/projector/deal sentences go to the camera Nano as `{"cam": text}`). Route `PC POST /peer` (`_from_peer`, helper token). OLED + desk sensor run on the camera Nano; the AI Nano mirrors `oled.show` there (`{"oled": [state, text]}`). Dec 17: A sends desk readings to B each second (`{"desk": [...]}`, `_desk_to_peer`), so B runs the desk logic (A's `desk.tick` only while B is down) and mirrors `oled.presence` back (`{"screen"}`); B behind NAT asks A for the Govee LAN IP (`{"govee_ip"}`) and the phone Wi-Fi look (`{"phone_wifi"}`, `PhonePresence.probe`); B tells A home/away (`{"phone"}`). install_nano.sh skips GPU vision with `HUB_ROLE=ai`. shortcut: no song line on the OLED. Other Nano down = 30 s rest, then done locally. Dec 18: hand control on the camera Nano pauses music there (it plays there since #344), else sends `{"wave"}` to B for mute. Setup: hub/HELPER.md "Split hub". Test: tests/test_phone_api.py split hub.
 
 - Dec 17 projector speaker: `pulse_devices` picks EMEET > USB > HDMI sink (`HUB_SINK` forces one), switches the Nano's HDA card to `output:hdmi-stereo` when it has no HDMI sink (`hdmi_profile`), and sets it as default. Split hub: the AI Nano's room_music calls (`MUSIC_CALLS`) go to the camera Nano as `{"music": [name, arg]}` (`_music_to_peer` / `_music_cmd`) so songs play from the projector speaker; non-music words never cross the cable (`MUSIC_WORDS`); A down or `HUB_MUSIC_HERE=1` = plays on B. `WALL_*` keys.env lines reach the camera Nano's env (wall video sound). Test: tests/test_hub_projector_audio.py.
 

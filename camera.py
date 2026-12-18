@@ -275,6 +275,9 @@ GPU_WIDTH = 320    # frames sent to the GPU helper at this width (poseNet works 
 VIEW_EVERY_GPU = 0.03  # with the GPU doing the looking, the preview can run at the camera's ~25-30 fps
 ECO_VIEW_EVERY = 0.25  # power guard eco/cool: preview + skeleton at about 4 fps (less CPU, still a skeleton)
 GPU_STUCK = 15.0       # a pose job older than this = the GPU thread died or hung: drop it and start a new one
+HAND_WATCH_EVERY = 0.25  # gestures on + him in view: hands looked for ~4x/s even when nothing big moves (Dec 18)
+HAND_COLD = 100.0      # no hand answer for this long = the helper unloaded its hand model (HAND_IDLE 120 s there)
+HAND_LOAD_TIMEOUT = 30.0  # loading the hand model takes seconds on a 2 GB Nano: wait for it instead of dropping
 
 
 def _dist(a, b):
@@ -331,6 +334,7 @@ class GpuVision:
         self.path = os.path.expanduser(path or os.getenv("HUB_VISION_SOCK") or "~/.jarvis-hub/vision.sock")
         self.timeout, self.sock, self.down_until, self.ms, self.ok_at = timeout, None, 0.0, 0, 0.0
         self.why, self.fails = "not tried yet", 0
+        self.hands_ok_at = 0.0  # last answer that had the hand model in it
 
     def ready(self):
         return time.time() >= self.down_until and os.path.exists(self.path)
@@ -366,6 +370,10 @@ class GpuVision:
                 self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
                 self.sock.settimeout(self.timeout * 5)  # (the first look loads the model)
                 self.sock.connect(self.path)
+            # a hand look after the helper unloaded its hand model waits for the load (seconds); the old 1 s
+            # timeout dropped every first hand look, so gestures never got going (Dec 18 "gestures dont work")
+            cold = hands and time.time() - self.hands_ok_at > HAND_COLD
+            self.sock.settimeout(HAND_LOAD_TIMEOUT if cold else self.timeout)
             self.sock.sendall((json.dumps({"w": w, "h": h, "hands": bool(hands), "rgb": True}) + "\n").encode() + f.tobytes())
             buf = b""
             while not buf.endswith(b"\n"):
@@ -373,10 +381,11 @@ class GpuVision:
                 if not chunk:
                     raise EOFError("helper closed")
                 buf += chunk
-            self.sock.settimeout(self.timeout * (5 if hands and not self.live() else 1))
             res = json.loads(buf.decode())
             if res.get("error"):
                 raise RuntimeError(res["error"])
+            if hands:
+                self.hands_ok_at = time.time()
             self.ms, self.ok_at, self.why, self.fails = res.get("ms", 0), time.time(), "working", 0
             return res
         except Exception as e:
@@ -807,6 +816,7 @@ class Eye:
         self.counts = {"arrivals": 0, "gestures": 0, "nudges": 0, "alerts": 0, "frames": 0}
         self.last_gesture, self.last_gesture_at = "", -1e9
         self.extras = []               # fn(eye, frame, now, events) after every frame (camera_kit.Kit)
+        self.hand_watch = False        # gestures on + him in view: hands looked for ~4x/s (step())
         self.want_hands = None         # fn() -> True: ask the GPU for hand skeletons too (gesture shortcuts)
         self.extra_err_at = -1e9
 
@@ -1072,13 +1082,19 @@ class Eye:
         self.size = tuple(np.asarray(frame).shape[1::-1][:2]) if frame is not None else self.size
         k = SENSITIVITY.get(self.settings.get("sensitivity"), 1.0)
         fast = now < self.burst_until or now < self.viewing_until
+        want = self._call(self.want_hands)
+        # gestures on and him in view: keep looking for hands a few times a second. They used to be looked for
+        # only after a big move (or with the preview open), so a sign held still was never seen (Dec 18)
+        watch = self.hand_watch = (self.gpu is not None and (self.gpu.live() or self.gpu.ready()) and
+                                   bool(self.settings.get("gesture") or want) and
+                                   (bool(self.people) or now - self.last_seen < 30))
         g = None
-        if self.gpu is not None and now - self.gpu_at >= (GPU_EVERY if fast else PERSON_EVERY):
+        if self.gpu is not None and now - self.gpu_at >= (GPU_EVERY if fast else HAND_WATCH_EVERY if watch
+                                                          else PERSON_EVERY):
             # the hand model only while hand control is on and someone's actually there; want_hands() ==
             # "always" (projector desk mode: the camera looks down at the desk, no body in view) skips that
-            want = self._call(self.want_hands)
-            hands = fast and (want == "always" or (bool(self.settings.get("gesture") or want) and
-                                                    (bool(self.people) or now - self.last_seen < 5)))
+            hands = (fast or watch) and (want == "always" or (bool(self.settings.get("gesture") or want) and
+                                                              (bool(self.people) or now - self.last_seen < 5)))
             if self.gpu_async:  # the GPU thread takes the newest frame; this loop never waits for it
                 job = self.gpu_job
                 if job is not None and now - job[2] > GPU_STUCK:  # (a dead thread left it: no skeleton ever again)
@@ -1164,10 +1180,10 @@ class Eye:
         look = False
         # desk mode (projector) reads the hands as a cursor: hand control would mute/unmute every time he
         # opened his hand on the desk (Dec 16 "gestures tweaking out"), so it rests while desk mode runs
-        desk = self._call(self.want_hands) == "always"
+        desk = want == "always"
         if desk:
             self.palm_hold.feed(None, now)
-        elif self.settings.get("gesture") and fast and gpu_on:
+        elif self.settings.get("gesture") and (fast or watch) and gpu_on:
             if g is not None:  # the GPU hand skeleton: the hand with the most straight fingers
                 hands = [hf for hf in (hand_from_kp(hd.get("kp") or {}) for hd in g.get("hands") or []) if hf]
                 self.palm, self.palm_at, look = (max(hands, key=lambda hf: hf[1]) if hands else None), now, True
@@ -1307,7 +1323,8 @@ class Eye:
             view = VIEW_EVERY_GPU if self.gpu is not None and self.gpu.live() else VIEW_EVERY
             if self.in_eco(now):
                 view = max(view, ECO_VIEW_EVERY)
-            sleep(view if fast else BURST_EVERY if now < self.burst_until else IDLE_EVERY)
+            sleep(view if fast else BURST_EVERY if now < self.burst_until else
+                  HAND_WATCH_EVERY if getattr(self, "hand_watch", False) else IDLE_EVERY)
 
     def _pose_done(self, asked, now):
         gap = now - self.pose_at
