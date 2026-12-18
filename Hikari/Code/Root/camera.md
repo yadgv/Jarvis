@@ -5,7 +5,7 @@ path: camera.py
 summary: "Webcam core (PC + hub, py3.8): motion/person presence, hand control (opt-in), break nudges, room watch snapshots, free vision, camera on/off; nothing recorded"
 aliases: [camera.py]
 tags: [code, root, camera, hub]
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 # camera.py
 
@@ -46,3 +46,4 @@ Skeleton gone for good (Dec 17 fix): the hub's power guard ([[hub-power_guard]])
 - Dec 17: `GPU_EVERY` 0.08 (max ~12 poses/s, was 25/s) to leave CPU for the rest of the Nano.
 
 - Dec 17: `HIKARI_NO_CV2=1` (set by nano_hub on HUB_ROLE=ai) skips `import cv2`; `camera.cv2` is then None.
+- Dec 18 ("gestures dont work"): hands were only looked for in fast mode (big move or preview open), so a sign held still was never seen. Now `hand_watch`: hand control / gesture shortcuts / pointer on + him in view (30 s) = GPU hand looks every `HAND_WATCH_EVERY` 0.25 s and the loop runs at that rate. `GpuVision` waits up to `HAND_LOAD_TIMEOUT` 30 s when the hand model is cold (no hand answer in `HAND_COLD` 100 s; it dropped the first hand look at 1 s before). hub/gpu_vision.py keeps a connection 60 s (was 10 s, the idle look every ~10 s lost every other one).

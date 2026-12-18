@@ -2,7 +2,7 @@
 type: issue
 tags: [issue]
 summary: "Open problems as of Dec 2 2026; update when fixed"
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 # Known issues
 
@@ -129,3 +129,4 @@ Daily log review runs at 9 PM in its own thread.
 - [x] 2026-12-17 OpenCV is imported even on the AI Nano (HUB_ROLE=ai, no camera): ~30-60 MB that could be saved with a lazy import. Fixed: nano_hub reads HUB_ROLE early and sets `HIKARI_NO_CV2=1`, camera.py then skips `import cv2` (numpy still loads). [[camera]]
 - [ ] 2026-12-17 Gemini's other Nano ideas not done (low value or not provably same behaviour): cache desk `today_min` in Desk.live, package watch reusing the motion frame, preview contours on the small mask, PC.claimed() event wait. [[hub-nano_hub]]
 - [ ] 2026-12-17 Projector speaker silent + 'play a song' did nothing on the split hub: camera Nano now uses HDMI audio and B sends music there. Untested on hardware; why B's own playback did nothing is unconfirmed (no Nano journal). Check `journalctl -u jarvis-hub | grep -E 'audio|music|PulseAudio'` on both. [[hub-nano_hub]]
+- [ ] 2026-12-18 Gestures (hand control, shortcuts) fixed in code, untested on hardware: hand watch at 4 looks/s adds GPU/CPU load while gestures are on and he is at the desk; if the Nano struggles, raise `HAND_WATCH_EVERY`. Check `journalctl -u hikari-vision | grep hand` (model load) and `journalctl -u jarvis-hub | grep -E "gesture|hand control"`. [[camera]]

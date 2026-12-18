@@ -118,7 +118,7 @@ def serve(models):
             conn, _ = srv.accept()
         except socket.timeout:
             continue
-        conn.settimeout(10)
+        conn.settimeout(60)  # the camera asks every ~10 s when idle: 10 s dropped every other look (Dec 18)
         try:
             while True:
                 head = read_line(conn)

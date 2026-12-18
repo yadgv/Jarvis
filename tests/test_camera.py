@@ -1,11 +1,14 @@
 """Webcam (camera.py, skills/camera.py, hub glue): motion, wave, break nudges, room watch, privacy switch,
 spoken commands, free vision, and the PC skill's free-first / ask-before-Claude path."""
 import ast
+import socket
+import time
 import json
 import os
 import sys
 
 import numpy as np
+import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "hub"))
@@ -936,3 +939,52 @@ def test_gpu_client_rests_briefly_then_longer(tmp_path):
     g._drop("timeout")
     g._drop("timeout")
     assert first <= 3.1 and g.down_until - _t.time() > 10
+
+
+def test_gesture_held_still_is_seen_without_preview_or_motion(tmp_path):
+    """Dec 18 'gestures dont work': hands were only looked for after a big move or with the preview open,
+    so an open hand held still never fired. With hand control on and him in view, hands are watched ~4x/s."""
+    fired = []
+    e, clock = make_eye(tmp_path, gpu=FakeGpu(), on_wave=fired.append)
+    e.step(blank(), clock[0])
+    e.set_wave(True)
+    for i in range(12):  # 3 s, no motion, no preview
+        clock[0] += camera.HAND_WATCH_EVERY
+        e.step(blank(), clock[0])
+    assert e.hand_watch and True in e.gpu.calls and len(fired) == 1
+
+
+def test_no_hand_watch_when_gestures_off(tmp_path):
+    e, clock = make_eye(tmp_path, gpu=FakeGpu())
+    for i in range(12):
+        clock[0] += camera.HAND_WATCH_EVERY
+        e.step(blank(), clock[0])
+    assert not e.hand_watch and True not in e.gpu.calls and len(e.gpu.calls) == 1
+
+
+@pytest.mark.skipif(not hasattr(socket, "AF_UNIX") or camera.cv2 is None, reason="needs AF_UNIX + OpenCV")
+def test_gpu_client_waits_for_the_hand_model_to_load(tmp_path, monkeypatch):
+    """The first hand look loads the hand model (seconds): the client used to give up after 1 s."""
+    import json
+    import threading
+    path = os.path.join(str(tmp_path), "v.sock")
+    srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    srv.bind(path)
+    srv.listen(1)
+
+    def serve():
+        conn, _ = srv.accept()
+        f = conn.makefile("rb")
+        for _ in range(2):
+            head = json.loads(f.readline())
+            f.read(head["w"] * head["h"] * 3)
+            if head.get("hands"):
+                time.sleep(0.6)  # "loading the hand model"
+            conn.sendall((json.dumps({"people": [], "hands": [], "ms": 1}) + "\n").encode())
+        conn.close()
+    threading.Thread(target=serve, daemon=True).start()
+    monkeypatch.setattr(camera, "HAND_LOAD_TIMEOUT", 3.0)
+    g = camera.GpuVision(path=path, timeout=0.2)
+    assert g.look(blank()) is not None
+    assert g.look(blank(), hands=True) is not None and g.hands_ok_at > 0
+    srv.close()
