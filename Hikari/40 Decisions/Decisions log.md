@@ -163,3 +163,4 @@ updated: 2026-12-21
 | 2026-12-18 | Gestures fix: hands watched ~4x/s while gestures are on and he is in view (not only after a big move); GPU client waits for the hand model to load; helper connection 60 s; split hub hand control pauses music on the camera Nano (where it plays) and only sends mute/unmute to B ([[camera]], [[hub-nano_hub]]) |
 | 2026-12-21 | Keep the split hub (A camera/projector/front door, B voice+AI) but link it without the helper service: shared phone token + cable discovery |
 | 2026-12-21 | Local PC model is a free brain after the big free cloud ones by default (8B is weaker than gpt-oss-120b); LOCAL_FIRST to flip |
+| 2026-12-21 | Local model: a `hikari-qwen3.5` copy with an 8k context, thinking off; still a fallback after the cloud brains (slower, and it made up a weather answer without the tool) |

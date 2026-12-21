@@ -108,7 +108,7 @@ OPENROUTER_MODELS = [
 # cost nothing and work offline. Off when empty. To turn on: install Ollama
 # (ollama.com/download), run `ollama pull llama3.2:3b`, then set it here.
 # Anything harder, or anything it isn't sure of, still goes to Claude.
-LOCAL_MODEL = "qwen3.5:9b"               # preferred model; any model the running Ollama/LM Studio has is used
+LOCAL_MODEL = "hikari-qwen3.5"           # preferred model (qwen3.5:9b with an 8k context: `ollama create hikari-qwen3.5`, see Local model setup); else any model the server has
                                          # if this one isn't there. "off" = never use the local server.
 LOCAL_FIRST = False                      # True = the PC's local model answers before the free cloud brains
 # With no internet, simple commands (time, timers, alarms, reminders, volume,

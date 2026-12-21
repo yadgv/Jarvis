@@ -88,7 +88,8 @@ def pick(names, wanted=""):
     for n in names:
         if wanted and (n == wanted or n.split(":latest")[0] == wanted.split(":latest")[0]):
             return n
-    return names[0] if names else None
+    own = [n for n in names if n.startswith("hikari-")]  # made with a bigger context (see Local model setup)
+    return (own or names or [None])[0]
 
 
 def detect(force=False):
@@ -156,7 +157,7 @@ def brain_target():
     if not t:
         return None
     return {"url": t["url"], "model": t["model"], "who": f"local {t['model']}", "rest_key": "local:" + t["model"],
-            "tools": True, "short_tools": True, "max_tokens": 1024, "extra": {}, "timeout": (4, 30),
+            "tools": True, "short_tools": True, "max_tokens": 1024, "extra": {"reasoning_effort": "none"}, "timeout": (4, 30),
             "headers": {"Authorization": "Bearer local"}}
 
 

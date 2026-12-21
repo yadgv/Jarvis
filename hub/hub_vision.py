@@ -40,8 +40,9 @@ def groq(pic, question, keys, log=print):
     if not key:
         return None
     url = "data:image/jpeg;base64," + base64.b64encode(pic).decode("ascii")
-    body = {"model": keys.get("HUB_GROQ_VISION_MODEL") or "meta-llama/llama-4-scout-17b-16e-instruct",
-            "max_tokens": 300, "temperature": 0.2,
+    # llama-4-scout was retired on Groq; qwen3.8-27b sees images (tested Dec 21).
+    body = {"model": keys.get("HUB_GROQ_VISION_MODEL") or "qwen/qwen3.8-27b",
+            "max_tokens": 300, "temperature": 0.2, "reasoning_effort": "none",
             "messages": [{"role": "system", "content": SYSTEM},
                          {"role": "user", "content": [{"type": "text", "text": question},
                                                       {"type": "image_url", "image_url": {"url": url}}]}]}

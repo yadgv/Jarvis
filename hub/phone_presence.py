@@ -180,6 +180,10 @@ class PhonePresence:
         """The phone's web app / Shortcut asked something: from the home Wi-Fi = he's home (at once:
         he's using it, so it isn't just the phone lingering on the Wi-Fi as he drives off)."""
         if home_lan(ip):
+            if not ip.startswith("10.42.") and self.s.get("learned_ip") != ip:  # 10.42.x = the Nanos' cable
+                with self.lock:
+                    self.s["learned_ip"] = ip
+                    self._save()
             self.seen_on_wifi(now, via="phone")
 
     def check(self, now=None, run=subprocess.run):
@@ -187,11 +191,16 @@ class PhonePresence:
         now = time.time() if now is None else now
         keys = self.keys() or {}
         ip, mac = str(keys.get("PHONE_IP") or "").strip(), str(keys.get("PHONE_MAC") or "").strip()
+        learned = not ip and not mac and self.s.get("learned_ip")
+        if learned:
+            ip = learned  # the address his phone's app last asked from (Dec 21: nothing was set, so blank)
         if not ip and not mac:
             return None
         if (self.probe or phone_on_wifi)(ip, mac, run):
             self.seen_on_wifi(now)
             return True
+        if learned:
+            return False  # a learned address only ever says "home": a sleeping iPhone skips pings
         seen = self.s.get("wifi_seen")
         gone = None if seen is None else now - seen
         if gone is not None and gone >= REJOIN_GAP and not self.s.get("gap_ok", True):
