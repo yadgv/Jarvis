@@ -2481,6 +2481,7 @@ class Hub:
             return None
         if "cam" in body:  # camera Nano: only camera / projector / deal sentences, else no reply
             t = str(body["cam"])[:500]
+            self.tools, self.src, self.detail, self.via_pc = [], "peer", None, False  # set by answer() elsewhere
             return {"reply": self._deals_cmd(t) or self._projector_cmd(t) or self._camera_cmd(t)}
         if isinstance(body.get("music"), list) and body["music"]:  # AI Nano: music out of the projector speaker
             return self._music_cmd(body["music"])
