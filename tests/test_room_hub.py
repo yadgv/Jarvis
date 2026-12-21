@@ -889,3 +889,22 @@ def test_hub_restarts_when_the_speakerphone_is_plugged_back_in():
     assert nano.speakerphone_back("", plain + emeet)
     assert not nano.speakerphone_back("", plain)
     assert not nano.speakerphone_back("alsa_input.usb-EMEET_OfficeCore_M0_Plus-00.analog-mono", plain + emeet)
+
+
+def test_update_yourself_updates_both_nanos_and_the_pc(monkeypatch):
+    """Dec 21: 'update yourself' only updated the Nano that heard it."""
+    nano = _nano()
+    import types
+    hub = nano.Hub.__new__(nano.Hub)
+    hub.role = "ai"
+    sent = []
+    hub._peer = lambda body, timeout=None: sent.append(body) or {"update": "updating"}
+    hub.pc = types.SimpleNamespace(up=lambda: True, update=lambda: "is updating")
+    hub.update_now = lambda restart_in=0, min_age=0: "Updating now, sir. Back in a moment."
+    out = hub.update_everything()
+    assert sent == [{"update": 1}]
+    assert out == "Updating now, sir. Back in a moment; the camera Nano is updating, the PC is updating."
+    hub.update_now = lambda restart_in=0, min_age=0: None
+    hub._peer = lambda body, timeout=None: {"update": "current"}
+    hub.pc = types.SimpleNamespace(up=lambda: False)
+    assert hub.update_everything() == "I'm already up to date, sir; the camera Nano is up to date."

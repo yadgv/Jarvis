@@ -332,6 +332,14 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             import stats_log
             from brain import usage
             return self._send({"entries": stats_log.load(usage.requests_path(), 30)})
+        if path == "/update":  # he said "update yourself" to the room hub: this PC updates too
+            import updater
+            note = updater.update_now()
+            print(f"[hub] update from the room hub: {note}")
+            updated = not note.startswith("Already")
+            if updated:  # he asked for it: restart onto the new version now (as the idle update does)
+                threading.Timer(10, updater.restart).start()
+            return self._send({"updated": updated, "note": note})
         if path == "/ask":
             text = str(data.get("text", "")).strip()[:2000]
             if not text:

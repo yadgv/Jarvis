@@ -403,6 +403,14 @@ class PC:
         except (requests.RequestException, ValueError):
             return []
 
+    def update(self):
+        """'Update yourself' heard here: PC Hikari downloads the newest release too. Its words, or None."""
+        r = requests.post(self._url("/update"), json={}, timeout=(3, 120),
+                          headers={"X-Hub-Token": self.state.get("token", "")})
+        if not r.ok:
+            return None
+        return "is updating" if r.json().get("updated") else "is up to date"
+
     def refresh_keys(self):
         """Fetch the PC's free keys (never Claude). Forced once per start, so an update brings new keys
         at once; later every 6 h. PC off = keep the saved keys and try again next contact. Values never logged."""
@@ -2524,6 +2532,8 @@ class Hub:
             if got:
                 self.desk.feed(got)
             return {"ok": True}
+        if "update" in body:  # the other Nano heard "update yourself"
+            return {"update": "updating" if self.update_now(restart_in=8) else "current"}
         if "govee_ip" in body:  # camera Nano: the light's LAN address (the AI Nano can't scan from behind NAT)
             return {"ip": govee.lan_ip()}
         if "phone_wifi" in body:  # camera Nano: is his phone on the home Wi-Fi? (its own PHONE_IP/MAC keys)
@@ -2738,6 +2748,26 @@ class Hub:
         updater.save(UPDATE_STATE, state)
         threading.Timer(restart_in, updater.restart).start()
         return "Updating now, sir. Back in a moment."
+
+    def update_everything(self):
+        """'Update yourself': this Nano, the other Nano of a split hub and PC Hikari, each to the newest release.
+        Dec 21: it only updated the Nano that heard it."""
+        parts = []
+        if getattr(self, "role", "all") in ("camera", "ai"):
+            r = self._peer({"update": 1}, (2, 120))
+            other = "camera Nano" if self.role == "ai" else "AI Nano"
+            parts.append("the {} {}".format(other, "is updating" if (r or {}).get("update") == "updating" else
+                                            "is up to date" if r else "didn't answer"))
+        try:
+            pc = self.pc.update() if self.pc.up() else None
+        except Exception as e:  # noqa: BLE001
+            quiet("update", e)
+            pc = None
+        if pc:
+            parts.append("the PC " + pc)
+        mine = self.update_now(restart_in=8)
+        head = "Updating now, sir. Back in a moment" if mine else "I'm already up to date, sir"
+        return head + ("; " + ", ".join(parts) if parts else "") + "."
 
     def nightly_updates(self):
         last = None
@@ -2964,7 +2994,7 @@ class Hub:
             return reply
         if UPDATE_ASK.search(_clean(text)):
             tools.append("update")
-            return self.update_now(restart_in=6) or "I'm already up to date, sir."
+            return self.update_everything()
         ag = getattr(self, "agency", None)
         reply = ag and ag.answer(_clean(text))  # chores, "don't send that", "drafts only", "what did you do"
         if reply:
