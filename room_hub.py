@@ -170,7 +170,7 @@ def log_health(h: dict):
             if key == "hearing" and isinstance(val, list):
                 val = " | ".join(val[-6:])
             print(f"[hub health] {key}: {json.dumps(val, ensure_ascii=False)[:600] if not isinstance(val, str) else val[:600]}")
-    if h.get("power_events"):
+    if h.get("power_events") and not all("oc alarm" in str(e).lower() for e in h["power_events"]):
         print("[hub health] power warning: the hub's kernel logged under-voltage/over-current/throttling "
               "in the last day; check its power supply (5 V 4 A barrel + J48 jumper)")
 
@@ -332,6 +332,14 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             import stats_log
             from brain import usage
             return self._send({"entries": stats_log.load(usage.requests_path(), 30)})
+        if path == "/update":  # he said "update yourself" to the room hub: this PC updates too
+            import updater
+            note = updater.update_now()
+            print(f"[hub] update from the room hub: {note}")
+            updated = not note.startswith("Already")
+            if updated:  # he asked for it: restart onto the new version now (as the idle update does)
+                threading.Timer(10, updater.restart).start()
+            return self._send({"updated": updated, "note": note})
         if path == "/ask":
             text = str(data.get("text", "")).strip()[:2000]
             if not text:

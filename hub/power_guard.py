@@ -35,6 +35,18 @@ def hottest(temps):
     return max(vals) if vals else None
 
 
+def current_limit_only(events):
+    """True when every line is the SoC's own "soctherm: OC ALARM": the Nano's built-in current limiter
+    briefly slowing the CPU/GPU on a load peak (GPU poses + wall video at MAXN). It's protection working,
+    not a failing supply (Dec 21: hundreds an evening on a strong supply, none with the camera idle)."""
+    return bool(events) and all("oc alarm" in str(e).lower() for e in events)
+
+
+def quiet_reason(why):
+    """A level change that needs no OLED/phone warning (eco for the current limiter only)."""
+    return "oc alarm" in str(why or "").lower()
+
+
 def want(reading, new_events):
     """The level a reading asks for, and why. reading: {"mV": ..., "temps": {...}}."""
     t = hottest(reading.get("temps"))

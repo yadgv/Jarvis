@@ -880,3 +880,31 @@ def test_camera_nano_answers_peer_camera_sentences_before_any_answer():
     hub._projector_cmd = lambda t: hub.tools.append("projector") or None
     hub._camera_cmd = lambda t: "Camera fine, sir."
     assert hub._from_peer("t", {"cam": "camera health"}) == {"reply": "Camera fine, sir."}
+
+
+def test_hub_restarts_when_the_speakerphone_is_plugged_back_in():
+    nano = _nano()
+    emeet = "8\talsa_input.usb-EMEET_OfficeCore_M0_Plus-00.analog-mono\tx\ts16le\tRUNNING\n"
+    plain = "4\talsa_input.platform-sound.analog-stereo\tx\ts16le\tSUSPENDED\n"
+    assert nano.speakerphone_back("", plain + emeet)
+    assert not nano.speakerphone_back("", plain)
+    assert not nano.speakerphone_back("alsa_input.usb-EMEET_OfficeCore_M0_Plus-00.analog-mono", plain + emeet)
+
+
+def test_update_yourself_updates_both_nanos_and_the_pc(monkeypatch):
+    """Dec 21: 'update yourself' only updated the Nano that heard it."""
+    nano = _nano()
+    import types
+    hub = nano.Hub.__new__(nano.Hub)
+    hub.role = "ai"
+    sent = []
+    hub._peer = lambda body, timeout=None: sent.append(body) or {"update": "updating"}
+    hub.pc = types.SimpleNamespace(up=lambda: True, update=lambda: "is updating")
+    hub.update_now = lambda restart_in=0, min_age=0: "Updating now, sir. Back in a moment."
+    out = hub.update_everything()
+    assert sent == [{"update": 1}]
+    assert out == "Updating now, sir. Back in a moment; the camera Nano is updating, the PC is updating."
+    hub.update_now = lambda restart_in=0, min_age=0: None
+    hub._peer = lambda body, timeout=None: {"update": "current"}
+    hub.pc = types.SimpleNamespace(up=lambda: False)
+    assert hub.update_everything() == "I'm already up to date, sir; the camera Nano is up to date."

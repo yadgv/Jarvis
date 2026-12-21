@@ -403,6 +403,14 @@ class PC:
         except (requests.RequestException, ValueError):
             return []
 
+    def update(self):
+        """'Update yourself' heard here: PC Hikari downloads the newest release too. Its words, or None."""
+        r = requests.post(self._url("/update"), json={}, timeout=(3, 120),
+                          headers={"X-Hub-Token": self.state.get("token", "")})
+        if not r.ok:
+            return None
+        return "is updating" if r.json().get("updated") else "is up to date"
+
     def refresh_keys(self):
         """Fetch the PC's free keys (never Claude). Forced once per start, so an update brings new keys
         at once; later every 6 h. PC off = keep the saved keys and try again next contact. Values never logged."""
@@ -1095,6 +1103,9 @@ def hdmi_profile():
         return None
 
 
+_PULSE = {"on": False, "source": ""}  # what pulse_devices() picked (for watch_speakerphone)
+
+
 def pulse_devices():
     """When the desktop's PulseAudio is running it holds the EMEET ("Device or resource busy"),
     so go through it: point its default speaker and mic at the EMEET and use ALSA's "pulse" device."""
@@ -1143,8 +1154,38 @@ def pulse_devices():
                     subprocess.run(["pactl"] + args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
                 except (OSError, subprocess.SubprocessError) as e:
                     quiet("hub", e)
+    _PULSE.update(on=True, source=source or "")
     log("using PulseAudio: speaker {} | mic {}".format(sink or "default", source or "default"))
     return "pulse", "pulse"
+
+
+def speakerphone_back(current, listing=None):
+    """True when the hub is on a fallback mic (default / not a USB one) and a USB speakerphone is plugged in now.
+    Dec 21: the EMEET dropped off USB on the AI Nano, the hub restarted onto "mic default" (pure silence) and
+    stayed deaf after it was plugged back in."""
+    if current and ("emeet" in current.lower() or "usb" in current.lower()):
+        return False
+    if listing is None:
+        try:
+            listing = subprocess.run(["pactl", "list", "short", "sources"], stdout=subprocess.PIPE,
+                                     stderr=subprocess.DEVNULL, timeout=5).stdout.decode()
+        except (OSError, subprocess.SubprocessError):
+            return False
+    names = [line.split("\t")[1] for line in listing.splitlines() if "\t" in line]
+    return any(("emeet" in n.lower() or "usb" in n.lower()) and not n.endswith(".monitor") for n in names)
+
+
+def watch_speakerphone(every=20):
+    """Restart (systemd brings us back in 5 s) as soon as the speakerphone is back, so it's picked again."""
+    def loop():
+        while True:
+            time.sleep(every)
+            if not _PULSE["on"]:
+                continue  # not on PulseAudio: devices() picks ALSA cards
+            if speakerphone_back(_PULSE["source"]):
+                log("speakerphone plugged back in: restarting to use it")
+                os._exit(3)
+    threading.Thread(target=loop, daemon=True, name="speakerphone-watch").start()
 
 
 def devices():
@@ -2069,7 +2110,7 @@ class Hub:
                 eye.viewing_until = 0
 
     def _power_alert(self, level, why):
-        if level == "full":
+        if level == "full" or (level == "eco" and power_guard.quiet_reason(why)):  # current limiter: no warning
             alerts.clear("power")
         else:
             alerts.set("power", ("Power saving: " if level == "eco" else "Too hot: ") + why)
@@ -2491,6 +2532,8 @@ class Hub:
             if got:
                 self.desk.feed(got)
             return {"ok": True}
+        if "update" in body:  # the other Nano heard "update yourself"
+            return {"update": "updating" if self.update_now(restart_in=8) else "current"}
         if "govee_ip" in body:  # camera Nano: the light's LAN address (the AI Nano can't scan from behind NAT)
             return {"ip": govee.lan_ip()}
         if "phone_wifi" in body:  # camera Nano: is his phone on the home Wi-Fi? (its own PHONE_IP/MAC keys)
@@ -2705,6 +2748,26 @@ class Hub:
         updater.save(UPDATE_STATE, state)
         threading.Timer(restart_in, updater.restart).start()
         return "Updating now, sir. Back in a moment."
+
+    def update_everything(self):
+        """'Update yourself': this Nano, the other Nano of a split hub and PC Hikari, each to the newest release.
+        Dec 21: it only updated the Nano that heard it."""
+        parts = []
+        if getattr(self, "role", "all") in ("camera", "ai"):
+            r = self._peer({"update": 1}, (2, 120))
+            other = "camera Nano" if self.role == "ai" else "AI Nano"
+            parts.append("the {} {}".format(other, "is updating" if (r or {}).get("update") == "updating" else
+                                            "is up to date" if r else "didn't answer"))
+        try:
+            pc = self.pc.update() if self.pc.up() else None
+        except Exception as e:  # noqa: BLE001
+            quiet("update", e)
+            pc = None
+        if pc:
+            parts.append("the PC " + pc)
+        mine = self.update_now(restart_in=8)
+        head = "Updating now, sir. Back in a moment" if mine else "I'm already up to date, sir"
+        return head + ("; " + ", ".join(parts) if parts else "") + "."
 
     def nightly_updates(self):
         last = None
@@ -2931,7 +2994,7 @@ class Hub:
             return reply
         if UPDATE_ASK.search(_clean(text)):
             tools.append("update")
-            return self.update_now(restart_in=6) or "I'm already up to date, sir."
+            return self.update_everything()
         ag = getattr(self, "agency", None)
         reply = ag and ag.answer(_clean(text))  # chores, "don't send that", "drafts only", "what did you do"
         if reply:
@@ -3389,6 +3452,7 @@ class Hub:
     def run(self):
         if self.role == "camera":
             return self._run_camera()
+        watch_speakerphone()
         from openwakeword.model import Model
         import openwakeword.utils
         try:
