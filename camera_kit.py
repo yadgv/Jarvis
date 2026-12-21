@@ -443,9 +443,8 @@ def parse_items(text):
 
 # ---------- gestures ----------
 
-def _straight(kp, f, k=1.25):
-    palm, tip, mid = kp.get("palm"), kp.get(f + "_4") or kp.get(f + "_3"), kp.get(f + "_2")
-    return bool(palm and tip and mid and camera._dist(palm, tip) > k * camera._dist(palm, mid))
+def _straight(kp, f, k=1.1):
+    return bool(camera.finger_straight(kp, f, k))
 
 
 def gesture_from_kp(kp):
@@ -914,7 +913,7 @@ class Kit:
         self.bright, self.bright_at, self.palm_at = None, -1e9, -1e9
         self.pointer = {"x": None, "y": None, "pinch": False, "gesture": None, "at": 0.0}
         self.counts = {"gestures": 0, "posture": 0, "eyes": 0, "packages": 0, "item_scans": 0, "lights": 0}
-        self.last_gesture = ""
+        self.last_gesture, self.open_told = "", -1e9
         if eye is not None:
             eye.extras.append(self.feed)
             eye.want_hands = lambda: bool(self.settings.get("shortcuts") or self.settings.get("pointer"))
@@ -997,6 +996,9 @@ class Kit:
             # desk mode: his hands are working the projector (pointing, fists, pinches), not giving shortcuts
             self.hold.feed(None, now)
             return
+        if name == "open" and not eye.settings.get("gesture") and now - self.open_told >= 60:
+            self.open_told = now  # an open palm is hand control's sign, a separate switch from the shortcuts
+            self.log("camera: open palm seen, but hand control is off (say 'turn on hand control')")
         fired = self.hold.feed(name, now)
         if fired:
             act = self.settings.get("gestures").get(fired, "nothing")

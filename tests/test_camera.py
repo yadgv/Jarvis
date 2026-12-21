@@ -988,3 +988,93 @@ def test_gpu_client_waits_for_the_hand_model_to_load(tmp_path, monkeypatch):
     assert g.look(blank()) is not None
     assert g.look(blank(), hands=True) is not None and g.hands_ok_at > 0
     srv.close()
+
+
+def nvidia_hand(curled=(), drop=()):
+    """A hand as NVIDIA's resnet18-hand names it: _1 = fingertip ... _4 = knuckle, palm = the wrist. Joint
+    distances from the wrist are a real hand's (cm)."""
+    reach = {"thumb": (4, 8, 11, 14), "index_finger": (9.5, 14, 16.5, 18.5), "middle_finger": (9.5, 14.5, 17.5, 19.5),
+             "ring_finger": (9, 13.5, 16, 18), "baby_finger": (8.5, 11.8, 13.8, 15.6)}
+    kp = {"palm": [0.7, 0.7]}
+    for i, f in enumerate(camera.FINGERS):
+        for j, r in enumerate(reach[f]):  # knuckle to tip
+            if f in curled and j >= 2:
+                r = reach[f][1] - 2.5 * (j - 1)
+            a = 0.35 * (i - 2)
+            kp["{}_{}".format(f, 4 - j)] = [0.7 + 0.015 * r * np.sin(a), 0.7 - 0.015 * r * np.cos(a)]
+    return {k: v for k, v in kp.items() if k not in drop}
+
+
+def test_nvidia_hand_points_are_renamed_so_an_open_palm_counts():
+    """Dec 21 'open palm doesn't work': the model counts joints from the tip, we read them from the knuckle."""
+    assert camera.hand_from_kp(nvidia_hand())[1] < 4  # unswapped: never an open hand
+    assert camera.hand_from_kp(camera.tips_last(nvidia_hand()))[1] == 5
+    assert camera.hand_from_kp(camera.tips_last(nvidia_hand(drop=("index_finger_1",))))[1] == 5  # tip missed
+    fist = camera.tips_last(nvidia_hand(curled=camera.FINGERS))
+    assert camera.hand_from_kp(fist)[1] == 0
+    import camera_kit
+    assert camera_kit.gesture_from_kp(camera.tips_last(nvidia_hand())) == "open"
+    peace = nvidia_hand(curled=("thumb", "ring_finger", "baby_finger"))
+    assert camera_kit.gesture_from_kp(camera.tips_last(peace)) == "peace"
+
+
+@pytest.mark.skipif(not hasattr(socket, "AF_UNIX") or camera.cv2 is None, reason="needs AF_UNIX + OpenCV")
+def test_open_palm_triggers_from_the_helpers_real_answer(tmp_path):
+    """Helper socket -> GpuVision -> Eye -> on_wave, with the joint names the model really uses."""
+    import threading
+    path = os.path.join(str(tmp_path), "v.sock")
+    srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    srv.bind(path)
+    srv.listen(1)
+
+    def serve():
+        conn, _ = srv.accept()
+        f = conn.makefile("rb")
+        while True:
+            line = f.readline()
+            if not line:
+                return
+            head = json.loads(line)
+            f.read(head["w"] * head["h"] * 3)
+            res = {"people": [{"kp": {"nose": [0.4, 0.3], "left_eye": [0.42, 0.28], "neck": [0.4, 0.45]}}],
+                   "hands": [{"kp": nvidia_hand()}] if head["hands"] else [], "ms": 1}
+            conn.sendall((json.dumps(res) + "\n").encode())
+    threading.Thread(target=serve, daemon=True).start()
+    fired = []
+    e, clock = make_eye(tmp_path, gpu=camera.GpuVision(path=path, timeout=5), on_wave=fired.append)
+    e.step(blank(), clock[0])
+    e.set_wave(True)
+    for _ in range(12):
+        clock[0] += camera.HAND_WATCH_EVERY
+        e.step(blank(), clock[0])
+    srv.close()
+    assert len(fired) == 1 and "5 fingers" in fired[0]
+
+
+def test_rejected_hand_says_why_without_flooding(tmp_path):
+    class Fist(FakeGpu):
+        def look(self, frame, hands=False):
+            res = FakeGpu.look(self, frame, hands)
+            res["hands"] = [{"kp": open_hand(curled=("index_finger", "middle_finger"))}] if hands else []
+            return res
+    logs = []
+    e, clock = make_eye(tmp_path, gpu=Fist())
+    e.log = logs.append
+    e.step(blank(), clock[0])
+    e.set_wave(True)
+    for _ in range(80):  # 20 s
+        clock[0] += camera.HAND_WATCH_EVERY
+        e.step(blank(), clock[0])
+    said = [t for t in logs if "no trigger" in t]
+    assert len(said) == 1 and "only 3 straight" in said[0] and "index no" in said[0]
+    assert "only 3" in e.stats()["hand_why"]
+
+
+def test_a_hand_look_loading_its_model_is_not_stuck(tmp_path):
+    e, clock = make_eye(tmp_path, gpu=FakeGpu())
+    started = []
+    e._gpu_thread = lambda why="": started.append(why)
+    e.gpu_async, e.viewing_until = True, clock[0] + 100
+    e.gpu_job = (blank(), True, clock[0] - camera.GPU_STUCK - 1)
+    e.step(blank(), clock[0])
+    assert not started
