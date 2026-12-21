@@ -131,3 +131,27 @@ def test_backs_up_memory_before_updating(repos, tmp_path):
     for i in range(5):
         updater.backup(str(mem), "x{}".format(i))
     assert len(os.listdir(str(mem / "backups"))) == 3
+
+
+def test_edited_copy_updates_without_a_git_identity(repos, monkeypatch, tmp_path):
+    """Dec 21: a Nano has no git user.name/email, so `git stash` failed and an edited copy never updated."""
+    dev, here, state, restarts = repos
+    for k in ("GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL"):
+        monkeypatch.delenv(k, raising=False)
+    empty = tmp_path / "empty.gitconfig"
+    empty.write_text("")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(empty))
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    monkeypatch.setenv("EMAIL", "")
+    commit_env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
+                      GIT_COMMITTER_EMAIL="t@t")
+    with open(os.path.join(dev, "a.py"), "w") as f:
+        f.write("two")
+    subprocess.run(["git", "commit", "-qam", "two"], cwd=dev, check=True, env=commit_env)
+    subprocess.run(["git", "tag", "v2"], cwd=dev, check=True, env=commit_env)
+    subprocess.run(["git", "push", "-q", "origin", "main", "--tags"], cwd=dev, check=True, env=commit_env)
+    v2 = sh(dev, "git", "rev-parse", "HEAD")
+    with open(os.path.join(here, "a.py"), "w") as f:
+        f.write("two")  # a file copied in by hand, same as the release
+    assert updater.update({}, pip=False, backup_dir=str(tmp_path)) != ""
+    assert head(here) == v2
