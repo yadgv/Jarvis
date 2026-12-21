@@ -132,7 +132,11 @@ def update(state, pip=True, min_age=0, backup_dir=None) -> str:
     backup(backup_dir or os.path.join(HERE, "memory"), tag)
     old_req = _file_hash("requirements.txt")
     stashed = bool(git("status", "--porcelain", "--untracked-files=no"))
-    if stashed and git("stash", "push", "--quiet", "-m", "hikari-update") is None:
+    # -c name/email: a Nano has no git identity, and without one `git stash` fails, so a Nano with any edited
+    # file never updated again and "update yourself" said "already up to date" (Dec 21).
+    if stashed and git("-c", "user.name=Hikari", "-c", "user.email=hikari@localhost",
+                       "stash", "push", "--quiet", "-m", "hikari-update") is None:
+        log("couldn't set the local edits aside (git stash failed): not updating")
         return ""
     moved = git("merge", "--ff-only", "--quiet", target) is not None
     note = ""
