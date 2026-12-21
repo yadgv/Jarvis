@@ -226,30 +226,35 @@ def find_palm(frame, exclude=(), width=240):
 class PalmHold:
     """Hand control (ziad, Dec 11: the wave muted at random): an open hand (4+ fingers) held still for
     `hold` seconds. Short gaps in seeing it are forgiven; moving it more than `drift` starts over."""
-    def __init__(self, hold=1.5, drift=0.08, gap=0.4, cooldown=6.0, fingers=4):
+    def __init__(self, hold=1.5, drift=0.08, gap=0.7, cooldown=6.0, fingers=4):
         self.hold, self.drift, self.gap, self.cooldown, self.fingers = hold, drift, gap, cooldown, fingers
         self.start = self.anchor = self.seen_at = None
         self.last = -1e9
         self.palm = None
         self.latched = False  # fired; waits for the hand to go down
+        self.why = ""         # why the hand it sees isn't triggering (Eye logs it); "" = holding or no hand
 
     def progress(self, now):
         return 0.0 if self.start is None else min(1.0, (now - self.start) / self.hold)
 
     def feed(self, palm, now):
         """palm: (box, fingers) or None. Returns a reason string when the gesture is done, else None."""
-        self.palm = palm
+        self.palm, self.why = palm, ""
         if palm is None or palm[1] < self.fingers:
+            if palm is not None:
+                self.why = "only {} straight fingers, need {}".format(palm[1], self.fingers)
             if self.seen_at is None or now - self.seen_at > self.gap:
                 self.start = self.anchor = None
                 self.latched = False  # hand down: the next hold can fire
             return None
         if self.latched:  # fired already: put the hand down first (no repeat every few s)
-            self.seen_at = now
+            self.seen_at, self.why = now, "already triggered, lower the hand first"
             return None
         box, fingers = palm
         centre = ((box[0] + box[1]) / 2, (box[2] + box[3]) / 2)
         if self.anchor is None or abs(centre[0] - self.anchor[0]) + abs(centre[1] - self.anchor[1]) > self.drift:
+            if self.anchor is not None:
+                self.why = "the hand moved after {:.1f} s, hold it still".format(now - self.start)
             self.start, self.anchor = now, centre
         self.seen_at = now
         if now - self.start >= self.hold and now - self.last >= self.cooldown:
@@ -257,6 +262,8 @@ class PalmHold:
             self.start = self.anchor = None
             self.latched = True
             return "open hand ({} fingers) held {:.1f} s at x={:.2f} y={:.2f}".format(fingers, held, *centre)
+        if now - self.start >= self.hold:
+            self.why = "triggered less than {:.0f} s ago".format(self.cooldown)
         return None
 
 
@@ -284,18 +291,37 @@ def _dist(a, b):
     return ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5
 
 
+def tips_last(kp):
+    """NVIDIA's hand model numbers each finger from the tip in (_1 = fingertip, _4 = knuckle: its hand_pose.json
+    skeleton links palm to *_4). Everything here uses MediaPipe's order (_1 = knuckle, _4 = tip), so swap the names
+    once, as the answer comes in. Unswapped, an open hand had 0 straight fingers and never triggered (Dec 21)."""
+    return {(k[:-1] + str(5 - int(k[-1])) if k[-2:] in ("_1", "_2", "_3", "_4") else k): v for k, v in kp.items()}
+
+
+def finger_straight(kp, f, k=1.1):
+    """True / False, or None when the model didn't give enough points for this finger. Straight = the tip is
+    farther from the palm point (the wrist) than the middle joint: about 1.3x on an open hand, under 1x curled."""
+    palm, tip = kp.get("palm"), kp.get(f + "_4") or kp.get(f + "_3")
+    mid = kp.get(f + "_2")
+    if not (palm and tip and mid):
+        return None
+    return _dist(palm, tip) > k * _dist(palm, mid)
+
+
+def fingers_text(kp):
+    """'21 points; thumb yes, index no, middle ?...' for the log."""
+    say = {True: "yes", False: "no", None: "?"}
+    return "{} points; ".format(len(kp)) + ", ".join(
+        "{} {}".format(f.split("_")[0], say[finger_straight(kp, f)]) for f in FINGERS)
+
+
 def hand_from_kp(kp):
-    """A poseNet hand -> (box 0..1, straight fingers) for PalmHold, or None. A finger counts as straight when its
-    tip is clearly farther from the palm than its middle joint (a curled finger's tip comes back in)."""
+    """A poseNet hand -> (box 0..1, straight fingers) for PalmHold, or None (too few points)."""
     pts = list(kp.values())
     palm = kp.get("palm")
     if len(pts) < 6 or palm is None:
         return None
-    straight = 0
-    for f in FINGERS:
-        tip, mid = kp.get(f + "_4") or kp.get(f + "_3"), kp.get(f + "_2")
-        if tip and mid and _dist(palm, tip) > 1.25 * _dist(palm, mid):
-            straight += 1
+    straight = sum(1 for f in FINGERS if finger_straight(kp, f))
     xs, ys = [p[0] for p in pts], [p[1] for p in pts]
     pad = 0.02
     box = (max(0.0, min(xs) - pad), min(1.0, max(xs) + pad), max(0.0, min(ys) - pad), min(1.0, max(ys) + pad))
@@ -384,6 +410,8 @@ class GpuVision:
             res = json.loads(buf.decode())
             if res.get("error"):
                 raise RuntimeError(res["error"])
+            for hd in res.get("hands") or []:
+                hd["kp"] = tips_last(hd.get("kp") or {})
             if hands:
                 self.hands_ok_at = time.time()
             self.ms, self.ok_at, self.why, self.fails = res.get("ms", 0), time.time(), "working", 0
@@ -815,6 +843,7 @@ class Eye:
         self.started, self.fps, self.size, self.errors, self.reset_asked = clock(), 0.0, None, 0, False
         self.counts = {"arrivals": 0, "gestures": 0, "nudges": 0, "alerts": 0, "frames": 0}
         self.last_gesture, self.last_gesture_at = "", -1e9
+        self.hand_why, self.hand_why_at = "", -1e9  # why the last hand it saw didn't trigger hand control
         self.extras = []               # fn(eye, frame, now, events) after every frame (camera_kit.Kit)
         self.hand_watch = False        # gestures on + him in view: hands looked for ~4x/s (step())
         self.want_hands = None         # fn() -> True: ask the GPU for hand skeletons too (gesture shortcuts)
@@ -1021,7 +1050,7 @@ class Eye:
             "people": len(self.people or []) if now - self.people_at < 15 else 0, "seen": self.seen(now),
             "motion": round(self.share * 100, 1), "hand": "{} fingers".format(hand[1]) if hand else "none",
             "hold": round(self.palm_hold.progress(now), 2),
-            "last_gesture": self.last_gesture,
+            "last_gesture": self.last_gesture, "hand_why": self.hand_why,
             "last_gesture_ago": int(now - self.last_gesture_at) if self.last_gesture else None,
             "counts": dict(self.counts), "errors": self.errors, "error": self.error(), "resets": self.resets,
             "eco": self.eco_why if self.in_eco(now) else "",
@@ -1069,6 +1098,15 @@ class Eye:
             frame = orient(frame, flip=bool(self.settings.get("flip")))
         return jpeg(frame, max_side) if frame is not None else None
 
+    def _hand_rejected(self, why, detail, now):
+        """Log why a hand it sees isn't triggering hand control: a new reason at most every 2 s, the same one
+        once a minute (his hands are in view all day while he types)."""
+        kind = why.split(" after ")[0]
+        if now - self.hand_why_at < (60 if kind == self.hand_why.split(" after ")[0] else 2):
+            return
+        self.hand_why, self.hand_why_at = why, now
+        self.log("camera: hand seen, no trigger: {}{}".format(why, " ({})".format(detail) if detail else ""))
+
     # --- one frame ---
     def step(self, frame, now=None):
         """Handle one frame; returns what happened (for tests and the log)."""
@@ -1097,7 +1135,8 @@ class Eye:
                                                               (bool(self.people) or now - self.last_seen < 5)))
             if self.gpu_async:  # the GPU thread takes the newest frame; this loop never waits for it
                 job = self.gpu_job
-                if job is not None and now - job[2] > GPU_STUCK:  # (a dead thread left it: no skeleton ever again)
+                # (a hand look may be loading the hand model: a second thread then would share its socket)
+                if job is not None and now - job[2] > (HAND_LOAD_TIMEOUT + 5 if job[1] else GPU_STUCK):  # (a dead thread left it: no skeleton ever again)
                     self.gpu_job = None
                     self._gpu_thread("pose job stuck {:.0f} s".format(now - job[2]))
                 if self.gpu_job is None:
@@ -1177,7 +1216,7 @@ class Eye:
         b = self.motion.blob
         handish = (BIG_MOVE * 0.5 <= share <= 0.35 and b is not None and b[1] - b[0] <= 0.4)
         self.wave.feed(x if handish else None, now)  # (drawn only; the wave no longer does anything)
-        look = False
+        look, detail, few = False, "", ""
         # desk mode (projector) reads the hands as a cursor: hand control would mute/unmute every time he
         # opened his hand on the desk (Dec 16 "gestures tweaking out"), so it rests while desk mode runs
         desk = want == "always"
@@ -1185,8 +1224,12 @@ class Eye:
             self.palm_hold.feed(None, now)
         elif self.settings.get("gesture") and (fast or watch) and gpu_on:
             if g is not None:  # the GPU hand skeleton: the hand with the most straight fingers
-                hands = [hf for hf in (hand_from_kp(hd.get("kp") or {}) for hd in g.get("hands") or []) if hf]
-                self.palm, self.palm_at, look = (max(hands, key=lambda hf: hf[1]) if hands else None), now, True
+                kps = [hd.get("kp") or {} for hd in g.get("hands") or []]
+                hands = [(hf, kp) for hf, kp in ((hand_from_kp(kp), kp) for kp in kps) if hf]
+                best = max(hands, key=lambda hk: hk[0][1]) if hands else (None, max(kps, key=len) if kps else {})
+                self.palm, self.palm_at, look = best[0], now, True
+                detail = fingers_text(best[1]) if best[1] else ""
+                few = "too few hand points" if kps and not hands else ""
         elif self.settings.get("gesture") and fast and now - self.palm_at >= 0.2 and cv2 is not None:
             look = True
             try:
@@ -1198,6 +1241,8 @@ class Eye:
             if self.palm is not None:
                 self.burst_until = max(self.burst_until, now + 1.0)  # keep looking while a hand is up
             reason = self.palm_hold.feed(self.palm, now)
+            if few or self.palm_hold.why:
+                self._hand_rejected(few or self.palm_hold.why, detail, now)
             if reason:
                 events.append("gesture")
                 self.log("camera: hand control triggered: " + reason)
