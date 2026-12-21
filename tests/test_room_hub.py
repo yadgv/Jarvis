@@ -867,3 +867,16 @@ def test_split_hub_links_without_the_helper_pairing(monkeypatch, tmp_path):
     assert hub._peer_token() == "shared-tok"
     hub.helper.state["token"] = "paired"
     assert hub._peer_token() == "paired"
+
+
+def test_camera_nano_answers_peer_camera_sentences_before_any_answer():
+    """Dec 21: B's 'camera health' / 'projector test' got 500 from A: 'Hub' object has no attribute 'tools'
+    (only answer() set it, and the camera Nano never runs answer())."""
+    nano = _nano()
+    import types
+    hub = nano.Hub.__new__(nano.Hub)
+    hub.helper = types.SimpleNamespace(state={"token": "t"})
+    hub._deals_cmd = lambda t: None
+    hub._projector_cmd = lambda t: hub.tools.append("projector") or None
+    hub._camera_cmd = lambda t: "Camera fine, sir."
+    assert hub._from_peer("t", {"cam": "camera health"}) == {"reply": "Camera fine, sir."}

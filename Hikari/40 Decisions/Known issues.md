@@ -2,11 +2,18 @@
 type: issue
 tags: [issue]
 summary: "Open problems as of Dec 2 2026; update when fixed"
-updated: 2026-12-17
+updated: 2026-12-21
 ---
 # Known issues
 
 Fix plan for these and the Dec 3 critiques: [[Issues and fix plan]].
+
+- [x] Dec 21: split hub never linked (no helper pairing, different phone tokens, B not paired with the PC). Fixed + tested live: phone, music, lights, timers, camera, projector on/off via A -> B ([[hub-nano_hub]]).
+- [x] Dec 21: jarvis-hub on A aborted (`Tcl_AsyncDelete`) whenever the projector turned off; one hidden Tk for the run now ([[projector-core]]). 7 on/off cycles, no restart.
+- [x] Dec 21: Groq large-v3 Whisper 429 for hours (one key on PC + both Nanos): turbo fallback on PC and hub.
+- [ ] Dec 21: B's EMEET wakes on TV/YouTube ("Thank you." hallucinations every ~20 min); costs Groq calls. Tune wake threshold if it keeps happening.
+- [ ] Dec 21: A still logs USB over-current (OC ALARM); powered USB hub recommended.
+- [ ] Dec 21: B's /live has no desk/presence/phone (those live on A); phone app shows them blank.
 
 - [x] Dec 17: PC mic "dead" fired every minute in a quiet room (Intel mic array peaks under NEAR_SILENT; 3,849 stream reopens). Now a false alarm (mic test hears it) doubles the wait up to 30 min, real speech resets it ([[mic_health]], [[main]]).
 - [x] Dec 17: room hub quick commands ("resume the music") always went to the model (HUB_NOTE made the note "not light"); it asked about playlists or said "music's back" with no tool, 5 times. Hub requests now use the no-model quick commands ([[brain-llm]] `_light_note`).

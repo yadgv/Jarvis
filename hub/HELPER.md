@@ -23,6 +23,9 @@ The main hub finds it by itself, pairs once, says hello every 30 s and hands ove
 5. Power: both boards on their own 5V 3A USB-C supplies.
 
 ## Split hub: camera Nano + AI Nano (optional)
+Dec 21: no helper pairing needed. The camera Nano finds the AI Nano on the cable by itself, and the two use
+the phone token to talk, so copy `~/.jarvis-hub/phone_token` and `~/.jarvis-hub/hub.json` from the camera Nano
+to the AI Nano (same phone link and PC pairing on both).
 The main hub ran out of RAM and power with the webcam, GPU poses and projector on top of the voice loop.
 Split them with one line in each board's `~/.jarvis-hub/keys.env`:
 
