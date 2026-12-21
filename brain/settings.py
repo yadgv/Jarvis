@@ -229,8 +229,8 @@ def apply():
     if "wake_sensitivity" in saved:
         config.WAKE_THRESHOLD = threshold(s["wake_sensitivity"])
     if "local_model" in saved:
-        config.LOCAL_MODEL = (_ORIGINAL["LOCAL_MODEL"] or getattr(config, "OFFLINE_MODEL", "") or "llama3.2:3b") \
-            if s["local_model"] else ""
+        config.LOCAL_MODEL = (_ORIGINAL["LOCAL_MODEL"] or getattr(config, "OFFLINE_MODEL", "") or "qwen3.5:9b") \
+            if s["local_model"] else "off"
     if "ducking" in saved:
         config.DUCK_APPS = (_ORIGINAL["DUCK_APPS"] or ["AppleMusic.exe", "iTunes.exe", "Spotify.exe"]) \
             if s["ducking"] else []

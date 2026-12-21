@@ -292,12 +292,14 @@ def needs_internet(text: str) -> bool:
 # ---------- 2. the local model ----------
 
 def model_name() -> str:
-    return getattr(config, "LOCAL_MODEL", "") or getattr(config, "OFFLINE_MODEL", "")
+    from brain import local_llm
+    return local_llm.model_name() or getattr(config, "OFFLINE_MODEL", "")
 
 
 def target() -> dict:
     from brain import local_llm
-    return {"url": local_llm.URL, "model": model_name(), "who": f"local model {model_name()} (offline)",
+    found = local_llm.detect() or {}
+    return {"url": found.get("url") or local_llm.URL, "model": model_name(), "who": f"local model {model_name()} (offline)",
             "tools": True, "short_tools": True, "max_tokens": 400,
             # It's on this PC: connecting is instant or not at all. Don't sit
             # waiting on it for a minute if it stalls.

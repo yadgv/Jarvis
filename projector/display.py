@@ -34,8 +34,8 @@ def monitors() -> list:
             return _win_monitors()
         except Exception as e:
             print(f"[projector] couldn't list monitors: {e}")
-    if _host["root"] is not None:
-        return []      # can't safely ask the GUI's Tk from here; one screen = preview
+    if _host["root"] is not None or _own_host():
+        return _host_screen()
     try:
         import tkinter as tk
         r = tk.Tk()
@@ -259,6 +259,55 @@ def _pump():
         _host["root"] = None
 
 
+def _own_host() -> bool:
+    """No GUI (the room hub): one hidden Tk on one thread that lives for the whole run, and the
+    projector window is a Toplevel of it. Making and destroying a Tk per "projector on/off" killed
+    the hub with "Tcl_AsyncDelete: async handler deleted by the wrong thread" (Tcl's interpreter
+    freed on another thread); this root is never destroyed."""
+    if _host["root"] is not None:
+        return True
+    ready, err = threading.Event(), []
+
+    def run():
+        try:
+            import tkinter as tk
+            root = tk.Tk()
+            root.withdraw()
+        except Exception as e:
+            err.append(e)
+            ready.set()
+            return
+        attach(root)
+        ready.set()
+        while True:  # the root stays even if a mainloop call ends
+            try:
+                root.mainloop()
+            except Exception as e:
+                print(f"[projector] window loop: {e}")
+            time.sleep(0.2)
+
+    threading.Thread(target=run, daemon=True, name="projector-tk").start()
+    ready.wait(5)
+    return not err and _host["root"] is not None
+
+
+def _host_screen() -> list:
+    """The one screen's size, asked on the Tk thread ([] if it doesn't answer in 2 s)."""
+    if threading.current_thread() is _host["thread"]:
+        r = _host["root"]
+        return [(0, 0, r.winfo_screenwidth(), r.winfo_screenheight(), True)]
+    out, done = [], threading.Event()
+
+    def ask():
+        try:
+            out.extend(_host_screen())
+        finally:
+            done.set()
+    _calls.put(ask)
+    done.wait(2)
+    return out
+
+
 def _on_host(fn):
     """Run fn on the GUI thread (now, if we're already on it)."""
     if threading.current_thread() is _host["thread"]:
@@ -308,7 +357,7 @@ class Display:
         self._ready.clear()
         self._gen += 1
         gen = self._gen
-        if _host["root"] is not None:
+        if _host["root"] is not None or (sys.platform != "win32" and _own_host()):
             self._thread = None
             _on_host(lambda: self._open_hosted(gen))
         else:

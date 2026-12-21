@@ -41,7 +41,7 @@ if not (ANTHROPIC_API_KEY or GROQ_API_KEY or os.getenv("OPENROUTER_API_KEY") or 
 # credit, down) is rested and the next one answers. Claude is paid, so it's
 # last; screen control and looking at the screen always use Claude.
 # Free brains first (each used only if its key is in .env), Claude last (it asks first).
-BRAIN_ORDER = ["groq", "cerebras", "sambanova", "gemini", "mistral", "github", "nvidia", "zai", "cloudflare", "cohere", "openrouter", "claude"]
+BRAIN_ORDER = ["groq", "cerebras", "sambanova", "gemini", "local", "mistral", "github", "nvidia", "zai", "cloudflare", "cohere", "openrouter", "claude"]
 # More free model providers to fall back on when Groq's free limits run out. All optional:
 CEREBRAS_API_KEY = os.getenv("CEREBRAS_API_KEY")        # cloud.cerebras.ai: very fast, about 1M free tokens a day
 CEREBRAS_MODELS = ["gpt-oss-120b", "qwen-3-235b-a22b-instruct-2507"]
@@ -108,7 +108,9 @@ OPENROUTER_MODELS = [
 # cost nothing and work offline. Off when empty. To turn on: install Ollama
 # (ollama.com/download), run `ollama pull llama3.2:3b`, then set it here.
 # Anything harder, or anything it isn't sure of, still goes to Claude.
-LOCAL_MODEL = "llama3.2:3b"              # "" to turn off; or "qwen2.5:3b". Not installed = skipped (rests 5 min)
+LOCAL_MODEL = "qwen3.5:9b"               # preferred model; any model the running Ollama/LM Studio has is used
+                                         # if this one isn't there. "off" = never use the local server.
+LOCAL_FIRST = False                      # True = the PC's local model answers before the free cloud brains
 # With no internet, simple commands (time, timers, alarms, reminders, volume,
 # media keys, opening apps) work with no model at all; anything else goes to
 # this Ollama model with only the offline tools. Uses LOCAL_MODEL if that's set.

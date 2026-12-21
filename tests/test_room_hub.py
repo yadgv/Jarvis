@@ -737,6 +737,7 @@ def test_groq_whisper_429_rests_and_uses_the_local_model(monkeypatch):
     monkeypatch.setattr(nano.requests, "post", lambda *a, **k: calls.append(1) or R())
     monkeypatch.setattr(nano, "_local_stt_ok", lambda: True)
     monkeypatch.setattr(nano, "_stt_rest", [0.0])
+    monkeypatch.setattr(nano, "_turbo_rest", [time.time() + 999])  # turbo's quota used up too
     import numpy as np
     nano.transcribe(np.zeros(1600), {"GROQ_API_KEY": "k"})
     assert calls == [1] and nano._stt_rest[0] > time.time() + 20
@@ -758,6 +759,7 @@ def test_groq_limit_with_no_fallback_says_so_instead_of_mic_muted(monkeypatch):
     monkeypatch.setattr(nano, "_local_stt_ok", lambda: False)
     monkeypatch.setattr(nano, "_HELPER", [None])
     monkeypatch.setattr(nano, "_stt_rest", [0.0])
+    monkeypatch.setattr(nano, "_turbo_rest", [time.time() + 999])
     monkeypatch.setattr(nano, "_stt_strikes", [0])
     import numpy as np
     assert nano.transcribe(np.zeros(1600), {"GROQ_API_KEY": "k"}) == ""
@@ -819,3 +821,49 @@ def test_pc_sends_every_free_key_in_env_example_but_never_paid():
     paid = {"ANTHROPIC_API_KEY", "FISH_API_KEY"}  # Fish: the hub takes it from config.py
     assert names - paid <= set(room_hub.FREE_KEYS)
     assert not paid & set(room_hub.FREE_KEYS)
+
+
+def test_groq_turbo_hears_when_large_v3_is_rate_limited(monkeypatch):
+    """Dec 21: the PC and both Nanos share one Groq key, so large-v3 said 429 for hours. Turbo has its own
+    free quota: a real request tries it before Groq counts as rate-limited."""
+    nano = _nano()
+    models = []
+
+    class R:
+        def __init__(self, model):
+            self.ok = model.endswith("turbo")
+            self.status_code, self.text, self.headers = (200 if self.ok else 429), "x", {"retry-after": "30"}
+
+        def json(self):
+            return {"text": "lights off"}
+
+    def post(url, **k):
+        models.append(k["data"]["model"])
+        return R(k["data"]["model"])
+    monkeypatch.setattr(nano.requests, "post", post)
+    monkeypatch.setattr(nano, "_stt_rest", [0.0])
+    import numpy as np
+    assert nano.transcribe(np.zeros(1600), {"GROQ_API_KEY": "k"}) == "lights off"
+    assert models == ["whisper-large-v3", "whisper-large-v3-turbo"] and nano.stt_limited()
+    assert nano.transcribe(np.zeros(1600), {"GROQ_API_KEY": "k"}) == "lights off"
+    assert models[2:] == ["whisper-large-v3-turbo"]  # large-v3 resting: straight to turbo
+
+
+def test_split_hub_links_without_the_helper_pairing(monkeypatch, tmp_path):
+    """Dec 21: the helper service never ran on the AI Nano, so the camera Nano never knew where it was and the
+    /peer token was empty: the two Nanos never talked. Now the camera Nano finds it on the cable and both use
+    the shared phone token."""
+    nano = _nano()
+    import types
+    hub = nano.Hub.__new__(nano.Hub)
+    hub.role = "camera"
+    hub.helper = types.SimpleNamespace(state={}, host=lambda: None)
+    hub.brain = types.SimpleNamespace(keys=lambda: {"PHONE_TOKEN": "shared-tok"})
+    monkeypatch.setattr(nano, "env_keys", lambda: {})
+    monkeypatch.setattr(nano.glob if hasattr(nano, "glob") else __import__("glob"), "glob", lambda p: [])
+    out = "10.0.0.1 dev wlan0 lladdr aa REACHABLE\n10.42.0.232 dev eth0 lladdr 48:b0 REACHABLE\n"
+    monkeypatch.setattr(nano.subprocess, "run", lambda *a, **k: types.SimpleNamespace(stdout=out.encode()))
+    assert hub._peer_host() == "10.42.0.232"
+    assert hub._peer_token() == "shared-tok"
+    hub.helper.state["token"] = "paired"
+    assert hub._peer_token() == "paired"

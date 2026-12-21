@@ -10,16 +10,26 @@ Everything else, and anything the local model isn't sure about, goes to Claude
 as before. Off unless LOCAL_MODEL is set in config.py.
 
 Setup (Windows):
-  1. Install Ollama from ollama.com/download (it runs in the background).
-  2. In a terminal: ollama pull llama3.2:3b     (about 2 GB)
-  3. In config.py: LOCAL_MODEL = "llama3.2:3b"
-"""
+  1. Install Ollama from ollama.com/download (it runs in the background), or LM Studio
+     with its server on (port 1234).
+  2. In a terminal: ollama pull qwen3.5:9b     (about 6.5 GB; fits the RTX 5060's 8 GB)
+  3. Nothing else: detect() finds whichever server is running and the model it has
+     (config.LOCAL_MODEL first if that one is there). Server off = cloud brains, as before.
+
+detect() also makes it a brain in providers.order() ("local" in BRAIN_ORDER, with tools),
+so it answers normal turns when the free cloud ones are rested or slow; LOCAL_FIRST = True
+in config.py puts it before them."""
 import re
 import time
 
 import config
 
 URL = getattr(config, "LOCAL_MODEL_URL", "http://localhost:11434/v1/chat/completions")
+# OpenAI-style servers to look for, in order: Ollama, LM Studio (config LOCAL_MODEL_URL first).
+SERVERS = list(dict.fromkeys([URL.split("/v1/")[0], "http://localhost:11434", "http://localhost:1234"]))
+DETECT_EVERY = 30        # seconds between looks (a server that just started is found within this)
+_NOT_CHAT = re.compile(r"embed|nomic|bge|minilm|rerank|whisper|clip|vision-?encoder", re.I)
+_found = {"at": -1e9, "target": None}
 MAX_WORDS = 18          # longer requests go to Claude
 RETRY_MINUTES = 5       # after Ollama fails to answer, leave it alone this long
 HANDOFF = "[claude]"
@@ -59,8 +69,50 @@ SYSTEM = (
 _off_until = 0.0
 
 
+def _models(base):
+    """The chat models a server has, or None if it isn't running."""
+    import requests
+    try:
+        r = requests.get(base + "/v1/models", timeout=0.6)
+        if not r.ok:
+            return None
+        names = [m.get("id") or "" for m in (r.json().get("data") or [])]
+    except (requests.RequestException, ValueError, AttributeError):
+        return None
+    return [n for n in names if n and not _NOT_CHAT.search(n)]
+
+
+def pick(names, wanted=""):
+    """config.LOCAL_MODEL if the server has it (with or without the :latest tag), else its first chat model."""
+    wanted = (wanted or "").strip()
+    for n in names:
+        if wanted and (n == wanted or n.split(":latest")[0] == wanted.split(":latest")[0]):
+            return n
+    return names[0] if names else None
+
+
+def detect(force=False):
+    """{"url", "model", "base"} of the local model server running now, or None. Cached DETECT_EVERY s."""
+    now = time.monotonic()
+    if not force and now - _found["at"] < DETECT_EVERY:
+        return _found["target"]
+    _found["at"], target = now, None
+    if (getattr(config, "LOCAL_MODEL", "") or "off") != "off":
+        for base in SERVERS:
+            names = _models(base)
+            model = pick(names or [], getattr(config, "LOCAL_MODEL", ""))
+            if model:
+                target = {"url": base + "/v1/chat/completions", "model": model, "base": base}
+                break
+    old = _found["target"]
+    if (old or {}).get("model") != (target or {}).get("model"):
+        print(f"[brain] local model: {target['model'] + ' at ' + target['base'] if target else 'none running'}")
+    _found["target"] = target
+    return target
+
+
 def enabled() -> bool:
-    return bool(getattr(config, "LOCAL_MODEL", "")) and time.monotonic() >= _off_until
+    return time.monotonic() >= _off_until and detect() is not None
 
 
 def is_easy(text: str) -> bool:
@@ -90,7 +142,22 @@ FIRST_WORD_SECONDS = 12
 
 
 def target() -> dict:
-    return {"url": URL, "model": config.LOCAL_MODEL, "timeout": (4, FIRST_WORD_SECONDS)}
+    t = detect() or {"url": URL, "model": getattr(config, "LOCAL_MODEL", "")}
+    return {"url": t["url"], "model": t["model"], "timeout": (4, FIRST_WORD_SECONDS)}
+
+
+def model_name() -> str:
+    return (detect() or {}).get("model") or getattr(config, "LOCAL_MODEL", "") or ""
+
+
+def brain_target():
+    """The local model as a full brain (tools on) for providers.order(), or None."""
+    t = detect() if time.monotonic() >= _off_until else None
+    if not t:
+        return None
+    return {"url": t["url"], "model": t["model"], "who": f"local {t['model']}", "rest_key": "local:" + t["model"],
+            "tools": True, "short_tools": True, "max_tokens": 1024, "extra": {}, "timeout": (4, 30),
+            "headers": {"Authorization": "Bearer local"}}
 
 
 def handed_off(text: str) -> bool:
