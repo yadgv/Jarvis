@@ -244,11 +244,11 @@ def _wav(audio) -> bytes:
     return buf.getvalue()
 
 
-_rest = {"groq": 0.0, "cohere": 0.0}   # said 429 (free quota used up): skip it until then
+_rest = {"groq": 0.0, "groq_turbo": 0.0, "cohere": 0.0}   # said 429 (free quota used up): skip it until then
 _LANG_NAMES = {"english": "en", "arabic": "ar", "en": "en", "ar": "ar"}
 
 
-_strikes = {"groq": 0, "cohere": 0}   # 429s in a row: each rests twice as long
+_strikes = {"groq": 0, "groq_turbo": 0, "cohere": 0}   # 429s in a row: each rests twice as long
 REST_MAX = 3600.0
 
 
@@ -261,7 +261,7 @@ def _note_429(name, r):
         wait = float(r.headers.get("retry-after") or 60)
     except (TypeError, ValueError):
         wait = 60.0
-    _strikes[name] += 1
+    _strikes[name] = _strikes.get(name, 0) + 1
     wait = min(max(wait, 10.0) * 2 ** min(_strikes[name] - 1, 6), REST_MAX)
     _rest[name] = time.time() + wait
     until = time.strftime("%I:%M %p", time.localtime(_rest[name])).lstrip("0")
@@ -287,34 +287,42 @@ def _quiet(audio) -> bool:
 
 def _groq(audio, prompt="", language=None):
     """(text, language code or None) from Groq's free large Whisper, or None
-    when there's no key, no internet, quota rest or an error."""
+    when there's no key, no internet, quota rest or an error. On large-v3's 429,
+    whisper-large-v3-turbo (its own free quota; the Nanos share this key) answers."""
     key = getattr(config, "GROQ_API_KEY", None)
-    if not key or time.time() < _rest["groq"]:
+    main = getattr(config, "CLOUD_STT_MODEL", "whisper-large-v3")
+    models = [m for m in dict.fromkeys([main, "whisper-large-v3-turbo"])
+              if time.time() >= _rest.get("groq" if m == main else "groq_turbo", 0.0)]
+    if not key or not models:
         return None
     try:
         import requests
         from brain import network
         if not network.online():
             return None
-        data = {"model": getattr(config, "CLOUD_STT_MODEL", "whisper-large-v3"),
-                "temperature": "0", "response_format": "verbose_json"}
-        if prompt:
-            data["prompt"] = prompt
-        if language:
-            data["language"] = language
-        r = requests.post(GROQ_STT, timeout=(3, 10), headers={"Authorization": f"Bearer {key}"},
-                          files={"file": ("speech.wav", _wav(audio), "audio/wav")}, data=data)
-        if not r.ok:
-            print(f"[stt] Groq Whisper {r.status_code}: {r.text[:100]}")
-            _note_429("groq", r)
-            return None
-        _ok("groq")
-        body = r.json()
-        text = (body.get("text") or "").strip()
-        lang = _LANG_NAMES.get(str(body.get("language") or "").lower())
-        if _has_arabic(text):
-            lang = "ar"
-        return text, lang or language
+        for model in models:
+            data = {"model": model, "temperature": "0", "response_format": "verbose_json"}
+            if prompt:
+                data["prompt"] = prompt
+            if language:
+                data["language"] = language
+            r = requests.post(GROQ_STT, timeout=(3, 10), headers={"Authorization": f"Bearer {key}"},
+                              files={"file": ("speech.wav", _wav(audio), "audio/wav")}, data=data)
+            if not r.ok:
+                print(f"[stt] Groq Whisper ({model}) {r.status_code}: {r.text[:100]}")
+                _note_429("groq" if model == main else "groq_turbo", r)
+                if r.status_code == 429:
+                    continue
+                return None
+            if model == main:
+                _ok("groq")
+            body = r.json()
+            text = (body.get("text") or "").strip()
+            lang = _LANG_NAMES.get(str(body.get("language") or "").lower())
+            if _has_arabic(text):
+                lang = "ar"
+            return text, lang or language
+        return None
     except Exception as e:
         print(f"[stt] Groq Whisper failed ({type(e).__name__}); using local Whisper")
         return None

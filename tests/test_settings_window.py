@@ -54,7 +54,7 @@ def test_save_puts_choices_into_config(mem, monkeypatch):
     assert config.MORNING_BRIEFING is False and config.FOLLOWUP_SECONDS == 0
     assert config.LOCAL_MODEL and config.DUCK_APPS == []
     settings.save({"ducking": True, "local_model": False})
-    assert config.DUCK_APPS == ["Spotify.exe"] and config.LOCAL_MODEL == ""
+    assert config.DUCK_APPS == ["Spotify.exe"] and config.LOCAL_MODEL == "off"
 
 
 def test_apply_leaves_unsaved_settings_alone(mem, monkeypatch):

@@ -1370,34 +1370,50 @@ def cohere_arabic(samples, keys):
     return ""
 
 
+_turbo_rest = [0.0]  # whisper-large-v3-turbo has its own free quota: the backup when large-v3 says 429
+
+
 def _groq_stt(samples, keys, spot):
-    """One Groq Whisper call: (text or None, hit_the_limit)."""
-    try:
-        _STT_BUDGET.spend()
-        data = {"model": keys.get("HUB_STT_MODEL") or "whisper-large-v3", "temperature": "0"}
-        if not spot:
-            data["prompt"] = hub_stt.VOCAB  # his names and the room's gear, spelled right
-        r = requests.post(GROQ_STT, timeout=(3, 15), headers={"Authorization": "Bearer " + keys["GROQ_API_KEY"]},
-                          files={"file": ("speech.wav", to_wav(samples), "audio/wav")},
-                          # language detected: Arabic works too. large-v3: fewer mistakes than turbo, same free quota
-                          data=data)
-        if r.ok:
-            _stt_strikes[0] = 0
-            _stt_rest[0] = 0.0
-            alerts.clear("stt")
-            text = (r.json().get("text") or "").strip()
-            if hub_stt.echoes_hint(text):
-                text = ""
-            if keys.get("COHERE_API_KEY") and re.search(u"[\u0620-\u064a]", text):
-                text = cohere_arabic(samples, keys) or text
-            return text, False
-        log("Groq Whisper:", r.status_code, r.text[:100])
-        if r.status_code == 429:
-            _groq_limited(r)
-            return None, True
-    except (requests.RequestException, ValueError) as e:
-        log("Groq Whisper failed:", e)
-    return None, False
+    """One Groq Whisper call: (text or None, hit_the_limit). large-v3 first; on its 429, turbo (a separate
+    free quota, shared with PC Hikari's key too) before Groq counts as rate-limited."""
+    main = keys.get("HUB_STT_MODEL") or "whisper-large-v3"
+    models = [main] + (["whisper-large-v3-turbo"] if main != "whisper-large-v3-turbo" and not spot else [])
+    for model in models:
+        turbo = model != main
+        if (turbo and time.time() < _turbo_rest[0]) or (not turbo and stt_limited()):
+            continue
+        try:
+            _STT_BUDGET.spend()
+            data = {"model": model, "temperature": "0"}
+            if not spot:
+                data["prompt"] = hub_stt.VOCAB  # his names and the room's gear, spelled right
+            r = requests.post(GROQ_STT, timeout=(3, 15), headers={"Authorization": "Bearer " + keys["GROQ_API_KEY"]},
+                              files={"file": ("speech.wav", to_wav(samples), "audio/wav")},
+                              # language detected: Arabic works too. large-v3: fewer mistakes than turbo
+                              data=data)
+            if r.ok:
+                if not turbo:
+                    _stt_strikes[0] = 0
+                    _stt_rest[0] = 0.0
+                alerts.clear("stt")
+                text = (r.json().get("text") or "").strip()
+                if hub_stt.echoes_hint(text):
+                    text = ""
+                if keys.get("COHERE_API_KEY") and re.search(u"[\u0620-\u064a]", text):
+                    text = cohere_arabic(samples, keys) or text
+                return text, False
+            log("Groq Whisper ({}):".format(model), r.status_code, r.text[:100])
+            if r.status_code != 429:
+                return None, False
+            if turbo:
+                _turbo_rest[0] = time.time() + 900
+                return None, True
+            if not stt_limited():
+                _groq_limited(r)
+        except (requests.RequestException, ValueError) as e:
+            log("Groq Whisper failed:", e)
+            return None, False
+    return None, stt_limited()
 
 
 def transcribe(samples, keys, spot=False):
@@ -1414,7 +1430,7 @@ def transcribe(samples, keys, spot=False):
     cloud_ok = bool(keys.get("CLOUDFLARE_API_TOKEN") and keys.get("CLOUDFLARE_ACCOUNT_ID")) or \
         (not spot and bool(keys.get("GEMINI_API_KEY")))
     fallback = helper_ok or _local_stt_ok() or cloud_ok
-    resting = stt_limited()
+    resting = stt_limited() and (spot or time.time() < _turbo_rest[0])  # Groq Whisper's quotas used up
     limited = resting
     if spot and helper_ok:  # free and good: spots don't touch Groq while the helper hears
         text = helper.stt(to_wav(samples))
@@ -2348,15 +2364,57 @@ class Hub:
 
     # --- split hub (HUB_ROLE camera / ai): the two Nanos talk over the cable (POST /peer, helper token) ---
     def _peer_host(self):
-        if self.role == "camera":
-            return self.helper.host()  # the AI Nano runs the helper
+        if self.role == "camera":  # HUB_PEER, the paired helper, else the one board on the cable (its DHCP lease)
+            return env_keys().get("HUB_PEER") or self.helper.host() or self._cable_peer()
         return env_keys().get("HUB_PEER") or "10.42.0.1"  # link_helper.sh gives the camera Nano this address
+
+    def _cable_peer(self):
+        """Camera Nano: the AI Nano's address on the cable, from the shared-connection DHCP leases (NetworkManager
+        hands it out on eth0), checked once a minute. Dec 21: the helper service never ran on the AI Nano, so the
+        helper pairing never happened and the two Nanos never talked; this needs no pairing."""
+        now = time.time()
+        if now - getattr(self, "_cable_at", 0) < 60:
+            return getattr(self, "_cable_ip", None)
+        self._cable_at, found = now, None
+        import glob
+        for path in glob.glob("/var/lib/NetworkManager/dnsmasq-*.leases") + glob.glob("/var/lib/misc/dnsmasq.leases"):
+            try:
+                with open(path) as f:
+                    for line in f:  # expiry mac ip name id
+                        parts = line.split()
+                        if len(parts) >= 3 and parts[2].startswith("10.42."):
+                            found = parts[2]
+            except OSError:
+                continue
+        if not found:  # no lease file: the board that's been talking to us on the cable
+            try:
+                out = subprocess.run(["ip", "-4", "neigh", "show"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                     timeout=3).stdout.decode()
+                ips = re.findall(r"^(10\.42\.\d+\.\d+) .*lladdr .* (?:REACHABLE|STALE|DELAY|PROBE)", out, re.M)
+                found = ips[0] if ips else None
+            except (OSError, subprocess.SubprocessError):
+                pass
+        if found and found != getattr(self, "_cable_ip", None):
+            log("split hub: AI Nano on the cable at", found)
+        self._cable_ip = found or getattr(self, "_cable_ip", None)
+        return self._cable_ip
+
+    def _peer_token(self):
+        """Shared secret for POST /peer: the helper pairing's token, else the phone token (both Nanos have the
+        same one: copy PHONE_TOKEN into both keys.env, or the phone_token file, see hub/HELPER.md)."""
+        tok = self.helper.state.get("token")
+        if tok:
+            return tok
+        try:
+            return phone_api.load_token(self.brain.keys() or {}, os.path.join(HUB_DIR, "phone_token"))
+        except OSError:
+            return ""
 
     def _peer(self, body, timeout=(2, 90)):
         """POST /peer on the other Nano: its JSON, or None (single hub, or it's down: do it here)."""
         if getattr(self, "role", "all") not in ("camera", "ai"):
             return None
-        tok = self.helper.state.get("token")
+        tok = self._peer_token()
         if not tok or time.time() < self._peer_down:
             return None
         try:
@@ -2418,7 +2476,7 @@ class Hub:
 
     def _from_peer(self, token, body):
         """POST /peer from the other Nano. None = wrong token (401)."""
-        tok = self.helper.state.get("token") or ""
+        tok = self._peer_token() or ""
         if not (tok and hmac.compare_digest(str(token), tok)):
             return None
         if "cam" in body:  # camera Nano: only camera / projector / deal sentences, else no reply

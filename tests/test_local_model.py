@@ -10,6 +10,8 @@ from tests.test_brain import end, llm, use_plan  # noqa: F401
 def local(monkeypatch):
     monkeypatch.setattr(config, "LOCAL_MODEL", "llama3.2:3b", raising=False)
     monkeypatch.setattr(local_llm, "_off_until", 0.0)
+    monkeypatch.setattr(local_llm, "_models", lambda base: ["llama3.2:3b"])  # Ollama running with it
+    monkeypatch.setattr(config, "BRAIN_ORDER", [n for n in config.BRAIN_ORDER if n != "local"])  # easy turns only
 
 
 def fake_local(monkeypatch, llm, pieces=None, error=None):

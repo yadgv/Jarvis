@@ -33,7 +33,7 @@ def setup(monkeypatch):
     local = Local()
     monkeypatch.setattr(stt, "_model", local)
     stt._ready.set()
-    monkeypatch.setattr(stt, "_rest", {"groq": 0.0, "cohere": 0.0})
+    monkeypatch.setattr(stt, "_rest", {"groq": 0.0, "groq_turbo": 1e18, "cohere": 0.0})  # turbo: its own test
     monkeypatch.setattr(stt, "_strikes", {"groq": 0, "cohere": 0})
     monkeypatch.setattr(stt, "_quiet", lambda audio: False)   # tests send zeros as "speech"
     monkeypatch.setattr(config, "GROQ_API_KEY", "gsk_test", raising=False)
@@ -136,3 +136,19 @@ def test_room_hum_skips_the_cloud():
     speech = (np.sin(np.arange(16000) / 5.0) * 0.2).astype(np.float32)
     assert not stt._quiet(speech)
     assert not stt._quiet((speech * 32767).astype(np.int16))
+
+
+def test_turbo_hears_when_large_v3_is_rate_limited(setup, monkeypatch):
+    """Dec 21: one Groq key on the PC and both Nanos; large-v3 said 429 for hours. Turbo has its own quota."""
+    stt._rest["groq_turbo"] = 0.0
+    models = []
+
+    def post(url, data=None, **k):
+        models.append(data["model"])
+        if data["model"] == "whisper-large-v3":
+            return R({}, status=429)
+        return R({"text": "lights off", "language": "english"})
+    monkeypatch.setattr(requests, "post", post)
+    monkeypatch.setattr(network, "online", lambda: True)
+    assert stt._groq(np.zeros(1600, dtype=np.float32)) == ("lights off", "en")
+    assert models == ["whisper-large-v3", "whisper-large-v3-turbo"]

@@ -120,9 +120,18 @@ def has_key(name) -> bool:
     return name in FREE and bool(getattr(config, FREE[name][1], None))
 
 
+def is_free(name) -> bool:
+    """A no-cost brain: a free cloud provider, or the model running on this PC ("local")."""
+    return name in FREE or name == "local"
+
+
 def free_targets(name, small=False, models=None):
     """The models to try for one free provider, skipping rested ones. Rest keys are "provider:model"
     (plain model names for Groq)."""
+    if name == "local":
+        from brain import local_llm
+        t = local_llm.brain_target()
+        return [t] if t and not resting(t["rest_key"]) else []
     if name == "groq":
         return groq_targets(small=small, models=models)
     if not has_key(name):
@@ -173,9 +182,15 @@ def groq_targets(small=False, models=None):
 def order():
     """The brains to try this turn, in order."""
     names = [n.lower() for n in getattr(config, "BRAIN_ORDER", ["groq", "openrouter", "claude"])]
+    if getattr(config, "LOCAL_FIRST", False):
+        names = ["local"] + [n for n in names if n != "local"]
     out = []
     for n in names:
-        if n == "groq" and groq_available():
+        if n == "local":
+            from brain import local_llm
+            if local_llm.brain_target():
+                out.append(n)
+        elif n == "groq" and groq_available():
             out.append(n)
         elif n in FREE and has_key(n):
             out.append(n)

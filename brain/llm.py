@@ -540,7 +540,7 @@ def _chain(asked, system, said, tools_used, exclude=(), history=None, can_ask=Tr
     if paid.straight_to_claude() and "claude" in order and _use_claude():
         order = ["claude"]   # he just said yes to Claude: the free ones already failed at this
     for name in order:
-        if name in providers.FREE:
+        if providers.is_free(name):
             for target in providers.free_targets(name):
                 key, t0 = target.get("rest_key") or target["model"], time.monotonic()
                 try:
@@ -638,7 +638,7 @@ def complete(system: str, user: str, max_tokens: int = 400, small: bool = True, 
 
     for name in providers.order():
         targets = []
-        if name in providers.FREE:
+        if providers.is_free(name):
             targets = [dict(t, tools=False, max_tokens=max_tokens)
                        for t in providers.free_targets(name, small=small, models=models if name == "groq" else None)]
         elif name == "openrouter":
@@ -868,7 +868,7 @@ def _local_turn(user_text, said):
                 raise _HandOff()
             yield head
     yield from _sentences(_drop_handoff(pieces()), said)
-    print(f"[brain] local model {config.LOCAL_MODEL} answered in {time.perf_counter() - t0:.1f}s")
+    print(f"[brain] local model {local_llm.model_name()} answered in {time.perf_counter() - t0:.1f}s")
 
 
 # Added to what was heard when Hikari keeps listening after a reply (no wake

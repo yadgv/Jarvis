@@ -26,6 +26,7 @@ class R:
 
 def test_groq_resting_falls_to_cloudflare_then_gemini(monkeypatch):
     nano = _load("nano_hub")
+    monkeypatch.setattr(nano, "_turbo_rest", [time.time() + 999])  # both Groq Whisper quotas used up
     urls = []
 
     def post(url, **k):

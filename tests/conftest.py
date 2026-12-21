@@ -209,3 +209,11 @@ def private_file_index(monkeypatch, tmp_path):
     monkeypatch.setattr(my_files, "db_path", lambda: str(tmp_path / "rag.sqlite3"))
     monkeypatch.setattr(my_files, "_embedder", ("", None))
     monkeypatch.setattr(my_files, "_last_scan", 0.0)
+
+
+@pytest.fixture(autouse=True)
+def no_local_model_server(monkeypatch):
+    """Never find the real Ollama / LM Studio on the dev PC; tests that want one fake brain.local_llm._models."""
+    from brain import local_llm
+    monkeypatch.setattr(local_llm, "_models", lambda base: None)
+    local_llm._found.update(at=-1e9, target=None)
