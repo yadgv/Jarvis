@@ -22,7 +22,7 @@ import time
 import requests
 from quiet import quiet  # noqa: E402  (ignored errors, printed with HIKARI_DEBUG=1)
 
-GROQ = ("https://api.groq.com/openai/v1/chat/completions", "llama-3.1-8b-instant")
+GROQ = ("https://api.groq.com/openai/v1/chat/completions", "openai/gpt-oss-20b")  # llama-3.1-8b-instant was retired
 MAIL_EVERY = float(os.getenv("HUB_MAIL_EVERY", "15")) * 60
 REPORT_ASK = re.compile(
     r"\b(?:update me|catch me up|fill me in|bring me up to speed|what did i miss|"
@@ -100,7 +100,7 @@ def groq(keys, system, user, max_tokens=300):
     key = keys.get("GROQ_API_KEY")
     if not key:
         return None
-    body = {"model": GROQ[1], "max_tokens": max_tokens, "temperature": 0.3,
+    body = {"model": GROQ[1], "max_tokens": max_tokens + 200, "temperature": 0.3, "reasoning_effort": "low",
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
     try:
         r = requests.post(GROQ[0], json=body, timeout=(4, 20), headers={"Authorization": "Bearer " + key})

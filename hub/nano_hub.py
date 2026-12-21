@@ -166,7 +166,8 @@ MIC_ALERT = {"dead": "Mic off", "deaf": "Mic can't hear"}  # OLED alert screen +
 STT_SAY_EVERY = 1800.0  # "my speech recognition hit its limit": at most every 30 min
 ERROR_TTL = 600  # an error stays on the alert screen for 10 minutes
 FOLLOW_UP = float(os.getenv("HUB_FOLLOW_UP", "8"))  # seconds he keeps listening after each reply
-JUDGE = ("https://api.groq.com/openai/v1/chat/completions", "llama-3.1-8b-instant")  # free yes/no check
+# Free yes/no check. llama-3.1-8b-instant was retired (404), so every check failed and every TV wake passed.
+JUDGE = ("https://api.groq.com/openai/v1/chat/completions", "openai/gpt-oss-20b")
 JUDGE_PROMPT = ("You decide if a sentence heard in Ziad's room was said TO Hikari, his voice assistant, or to "
                 "someone else (a person in the room, a phone call, the TV). Hikari just said: \"{last}\". "
                 "Answer with one word: yes or no.")
@@ -1678,7 +1679,7 @@ def _judge(text, last_reply, keys, prompt=None):
     if not key:
         return None
     system = prompt or JUDGE_PROMPT.format(last=(last_reply or "")[:200])
-    body = {"model": JUDGE[1], "max_tokens": 2, "temperature": 0,
+    body = {"model": JUDGE[1], "max_tokens": 64, "temperature": 0, "reasoning_effort": "low",
             "messages": [{"role": "system", "content": system},
                          {"role": "user", "content": text[:300]}]}
     try:
@@ -2539,6 +2540,8 @@ class Hub:
         if "phone_wifi" in body:  # camera Nano: is his phone on the home Wi-Fi? (its own PHONE_IP/MAC keys)
             keys = self.brain.keys() or {}
             ip, mac = str(keys.get("PHONE_IP") or "").strip(), str(keys.get("PHONE_MAC") or "").strip()
+            if not ip and not mac:  # none set here: the address the AI Nano learned from his phone's app
+                ip = str(body.get("ip") or "").strip()
             return {"seen": bool((ip or mac) and phone_presence.phone_on_wifi(ip, mac))}
         if body.get("phone") in ("home", "away"):  # camera Nano: his phone's state, for the camera's away gate
             with self.phone.lock:
@@ -2559,7 +2562,7 @@ class Hub:
 
     def _phone_probe(self, ip, mac, run=None):
         """AI Nano: the phone's Wi-Fi look, done by the camera Nano (it shares the phone's network)."""
-        r = self._peer({"phone_wifi": 1}, (2, 40))
+        r = self._peer({"phone_wifi": 1, "ip": ip or ""}, (2, 40))
         if r is not None and "seen" in r:
             return bool(r["seen"])
         return phone_presence.phone_on_wifi(ip, mac)

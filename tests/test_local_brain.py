@@ -39,3 +39,14 @@ def test_local_in_brain_order_only_while_running(monkeypatch):
     assert providers.order()[0] == "local"
     _fake(monkeypatch, {})
     assert "local" not in providers.order() and providers.free_targets("local") == []
+
+
+def test_prefers_the_hikari_copy_and_turns_thinking_off(monkeypatch):
+    from brain import local_llm
+    assert local_llm.pick(["qwen3.5:9b", "hikari-qwen3.5:latest"], "nothing") == "hikari-qwen3.5:latest"
+    assert local_llm.pick(["qwen3.5:9b", "hikari-qwen3.5:latest"], "qwen3.5:9b") == "qwen3.5:9b"
+    monkeypatch.setattr(config, "LOCAL_MODEL", "hikari-qwen3.5")
+    monkeypatch.setattr(local_llm, "_off_until", 0)
+    _fake(monkeypatch, {"http://localhost:11434": ["hikari-qwen3.5:latest"]})
+    t = local_llm.brain_target()
+    assert t and t["extra"]["reasoning_effort"] == "none"

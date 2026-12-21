@@ -13,9 +13,9 @@ Fix plan for these and the Dec 3 critiques: [[Issues and fix plan]].
 - [x] Dec 21: Groq large-v3 Whisper 429 for hours (one key on PC + both Nanos): turbo fallback on PC and hub.
 - [x] Dec 21: Hikari stopped hearing: the EMEET's mic put out a steady 187/250 Hz buzz (RMS ~6000, quiet room ~60), so the wake check (`max(400, noise*3)`) could never fire. Same buzz on the PC, so the device itself; the EMEET's factory reset fixed it (RMS 61, wake works). If it comes back: reset the EMEET first. Check with `parec` on B, then mute `amixer -c Plus cset numid=3 off`: zero means the buzz is inside the EMEET.
 - [x] Dec 21: hub stuck on 'mic default' after the EMEET dropped off USB; it now restarts itself when the speakerphone comes back ([[hub-nano_hub]]).
-- [ ] Dec 21: B's EMEET wakes on TV/YouTube ("Thank you." hallucinations every ~20 min); costs Groq calls. Tune wake threshold if it keeps happening.
+- [x] Dec 21: B woke on TV/YouTube: the free yes/no wake judge used a retired Groq model, so every wake passed. Now gpt-oss-20b (also hub_tasks and the Groq vision fallback, both on retired models).
 - [ ] Dec 21: A still logs USB over-current (OC ALARM); powered USB hub recommended.
-- [ ] Dec 21: B's /live has no desk/presence/phone (those live on A); phone app shows them blank.
+- [x] Dec 21: phone app's desk/presence fill now (desk feed reaches B); the phone field was blank because no PHONE_IP/MAC was ever set: the hub now learns the address from the phone app.
 
 - [x] Dec 17: PC mic "dead" fired every minute in a quiet room (Intel mic array peaks under NEAR_SILENT; 3,849 stream reopens). Now a false alarm (mic test hears it) doubles the wait up to 30 min, real speech resets it ([[mic_health]], [[main]]).
 - [x] Dec 17: room hub quick commands ("resume the music") always went to the model (HUB_NOTE made the note "not light"); it asked about playlists or said "music's back" with no tool, 5 times. Hub requests now use the no-model quick commands ([[brain-llm]] `_light_note`).

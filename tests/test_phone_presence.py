@@ -232,3 +232,17 @@ def test_gap_in_sightings_restarts_the_stay(tmp_path):
     p.check(now=600, run=Run(ping=True))   # 10 min gap: a new stay starts here
     p.check(now=1500, run=Run(ping=True))  # still >5 min gaps: no unbroken stay
     assert p.away()
+
+
+def test_learns_the_phones_address_from_its_app_and_never_infers_away(tmp_path):
+    # Dec 21: no PHONE_IP/MAC anywhere, so the phone app's "phone" field was always blank.
+    p = _p(tmp_path)
+    p.phone_request("10.42.0.1")  # the Nanos' cable is never his phone
+    assert p.s.get("learned_ip") is None
+    p.phone_request("10.0.0.210", now=1000)
+    assert p.s["learned_ip"] == "10.0.0.210" and p.state() == "home"
+    seen = []
+    p.probe = lambda ip, mac, run=None: seen.append(ip) or False
+    for t in range(0, 6 * 3600, 600):
+        p.check(now=1000 + t)
+    assert seen[0] == "10.0.0.210" and p.state() == "home"  # a sleeping iPhone isn't "out"
