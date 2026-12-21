@@ -1147,6 +1147,35 @@ def pulse_devices():
     return "pulse", "pulse"
 
 
+def speakerphone_back(current, listing=None):
+    """True when the hub is on a fallback mic (default / not a USB one) and a USB speakerphone is plugged in now.
+    Dec 21: the EMEET dropped off USB on the AI Nano, the hub restarted onto "mic default" (pure silence) and
+    stayed deaf after it was plugged back in."""
+    if current and ("emeet" in current.lower() or "usb" in current.lower()):
+        return False
+    if listing is None:
+        try:
+            listing = subprocess.run(["pactl", "list", "short", "sources"], stdout=subprocess.PIPE,
+                                     stderr=subprocess.DEVNULL, timeout=5).stdout.decode()
+        except (OSError, subprocess.SubprocessError):
+            return False
+    names = [line.split("\t")[1] for line in listing.splitlines() if "\t" in line]
+    return any(("emeet" in n.lower() or "usb" in n.lower()) and not n.endswith(".monitor") for n in names)
+
+
+def watch_speakerphone(every=20):
+    """Restart (systemd brings us back in 5 s) as soon as the speakerphone is back, so it's picked again."""
+    def loop():
+        while True:
+            time.sleep(every)
+            if os.environ.get("PULSE_SINK") is None and os.environ.get("PULSE_SOURCE") is None:
+                continue  # not on PulseAudio: devices() picks ALSA cards
+            if speakerphone_back(os.environ.get("PULSE_SOURCE", "")):
+                log("speakerphone plugged back in: restarting to use it")
+                os._exit(3)
+    threading.Thread(target=loop, daemon=True, name="speakerphone-watch").start()
+
+
 def devices():
     if os.getenv("HUB_MIC") or os.getenv("HUB_SPEAKER") or not pulse_devices():
         card = find_card()
@@ -3389,6 +3418,7 @@ class Hub:
     def run(self):
         if self.role == "camera":
             return self._run_camera()
+        watch_speakerphone()
         from openwakeword.model import Model
         import openwakeword.utils
         try:

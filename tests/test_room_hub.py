@@ -880,3 +880,12 @@ def test_camera_nano_answers_peer_camera_sentences_before_any_answer():
     hub._projector_cmd = lambda t: hub.tools.append("projector") or None
     hub._camera_cmd = lambda t: "Camera fine, sir."
     assert hub._from_peer("t", {"cam": "camera health"}) == {"reply": "Camera fine, sir."}
+
+
+def test_hub_restarts_when_the_speakerphone_is_plugged_back_in():
+    nano = _nano()
+    emeet = "8\talsa_input.usb-EMEET_OfficeCore_M0_Plus-00.analog-mono\tx\ts16le\tRUNNING\n"
+    plain = "4\talsa_input.platform-sound.analog-stereo\tx\ts16le\tSUSPENDED\n"
+    assert nano.speakerphone_back("", plain + emeet)
+    assert not nano.speakerphone_back("", plain)
+    assert not nano.speakerphone_back("alsa_input.usb-EMEET_OfficeCore_M0_Plus-00.analog-mono", plain + emeet)
