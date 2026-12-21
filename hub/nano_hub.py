@@ -1095,6 +1095,9 @@ def hdmi_profile():
         return None
 
 
+_PULSE = {"on": False, "source": ""}  # what pulse_devices() picked (for watch_speakerphone)
+
+
 def pulse_devices():
     """When the desktop's PulseAudio is running it holds the EMEET ("Device or resource busy"),
     so go through it: point its default speaker and mic at the EMEET and use ALSA's "pulse" device."""
@@ -1143,6 +1146,7 @@ def pulse_devices():
                     subprocess.run(["pactl"] + args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
                 except (OSError, subprocess.SubprocessError) as e:
                     quiet("hub", e)
+    _PULSE.update(on=True, source=source or "")
     log("using PulseAudio: speaker {} | mic {}".format(sink or "default", source or "default"))
     return "pulse", "pulse"
 
@@ -1168,9 +1172,9 @@ def watch_speakerphone(every=20):
     def loop():
         while True:
             time.sleep(every)
-            if os.environ.get("PULSE_SINK") is None and os.environ.get("PULSE_SOURCE") is None:
+            if not _PULSE["on"]:
                 continue  # not on PulseAudio: devices() picks ALSA cards
-            if speakerphone_back(os.environ.get("PULSE_SOURCE", "")):
+            if speakerphone_back(_PULSE["source"]):
                 log("speakerphone plugged back in: restarting to use it")
                 os._exit(3)
     threading.Thread(target=loop, daemon=True, name="speakerphone-watch").start()
@@ -2098,7 +2102,7 @@ class Hub:
                 eye.viewing_until = 0
 
     def _power_alert(self, level, why):
-        if level == "full":
+        if level == "full" or (level == "eco" and power_guard.quiet_reason(why)):  # current limiter: no warning
             alerts.clear("power")
         else:
             alerts.set("power", ("Power saving: " if level == "eco" else "Too hot: ") + why)

@@ -170,7 +170,7 @@ def log_health(h: dict):
             if key == "hearing" and isinstance(val, list):
                 val = " | ".join(val[-6:])
             print(f"[hub health] {key}: {json.dumps(val, ensure_ascii=False)[:600] if not isinstance(val, str) else val[:600]}")
-    if h.get("power_events"):
+    if h.get("power_events") and not all("oc alarm" in str(e).lower() for e in h["power_events"]):
         print("[hub health] power warning: the hub's kernel logged under-voltage/over-current/throttling "
               "in the last day; check its power supply (5 V 4 A barrel + J48 jumper)")
 

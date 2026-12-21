@@ -181,3 +181,13 @@ def test_power_guard_ignores_soctherm_boot_lines():
             "soctherm: throttle-cfgs: heavy throttle configured\n")
     assert pg.alarms(boot) == []
     assert pg.alarms("soctherm: OC ALARM 0x1") and pg.alarms("Under-voltage detected")
+
+
+def test_oc_alarm_alone_is_the_current_limiter_no_warning():
+    """Dec 21: hundreds of 'soctherm: OC ALARM' an evening on a strong supply, only under GPU load: the Nano's
+    own current limiter. Eco still kicks in, but no OLED/phone warning."""
+    pg = _load("power_guard")
+    assert pg.current_limit_only(["Dec 21 kernel: soctherm: OC ALARM 0x00000001"])
+    assert not pg.current_limit_only(["kernel: under-voltage detected", "soctherm: OC ALARM 0x1"])
+    assert pg.quiet_reason("power warning: Dec 21 10:28:01 kernel: soctherm: OC ALARM 0x00000001")
+    assert not pg.quiet_reason("input 4.60 V")
