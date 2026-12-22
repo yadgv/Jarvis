@@ -201,5 +201,7 @@ def test_hand_control_fires_once_until_hand_drops():
     palm = ((0.4, 0.5, 0.4, 0.5), 5)
     hits = [p.feed(palm, t / 10) for t in range(0, 100)]
     assert sum(1 for h in hits if h) == 1
-    p.feed(None, 11.0)
-    assert any(p.feed(palm, 11.0 + t / 10) for t in range(1, 10))
+    p.feed(None, 11.0)  # lost for a second (the GPU does that to a resting hand): not down yet
+    assert not any(p.feed(palm, 11.0 + t / 10) for t in range(1, 10))
+    p.feed(None, 14.0)
+    assert any(p.feed(palm, 14.0 + t / 10) for t in range(1, 10))

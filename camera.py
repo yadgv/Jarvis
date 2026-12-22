@@ -59,6 +59,8 @@ SENSITIVITY = {"low": 2.5, "normal": 1.0, "high": 0.5}  # motion thresholds x th
 SETTINGS = {"on": True, "watch": "off", "gesture": False, "nudge_min": 50, "preview": True, "overlay": True,
             "device": "", "sensitivity": "normal", "mirror": True, "flip": False}  # device: the /dev/video node that worked last time (found by itself)
 
+BUSY = "a call or camera app is open"  # why_closed while paused() (Zoom, Discord, OBS... on the PC)
+
 LOOK_SYSTEM = ("You are looking through a webcam for a voice assistant called Hikari. Answer in 1-4 short "
                "sentences that sound natural spoken aloud: no markdown, no lists. If asked to read something, "
                "quote the exact text. If you can't see it clearly, say so and ask him to hold it closer or "
@@ -232,6 +234,7 @@ class PalmHold:
         self.last = -1e9
         self.palm = None
         self.latched = False  # fired; waits for the hand to go down
+        self.down = 2.0       # ... for this long: a resting hand the GPU loses for a moment fired every 7 s (Dec 22)
         self.why = ""         # why the hand it sees isn't triggering (Eye logs it); "" = holding or no hand
 
     def progress(self, now):
@@ -245,6 +248,7 @@ class PalmHold:
                 self.why = "only {} straight fingers, need {}".format(palm[1], self.fingers)
             if self.seen_at is None or now - self.seen_at > self.gap:
                 self.start = self.anchor = None
+            if self.seen_at is None or now - self.seen_at > self.down:
                 self.latched = False  # hand down: the next hold can fire
             return None
         if self.latched:  # fired already: put the hand down first (no repeat every few s)
@@ -705,13 +709,23 @@ def _try_open(target, backend, fourcc):
         return None, "won't open"
     if fourcc:
         cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*fourcc))
-    cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
-    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+    # Nano: 960x720 is the same 4:3 view as 640x480 with 2.25x the detail, for reading labels and pages (tested on
+    # the C270: 1280x720 cuts the view, which would shift the projector's calibration). Eye.step works on a small copy.
+    big = os.name != "nt" and fourcc
+    cap.set(cv2.CAP_PROP_FRAME_WIDTH, 960 if big else 640)
+    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720 if big else 480)
     cap.set(getattr(cv2, "CAP_PROP_FPS", 5), 30)
     cap.set(getattr(cv2, "CAP_PROP_BUFFERSIZE", 38), 1)  # always the newest picture, not one queued from a moment ago
     for _ in range(8):  # the first reads can be empty while the camera wakes up
         ok, frame = cap.read()
         if ok and frame is not None:
+            for _ in range(12):  # black for about a second while the exposure settles: not a picture yet
+                if np.asarray(frame)[::16, ::16].mean() > 6:
+                    break
+                ok, more = cap.read()
+                if not ok or more is None:
+                    break
+                frame = more
             return cap, "ok {}x{}".format(frame.shape[1], frame.shape[0])
         time.sleep(0.1)
     cap.release()
@@ -822,7 +836,9 @@ class Eye:
         self.detectors = None
         self.cap = None
         self.lock = threading.Lock()
-        self.frame = None              # newest full frame, in memory only
+        self.cap_lock = threading.Lock()  # held while reading / releasing: releasing mid-read crashed the hub (Dec 22)
+        self.frame = None              # newest frame (640 wide), in memory only
+        self.big = None                # the same moment as the camera sent it (960x720 on the Nano, not turned)
         self.found = False             # the device opened at least once
         self.last_move = self.last_seen = self.last_person_check = self.last_alert = -1e9
         self.empty_since = clock()     # start of the current stretch with nobody in view
@@ -834,6 +850,7 @@ class Eye:
         self.eco_until, self.eco_why = -1e9, ""  # power guard eco/cool: slower loop, skeleton stays
         self.open_lock, self.wake = threading.Lock(), threading.Event()
         self.resetter, self.resets = resetter, 0
+        self.read_at = 0.0
         SAVED_DEVICE[0] = self.settings.get("device") or ""
         self.why_closed = "starting"
         self.gpu, self.gpu_at, self.skel, self.skel_at = gpu, -1e9, None, -1e9  # GPU skeletons (hub), else OpenCV
@@ -887,6 +904,10 @@ class Eye:
         if not self.is_on():
             return "The camera is off (its light is off too). Say 'camera on' to turn it back on."
         if self.cap is None:
+            if self.why_closed == BUSY:
+                return "The camera is on, but I'm keeping off it while {}.".format(BUSY)
+            if self.why_closed == "starting":
+                return "The camera is still starting up; give it a few seconds."
             return "The camera is on, but I can't open it ({}).".format(self.why_closed)
         if self.error() and self.clock() < self.safe_until:
             return "The camera is on, but something went wrong: {}. I've dropped to the safe mode (slow preview, " \
@@ -913,6 +934,7 @@ class Eye:
         self.settings.set(on=bool(on))
         if not on:
             self._close("turned off")
+        self.wake.set()  # the loop notices now, not at its next 2 s look
         return ("Camera on, sir. Its light shows when I can see." if on
                 else "Camera off, sir. I've let go of it, so its light is off and I can't see anything.")
 
@@ -1072,19 +1094,27 @@ class Eye:
             "I'll nudge you to take a break after {} minutes at the desk, sir.".format(minutes)
 
     # --- pictures ---
+    def full_frame(self, max_age=None):
+        """The newest picture at full size, the way labels read (upside down fixed, not mirrored), or None."""
+        with self.lock:
+            if self.cap is None or (max_age is not None and self.clock() - self.last_frame_at >= max_age):
+                return None
+            big, frame = self.big, self.frame
+        if big is not None:
+            return orient(big, flip=bool(self.settings.get("flip")))
+        return orient(frame, mirror=bool(self.settings.get("mirror"))) if frame is not None else None
+
     def snapshot(self, max_side=1024):
         """One picture now as JPEG bytes, or None (off, no camera). Opens the device briefly if the loop isn't.
         Turned upside down if set, but never mirrored: labels and homework must read the right way round."""
         if not self.is_on():
             return None
         with self.lock:
-            held = self.cap is not None
-            frame = self.frame if held and self.clock() - self.last_frame_at < 3 else None
-            if frame is None and held:  # the loop has the camera: never open it a second time (fails as "busy")
-                frame = self.frame
-        if frame is not None:
-            frame = orient(frame, mirror=bool(self.settings.get("mirror")))  # undo the selfie mirror
-        elif not held:
+            held = self.cap is not None  # the loop has the camera: never open it a second time (fails as "busy")
+        frame = self.full_frame() if held else None
+        if frame is None and not held:
+            if self._call(self.paused):  # a call app has it: don't grab it from under him
+                return None
             cap = self._open()
             if cap is None:
                 return None
@@ -1111,9 +1141,13 @@ class Eye:
     def step(self, frame, now=None):
         """Handle one frame; returns what happened (for tests and the log)."""
         now = self.clock() if now is None else now
+        big = None
+        if cv2 is not None and frame is not None and np.asarray(frame).shape[1] > 640:
+            big, (h, w) = frame, np.asarray(frame).shape[:2]
+            frame = cv2.resize(frame, (640, int(round(h * 640.0 / w))), interpolation=cv2.INTER_LINEAR)
         frame = self._orient(frame)  # detection, skeleton and preview all see the turned picture
         with self.lock:
-            gap, self.frame, self.last_frame_at = now - self.last_frame_at, frame, now
+            gap, self.frame, self.big, self.last_frame_at = now - self.last_frame_at, frame, big, now
         if 0 < gap < 10:
             self.fps = 1.0 / gap if self.fps <= 0 else self.fps * 0.8 + 0.2 / gap
         self.counts["frames"] += 1
@@ -1290,14 +1324,32 @@ class Eye:
 
     def _close(self, why):
         with self.lock:
-            cap, self.cap, self.frame = self.cap, None, None
+            cap, self.cap, self.frame, self.big = self.cap, None, None, None
         self.why_closed = why
         if cap is not None:
-            try:
-                cap.release()
-            except Exception:
-                pass
+            # never while the loop is inside cap.read(): "turn off the camera" from the phone killed the hub
+            # with a segfault (Dec 22). A read takes ~0.15 s; one stuck in the driver gives up after 10 s.
+            if self.cap_lock.acquire(timeout=12):
+                try:
+                    cap.release()
+                except Exception:
+                    pass
+                finally:
+                    self.cap_lock.release()
             self.log("camera: closed ({}), its light is off".format(why))
+
+    def _read(self):
+        """(ok, frame) from the open camera; (None, None) if it was closed meanwhile. After a pause the driver still
+        holds a picture from before it (up to a second old), so that one is dropped first."""
+        with self.cap_lock:
+            cap = self.cap
+            if cap is None:
+                return None, None
+            if time.monotonic() - self.read_at > 0.15 and hasattr(cap, "grab"):
+                cap.grab()
+            got = cap.read()
+            self.read_at = time.monotonic()
+            return got
 
     def _nap(self, seconds, sleep):
         if sleep is time.sleep:  # the real loop: someone asking for the camera wakes it early
@@ -1325,9 +1377,11 @@ class Eye:
         fails, told, misses = 0, False, 0
         while True:
             if not self.is_on() or self._call(self.paused):
+                why = "off" if not self.is_on() else BUSY
                 if self.cap is not None:
-                    self._close("off" if not self.is_on() else "another app needs it")
-                sleep(2.0)
+                    self._close(why)
+                self.why_closed = why  # (it said "starting" forever while Discord was open, Dec 21)
+                self._nap(2.0, sleep)
                 continue
             if self.cap is None:
                 self.cap = self._open()
@@ -1348,7 +1402,9 @@ class Eye:
                 self._close("reset from the phone")
                 self._reset(sleep)
                 continue
-            ok, frame = self.cap.read()
+            ok, frame = self._read()
+            if ok is None:  # turned off while we napped
+                continue
             if not ok or frame is None:
                 fails += 1
                 if fails >= 10:
@@ -1423,34 +1479,76 @@ class Eye:
 
 # ---------- free vision (works on the hub: requests only) ----------
 
-def free_look(picture, question, keys, system=LOOK_SYSTEM, post=None):
-    """A free vision model's answer about a JPEG, or None. Gemini first, then GitHub Models."""
+GEMINI_CHAT = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+VISION_HEDGE = 4.0     # no answer after this long: ask the next model too, and take whichever answers first
+VISION_WAIT = 30.0     # give up on all of them after this
+_slow = {}             # model -> until when it goes last (it just timed out or was overloaded)
+
+
+def vision_targets(keys):
+    """[(url, key, model, extra body)] of the free models that can see, best first."""
+    t = []
+    if keys.get("GEMINI_API_KEY"):
+        t += [(GEMINI_CHAT, keys["GEMINI_API_KEY"], m, {}) for m in
+              (keys.get("HUB_GEMINI_VISION_MODEL") or "gemini-flash-latest", "gemini-flash-lite-latest")]
+    if keys.get("GROQ_API_KEY"):
+        t.append(("https://api.groq.com/openai/v1/chat/completions", keys["GROQ_API_KEY"],
+                  keys.get("HUB_GROQ_VISION_MODEL") or "qwen/qwen3.8-27b", {"reasoning_effort": "none"}))
+    if keys.get("GITHUB_MODELS_TOKEN"):
+        t.append(("https://models.github.ai/inference/chat/completions", keys["GITHUB_MODELS_TOKEN"],
+                  "openai/gpt-4.1-mini", {}))
+    now = time.time()
+    return sorted(t, key=lambda x: _slow.get(x[2], 0) > now)  # (stable: the order above otherwise)
+
+
+def free_look(picture, question, keys, system=LOOK_SYSTEM, post=None, hedge=None, log=None):
+    """A free vision model's answer about a JPEG, or None: Gemini Flash, Flash Lite, Groq, GitHub Models. The next one
+    is asked when one fails or takes over 4 s; first answer wins. (Dec 22: an overloaded Flash held every
+    "what's this?" for its full 45 s before the next model answered in one.)"""
     import base64
+    import queue
     if post is None:
         import requests
         post = requests.post
     data = base64.b64encode(picture).decode("ascii")
-    targets = []
-    if keys.get("GEMINI_API_KEY"):
-        for m in ("gemini-flash-latest", "gemini-flash-lite-latest"):
-            targets.append(("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-                            keys["GEMINI_API_KEY"], m))
-    if keys.get("GITHUB_MODELS_TOKEN"):
-        targets.append(("https://models.github.ai/inference/chat/completions", keys["GITHUB_MODELS_TOKEN"],
-                        "openai/gpt-4.1-mini"))
-    for url, key, model in targets:
+    done = queue.Queue()
+
+    def ask(url, key, model, extra):
+        text, t0 = None, time.time()
         body = {"model": model, "max_tokens": 700, "messages": [
             {"role": "system", "content": system},
             {"role": "user", "content": [{"type": "text", "text": question},
                                          {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64," + data}}]}]}
+        body.update(extra)
         try:
-            r = post(url, headers={"Authorization": "Bearer " + key}, json=body, timeout=(4, 45))
+            r = post(url, headers={"Authorization": "Bearer " + key}, json=body, timeout=(4, 25))
+            why = str(r.status_code)
             if r.status_code == 200:
-                text = (r.json()["choices"][0]["message"].get("content") or "").strip()
-                if text:
-                    return text
-        except Exception:
+                text = (r.json()["choices"][0]["message"].get("content") or "").strip() or None
+        except Exception as e:
+            why = type(e).__name__
+        if text is None or time.time() - t0 > 10:
+            _slow[model] = time.time() + 600
+            if log:
+                log("camera: {} {} after {:.0f} s; it goes last for 10 min".format(
+                    model, "slow" if text else "didn't answer ({})".format(why), time.time() - t0))
+        done.put(text)
+
+    targets, out, end = vision_targets(keys), 0, time.time() + VISION_WAIT
+    while targets or out:
+        if targets:
+            threading.Thread(target=ask, args=targets.pop(0), daemon=True, name="camera-look").start()
+            out += 1
+        try:
+            left = max(0.0, end - time.time())
+            text = done.get(timeout=min(left, VISION_HEDGE if hedge is None else hedge) if targets else left)
+        except queue.Empty:
+            if time.time() >= end:
+                return None
             continue
+        out -= 1
+        if text:
+            return text
     return None
 
 

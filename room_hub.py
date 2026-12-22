@@ -242,6 +242,21 @@ def hub_snapshot(timeout: float = 8.0):
         return None
 
 
+def hub_camera(text: str, timeout: float = 45.0):
+    """A camera sentence ("camera health", "scan this page") done by the room hub's webcam. The reply, or None."""
+    saved, hub = _load(), hub_address()
+    if not (hub and saved.get("token")):
+        return None
+    req = urllib.request.Request(f"http://{hub}:{HUB_PHONE_PORT}/camera/do", data=json.dumps({"text": text}).encode(),
+                                 headers={"X-Hub-Token": saved["token"], "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read(100_000) or b"{}").get("reply")
+    except Exception as e:
+        print(f"[hub] the room hub's camera didn't answer: {e}")
+        return None
+
+
 def projector(tool: str, args: dict, timeout: float = 15.0):
     """Run a projector / desk-mode tool on the room hub (the projector is plugged in there). The reply, or None."""
     saved, hub = _load(), hub_address()

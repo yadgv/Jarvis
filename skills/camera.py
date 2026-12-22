@@ -198,6 +198,15 @@ def _picture():
     return None, "I can't find a camera, sir. Is it plugged in, or is another app using it?"
 
 
+def _hub(words):
+    """The room hub's camera doing it (or None), for when this PC's own can't see."""
+    try:
+        import room_hub
+        return room_hub.hub_camera(words)
+    except Exception:
+        return None
+
+
 def look_with_camera(a=None):
     a = a or {}
     kind = (a.get("kind") or "look").lower()
@@ -259,9 +268,11 @@ def camera_settings(a=None):
         return show_camera()
     if what == "nudge":
         return e.set_nudge(a.get("minutes", 50))
-    if cam.cv2 is None:
-        return "There's no camera on the PC (OpenCV isn't installed). If it's on the room hub, ask the hub."
-    return e.status()
+    if e.ready():
+        return e.status()
+    room = _hub("camera health")  # the room camera is the one he usually means (Dec 21: he got the PC's, "stuck")
+    here = e.status() if cam.cv2 is not None else "There's no camera on the PC (OpenCV isn't installed)."
+    return f"Room camera: {room} PC camera: {here}" if room else here
 
 
 def show_camera():
@@ -278,6 +289,12 @@ def camera_more(a=None):
     a = a or {}
     words = str(a.get("request") or "").strip()
     k = kit()
+    if words and eye().is_on() and not eye().ready() and camera_kit.command(words):
+        if camera_kit.command(words)[0] == "health":
+            return camera_settings({"action": "status"})
+        reply = _hub(words)
+        if reply:
+            return reply
     reply = k.handle(words) if words else None
     if reply:
         return reply

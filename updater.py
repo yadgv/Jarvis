@@ -169,12 +169,28 @@ def roll_back(state) -> str:
     return "I went back to my previous version, sir, because {} kept failing.".format(state.get("tag") or "the update")
 
 
+def _close_on_exec(fd_dir="/proc/self/fd"):
+    """execv keeps every file open that isn't close-on-exec, and OpenCV's webcam isn't: after each update the hub
+    held its own camera as "busy" and had to reset the USB port to see again (Dec 22)."""
+    try:
+        fds = [int(f) for f in os.listdir(fd_dir) if f.isdigit()]
+    except OSError:
+        return
+    for fd in fds:
+        if fd > 2:
+            try:
+                os.set_inheritable(fd, False)
+            except OSError:
+                pass  # (the listing's own, already closed)
+
+
 def restart():
     log("restarting")
     sys.stdout.flush()
     if os.name == "nt":  # execv mangles paths with spaces on Windows
         subprocess.Popen([sys.executable] + sys.argv, cwd=os.getcwd())
         os._exit(0)
+    _close_on_exec()
     os.execv(sys.executable, [sys.executable] + sys.argv)
 
 
