@@ -776,6 +776,25 @@ def usb_reset(video, log=print, ioctl=None, opener=os.open):
         return False
 
 
+def drop_leftover(fd_dir="/proc/self/fd", close=os.close):
+    """Close webcam files this process was born with (an update's execv from a version that leaked them). The camera
+    is "busy" until then, and a USB reset with the old stream still running hung the whole Nano (Dec 22). Call before
+    the first open. How many it closed."""
+    n = 0
+    try:
+        fds = [int(f) for f in os.listdir(fd_dir) if f.isdigit()]
+    except OSError:
+        return 0
+    for fd in fds:
+        try:
+            if fd > 2 and os.readlink(os.path.join(fd_dir, str(fd))).startswith("/dev/video"):
+                close(fd)
+                n += 1
+        except OSError:
+            pass
+    return n
+
+
 def open_device(index, listdir=os.listdir, prefer=""):
     """cv2.VideoCapture that sends 640x480 pictures, or None. On Linux (the Nano) it tries V4L2 directly on
     /dev/video<index>, then any other /dev/video node, with MJPG then the camera's own format (YUYV);
@@ -1468,6 +1487,8 @@ class Eye:
     def start(self):
         if not getattr(self, "running", False):
             self.running = True
+            if self.cap is None and drop_leftover():
+                self.log("camera: let go of the webcam left open by the version before the update")
             import atexit
             atexit.register(self.close)
             if self.gpu is not None:
