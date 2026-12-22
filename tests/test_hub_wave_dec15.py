@@ -57,6 +57,7 @@ def _nano(monkeypatch, used, helper=None, local=False):
     budget = nano.hub_stt.Budget(None, day_limit=100)
     budget.used = used
     monkeypatch.setattr(nano, "_STT_BUDGET", budget)
+    monkeypatch.setattr(nano, "_SPOT_BUDGET", budget)
     return nano, urls
 
 

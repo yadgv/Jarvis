@@ -5,7 +5,7 @@ path: hub/hub_stt.py
 summary: "Hub hearing fallbacks when Groq Whisper rests: Cloudflare Whisper, Gemini audio, local base.en; vocab hint"
 aliases: [hub_stt.py]
 tags: [code, hub, audio]
-updated: 2026-12-15
+updated: 2026-12-22
 ---
 # hub/hub_stt.py
 
@@ -15,3 +15,5 @@ Used by `transcribe()` in [[hub-nano_hub]]. Order: Groq `whisper-large-v3` → C
 
 
 Dec 15: `Budget` counts the hub's Groq Whisper calls per day (`~/.jarvis-hub/stt_budget.json`, ~2000/day free). Name spots go to the helper Nano first and stop using Groq past 50% of the day; requests past 85% try Cloudflare/helper/Gemini/local first and Groq last. `ECO` (from [[hub-power_guard]]) forces tiny.en. Stats page: `groq_stt_today`.
+
+Dec 22: name spots only use Groq's `whisper-large-v3-turbo` (its own free quota) and their own `_SPOT_BUDGET` (`stt_spot_budget.json`), so TV chatter no longer puts his requests on hold. A turbo 429 rests as long as Groq says (1-15 min).

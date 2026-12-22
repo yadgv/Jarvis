@@ -11,6 +11,11 @@ Fix plan for these and the Dec 3 critiques: [[Issues and fix plan]].
 - [x] Dec 22 (live test on the hubs): asking about or cancelling a timer got made-up answers; 'cancel the pasta timer' cancelled everything; timers and alarms were lost on every update/restart (hub and PC); 'this weekend' weather was guessed (only 2 days loaded); calendar and weather took 8-14 s; no exact music volume; 'dim the lights a bit', 'dim the wall', 'change the scene' went to the chat brain; PC wall scenes changed the PC's own screen instead of the hub's projector. Fixed ([[hub-hub_timers]], [[hub-hub_weather]], [[hub-hub_calendar]], [[skills-projector_wall]]).
 - [ ] Dec 22: 'dim the wall' doesn't dim the wall video (only the drawn scenes).
 
+- [x] Dec 22: hub (B) stopped listening while it checked each short phrase (387 `mic: fell behind` in a week, up to 13 s each). Now checked on their own thread ([[hub-nano_hub]] `SpotEar`).
+- [x] Dec 22: hub ignored real questions as "not for me" (even "What time is it?"): the yes/no judge ran out of words while thinking and gave an empty answer, taken as no. Reproduced on Groq: empty at 64 tokens, right at 400.
+- [x] Dec 22: just "Hikari"/"Nour" hardly ever woke the PC: with some noise the small local model reads "Hikari" as "Picard." or "The car ran." and the two readings never agreed. Groq's turbo model now settles it ([[audio-wakeword]]).
+- [x] Dec 22: "Walmart" for wall mode, "Game Moodle on", "Light Officer" ([[mishears]]); "I can't hear anything from your microphone" at most PC starts ([[audio-recorder]]).
+- [ ] Dec 22: hub follow-ups still answer room chatter now and then; without internet the hub takes ~9 s to hear a sentence (base.en 5 s) and ~7 s to speak.
 - [x] Dec 21: robot voice whenever Fish failed: Piper never ran on JetPack 4. Now [[hub-backup_voice]] (English only; Arabic is still espeak-ng).
 - [x] Dec 21: Hikari deaf to his name for ~30 min at a time (22:01-22:29, 23:16 on): `SpotBudget` dropped every short phrase after 60 in an hour, which TV/call chatter uses up. This was probably what "B breaks after the cable" really was. Past 60 they now go to the local Whisper ([[hub-nano_hub]]). Still open: 6 a minute cap, and local hearing makes the mic fall behind a few seconds.
 - Note: the EMEET gates silence to RMS ~1 (peak 5) in a quiet room; that is not a muted mic. Test with real sound (Dec 21).

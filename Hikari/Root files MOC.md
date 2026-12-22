@@ -2,7 +2,7 @@
 type: moc
 tags: [moc, root]
 summary: "Top-level scripts in the repo root."
-updated: 2026-12-16
+updated: 2026-12-22
 ---
 # Root files MOC
 
@@ -29,6 +29,7 @@ Top-level scripts in the repo root.
 - [[quiet]]: quiet(tag, e) for ignored errors (HIKARI_DEBUG=1 prints them)
 - [[quick_replies]]: Time/date/hello replies shared by PC and hub (persona/commands.json)
 - [[mic_health]]: Runtime dead/deaf mic check (PC + hub)
+- [[mishears]]: Commands Whisper gets wrong, put right (PC + hub)
 - [[stats_log]]: One line per request for the Stats page (shared by PC and hub)
 - [[telegram_bot]]: Talk to Hikari from your phone through a private Telegram bot
 - [[train_my_voice]]: Teach the 'Hey Jarvis' wake word your voice, so he ignores other people (and the TV) saying it

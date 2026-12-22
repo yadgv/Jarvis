@@ -8,6 +8,7 @@ import numpy as np
 from faster_whisper import WhisperModel
 
 import config
+import mishears
 import startup
 
 
@@ -138,6 +139,19 @@ NAME_MAX_NO_SPEECH = 0.6  # Whisper's own "that was probably not speech" above t
 
 
 def transcribe(audio, hints: bool = True, name_check: bool = False, name_hint: bool = True) -> str:
+    """What was said (_hear), with the word hint cut out if Whisper repeated it, and commands it's known to
+    mishear put right ("Walmart. Walmart." -> "Wall mode.")."""
+    text = _hear(audio, hints, name_check, name_hint)
+    if not hints or not text:
+        return text
+    text = mishears.strip_hint(text, _name(), words())
+    right = mishears.fix(text)
+    if right != text:
+        print(f"[stt] heard {text!r}, taken as {right!r}")
+    return right
+
+
+def _hear(audio, hints, name_check, name_hint) -> str:
     """hints=False for the "was that his name?" check, where hinting "Hikari"
     would make other short words sound like it. name_hint=False reads the same
     short word with no hint at all (the second opinion: the hint alone made
@@ -178,7 +192,7 @@ def transcribe(audio, hints: bool = True, name_check: bool = False, name_hint: b
         text, last_language = cloud
         if text:
             print(f"[stt] heard {'Arabic' if last_language == 'ar' else 'English'} (cloud)")
-        return "" if prompt and _echoes_hint(text, prompt) else text
+        return text
     if _english_only() or not getattr(config, "AUTO_LANGUAGE", True):
         from brain import language
         opts["language"] = "en" if _english_only() else language.current()
@@ -213,7 +227,7 @@ def transcribe(audio, hints: bool = True, name_check: bool = False, name_hint: b
             last_language = "ar" if _has_arabic(better) else "en"
     if text:
         print(f"[stt] heard {'Arabic' if last_language == 'ar' else 'English'}")
-    return "" if prompt and _echoes_hint(text, prompt) else text
+    return text
 
 
 GROQ_STT = "https://api.groq.com/openai/v1/audio/transcriptions"
@@ -328,6 +342,38 @@ def _groq(audio, prompt="", language=None):
         return None
 
 
+NAME_CLOUD_HOUR = 40   # name checks an hour that may use Groq (its turbo model has its own free quota)
+_name_asks = []
+
+
+def name_second_opinion(audio, lang="en") -> str:
+    """A short word the small local model reads as his name only when hinted, read by Groq's big Whisper with no
+    hint. '' when it can't be asked. lang "ar" for Nour: read as English, that word comes out as "No."."""
+    key = getattr(config, "GROQ_API_KEY", None)
+    now = time.time()
+    _name_asks[:] = [t for t in _name_asks if now - t < 3600]
+    if (not key or str(getattr(config, "STT_ENGINE", "cloud")).lower() != "cloud" or now < _rest["groq_turbo"]
+            or len(_name_asks) >= NAME_CLOUD_HOUR or _quiet(audio)):
+        return ""
+    try:
+        import requests
+        from brain import network
+        if not network.online():
+            return ""
+        _name_asks.append(now)
+        r = requests.post(GROQ_STT, timeout=(2, 3), headers={"Authorization": f"Bearer {key}"},
+                          files={"file": ("speech.wav", _wav(audio), "audio/wav")},
+                          data={"model": "whisper-large-v3-turbo", "temperature": "0", "language": lang})
+        if not r.ok:
+            _note_429("groq_turbo", r)
+            return ""
+        _ok("groq_turbo")
+        return (r.json().get("text") or "").strip()
+    except Exception as e:
+        print(f"[stt] name check by Groq failed ({type(e).__name__})")
+        return ""
+
+
 def _cloud_first(audio, prompt):
     """STT_ENGINE "cloud": Groq's free whisper-large-v3 hears far better than the
     small local model, and is usually quicker on a PC CPU. Arabic then goes to
@@ -407,9 +453,3 @@ def _cloud_transcribe(audio) -> str:
     except Exception as e:
         print(f"[stt] Groq Whisper failed ({type(e).__name__}); using the local result")
         return ""
-
-
-def _echoes_hint(text: str, prompt: str) -> bool:
-    """Whisper sometimes "hears" the hint itself in noise: that's not him."""
-    low = text.lower()
-    return "talking to jarvis about" in low or f"talking to {_name().lower()} about" in low
