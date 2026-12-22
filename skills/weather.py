@@ -1,4 +1,6 @@
 """Weather from Open-Meteo (free, no API key)."""
+import re
+
 import requests
 
 import config
@@ -54,6 +56,15 @@ def get_weather(a):
         return f"Couldn't find a place called {place}."
     lat, lon, label = found
     days = max(1, min(7, int(a.get("days", 1)) or 1))
+    # Dec 20 log: "what is the weather tomorrow" got days=1 (today only) and today's forecast was
+    # read out as tomorrow's. Asked about tomorrow: always include it.
+    try:
+        import skills
+        asked = str((skills.said or (0, ""))[1] or "")
+    except Exception:
+        asked = ""
+    if days < 2 and re.search(r"\btomorrow\b", asked + " " + str(a.get("when") or ""), re.I):
+        days = 2
     unit = "fahrenheit" if config.TEMPERATURE_UNIT.lower().startswith("f") else "celsius"
     r = requests.get(FORECAST_URL, params={
         "latitude": lat, "longitude": lon, "timezone": "auto",
@@ -69,9 +80,11 @@ def get_weather(a):
              f"(feels like {round(c['apparent_temperature'])}°{deg}), "
              f"{CODES.get(c['weather_code'], 'unknown conditions')}, wind {round(c['wind_speed_10m'])} km/h"]
     d = data["daily"]
+    names = ["Today", "Tomorrow"]
     for i, day in enumerate(d["time"]):
         rain = d["precipitation_probability_max"][i]
-        lines.append(f"{day}: {CODES.get(d['weather_code'][i], 'unknown')}, "
+        name = f"{names[i]} ({day})" if i < len(names) else day
+        lines.append(f"{name}: {CODES.get(d['weather_code'][i], 'unknown')}, "
                      f"high {round(d['temperature_2m_max'][i])}°, low {round(d['temperature_2m_min'][i])}°"
                      + (f", {rain}% chance of rain" if rain is not None else ""))
     return ". ".join(lines)
@@ -82,7 +95,7 @@ SKILLS = [
         "name": "get_weather",
         "description": (
             "Current weather and the daily forecast. Leave location empty for the user's "
-            "home city. days=1 for today, up to 7 for the week ahead."
+            "home city. days=1 for today only, days=2 to include tomorrow, up to 7 for the week ahead."
         ),
         "parameters": {
             "type": "object",
