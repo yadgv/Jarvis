@@ -2,12 +2,13 @@
 type: log
 tags: [handoff, ai]
 summary: "Current task baton between Claude and Gemini; read first, update when you stop"
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 # Handoff
 
 Overwrite this when you stop working. Keep it short.
 
+- **Task:** Dec 22 vault look (Claude): [[Hikari Cosmos]] plugin. **Next:** ziad tries it and says what to tune (Settings > Hikari Cosmos). Idea for later: the black hole pulses when Hikari talks.
 - **Task:** Dec 21 "fix everything" (Claude, on the PC with SSH to A 10.0.0.212 and B 10.42.0.232 via `-J`): split hub linked (cable discovery + shared phone token, B got A's hub.json/phone_token, backups in B `~/.jarvis-hub/backups/dec21`), projector Tcl crash fixed, Groq Whisper turbo fallback, PC local model auto-detect ([[LLM routing]]). Tested live through A: phone ask, music, lights, timers, weather, calendar, camera health, projector test/wall/desk/off, STT on B (Groq), TTS on B. **Next:** ziad: `ollama pull qwen3.5:9b`, restart PC Hikari; say "Hikari" to the EMEET for a real voice test. Open items in [[Known issues]] (Dec 21).
 
 - **Task:** Dec 18 gestures don't work (Claude): hands now watched ~4x/s while gestures are on and he's in view (were only looked for after a big move), GPU client waits for the hand model load, helper keeps connections 60 s, split hub hand control pauses music on A ([[camera]]). **Next:** ziad: update camera Nano (A) + B, `sudo systemctl restart hikari-vision jarvis-hub` on A; 'turn on hand control' / 'turn on gesture shortcuts', hold an open hand / thumbs up still ~2 s.

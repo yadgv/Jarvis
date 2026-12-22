@@ -1,0 +1,96 @@
+/* Hikari Cosmos. body.cosmos = the space look is on; body.cosmos-<style> = its colours. Dark mode only. */
+
+/* ---------------- colours per style ---------------- */
+body.theme-dark.cosmos-galaxy { --cz-rgb: 178, 140, 255; --cz: #b28cff; --cz-hi: #dccbff; --cz-2: #5fd4e6; --cz-warm: #ff9fb2; --cz-ink: #efeaf8; --cz-dim: #aaa2bf; --cz-faint: #7b7393; --cz-panel: 11, 8, 22; --cz-solid: #120d22; --cz-r: 12px; }
+body.theme-dark.cosmos-hud { --cz-rgb: 56, 200, 255; --cz: #38c8ff; --cz-hi: #b9efff; --cz-2: #ffae3b; --cz-warm: #ffae3b; --cz-ink: #dcf5ff; --cz-dim: #86b4c6; --cz-faint: #56808f; --cz-panel: 2, 11, 18; --cz-solid: #04121b; --cz-r: 2px; }
+body.theme-dark.cosmos-real { --cz-rgb: 214, 204, 188; --cz: #e2d5bf; --cz-hi: #fff6e6; --cz-2: #9cc0e6; --cz-warm: #e8a27c; --cz-ink: #e9e7e3; --cz-dim: #a5a39f; --cz-faint: #74726f; --cz-panel: 7, 7, 9; --cz-solid: #0f0f12; --cz-r: 8px; }
+
+body.theme-dark.cosmos {
+  --cz-line: rgba(var(--cz-rgb), 0.17);
+  --cz-glass: color-mix(in srgb, rgb(var(--cz-panel)) var(--cosmos-glass, 64%), transparent);
+  --background-primary: var(--cz-solid); --background-primary-alt: rgba(var(--cz-rgb), 0.05);
+  --background-secondary: var(--cz-solid); --background-secondary-alt: var(--cz-solid);
+  --background-modifier-border: var(--cz-line); --background-modifier-border-hover: rgba(var(--cz-rgb), 0.34); --background-modifier-border-focus: rgba(var(--cz-rgb), 0.6);
+  --background-modifier-hover: rgba(var(--cz-rgb), 0.10); --background-modifier-active-hover: rgba(var(--cz-rgb), 0.17); --background-modifier-form-field: rgba(var(--cz-rgb), 0.07);
+  --divider-color: transparent; --divider-color-hover: rgba(var(--cz-rgb), 0.6);
+  --titlebar-background: transparent; --titlebar-background-focused: transparent; --tab-container-background: transparent; --ribbon-background: transparent; --status-bar-background: transparent;
+  --tab-background-active: transparent; --tab-outline-color: transparent; --tab-outline-width: 0px;
+  --text-normal: var(--cz-ink); --text-muted: var(--cz-dim); --text-faint: var(--cz-faint);
+  --text-accent: var(--cz); --text-accent-hover: var(--cz-hi); --text-on-accent: #0a0712; --text-selection: rgba(var(--cz-rgb), 0.30);
+  --color-accent: var(--cz); --color-accent-1: var(--cz); --color-accent-2: var(--cz-hi); --interactive-accent: var(--cz); --interactive-accent-hover: var(--cz-hi);
+  --interactive-normal: rgba(var(--cz-rgb), 0.10); --interactive-hover: rgba(var(--cz-rgb), 0.18);
+  --link-color: var(--cz); --link-color-hover: var(--cz-hi); --link-decoration: none; --link-external-color: var(--cz-2); --link-external-color-hover: var(--cz-hi); --link-unresolved-color: var(--cz-faint);
+  --tag-color: var(--cz-2); --tag-background: rgba(var(--cz-rgb), 0.10); --tag-background-hover: rgba(var(--cz-rgb), 0.18);
+  --checkbox-color: var(--cz); --checkbox-color-hover: var(--cz-hi); --hr-color: var(--cz-line); --blockquote-border-color: var(--cz);
+  --table-border-color: var(--cz-line); --table-header-background: rgba(var(--cz-rgb), 0.08); --code-background: rgba(var(--cz-rgb), 0.07);
+  --nav-item-background-active: rgba(var(--cz-rgb), 0.16); --nav-item-color-active: var(--cz-hi); --nav-indentation-guide-color: var(--cz-line);
+  --icon-color: var(--cz-dim); --icon-color-hover: var(--cz-hi); --icon-color-active: var(--cz);
+  --scrollbar-bg: transparent; --scrollbar-thumb-bg: rgba(var(--cz-rgb), 0.20); --scrollbar-active-thumb-bg: rgba(var(--cz-rgb), 0.42);
+  background-color: #04030a;
+}
+
+/* ---------------- the backdrop, and letting it through ---------------- */
+.cosmos-backdrop { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: -1; pointer-events: none; }
+body:not(.theme-dark) .cosmos-backdrop { display: none; }
+body.theme-dark.cosmos :is(.app-container, .horizontal-main-container, .workspace, .workspace-split, .workspace-tabs, .workspace-leaf, .workspace-leaf-content, .view-header, .view-content, .view-actions, .workspace-tab-header-container, .workspace-ribbon, .workspace-sidedock-vault-profile, .nav-header, .titlebar, .titlebar-inner, .cm-gutters, .metadata-container, .status-bar) { background: transparent; }
+body.theme-dark.cosmos .workspace-split :is(.view-header, .workspace-sidedock-vault-profile) { background: transparent !important; border-color: transparent; }
+body.theme-dark.cosmos .view-header-title-container::after { background: none; }
+
+/* One sheet of glass per pane, so see-through layers never stack up */
+body.theme-dark.cosmos .workspace-tabs > .workspace-tab-container { margin: 0 5px 6px; border: 1px solid var(--cz-line); border-radius: var(--cz-r); background: var(--cz-glass); overflow: hidden; box-shadow: 0 0 34px rgba(var(--cz-rgb), 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.05); transition: border-color 0.25s, box-shadow 0.25s; }
+body.theme-dark.cosmos .workspace-tabs.mod-active > .workspace-tab-container { border-color: rgba(var(--cz-rgb), 0.38); box-shadow: 0 0 44px rgba(var(--cz-rgb), 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.07); }
+body.theme-dark.cosmos :is(.workspace-ribbon, .workspace-tab-header-container, .status-bar) { border-color: transparent; }
+
+/* Tabs */
+body.theme-dark.cosmos .workspace-tab-header::before, body.theme-dark.cosmos .workspace-tab-header::after { display: none; }
+body.theme-dark.cosmos .mod-root .workspace-tab-header.is-active { box-shadow: none; }
+body.theme-dark.cosmos .mod-root .workspace-tab-header.is-active .workspace-tab-header-inner { background: rgba(var(--cz-rgb), 0.13); box-shadow: inset 0 -2px 0 var(--cz), 0 6px 18px -8px var(--cz); border-radius: var(--cz-r) var(--cz-r) 0 0; }
+body.theme-dark.cosmos .mod-root .workspace-tab-header.is-active .workspace-tab-header-inner-title { color: var(--cz-hi); }
+
+/* Files */
+body.theme-dark.cosmos .nav-file-title.is-active { box-shadow: inset 2px 0 0 var(--cz), 0 0 18px -6px var(--cz); color: var(--cz-hi); }
+
+/* Popups are solid enough to read, with a glow at the edge */
+body.theme-dark.cosmos :is(.modal, .prompt, .menu, .suggestion-container, .popover) { background: color-mix(in srgb, var(--cz-solid) 90%, transparent); backdrop-filter: blur(18px) saturate(1.3); border: 1px solid rgba(var(--cz-rgb), 0.30); border-radius: var(--cz-r); box-shadow: 0 18px 70px rgba(0, 0, 0, 0.65), 0 0 50px rgba(var(--cz-rgb), 0.12); }
+body.theme-dark.cosmos .modal :is(.vertical-tab-header, .vertical-tab-content-container, .vertical-tab-content) { background: transparent; }
+
+/* Reading and writing */
+body.theme-dark.cosmos :is(.inline-title, .markdown-rendered h1, .HyperMD-header-1) { color: var(--cz-hi); text-shadow: 0 0 26px rgba(var(--cz-rgb), 0.45); }
+body.theme-dark.cosmos :is(.markdown-rendered h2, .HyperMD-header-2) { color: var(--cz); }
+body.theme-dark.cosmos .callout { background: rgba(var(--callout-color), 0.08); border: 1px solid rgba(var(--callout-color), 0.28); border-radius: var(--cz-r); }
+body.theme-dark.cosmos .markdown-rendered hr { border: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--cz), transparent); }
+
+/* Obsidian's own graph view joins in */
+body.theme-dark.cosmos .workspace-leaf-content:is([data-type="graph"], [data-type="localgraph"]) .view-content { background: transparent; }
+body.theme-dark.cosmos .graph-view.color-fill { color: var(--cz); }
+body.theme-dark.cosmos .graph-view:is(.color-fill-focused, .color-fill-highlight, .color-circle) { color: var(--cz-hi); }
+body.theme-dark.cosmos .graph-view.color-line { color: rgba(var(--cz-rgb), 0.28); }
+
+/* HUD extras: corner brackets on the active pane, terminal type for the chrome */
+body.theme-dark.cosmos-hud .workspace-tabs > .workspace-tab-container { position: relative; }
+body.theme-dark.cosmos-hud .workspace-tabs.mod-active > .workspace-tab-container::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 20; --b: var(--cz) 0 2px, transparent 2px; background: linear-gradient(to right, var(--b)) 0 0 / 22px 22px, linear-gradient(to bottom, var(--b)) 0 0 / 22px 22px, linear-gradient(to left, var(--b)) 100% 0 / 22px 22px, linear-gradient(to bottom, var(--b)) 100% 0 / 22px 22px, linear-gradient(to right, var(--b)) 0 100% / 22px 22px, linear-gradient(to top, var(--b)) 0 100% / 22px 22px, linear-gradient(to left, var(--b)) 100% 100% / 22px 22px, linear-gradient(to top, var(--b)) 100% 100% / 22px 22px; background-repeat: no-repeat; }
+body.theme-dark.cosmos-hud :is(.workspace-tab-header-inner-title, .view-header-title, .status-bar, .nav-folder-title, .nav-file-title, .tree-item-inner, .inline-title) { font-family: "Cascadia Mono", Consolas, monospace; }
+
+/* ---------------- the galaxy tab (works with the space look off, too) ---------------- */
+.cosmos-view { --c: 178, 140, 255; --ci: #f2ecff; --cr: 10px; position: relative; padding: 0 !important; overflow: hidden !important; background: #000 !important; outline: none; }
+.cosmos-view[data-style="hud"] { --c: 56, 200, 255; --ci: #cdf3ff; --cr: 2px; }
+.cosmos-view[data-style="real"] { --c: 214, 204, 188; --ci: #ece8e0; --cr: 7px; }
+.cosmos-view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.cosmos-bar { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 4px; background: rgba(6, 5, 12, 0.66); border: 1px solid rgba(var(--c), 0.28); border-radius: var(--cr); backdrop-filter: blur(10px); opacity: 0.72; transition: opacity 0.2s; }
+.cosmos-bar:hover, .cosmos-bar:focus-within { opacity: 1; }
+.cosmos-bar button { height: 26px; padding: 0 12px; background: transparent; border: 0; box-shadow: none; color: var(--ci); opacity: 0.7; font-size: 12px; border-radius: calc(var(--cr) * 0.65); cursor: pointer; }
+.cosmos-bar button:hover { opacity: 1; background: rgba(var(--c), 0.14); }
+.cosmos-bar button:focus-visible { outline: 2px solid rgb(var(--c)); outline-offset: 1px; }
+.cosmos-bar button.is-on { opacity: 1; background: rgba(var(--c), 0.24); }
+.cosmos-bar .cosmos-icon { padding: 0 7px; }
+.cosmos-bar .cosmos-icon svg { width: 15px; height: 15px; }
+.cosmos-sep { width: 1px; height: 16px; margin: 0 4px; background: rgba(var(--c), 0.3); }
+.cosmos-card { position: absolute; left: 26px; bottom: 26px; max-width: min(320px, calc(100% - 52px)); padding: 12px 15px; color: var(--ci); background: rgba(6, 5, 12, 0.72); border: 1px solid rgba(var(--c), 0.3); border-radius: var(--cr); backdrop-filter: blur(10px); opacity: 0; transform: translateY(8px); transition: opacity 0.18s, transform 0.18s; pointer-events: none; }
+.cosmos-card.is-on { opacity: 1; transform: none; }
+.cosmos-card-top { font-size: 11px; color: rgb(var(--c)); }
+.cosmos-card-name { font-size: 17px; font-weight: 600; line-height: 1.25; margin: 2px 0 4px; overflow-wrap: anywhere; }
+.cosmos-card-sum { font-size: 12.5px; line-height: 1.45; opacity: 0.85; margin-bottom: 6px; }
+.cosmos-card-meta { font-size: 11.5px; opacity: 0.62; }
+.cosmos-view[data-style="hud"] :is(.cosmos-bar button, .cosmos-card) { font-family: "Cascadia Mono", Consolas, monospace; }
+.cosmos-error { position: absolute; inset: auto 0 45%; text-align: center; color: #ddd; padding: 0 20px; }
+@media (prefers-reduced-motion: reduce) { .cosmos-card { transition: none; } }

@@ -18,7 +18,7 @@ Repo: https://github.com/yadgv/Jarvis · Local: `C:\Users\ziada\Downloads\Claude
 - [[Hardware MOC]]
 - [[Plans MOC]]
 - [[Decisions MOC]]
-- Reference: [[Config keys]] · [[Env keys]] · [[Memory files]] · [[Testing]] · [[Glossary]] · [[Change history]]
+- Reference: [[Config keys]] · [[Env keys]] · [[Memory files]] · [[Testing]] · [[Glossary]] · [[Hikari Cosmos]] · [[Change history]]
 
 ## Quick links
 - Demo commands: `COMMANDS.md` · Full guide: `README.md`
