@@ -458,6 +458,8 @@ def gesture_from_kp(kp):
     fingers = ("index_finger", "middle_finger", "ring_finger", "baby_finger")
     up = [_straight(kp, f) for f in fingers]
     thumb = _straight(kp, "thumb", 1.15)
+    if sum(camera.finger_straight(kp, f) is None for f in fingers) > 1:
+        return None  # fingers the model can't see aren't curled: half a resting hand was "point" 25 times (Dec 22)
     n = sum(up)
     if n == 4:
         return "open"
@@ -509,15 +511,17 @@ def _desk_hands(eye):
 
 class GestureHold:
     """The same gesture for GESTURE_HOLD seconds fires once; then a GESTURE_GAP cooldown."""
-    def __init__(self, hold=GESTURE_HOLD, gap=GESTURE_GAP, grace=0.35):
-        self.hold, self.gap, self.grace = hold, gap, grace
+    def __init__(self, hold=GESTURE_HOLD, gap=GESTURE_GAP, grace=0.35, down=2.0):
+        self.hold, self.gap, self.grace, self.down = hold, gap, grace, down
         self.name, self.start, self.seen_at, self.last = None, None, -1e9, -1e9
         self.fired = None  # the sign that fired; it won't fire again until the hand goes down
 
     def feed(self, name, now):
         if name in (None, "open"):
             if now - self.seen_at > self.grace:
-                self.name, self.start, self.fired = None, None, None
+                self.name, self.start = None, None
+            if now - self.seen_at > self.down:  # really lowered, not a hand the model lost for a moment
+                self.fired = None
             return None
         if name != self.name:
             if name == self.fired:  # a one-frame flicker back to the sign that just fired
