@@ -32,3 +32,4 @@ Wave-2 jobs never use Claude (free vision only). Tests: tests/test_camera_kit.py
 - Dec 21: finger rule shared with [[camera]] (`finger_straight`); hand joint names were reversed, so shortcuts were misread too. An open palm is hand control's sign, not a shortcut: with only shortcuts on, the log says hand control is off.
 
 - Dec 22: colour and "what's on my desk" say it's too dark instead of guessing (`TOO_DARK` 20/255); health of a closed camera is one plain sentence; scans and codes use the 960x720 picture.
+- Dec 22: a sign needs at least 3 of the 4 fingers really seen (unseen ones counted as curled, so a resting hand was "point" ~25 times in 8 min) and the hand down for 2 s before the same sign fires again.

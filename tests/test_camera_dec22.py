@@ -167,3 +167,23 @@ def test_leftover_webcam_files_are_closed_before_the_first_open(tmp_path):
         os.symlink(target, str(tmp_path / str(fd)))
     closed = []
     assert camera.drop_leftover(str(tmp_path), closed.append) == 2 and sorted(closed) == [7, 9]
+
+
+def test_half_seen_hand_is_not_a_sign():
+    from test_camera_kit import _hand
+    kp = _hand(("index_finger",))
+    assert camera_kit.gesture_from_kp({k: v for k, v in kp.items() if not k.startswith("baby")}) == "point"
+    seen = {k: v for k, v in kp.items() if k == "palm" or k.startswith("index")}
+    assert camera_kit.gesture_from_kp(seen) is None  # was "point"
+    assert camera_kit.gesture_from_kp({"palm": (0.5, 0.5), "thumb_2": (0.4, 0.4)}) is None  # was "fist"
+
+
+def test_sign_lost_for_a_moment_does_not_fire_again():
+    h = camera_kit.GestureHold(hold=0.5, gap=1)
+    h.feed("point", 0)
+    assert h.feed("point", 0.6) == "point"
+    h.feed(None, 1.6)
+    assert [h.feed("point", t) for t in (1.8, 2.4, 3.0)] == [None] * 3
+    h.feed(None, 5.5)
+    h.feed("point", 6)
+    assert h.feed("point", 6.6) == "point"
