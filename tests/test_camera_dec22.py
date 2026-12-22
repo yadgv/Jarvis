@@ -159,3 +159,11 @@ def test_health_of_a_closed_camera_is_one_sentence(tmp_path, monkeypatch):
     e.settings.set(on=False)
     h = camera_kit.Kit(str(tmp_path), e, log=lambda *a: None).health()
     assert h["spoken"] == e.status() and h["working"] is False
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Linux only")
+def test_leftover_webcam_files_are_closed_before_the_first_open(tmp_path):
+    for fd, target in ((1, "/dev/video0"), (7, "/dev/video0 (deleted)"), (9, "/dev/video2"), (11, "/dev/ttyTHS1")):
+        os.symlink(target, str(tmp_path / str(fd)))
+    closed = []
+    assert camera.drop_leftover(str(tmp_path), closed.append) == 2 and sorted(closed) == [7, 9]

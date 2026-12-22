@@ -57,3 +57,4 @@ Dec 22 (tested on Nano A, Logitech C270 on /dev/video2):
 - `why_closed` says `BUSY` while a call app holds the PC camera (it said "starting"). `snapshot` doesn't grab a paused camera.
 - `PalmHold` needs the hand down for 2 s before it fires again.
 - In dim light the C270 drops to 7.5 fps (long exposure). Forcing 15 fps halves the brightness, so it's left on auto.
+- Nano A hung at 00:43 (thread in `usb_kill_urb`, only a power cycle clears it): `usb_reset` on a webcam whose old stream was still open, leaked by the update restart. [[updater]] no longer leaks it, and `Eye.start` closes any inherited `/dev/video*` files first (`drop_leftover`).
