@@ -174,8 +174,11 @@ ERROR_TTL = 600  # an error stays on the alert screen for 10 minutes
 FOLLOW_UP = float(os.getenv("HUB_FOLLOW_UP", "8"))  # seconds he keeps listening after each reply
 # Free yes/no check. llama-3.1-8b-instant was retired (404), so every check failed and every TV wake passed.
 JUDGE = ("https://api.groq.com/openai/v1/chat/completions", "openai/gpt-oss-20b")
-JUDGE_PROMPT = ("You decide if a sentence heard in Ziad's room was said TO Hikari, his voice assistant, or to "
-                "someone else (a person in the room, a phone call, the TV). Hikari just said: \"{last}\". "
+JUDGE_PROMPT = ("Ziad is talking with Hikari, the voice assistant in his room, who just said: \"{last}\"\n"
+                "The microphone then heard the sentence below. Other people, phone calls, games and videos are also "
+                "heard. Is it something Ziad would say TO a voice assistant: a question, a request, or an answer to "
+                "what it said? A new question on any subject counts, and \"you\" can mean Hikari. Say no when it is "
+                "clearly chat with another person, a remark to nobody, or a line from a video. "
                 "Answer with one word: yes or no.")
 THINK_HARD = re.compile(r"\b(think (?:really |very )?hard|ask claude|use claude)\b", re.I)
 OFFLINE = "I'm offline at the moment, sir. I can still tell you the time, set timers and switch the light."
@@ -1851,7 +1854,7 @@ def _judge(text, last_reply, keys, prompt=None):
     if not key:
         return None
     system = prompt or JUDGE_PROMPT.format(last=(last_reply or "")[:200])
-    body = {"model": JUDGE[1], "max_tokens": 400, "temperature": 0, "reasoning_effort": "low",
+    body = {"model": JUDGE[1], "max_tokens": 200, "temperature": 0, "reasoning_effort": "low",
             "messages": [{"role": "system", "content": system},
                          {"role": "user", "content": text[:300]}]}
     try:
