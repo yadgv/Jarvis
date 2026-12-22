@@ -8,6 +8,7 @@ updated: 2026-12-21
 
 Overwrite this when you stop working. Keep it short.
 
+- **Task:** Dec 21 natural backup voice on both Nanos (Claude): [[hub-backup_voice]]. **Next:** none; Arabic backup voice if ziad wants it.
 - **Task:** Dec 21 deaf to his name after 60 short phrases an hour (Claude): fixed in `SpotBudget` ([[hub-nano_hub]]). **Next:** watch `short word heard` lines keep coming past 60 an hour on B.
 - **Task:** Dec 21 cable reconnect (Claude): [[hub-net_watch]] on both Nanos (PR #356). Open palm confirmed working by ziad. **Next:** pull the cable ~1 min, plug in, then `journalctl -u jarvis-hub | grep network:` on both.
 - **Task:** Dec 21 open palm (Claude): GPU hand joints were read backwards, fixed in [[camera]]; rejected hands now log why. **Next:** ziad, after the 3 AM update: 'turn on hand control', hold an open hand still 1.5 s; if nothing, `journalctl -u jarvis-hub | grep "hand seen"` on A.

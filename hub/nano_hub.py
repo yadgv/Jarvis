@@ -109,6 +109,7 @@ import mind  # noqa: E402  (his long-term mind: linked notes, background thinkin
 import hub_upgrade  # noqa: E402  ("upgrade yourself": to the PC, or Claude Code here if the PC stays off)
 import power_guard  # noqa: E402  (weak supply / heat: camera and Whisper step down, back up when calm)
 import offline_math  # noqa: E402  (sums and unit conversions with no internet)
+import backup_voice  # noqa: E402  (natural offline voice when Fish is down)
 import net_watch  # noqa: E402  (cable/Wi-Fi back after a drop: stop resting what failed meanwhile)
 from quiet import quiet  # noqa: E402  (ignored errors, printed with HIKARI_DEBUG=1)
 
@@ -1764,9 +1765,7 @@ class NameSpotter:
 PHRASE_DIR = os.path.join(HUB_DIR, "phrases")  # short replies already said in the Hikari voice
 PHRASE_MAX, PHRASE_KEEP = 80, 400
 COMMON_PHRASES = ("Very good, sir.", "Room hub online, sir.", "Sorry sir, something went wrong.", "Done, sir.")
-PIPER_DIR = os.path.join(HUB_DIR, "piper")  # install_nano.sh puts Piper + a British voice here (if it runs)
-PIPER_RATE = 22050
-_piper_broken = []
+PIPER_RATE = backup_voice.RATE
 
 
 def phrase_path(voice, text):
@@ -1775,20 +1774,8 @@ def phrase_path(voice, text):
 
 
 def piper_pcm(text):
-    """Text -> 16-bit mono PCM at PIPER_RATE with Piper, or None if it isn't installed or doesn't work."""
-    exe, model = os.path.join(PIPER_DIR, "piper", "piper"), os.path.join(PIPER_DIR, "voice.onnx")
-    if _piper_broken or not (os.path.exists(exe) and os.path.exists(model)):
-        return None
-    try:
-        out = subprocess.run([exe, "--model", model, "--output_raw"], input=text.encode(),
-                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
-        if out.returncode == 0 and out.stdout:
-            return out.stdout
-        log("Piper failed:", out.stderr.decode(errors="ignore")[-200:])
-    except (OSError, subprocess.SubprocessError) as e:
-        log("Piper failed:", e)
-    _piper_broken.append(1)  # don't try it again this run
-    return None
+    """Text -> 16-bit mono PCM at PIPER_RATE in the natural backup voice, or None (then espeak-ng speaks)."""
+    return backup_voice.pcm(text, log)
 
 
 class Voice:
@@ -2048,6 +2035,7 @@ class Hub:
             scan = govee.scan
             govee.scan = lambda wait=2.0: (self._peer({"govee_ip": 1}, (2, 8)) or {}).get("ip") or scan(wait)
             self._music_to_peer()
+        threading.Thread(target=backup_voice.install, args=(log,), daemon=True, name="voice-install").start()
         mic_dev, spk_dev = devices()
         log("role", self.role, "| microphone", mic_dev, "| speaker", spk_dev)
         self.voice = Voice(spk_dev)

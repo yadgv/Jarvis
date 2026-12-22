@@ -8,6 +8,7 @@ updated: 2026-12-21
 
 Fix plan for these and the Dec 3 critiques: [[Issues and fix plan]].
 
+- [x] Dec 21: robot voice whenever Fish failed: Piper never ran on JetPack 4. Now [[hub-backup_voice]] (English only; Arabic is still espeak-ng).
 - [x] Dec 21: Hikari deaf to his name for ~30 min at a time (22:01-22:29, 23:16 on): `SpotBudget` dropped every short phrase after 60 in an hour, which TV/call chatter uses up. This was probably what "B breaks after the cable" really was. Past 60 they now go to the local Whisper ([[hub-nano_hub]]). Still open: 6 a minute cap, and local hearing makes the mic fall behind a few seconds.
 - Note: the EMEET gates silence to RMS ~1 (peak 5) in a quiet room; that is not a muted mic. Test with real sound (Dec 21).
 - [ ] Dec 21: after the Ethernet cable was pulled and put back, B stayed half broken: phone answered by A for 30 s, brains "busy" for 1 min, robot voice up to 10 min. Now cleared as soon as the link answers ([[hub-net_watch]]). Logs from the one drop since Dec 19 (3 s, 22:17) show the network itself came back in 6 s. Not yet tested with a real long unplug.
