@@ -28,6 +28,7 @@ updated: 2026-12-22
 | 2026-12-01 | Wake replies only "Sir?" / "Yes, sir?" (PC and hub); hub runs a short command said before his name ("good morning, Hikari") |
 | 2026-12-02 | Dec 1-2: iPhone app = Siri Shortcut + home-screen web app via hub phone API (PR #174, #181; #181 written by Gemini) |
 | 2026-12-22 | Vault look: own plugin [[Hikari Cosmos]] with 3 styles (Galaxy, HUD, Real) over all of Obsidian; Rho Network stays installed. Reacting to Hikari's voice comes later |
+| 2026-12-22 | [[Hikari Cosmos]]: no link lines across the planets; linked planets glow instead |
 | Standing | PRs auto-merge once checks pass; replies to ziad brief |
 | 2026-12-02 | Hub keeps listening 8 s after every reply; follow-ups checked by free rules then Groq 8B yes/no (no local model yet). Plan: [[Smarter Hikari]] |
 | 2026-12-02 | Personality: one-line pushback then obey; hub gets PC facts; Stats page lives in the phone web app (hub merges hub + PC logs) |

@@ -1,7 +1,7 @@
 {
   "id": "hikari-cosmos",
   "name": "Hikari Cosmos",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "minAppVersion": "1.4.0",
   "description": "The vault as a galaxy you can fly through, with a moving space backdrop and glass panels. Three styles: Galaxy, HUD, Real.",
   "author": "Hikari",
