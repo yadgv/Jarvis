@@ -8,6 +8,7 @@ updated: 2026-12-22
 
 Overwrite this when you stop working. Keep it short.
 
+- **Task:** Dec 22 camera fixes (Claude): lock-up after updates, crash on "camera off", sharper pictures, faster looks ([[camera]]). **Next:** ziad: with a light on, "what's this?" and "scan this page"; `journalctl -u jarvis-hub | grep camera` on A.
 - **Task:** Dec 22 everyday features (Claude): timers/alarms by voice and kept over restarts ([[hub-hub_timers]]), fast weather + calendar ([[hub-hub_weather]], [[hub-hub_calendar]]), volume to a number, lights a bit dimmer/brighter, wall scenes on the hub. **Next:** PC side is only covered by tests (PC Hikari was off).
 
 - **Task:** Dec 22 voice and hearing (Claude): hub listens while checking short words, empty judge answers fixed, "Hikari" on the PC settled by Groq, [[mishears]], no false mic alarm at start. **Next:** ziad: say just "Hikari" to the PC and the hub, and "wall mode"; watch `short word heard` and `taken as` lines.

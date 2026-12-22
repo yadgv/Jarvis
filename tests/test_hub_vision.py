@@ -13,16 +13,11 @@ def test_python_38():
         ast.parse(f.read(), feature_version=(3, 8))
 
 
-def test_look_tries_in_order_and_explains():
-    seen = []
-    first = lambda pic, q, keys, log: seen.append("a") or None  # noqa: E731
-    second = lambda pic, q, keys, log: seen.append("b") or "A red mug, sir."  # noqa: E731
-    assert hub_vision.look(b"jpg", "what's this?", {}, order=(first, second)) == "A red mug, sir."
-    assert seen == ["a", "b"]
+def test_look_explains_why_there_is_no_answer(monkeypatch):
+    import camera
+    monkeypatch.setattr(camera, "free_look", lambda *a, **k: "A red mug, sir.")
+    assert hub_vision.look(b"jpg", "what's this?", {"GROQ_API_KEY": "k"}) == "A red mug, sir."
     assert "couldn't get a picture" in hub_vision.look(b"", "x", {})
-    assert "GEMINI_API_KEY" in hub_vision.look(b"jpg", "x", {}, order=())
-    assert "didn't answer" in hub_vision.look(b"jpg", "x", {"GROQ_API_KEY": "k"}, order=())
-
-
-def test_no_key_means_no_call():
-    assert hub_vision.gemini(b"jpg", "x", {}) is None and hub_vision.groq(b"jpg", "x", {}) is None
+    assert "GEMINI_API_KEY" in hub_vision.look(b"jpg", "x", {})
+    monkeypatch.setattr(camera, "free_look", lambda *a, **k: None)
+    assert "didn't answer" in hub_vision.look(b"jpg", "x", {"GROQ_API_KEY": "k"})

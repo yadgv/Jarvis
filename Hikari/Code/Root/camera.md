@@ -5,7 +5,7 @@ path: camera.py
 summary: "Webcam core (PC + hub, py3.8): motion/person presence, hand control (opt-in), break nudges, room watch snapshots, free vision, camera on/off; nothing recorded"
 aliases: [camera.py]
 tags: [code, root, camera, hub]
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 # camera.py
 
@@ -48,3 +48,12 @@ Skeleton gone for good (Dec 17 fix): the hub's power guard ([[hub-power_guard]])
 - Dec 17: `HIKARI_NO_CV2=1` (set by nano_hub on HUB_ROLE=ai) skips `import cv2`; `camera.cv2` is then None.
 - Dec 18 ("gestures dont work"): hands were only looked for in fast mode (big move or preview open), so a sign held still was never seen. Now `hand_watch`: hand control / gesture shortcuts / pointer on + him in view (30 s) = GPU hand looks every `HAND_WATCH_EVERY` 0.25 s and the loop runs at that rate. `GpuVision` waits up to `HAND_LOAD_TIMEOUT` 30 s when the hand model is cold (no hand answer in `HAND_COLD` 100 s; it dropped the first hand look at 1 s before). hub/gpu_vision.py keeps a connection 60 s (was 10 s, the idle look every ~10 s lost every other one).
 - Dec 21 (open palm never worked): NVIDIA's resnet18-hand counts joints from the tip in (`_1` = fingertip, `_4` = knuckle; its hand_pose.json links palm to `*_4`), our code read them the other way, so an open hand had 0 straight fingers. `GpuVision.look` now renames them once (`tips_last`) to knuckle-first order for everyone (hand control, [[camera_kit]] shortcuts, desk mode [[projector-desk]]). `finger_straight` = tip > 1.1x middle joint from the wrist (was 1.25, too tight for a real hand). `PalmHold` forgives 0.7 s gaps. A hand look may take `HAND_LOAD_TIMEOUT` + 5 s before it counts as stuck. A hand that doesn't trigger logs `camera: hand seen, no trigger: <why> (points, each finger yes/no/?)`, same reason once a minute; also `stats()['hand_why']`.
+
+Dec 22 (tested on Nano A, Logitech C270 on /dev/video2):
+- "Camera off" could crash the hub (SEGV 00:31): the phone's thread released the device while the loop was inside `cap.read()`. `cap_lock` now covers read and release (`_read`, `_close`). 20 off/on in a row, no crash.
+- Capture is 960x720 MJPG on Linux (same 4:3 view as 640x480; 1280x720 crops it and would shift the projector calibration). `step` shrinks to 640 wide for motion/GPU/preview (`eye.frame`); the full picture is `eye.big`, read with `full_frame()`, used by `snapshot` and [[camera_kit]].
+- Opening skips the black second while exposure settles; a stale buffered picture is dropped after a pause (`_read`).
+- `free_look` = Gemini Flash, Flash Lite, Groq qwen, GitHub Models, the next asked after 4 s (`VISION_HEDGE`), first answer wins, slow/failing ones go last for 10 min. Was 46 s when Flash was overloaded, now about 5.
+- `why_closed` says `BUSY` while a call app holds the PC camera (it said "starting"). `snapshot` doesn't grab a paused camera.
+- `PalmHold` needs the hand down for 2 s before it fires again.
+- In dim light the C270 drops to 7.5 fps (long exposure). Forcing 15 fps halves the brightness, so it's left on auto.

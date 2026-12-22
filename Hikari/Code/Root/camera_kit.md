@@ -5,7 +5,7 @@ path: camera_kit.py
 summary: "Camera wave 2 (PC + hub, py3.8): item memory, page/whiteboard scans, posture + eye breaks, desk timeline, timelapse, package watch, gesture shortcuts, colour, QR/barcode, light, privacy timer, health, hand pointer"
 aliases: [camera_kit.py]
 tags: [code, root, camera, hub]
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 # camera_kit.py
 
@@ -30,3 +30,5 @@ Wave-2 jobs never use Claude (free vision only). Tests: tests/test_camera_kit.py
 
 - Dec 17: Timeline writes camera_timeline.json only when desk time changed (was every 5 s in an empty room).
 - Dec 21: finger rule shared with [[camera]] (`finger_straight`); hand joint names were reversed, so shortcuts were misread too. An open palm is hand control's sign, not a shortcut: with only shortcuts on, the log says hand control is off.
+
+- Dec 22: colour and "what's on my desk" say it's too dark instead of guessing (`TOO_DARK` 20/255); health of a closed camera is one plain sentence; scans and codes use the 960x720 picture.

@@ -2297,7 +2297,7 @@ class Hub:
                               busy=self.muted, gpu=camera.GpuVision())
         self.kit = camera_kit.Kit(HUB_DIR, self.eye, log=log, say=lambda t: self.voice.say(t),
                                   alert=self._camera_alert,
-                                  looker=lambda pic, q: camera.free_look(pic, q, self.brain.keys()),
+                                  looker=lambda pic, q: camera.free_look(pic, q, self.brain.keys(), log=log),
                                   lights=self._kit_lights, action=self._kit_action, deals=self._kit_deals,
                                   send_link=lambda url: self.ping("Link from the QR code: " + url))
         self.projector = hub_projector.HubProjector(self.eye if self.camera_dev is not None else None, HUB_DIR,
@@ -2379,7 +2379,10 @@ class Hub:
     def _camera_presence(self, seen):
         """No desk sensor: the camera says if he's at the desk. Desk zone only (OLED, desk time, debrief):
         a desk webcam can't see the whole room, so the room light and held reminders don't go by it."""
-        self._camera_event("You came to the desk" if seen else "You left the desk")
+        if seen != getattr(self, "_cam_seen", None):  # called on every frame: only changes go on the list
+            if seen or getattr(self, "_cam_seen", None) is not None:
+                self._camera_event("You came to the desk" if seen else "You left the desk")
+            self._cam_seen = seen
         if getattr(self, "desk", None) is not None and self.desk.source is None:
             self.desk.presence.feed_readings([{"state": 1 if seen else 0}])
 
@@ -2564,7 +2567,7 @@ class Hub:
             if not pic:
                 return "I couldn't get a picture, sir. Tell me what it's called instead."
             keys = self.brain.keys()
-            item = deals.identify(lambda q: hub_vision.gemini(pic, q, keys, log) or hub_vision.groq(pic, q, keys, log))
+            item = deals.identify(lambda q: camera.free_look(pic, q, keys, system=hub_vision.SYSTEM, log=log))
             self._camera_event("Looked for deals")
             if not item:
                 return "I couldn't tell what that is, sir. Hold it closer with the label facing me, or tell me its name."
@@ -2854,8 +2857,18 @@ class Hub:
                 "GET /camera/kit": lambda q: {"state": self.kit.state(), "gestures": list(camera_kit.GESTURES),
                                               "actions": list(camera_kit.ACTIONS)},
                 "POST /camera/kit": self._kit_set,
+                "PC POST /camera/do": self._camera_from_pc,
                 "GET /camera/hand": lambda q: dict(self.kit.pointer, on=bool(self.kit.settings.get("pointer")),
                                                    age=round(time.time() - (self.kit.pointer.get("at") or 0), 2))}
+
+    def _camera_from_pc(self, token, body):
+        """POST /camera/do {"text": ..} from PC Hikari (pairing token): a camera sentence for this camera, when the
+        PC's own can't see (a call app has it, or there's none). None = not paired."""
+        mine = self.pc.state.get("token") or ""
+        if not (mine and token and hmac.compare_digest(str(token), str(mine))):
+            return None
+        self.tools, self.src, self.detail, self.via_pc = [], "pc", None, False  # set by answer() elsewhere
+        return {"reply": self._camera_cmd(str(body.get("text") or "")[:500])}
 
     def _projector_cmd(self, text):
         """Projector / desk mode sentences: the projector and camera are on the hub, so always here."""

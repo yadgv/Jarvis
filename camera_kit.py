@@ -193,6 +193,9 @@ def gray(frame):
     return f.astype(np.uint8)
 
 
+TOO_DARK = 20  # mean brightness (0-255): colours and small things can't be told apart below this
+
+
 def brightness(frame):
     """Mean brightness 0-255 of a BGR frame (cheap: every 4th pixel)."""
     if frame is None:
@@ -1055,10 +1058,10 @@ class Kit:
         eye = self.eye
         if eye is None or not eye.is_on():
             return None
-        with eye.lock:
-            f = eye.frame if eye.cap is not None and self.clock() - eye.last_frame_at < 3 else None
+        full = getattr(eye, "full_frame", None)
+        f = full(max_age=3) if full else None
         if f is not None:
-            return camera.orient(f, mirror=bool(eye.settings.get("mirror")))
+            return f
         pic = eye.snapshot(1600)
         return _decode(pic)
 
@@ -1110,6 +1113,8 @@ class Kit:
             if not self.looker:
                 return "I need a free vision key (Gemini or GitHub Models) to remember things, sir."
             got = self._scan_items(pic)
+            if not got and (brightness(_decode(pic)) or 255) < TOO_DARK:
+                return "It's too dark in here to make out the desk, sir. Turn a light on and ask again."
             if not got:
                 return "I couldn't make out any small things on the desk, sir."
             names = [i["item"] for i in got][:8]
@@ -1138,6 +1143,8 @@ class Kit:
             f = self._frame()
             if f is None:
                 return "I can't see right now, sir. Is the camera on?"
+            if (brightness(f) or 0) < TOO_DARK:
+                return "It's too dark in here to tell colours, sir. Turn a light on and ask again."
             name, hexa = centre_colour(f)
             return "That's {} (hex {}), from the middle of the picture.".format(name, hexa)
         if kind == "code":
@@ -1296,6 +1303,7 @@ class Kit:
         """Camera health for the phone page and 'camera health': numbers + one spoken summary."""
         eye, cv2 = self.eye, camera.cv2
         f = None
+        closed = eye is not None and (not eye.is_on() or eye.cap is None) and hasattr(eye, "status")
         if eye is not None:
             with eye.lock:
                 f = eye.frame
@@ -1324,9 +1332,9 @@ class Kit:
         on = [k for k in ("items", "posture", "eyes", "timeline", "package", "shortcuts", "auto_lights", "pointer")
               if self.settings.get(k)]
         bad = [c for c in checks if not c["ok"]]
-        spoken = ("Camera health: all good." if not bad else "Camera health: " + "; ".join(
+        spoken = eye.status() if closed else ("Camera health: all good." if not bad else "Camera health: " + "; ".join(
             "{}: {}".format(c["name"], c["detail"]) for c in bad) + ".")
-        return {"checks": checks, "features": on, "counts": dict(self.counts), "last_gesture": self.last_gesture,
+        return {"checks": checks, "features": on, "working": not closed, "counts": dict(self.counts), "last_gesture": self.last_gesture,
                 "timelapse": self.lapse.count if self.lapse.running() else None, "spoken": spoken,
                 "brightness": b, "sharpness": sh}
 
