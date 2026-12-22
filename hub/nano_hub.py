@@ -2606,6 +2606,10 @@ class Hub:
             "play_pause": "pause the music" if music.playing() else "resume the music"}.get(act)
         if not words:
             return False
+        if act in ("next", "previous", "volume_up", "volume_down", "play_pause") and not music.playing() and \
+                not self.pc.up():  # Dec 22: a resting hand made him say "the PC's off" 25 times in 8 minutes
+            log("camera: gesture {} ignored, nothing is playing".format(act))
+            return False
         reply = self.answer(words, "gesture")
         if reply:
             self.voice.say(reply)
@@ -3331,7 +3335,7 @@ class Hub:
     def _local(self, part, after_light=False):
         """(reply, was it the light) for one command the hub can do itself; (None, False) if not."""
         tools = getattr(self, "tools", [])
-        reply = self.macro(part) or music.handle(part)
+        reply = self.macro(part) or music.handle(part) or (music.idle(part) if not self.pc.up() else None)
         if reply:
             tools.append("music")
             return reply, False

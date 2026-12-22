@@ -263,3 +263,26 @@ def test_widget_timer_names_are_short():
     assert [hub_timers.short(x) for x in ("set a pasta timer for 9 minutes", "set a timer for 30 minutes",
                                           "remind me on friday at 5 to call mom", "", None)] == \
         ["pasta timer", "timer", "call mom", "timer", "timer"]
+
+
+def test_music_words_with_nothing_playing(monkeypatch):
+    import room_music
+    monkeypatch.setattr(room_music, "playing", lambda: False)
+    for t in ("next song", "skip", "pause the music", "resume the music", "what's playing", "what is playing"):
+        assert room_music.idle(t) == "Nothing's playing, sir.", t
+    for t in ("next", "go back", "continue", "what is my next event", "hold it"):
+        assert room_music.idle(t) is None, t
+    monkeypatch.setattr(room_music, "playing", lambda: True)
+    assert room_music.idle("next song") is None
+
+
+def test_music_gesture_is_silent_when_nothing_plays(monkeypatch):
+    import nano_hub as nano
+    hub, asked = nano.Hub.__new__(nano.Hub), []
+    hub.pc = type("P", (), {"up": staticmethod(lambda: False)})()
+    hub.voice = type("V", (), {"say": staticmethod(asked.append)})()
+    monkeypatch.setattr(hub, "answer", lambda t, src: asked.append(t))
+    monkeypatch.setattr(nano.music, "playing", lambda: False)
+    assert not any(hub._kit_action(a) for a in ("next", "previous", "volume_up", "play_pause")) and not asked
+    monkeypatch.setattr(nano.music, "playing", lambda: True)
+    assert hub._kit_action("next") and asked == ["next song"]
