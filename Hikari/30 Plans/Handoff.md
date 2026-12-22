@@ -8,6 +8,7 @@ updated: 2026-12-21
 
 Overwrite this when you stop working. Keep it short.
 
+- **Task:** Dec 21 deaf to his name after 60 short phrases an hour (Claude): fixed in `SpotBudget` ([[hub-nano_hub]]). **Next:** watch `short word heard` lines keep coming past 60 an hour on B.
 - **Task:** Dec 21 cable reconnect (Claude): [[hub-net_watch]] on both Nanos (PR #356). Open palm confirmed working by ziad. **Next:** pull the cable ~1 min, plug in, then `journalctl -u jarvis-hub | grep network:` on both.
 - **Task:** Dec 21 open palm (Claude): GPU hand joints were read backwards, fixed in [[camera]]; rejected hands now log why. **Next:** ziad, after the 3 AM update: 'turn on hand control', hold an open hand still 1.5 s; if nothing, `journalctl -u jarvis-hub | grep "hand seen"` on A.
 - **Task:** Dec 21 "fix everything" (Claude, on the PC with SSH to A 10.0.0.212 and B 10.42.0.232 via `-J`): split hub linked (cable discovery + shared phone token, B got A's hub.json/phone_token, backups in B `~/.jarvis-hub/backups/dec21`), projector Tcl crash fixed, Groq Whisper turbo fallback, PC local model auto-detect ([[LLM routing]]). Tested live through A: phone ask, music, lights, timers, weather, calendar, camera health, projector test/wall/desk/off, STT on B (Groq), TTS on B. **Next:** ziad: `ollama pull qwen3.5:9b`, restart PC Hikari; say "Hikari" to the EMEET for a real voice test. Open items in [[Known issues]] (Dec 21).
