@@ -68,6 +68,7 @@ import hub_search  # noqa: E402  (live facts: web search first, like the PC's br
 import quick_replies  # noqa: E402  (time/date/hello replies shared with PC Hikari)  (notices a dead or deaf mic; shared with PC Hikari)
 import stats_log  # noqa: E402  (one line per request, for the Stats page; shared with PC Hikari)
 import hub_tasks  # noqa: E402  (what it does on its own: activity log, email watcher)
+import mishears  # noqa: E402  (commands Whisper gets wrong; shared with PC Hikari)
 import hub_stt  # noqa: E402  (Cloudflare/Gemini/local Whisper when Groq rests)
 import later  # noqa: E402  (lights off at 11 / remind me at 7 / wake me at 6:45)
 import mute  # noqa: E402  (mute button / "stop listening")
@@ -1375,6 +1376,15 @@ def _local_stt_ok():
         return False
 
 
+def _retry_after(r, low=60.0, high=900.0):
+    """How long Groq says to wait after a 429, kept within low..high seconds."""
+    try:
+        wait = float(r.headers.get("retry-after") or high)
+    except (TypeError, ValueError):
+        wait = high
+    return min(max(wait, low), high)
+
+
 def _groq_limited(r):
     """Groq Whisper 429 (free quota: ~20 a minute, ~2000 a day): rest for its retry-after, doubled on
     each 429 in a row, so a used-up daily quota isn't hit again every few seconds."""
@@ -1414,20 +1424,24 @@ def cohere_arabic(samples, keys):
     return ""
 
 
-_turbo_rest = [0.0]  # whisper-large-v3-turbo has its own free quota: the backup when large-v3 says 429
+_turbo_rest = [0.0]  # whisper-large-v3-turbo has its own free quota: name spots, and the backup when large-v3 says 429
+TURBO = "whisper-large-v3-turbo"
+_SPOT_BUDGET = hub_stt.Budget(os.path.join(os.path.expanduser("~/.jarvis-hub"), "stt_spot_budget.json"))
+_local_lock = threading.Lock()  # one local Whisper at a time (name spots are heard on their own thread)
 
 
 def _groq_stt(samples, keys, spot):
     """One Groq Whisper call: (text or None, hit_the_limit). large-v3 first; on its 429, turbo (a separate
-    free quota, shared with PC Hikari's key too) before Groq counts as rate-limited."""
+    free quota, shared with PC Hikari's key too) before Groq counts as rate-limited.
+    Name spots only use turbo: until Dec 22 they ran large-v3 into its limit, and his requests then waited it out."""
     main = keys.get("HUB_STT_MODEL") or "whisper-large-v3"
-    models = [main] + (["whisper-large-v3-turbo"] if main != "whisper-large-v3-turbo" and not spot else [])
+    models = [TURBO] if spot else list(dict.fromkeys([main, TURBO]))
     for model in models:
-        turbo = model != main
+        turbo = spot or model != main
         if (turbo and time.time() < _turbo_rest[0]) or (not turbo and stt_limited()):
             continue
         try:
-            _STT_BUDGET.spend()
+            (_SPOT_BUDGET if spot else _STT_BUDGET).spend()
             data = {"model": model, "temperature": "0"}
             if not spot:
                 data["prompt"] = hub_stt.VOCAB  # his names and the room's gear, spelled right
@@ -1450,7 +1464,7 @@ def _groq_stt(samples, keys, spot):
             if r.status_code != 429:
                 return None, False
             if turbo:
-                _turbo_rest[0] = time.time() + 900
+                _turbo_rest[0] = time.time() + _retry_after(r)
                 return None, True
             if not stt_limited():
                 _groq_limited(r)
@@ -1461,21 +1475,33 @@ def _groq_stt(samples, keys, spot):
 
 
 def transcribe(samples, keys, spot=False, cloud=True):
+    """What was said (_hear), with commands Whisper is known to mishear put right ("Walmart" -> "wall mode")."""
+    text = _hear(samples, keys, spot, cloud)
+    if spot:
+        return text
+    right = mishears.fix(text)
+    if right != text:
+        log("heard {!r}, taken as {!r}".format(text, right))
+    return right
+
+
+def _hear(samples, keys, spot=False, cloud=True):
     """Groq's free Whisper, else Cloudflare's free Whisper, the helper Nano, Gemini audio (not for spots),
     else a local Whisper (base.en; tiny.en for spots). See hub_stt.py.
     spot=True (a short phrase that may be his name): goes to the helper Nano first when it's there, never
-    spends a Groq call while it's rate-limited or past half the day's Groq budget (hub_stt.Budget), and gets
+    spends a Groq call while turbo is rate-limited or past half the day's spot budget (hub_stt.Budget), and gets
     no vocabulary hint (it made Whisper invent his name from noise).
     cloud=False: only the helper Nano or the local Whisper (SpotBudget's hourly cloud share is used up).
     Near the day's Groq limit, requests try the other free hearing first and Groq last.
     Sets _stt_down when nothing could hear it, so an empty result isn't read as a muted mic."""
-    _stt_down[0] = False
+    if not spot:  # spots run on their own thread: they must not touch what a request reports
+        _stt_down[0] = False
     helper = _HELPER[0]
     helper_ok = helper is not None and helper.can("stt")
     cloud_ok = bool(keys.get("CLOUDFLARE_API_TOKEN") and keys.get("CLOUDFLARE_ACCOUNT_ID")) or \
         (not spot and bool(keys.get("GEMINI_API_KEY")))
     fallback = helper_ok or _local_stt_ok() or cloud_ok
-    resting = stt_limited() and (spot or time.time() < _turbo_rest[0])  # Groq Whisper's quotas used up
+    resting = time.time() < _turbo_rest[0] and (spot or stt_limited())  # Groq Whisper's quotas used up
     limited = resting
     if spot and helper_ok:  # free and good: spots don't touch Groq while the helper hears
         text = helper.stt(to_wav(samples))
@@ -1483,7 +1509,7 @@ def transcribe(samples, keys, spot=False, cloud=True):
             return text
         helper_ok = False
     groq = bool(keys.get("GROQ_API_KEY")) and not (resting and (fallback or spot))
-    if groq and fallback and (spot and not _STT_BUDGET.spot_ok()):
+    if groq and fallback and (spot and not _SPOT_BUDGET.spot_ok()):
         groq = False
     if not cloud:
         groq = False
@@ -1508,35 +1534,36 @@ def transcribe(samples, keys, spot=False, cloud=True):
         if text is not None:
             return text
     if _local_stt_ok():
-        try:
-            name = hub_stt.local_model(keys, spot)
-            if spot and _local_whisper:  # a name spot uses whichever model is already in RAM
-                name = next(iter(_local_whisper))
-            if name not in _local_whisper:
-                from faster_whisper import WhisperModel
-                if _local_whisper:  # one model at a time: tiny.en + base.en both stayed in RAM (Dec 17)
-                    _local_whisper.clear()
-                    import gc
-                    gc.collect()
+        with _local_lock:
+            try:
+                name = hub_stt.local_model(keys, spot)
+                if spot and _local_whisper:  # a name spot uses whichever model is already in RAM
+                    name = next(iter(_local_whisper))
+                if name not in _local_whisper:
+                    from faster_whisper import WhisperModel
+                    if _local_whisper:  # one model at a time: tiny.en + base.en both stayed in RAM (Dec 17)
+                        _local_whisper.clear()
+                        import gc
+                        gc.collect()
+                    t0 = time.time()
+                    _local_whisper[name] = WhisperModel(name, device="cpu", compute_type="int8", cpu_threads=3)
+                    log("local Whisper {} loaded in {:.1f}s ({} MB free)".format(name, time.time() - t0, hub_stt.free_mb()))
                 t0 = time.time()
-                _local_whisper[name] = WhisperModel(name, device="cpu", compute_type="int8", cpu_threads=3)
-                log("local Whisper {} loaded in {:.1f}s ({} MB free)".format(name, time.time() - t0, hub_stt.free_mb()))
-            t0 = time.time()
-            segs, _ = _local_whisper[name].transcribe(samples.astype(np.float32) / 32768.0, language="en",
-                                                      beam_size=1, initial_prompt=None if spot else hub_stt.VOCAB,
-                                                      vad_filter=False)
-            text = " ".join(s.text for s in segs).strip()
-            if not spot:
-                log("local Whisper {}: {:.1f}s for {:.1f}s of speech".format(name, time.time() - t0, len(samples) / RATE))
-            return "" if hub_stt.echoes_hint(text) else text
-        except Exception as e:
-            log("local Whisper failed ({}: {})".format(type(e).__name__, e))
+                segs, _ = _local_whisper[name].transcribe(samples.astype(np.float32) / 32768.0, language="en",
+                                                          beam_size=1, initial_prompt=None if spot else hub_stt.VOCAB,
+                                                          vad_filter=False)
+                text = " ".join(s.text for s in segs).strip()
+                if not spot:
+                    log("local Whisper {}: {:.1f}s for {:.1f}s of speech".format(name, time.time() - t0, len(samples) / RATE))
+                return "" if hub_stt.echoes_hint(text) else text
+            except Exception as e:
+                log("local Whisper failed ({}: {})".format(type(e).__name__, e))
     if groq_last:
         text, hit = _groq_stt(samples, keys, spot)
         limited = limited or hit
         if text is not None:
             return text
-    if limited:
+    if limited and not spot:
         alerts.set("stt", "Hearing limit (Groq)", ttl=max(60.0, _stt_rest[0] - time.time()))
     if not spot:
         _stt_down[0] = True
@@ -1684,7 +1711,7 @@ def _judge(text, last_reply, keys, prompt=None):
     if not key:
         return None
     system = prompt or JUDGE_PROMPT.format(last=(last_reply or "")[:200])
-    body = {"model": JUDGE[1], "max_tokens": 64, "temperature": 0, "reasoning_effort": "low",
+    body = {"model": JUDGE[1], "max_tokens": 400, "temperature": 0, "reasoning_effort": "low",
             "messages": [{"role": "system", "content": system},
                          {"role": "user", "content": text[:300]}]}
     try:
@@ -1693,7 +1720,9 @@ def _judge(text, last_reply, keys, prompt=None):
     except Exception as e:
         log("talking-to-me check failed:", e)
         return None
-    log("talking to me? {} ({!r})".format(word, text))
+    log("talking to me? {} ({!r})".format(word or "no answer", text))
+    if not word:  # it spent its words thinking (Dec 22: "What time is it?" was dropped as a no)
+        return None
     return word.startswith("y")
 
 
@@ -1760,6 +1789,55 @@ class NameSpotter:
             word = np.concatenate(([self.before] if self.before is not None else []) + self.speech)
         self.speech, self.quiet, self.after, self.too_long = [], self.after, 0, False
         return word
+
+
+class SpotEar:
+    """Hears short phrases on its own thread, so the wake loop keeps listening. Until Dec 22 the loop waited for
+    each one (up to 13 s with the local Whisper) and threw away what was said meanwhile, his name included.
+    One phrase at a time; while busy only the newest one waits. result() is None until one was heard."""
+    STALE = 12.0  # an answer this long after he spoke is no use: he has moved on
+
+    def __init__(self, hear, clock=time.time):
+        self.hear, self.clock = hear, clock  # hear(samples, cloud) -> text
+        self.cv = threading.Condition()
+        self.waiting, self.done, self.round = None, collections.deque(maxlen=4), 0
+        threading.Thread(target=self._loop, daemon=True, name="name-spots").start()
+
+    def submit(self, word, cloud=True):
+        with self.cv:
+            self.waiting = (word, cloud, self.clock(), self.round)
+            self.cv.notify()
+
+    def _loop(self):
+        while True:
+            with self.cv:
+                while self.waiting is None:
+                    self.cv.wait()
+                (word, cloud, at, round_), self.waiting = self.waiting, None
+            try:
+                text = self.hear(word, cloud)
+            except Exception as e:
+                log("short word check failed ({}: {})".format(type(e).__name__, e))
+                continue
+            with self.cv:
+                if text and round_ == self.round:
+                    self.done.append((text, word, at))
+
+    def result(self):
+        """(text, samples) of the oldest phrase heard since last time, or None."""
+        with self.cv:
+            while self.done:
+                text, word, at = self.done.popleft()
+                if self.clock() - at <= self.STALE:
+                    return text, word
+        return None
+
+    def clear(self):
+        """Forget everything in progress (he's awake, muted, or it was his own voice)."""
+        with self.cv:
+            self.round += 1
+            self.waiting = None
+            self.done.clear()
 
 
 PHRASE_DIR = os.path.join(HUB_DIR, "phrases")  # short replies already said in the Hikari voice
@@ -3553,6 +3631,7 @@ class Hub:
                 threading.Thread(target=camera.install_opencv, args=(sys.executable, log), daemon=True,
                                  name="opencv-install").start()
         gate = presence.WakeGate(self.desk.room_empty)
+        spots = SpotEar(lambda word, cloud: transcribe(word, self.brain.keys(), spot=True, cloud=cloud))
         budget = SpotBudget()  # TV chatter: don't send every short phrase to Groq Whisper
         was_busy = False
         threading.Thread(target=hub_telegram.loop, daemon=True,
@@ -3589,6 +3668,7 @@ class Hub:
                 model.reset()
                 spotter = NameSpotter()
                 self.mic.flush()
+                spots.clear()
             if self.mute.active():  # muted: hear nothing, send nothing anywhere
                 was_muted = True
                 continue
@@ -3597,6 +3677,7 @@ class Hub:
                 model.reset()
                 spotter = NameSpotter()
                 self.mic.flush()
+                spots.clear()
             # quiet + nobody at the desk for a while (working sensor only): skip the wake model
             scores = gate.scores(model.predict, chunk, level > max(300.0, self.noise * 2))
             woken = max(scores.values() or [0]) >= threshold
@@ -3604,15 +3685,18 @@ class Hub:
             self.name_wake = False
             word = spotter.feed(chunk, level > max(400.0, self.noise * 3))
             if word is not None and not woken and budget.ok():
-                heard = transcribe(word, self.brain.keys(), spot=True, cloud=budget.cloud())
-                if heard:
-                    log("short word heard: {!r} ({:.1f}s, level {:.0f})".format(
-                        heard, len(word) / RATE, float(np.abs(word).max())))
+                spots.submit(word, budget.cloud())
+            spot = None if woken else spots.result()
+            if spot:
+                heard, word = spot
+                log("short word heard: {!r} ({:.1f}s, level {:.0f})".format(
+                    heard, len(word) / RATE, float(np.abs(word.astype(np.int32)).max())))
                 rest = name_then_request(heard)
                 if rest is None:
                     rest = request_then_name(heard)  # "Good morning, Hikari"
                 if rest is None and re.search(DADDY_HOME, _clean(heard)):
                     rest = heard  # "Wake up, daddy's home" starts the home routine without his name
+                rest = mishears.fix(rest) if rest else rest
                 woken = is_name(heard) or rest is not None
                 # just his name (no request with it): checked again once he says what he wants
                 self.name_wake = woken and not rest
@@ -3623,6 +3707,7 @@ class Hub:
                     spotter = NameSpotter()
                     model.reset()
                     self.mic.flush()
+                    spots.clear()
             if woken and self.pc.up() and self.pc.claimed(wait=self.claim_wait()):
                 # He's at the desk and PC Hikari heard him too: one answer, from the PC.
                 log("woken, but PC Hikari answered this one")
@@ -3630,6 +3715,7 @@ class Hub:
                 spotter = NameSpotter()
                 model.reset()
                 self.mic.flush()
+                spots.clear()
             if woken:
                 spotter = NameSpotter()
                 log("woken")
@@ -3644,6 +3730,7 @@ class Hub:
                     music.duck(False)
                 model.reset()
                 self.mic.flush()
+                spots.clear()
                 self.mic.drain(0.2)
 
 

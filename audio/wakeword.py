@@ -223,8 +223,11 @@ def _heard_name(audio, quiet: bool = False) -> bool:
     Two readings: with his names as the hint (spells them right), then, if that
     says it was his name, once more with no hint. The hint alone turned noise,
     "Hmm" and TV words into "Nour." and "Hikari." (Dec 8 log: about 15 false
-    wakes a day), so both readings must agree."""
-    from audio.stt import transcribe
+    wakes a day), so both readings must agree. The small local model rarely spells
+    "Hikari" or "Nour" without the hint though, so when they disagree Groq's big
+    Whisper (no hint either) has the last word."""
+    from audio import stt
+    transcribe = stt.transcribe
     clip = audio.astype(np.float32) / 32768.0
     text = transcribe(clip, hints=False, name_check=True)
     named = is_name(text)
@@ -232,6 +235,12 @@ def _heard_name(audio, quiet: bool = False) -> bool:
     if named:
         plain = transcribe(clip, hints=False, name_check=True, name_hint=False)
         named = sounds_like_his_name(plain)
+        if not named:
+            lang = name_language(text)
+            big = stt.name_second_opinion(clip, lang)
+            named = is_name(big) if lang == "ar" else sounds_like_his_name(big)
+            if big:
+                plain = f"{plain} / Groq: {big}"
     if named:
         _switch_for(name_language(text))
     if config.WAKE_DEBUG or (text and (named or not quiet)):

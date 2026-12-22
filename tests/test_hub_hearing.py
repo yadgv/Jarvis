@@ -63,7 +63,7 @@ def test_spots_get_no_hint_and_never_gemini(monkeypatch):
     monkeypatch.setattr(nano.hub_stt.requests, "post", post)
     monkeypatch.setattr(nano, "_local_stt_ok", lambda: False)
     monkeypatch.setattr(nano, "_HELPER", [None])
-    monkeypatch.setattr(nano, "_stt_rest", [time.time() + 100])
+    monkeypatch.setattr(nano, "_turbo_rest", [time.time() + 100])
     keys = {"GROQ_API_KEY": "g", "CLOUDFLARE_API_TOKEN": "c", "CLOUDFLARE_ACCOUNT_ID": "a", "GEMINI_API_KEY": "m"}
     assert nano.transcribe(np.zeros(1600, dtype=np.int16), keys, spot=True) == "Hikari"
     assert len(seen) == 1 and "initial_prompt" not in seen[0][1]

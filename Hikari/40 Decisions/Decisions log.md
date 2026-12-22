@@ -168,3 +168,5 @@ updated: 2026-12-22
 | 2026-12-21 | Local model: a `hikari-qwen3.5` copy with an 8k context, thinking off; still a fallback after the cloud brains (slower, and it made up a weather answer without the tool) |
 | 2026-12-21 | Hand points are renamed to knuckle-first order in one place (`camera.GpuVision.look`), so every reader uses MediaPipe's order ([[camera]]) |
 | 2026-12-22 | Webcam captures 960x720 (same view as before, so the projector calibration holds) and is shrunk for watching; free vision models are raced after 4 s instead of waiting out a slow one ([[camera]]) |
+| 2026-12-22 | Name checks: a short word the local model thinks is his name (only those) may go to Groq's free turbo Whisper to settle it, max 40 an hour; Nour is checked as Arabic (as English it always reads "No.") ([[audio-wakeword]]) |
+| 2026-12-22 | Misheard commands are fixed after hearing ([[mishears]]), not by adding commands to Whisper's hint: a hint can be "heard" in noise and would then run a command |
