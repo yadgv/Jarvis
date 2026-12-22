@@ -775,10 +775,26 @@ def test_groq_limit_with_no_fallback_says_so_instead_of_mic_muted(monkeypatch):
 
 
 def test_spot_budget_hourly_cap():
+    """Dec 21: TV talk used up the hour's 60 and he couldn't hear his name; now only the cloud share runs out."""
     nano = _nano()
     b = nano.SpotBudget()
-    got = sum(b.ok(now=i * 20.0) for i in range(180))   # one every 20 s for an hour
-    assert got == b.HOURLY
+    got = [(b.ok(now=i * 20.0), b.cloud(now=i * 20.0)) for i in range(180)]   # one every 20 s for an hour
+    assert all(ok for ok, _ in got)
+    assert sum(cloud for _, cloud in got) == b.HOURLY
+
+
+def test_spot_past_the_cloud_share_is_heard_locally(monkeypatch):
+    nano = _nano()
+    monkeypatch.setattr(nano, "_local_stt_ok", lambda: True)
+
+    def no_cloud(*a, **k):
+        raise AssertionError("cloud used")
+    monkeypatch.setattr(nano.requests, "post", no_cloud)
+    seg = type("S", (), {"text": " Hikari."})()
+    local = type("W", (), {"transcribe": lambda self, *a, **k: ([seg], None)})()
+    monkeypatch.setitem(nano._local_whisper, "tiny.en", local)
+    keys = {"GROQ_API_KEY": "k", "CLOUDFLARE_API_TOKEN": "t", "CLOUDFLARE_ACCOUNT_ID": "a"}
+    assert nano.transcribe(nano.np.zeros(1600, dtype="int16"), keys, spot=True, cloud=False) == "Hikari."
 
 
 def test_hub_update_syncs_keys_from_pc_at_once(monkeypatch, capsys):

@@ -1459,12 +1459,13 @@ def _groq_stt(samples, keys, spot):
     return None, stt_limited()
 
 
-def transcribe(samples, keys, spot=False):
+def transcribe(samples, keys, spot=False, cloud=True):
     """Groq's free Whisper, else Cloudflare's free Whisper, the helper Nano, Gemini audio (not for spots),
     else a local Whisper (base.en; tiny.en for spots). See hub_stt.py.
     spot=True (a short phrase that may be his name): goes to the helper Nano first when it's there, never
     spends a Groq call while it's rate-limited or past half the day's Groq budget (hub_stt.Budget), and gets
     no vocabulary hint (it made Whisper invent his name from noise).
+    cloud=False: only the helper Nano or the local Whisper (SpotBudget's hourly cloud share is used up).
     Near the day's Groq limit, requests try the other free hearing first and Groq last.
     Sets _stt_down when nothing could hear it, so an empty result isn't read as a muted mic."""
     _stt_down[0] = False
@@ -1483,6 +1484,8 @@ def transcribe(samples, keys, spot=False):
     groq = bool(keys.get("GROQ_API_KEY")) and not (resting and (fallback or spot))
     if groq and fallback and (spot and not _STT_BUDGET.spot_ok()):
         groq = False
+    if not cloud:
+        groq = False
     groq_last = groq and fallback and not spot and _STT_BUDGET.saving()
     if groq and not groq_last:
         text, hit = _groq_stt(samples, keys, spot)
@@ -1490,7 +1493,7 @@ def transcribe(samples, keys, spot=False):
         if text is not None:
             return text
     wav = None
-    if keys.get("CLOUDFLARE_API_TOKEN") and keys.get("CLOUDFLARE_ACCOUNT_ID"):
+    if cloud and keys.get("CLOUDFLARE_API_TOKEN") and keys.get("CLOUDFLARE_ACCOUNT_ID"):
         wav = to_wav(samples)
         text = hub_stt.cloudflare(wav, keys, spot=spot, log=log)
         if text is not None:
@@ -1694,21 +1697,32 @@ def _judge(text, last_reply, keys, prompt=None):
 
 
 class SpotBudget:
-    """At most LIMIT short-phrase transcriptions a minute and HOURLY an hour. A TV or a call makes
-    dozens, which used up the free Groq Whisper quota (~2000 a day: 8 a minute is gone in ~4 hours)
-    and left him unheard; the wake word model still listens."""
+    """At most LIMIT short-phrase transcriptions a minute, HOURLY an hour of them in the cloud. A TV or a call
+    makes dozens, which used up the free Groq Whisper quota (~2000 a day: 8 a minute is gone in ~4 hours).
+    Past HOURLY, phrases are heard on this board only: until Dec 21 they were dropped, so after ~30 min of
+    TV he was deaf to his name for the rest of the hour."""
     LIMIT, WINDOW = 6, 60.0
     HOURLY = 60
 
     def __init__(self):
-        self.times = []
+        self.times, self.cloud_times = [], []
 
     def ok(self, now=None):
+        """May this phrase be transcribed at all?"""
         now = time.time() if now is None else now
-        self.times = [t for t in self.times if now - t < 3600.0]
-        if len(self.times) >= self.HOURLY or sum(1 for t in self.times if now - t < self.WINDOW) >= self.LIMIT:
+        self.times = [t for t in self.times if now - t < self.WINDOW]
+        if len(self.times) >= self.LIMIT:
             return False
         self.times.append(now)
+        return True
+
+    def cloud(self, now=None):
+        """May it use the free cloud Whispers, or only the ones here?"""
+        now = time.time() if now is None else now
+        self.cloud_times = [t for t in self.cloud_times if now - t < 3600.0]
+        if len(self.cloud_times) >= self.HOURLY:
+            return False
+        self.cloud_times.append(now)
         return True
 
 
@@ -3589,7 +3603,7 @@ class Hub:
             self.name_wake = False
             word = spotter.feed(chunk, level > max(400.0, self.noise * 3))
             if word is not None and not woken and budget.ok():
-                heard = transcribe(word, self.brain.keys(), spot=True)
+                heard = transcribe(word, self.brain.keys(), spot=True, cloud=budget.cloud())
                 if heard:
                     log("short word heard: {!r} ({:.1f}s, level {:.0f})".format(
                         heard, len(word) / RATE, float(np.abs(word).max())))
