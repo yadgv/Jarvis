@@ -5,7 +5,7 @@ path: projector/desk/
 summary: "Desk mode: hand tracking (MediaPipe, OpenCV fallback), camera->projector calibration, gestures -> Events, DeskMode overlay"
 aliases: [projector/desk]
 tags: [code, projector, vision, desk]
-updated: 2026-12-16
+updated: 2026-12-21
 ---
 # projector/desk/
 
@@ -27,3 +27,4 @@ Voice: [[skills-desk]]. Camera: DESK_CAMERA_INDEX (config/.env) else CAMERA_INDE
 - `gestures.py`: a hand missing < `GONE` (0.3 s) keeps its state (no pinch_end/pinch_start flicker when the GPU skips a frame); `end_all()` on stop.
 - `eye.py` `EyeHands`: while the GPU is live, a late answer gives no hands instead of the OpenCV skin finder (mixing them made the cursor jump).
 - In desk mode (`want_hands() == "always"`) the camera's hand control (open-palm hold) and camera_kit gesture shortcuts rest.
+- Dec 21: the hub's GPU hand points arrive knuckle-first now ([[camera]] `tips_last`); before, the "index fingertip" was really the knuckle, so the cursor sat low and pinch compared knuckles.
