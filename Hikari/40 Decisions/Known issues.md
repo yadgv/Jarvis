@@ -8,9 +8,14 @@ updated: 2026-12-21
 
 Fix plan for these and the Dec 3 critiques: [[Issues and fix plan]].
 
+- [x] Dec 21: robot voice whenever Fish failed: Piper never ran on JetPack 4. Now [[hub-backup_voice]] (English only; Arabic is still espeak-ng).
+- [x] Dec 21: Hikari deaf to his name for ~30 min at a time (22:01-22:29, 23:16 on): `SpotBudget` dropped every short phrase after 60 in an hour, which TV/call chatter uses up. This was probably what "B breaks after the cable" really was. Past 60 they now go to the local Whisper ([[hub-nano_hub]]). Still open: 6 a minute cap, and local hearing makes the mic fall behind a few seconds.
+- Note: the EMEET gates silence to RMS ~1 (peak 5) in a quiet room; that is not a muted mic. Test with real sound (Dec 21).
+- [ ] Dec 21: after the Ethernet cable was pulled and put back, B stayed half broken: phone answered by A for 30 s, brains "busy" for 1 min, robot voice up to 10 min. Now cleared as soon as the link answers ([[hub-net_watch]]). Logs from the one drop since Dec 19 (3 s, 22:17) show the network itself came back in 6 s. Not yet tested with a real long unplug.
 - [x] Dec 21: split hub never linked (no helper pairing, different phone tokens, B not paired with the PC). Fixed + tested live: phone, music, lights, timers, camera, projector on/off via A -> B ([[hub-nano_hub]]).
 - [x] Dec 21: jarvis-hub on A aborted (`Tcl_AsyncDelete`) whenever the projector turned off; one hidden Tk for the run now ([[projector-core]]). 7 on/off cycles, no restart.
 - [x] Dec 21: Groq large-v3 Whisper 429 for hours (one key on PC + both Nanos): turbo fallback on PC and hub.
+- [x] Dec 21: Nanos never updated once a file was edited on them (hand-copied hotfix): no git identity, so the updater's `git stash` failed and "update yourself" said "already up to date". The stash now passes its own name/email; A and B moved to v2026.12.21-197 (open palm fix #353).
 - [x] Dec 21: Hikari stopped hearing: the EMEET's mic put out a steady 187/250 Hz buzz (RMS ~6000, quiet room ~60), so the wake check (`max(400, noise*3)`) could never fire. Same buzz on the PC, so the device itself; the EMEET's factory reset fixed it (RMS 61, wake works). If it comes back: reset the EMEET first. Check with `parec` on B, then mute `amixer -c Plus cset numid=3 off`: zero means the buzz is inside the EMEET.
 - [x] Dec 21: hub stuck on 'mic default' after the EMEET dropped off USB; it now restarts itself when the speakerphone comes back ([[hub-nano_hub]]).
 - [x] Dec 21: B woke on TV/YouTube: the free yes/no wake judge used a retired Groq model, so every wake passed. Now gpt-oss-20b (also hub_tasks and the Groq vision fallback, both on retired models).
@@ -139,4 +144,6 @@ Daily log review runs at 9 PM in its own thread.
 - [ ] 2026-12-17 Gemini's other Nano ideas not done (low value or not provably same behaviour): cache desk `today_min` in Desk.live, package watch reusing the motion frame, preview contours on the small mask, PC.claimed() event wait. [[hub-nano_hub]]
 - [ ] 2026-12-17 Projector speaker silent + 'play a song' did nothing on the split hub: camera Nano now uses HDMI audio and B sends music there. Untested on hardware; why B's own playback did nothing is unconfirmed (no Nano journal). Check `journalctl -u jarvis-hub | grep -E 'audio|music|PulseAudio'` on both. [[hub-nano_hub]]
 - [ ] 2026-12-18 Gestures (hand control, shortcuts) fixed in code, untested on hardware: hand watch at 4 looks/s adds GPU/CPU load while gestures are on and he is at the desk; if the Nano struggles, raise `HAND_WATCH_EVERY`. Check `journalctl -u hikari-vision | grep hand` (model load) and `journalctl -u jarvis-hub | grep -E "gesture|hand control"`. [[camera]]
+- [ ] 2026-12-21 Open palm (and all GPU hand signs) misread: hand joints were numbered backwards. Fixed in code, untested on hardware; if desk mode's cursor is off after it, recalibrate. Check on A: `journalctl -u jarvis-hub | grep -E "hand seen|hand control"`. [[camera]]
 - [x] 2026-12-17: "send them to my phone" after a deal search sent made-up example links + another window's title; deal search words included "and send them to my phone"; "let's off" was not lights off. Fixed (log-check PR).
+- [x] 2026-12-21: "what is the weather tomorrow" got days=1 and today's forecast was said as tomorrow's. Fixed (skills/weather.py).

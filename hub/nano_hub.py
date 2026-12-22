@@ -109,6 +109,8 @@ import mind  # noqa: E402  (his long-term mind: linked notes, background thinkin
 import hub_upgrade  # noqa: E402  ("upgrade yourself": to the PC, or Claude Code here if the PC stays off)
 import power_guard  # noqa: E402  (weak supply / heat: camera and Whisper step down, back up when calm)
 import offline_math  # noqa: E402  (sums and unit conversions with no internet)
+import backup_voice  # noqa: E402  (natural offline voice when Fish is down)
+import net_watch  # noqa: E402  (cable/Wi-Fi back after a drop: stop resting what failed meanwhile)
 from quiet import quiet  # noqa: E402  (ignored errors, printed with HIKARI_DEBUG=1)
 
 RATE = 16000
@@ -1458,12 +1460,13 @@ def _groq_stt(samples, keys, spot):
     return None, stt_limited()
 
 
-def transcribe(samples, keys, spot=False):
+def transcribe(samples, keys, spot=False, cloud=True):
     """Groq's free Whisper, else Cloudflare's free Whisper, the helper Nano, Gemini audio (not for spots),
     else a local Whisper (base.en; tiny.en for spots). See hub_stt.py.
     spot=True (a short phrase that may be his name): goes to the helper Nano first when it's there, never
     spends a Groq call while it's rate-limited or past half the day's Groq budget (hub_stt.Budget), and gets
     no vocabulary hint (it made Whisper invent his name from noise).
+    cloud=False: only the helper Nano or the local Whisper (SpotBudget's hourly cloud share is used up).
     Near the day's Groq limit, requests try the other free hearing first and Groq last.
     Sets _stt_down when nothing could hear it, so an empty result isn't read as a muted mic."""
     _stt_down[0] = False
@@ -1482,6 +1485,8 @@ def transcribe(samples, keys, spot=False):
     groq = bool(keys.get("GROQ_API_KEY")) and not (resting and (fallback or spot))
     if groq and fallback and (spot and not _STT_BUDGET.spot_ok()):
         groq = False
+    if not cloud:
+        groq = False
     groq_last = groq and fallback and not spot and _STT_BUDGET.saving()
     if groq and not groq_last:
         text, hit = _groq_stt(samples, keys, spot)
@@ -1489,7 +1494,7 @@ def transcribe(samples, keys, spot=False):
         if text is not None:
             return text
     wav = None
-    if keys.get("CLOUDFLARE_API_TOKEN") and keys.get("CLOUDFLARE_ACCOUNT_ID"):
+    if cloud and keys.get("CLOUDFLARE_API_TOKEN") and keys.get("CLOUDFLARE_ACCOUNT_ID"):
         wav = to_wav(samples)
         text = hub_stt.cloudflare(wav, keys, spot=spot, log=log)
         if text is not None:
@@ -1693,21 +1698,32 @@ def _judge(text, last_reply, keys, prompt=None):
 
 
 class SpotBudget:
-    """At most LIMIT short-phrase transcriptions a minute and HOURLY an hour. A TV or a call makes
-    dozens, which used up the free Groq Whisper quota (~2000 a day: 8 a minute is gone in ~4 hours)
-    and left him unheard; the wake word model still listens."""
+    """At most LIMIT short-phrase transcriptions a minute, HOURLY an hour of them in the cloud. A TV or a call
+    makes dozens, which used up the free Groq Whisper quota (~2000 a day: 8 a minute is gone in ~4 hours).
+    Past HOURLY, phrases are heard on this board only: until Dec 21 they were dropped, so after ~30 min of
+    TV he was deaf to his name for the rest of the hour."""
     LIMIT, WINDOW = 6, 60.0
     HOURLY = 60
 
     def __init__(self):
-        self.times = []
+        self.times, self.cloud_times = [], []
 
     def ok(self, now=None):
+        """May this phrase be transcribed at all?"""
         now = time.time() if now is None else now
-        self.times = [t for t in self.times if now - t < 3600.0]
-        if len(self.times) >= self.HOURLY or sum(1 for t in self.times if now - t < self.WINDOW) >= self.LIMIT:
+        self.times = [t for t in self.times if now - t < self.WINDOW]
+        if len(self.times) >= self.LIMIT:
             return False
         self.times.append(now)
+        return True
+
+    def cloud(self, now=None):
+        """May it use the free cloud Whispers, or only the ones here?"""
+        now = time.time() if now is None else now
+        self.cloud_times = [t for t in self.cloud_times if now - t < 3600.0]
+        if len(self.cloud_times) >= self.HOURLY:
+            return False
+        self.cloud_times.append(now)
         return True
 
 
@@ -1749,9 +1765,7 @@ class NameSpotter:
 PHRASE_DIR = os.path.join(HUB_DIR, "phrases")  # short replies already said in the Hikari voice
 PHRASE_MAX, PHRASE_KEEP = 80, 400
 COMMON_PHRASES = ("Very good, sir.", "Room hub online, sir.", "Sorry sir, something went wrong.", "Done, sir.")
-PIPER_DIR = os.path.join(HUB_DIR, "piper")  # install_nano.sh puts Piper + a British voice here (if it runs)
-PIPER_RATE = 22050
-_piper_broken = []
+PIPER_RATE = backup_voice.RATE
 
 
 def phrase_path(voice, text):
@@ -1760,20 +1774,8 @@ def phrase_path(voice, text):
 
 
 def piper_pcm(text):
-    """Text -> 16-bit mono PCM at PIPER_RATE with Piper, or None if it isn't installed or doesn't work."""
-    exe, model = os.path.join(PIPER_DIR, "piper", "piper"), os.path.join(PIPER_DIR, "voice.onnx")
-    if _piper_broken or not (os.path.exists(exe) and os.path.exists(model)):
-        return None
-    try:
-        out = subprocess.run([exe, "--model", model, "--output_raw"], input=text.encode(),
-                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
-        if out.returncode == 0 and out.stdout:
-            return out.stdout
-        log("Piper failed:", out.stderr.decode(errors="ignore")[-200:])
-    except (OSError, subprocess.SubprocessError) as e:
-        log("Piper failed:", e)
-    _piper_broken.append(1)  # don't try it again this run
-    return None
+    """Text -> 16-bit mono PCM at PIPER_RATE in the natural backup voice, or None (then espeak-ng speaks)."""
+    return backup_voice.pcm(text, log)
 
 
 class Voice:
@@ -2033,6 +2035,7 @@ class Hub:
             scan = govee.scan
             govee.scan = lambda wait=2.0: (self._peer({"govee_ip": 1}, (2, 8)) or {}).get("ip") or scan(wait)
             self._music_to_peer()
+        threading.Thread(target=backup_voice.install, args=(log,), daemon=True, name="voice-install").start()
         mic_dev, spk_dev = devices()
         log("role", self.role, "| microphone", mic_dev, "| speaker", spk_dev)
         self.voice = Voice(spk_dev)
@@ -2468,6 +2471,41 @@ class Hub:
             self._peer_down = time.time() + 30
             log("split hub: other Nano not answering ({}); doing it here".format(type(e).__name__))
             return None
+
+    def _net_ok(self):
+        """Does the far end answer? The camera Nano needs the AI Nano's phone API over the cable; the others need
+        the internet (on the AI Nano that goes through the cable and the camera Nano)."""
+        if self.role != "camera":
+            return online()
+        host = self._peer_host()
+        if not host:
+            return True  # never seen an AI Nano: nothing to wait for
+        try:
+            socket.create_connection((host, phone_api.PORT), timeout=2).close()
+            return True
+        except OSError:
+            return False
+
+    def _net_back(self, gone=0.0):
+        """The network is back: try everything again now instead of sitting out the rests from the drop.
+        Rests that aren't about the network stay: Fish key/credits (30 min) and brains over their quota (429)."""
+        now = time.time()
+        self._peer_down = 0.0
+        phone_api.PROXY["down_until"] = 0.0
+        self.helper.down_until = 0.0
+        self.pc.checked_at = 0  # look for the PC again at the next request
+        if self.voice.fish_failed_at - now <= 600:
+            self.voice.fish_failed_at = self.voice.fish_fails = 0
+        for model, until in list(self.brain.rest.items()):
+            if until - now <= 60:
+                self.brain.rest.pop(model, None)
+        if "No internet" in alerts.texts():
+            alerts.clear("error")
+
+    def _watch_net(self):
+        link = net_watch.carrier if self.role in ("camera", "ai") else lambda: None  # one Nano on Wi-Fi: no cable
+        threading.Thread(target=net_watch.NetWatch(self._net_ok, self._net_back, log, link).loop, daemon=True,
+                         name="net-watch").start()
 
     def _music_to_peer(self):
         """AI Nano: music plays on the camera Nano, out of the projector's speaker (its HDMI audio). Each
@@ -3447,6 +3485,7 @@ class Hub:
         if self.camera_dev is not None:
             self.eye.start()
         self._start_phone_api()
+        self._watch_net()
         log("camera Nano ready: the AI Nano at {} does the talking".format(self._peer_host() or "(not found yet)"))
         while True:
             watchdog_ping()
@@ -3520,6 +3559,7 @@ class Hub:
         threading.Thread(target=self.planner.loop, daemon=True, name="proactive").start()
         threading.Thread(target=self.mind.loop, kwargs={"sync": self._mind_sync}, daemon=True, name="mind").start()
         self._start_phone_api()
+        self._watch_net()
         while True:
             chunk = self.mic.read()
             sound = chunk.any()
@@ -3551,7 +3591,7 @@ class Hub:
             self.name_wake = False
             word = spotter.feed(chunk, level > max(400.0, self.noise * 3))
             if word is not None and not woken and budget.ok():
-                heard = transcribe(word, self.brain.keys(), spot=True)
+                heard = transcribe(word, self.brain.keys(), spot=True, cloud=budget.cloud())
                 if heard:
                     log("short word heard: {!r} ({:.1f}s, level {:.0f})".format(
                         heard, len(word) / RATE, float(np.abs(word).max())))

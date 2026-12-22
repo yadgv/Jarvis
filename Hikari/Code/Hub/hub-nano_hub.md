@@ -14,7 +14,7 @@ Dec 8: after a bare-name wake the first sentence goes through `woke_for_me` (rul
 Hikari room hub: runs on the Jetson Nano (or a Pi) with a USB speakerphone.
 
 ## Docstring (more)
-1. Listens for "Hikari" or "Nour" said on its own (short word, checked by Whisper; `SpotBudget` caps that at 6 a minute and 60 an hour, and `transcribe(spot=True)` never calls Groq while it is rate-limited, so TV chatter doesn't burn the Groq Whisper quota) or "Hey Jarvis" (openWakeWord).
+1. Listens for "Hikari" or "Nour" said on its own (short word, checked by Whisper; `SpotBudget` caps that at 6 a minute, 60 an hour in the cloud (then the local Whisper only; until Dec 21 it went deaf to his name instead), and `transcribe(spot=True)` never calls Groq while it is rate-limited, so TV chatter doesn't burn the Groq Whisper quota) or "Hey Jarvis" (openWakeWord).
      A short phrase (up to 4 s, between pauses) that starts or ends with his name is run straight away:
      "good morning, Hikari" runs the good morning routine. He answers his name with just "Sir?" / "Yes, sir?".
   2. Records what you say and turns it into text (Groq's free Whisper; the
