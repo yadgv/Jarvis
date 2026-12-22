@@ -1,6 +1,6 @@
 'use strict';
 // Hikari Cosmos: the vault as a galaxy, plus a moving space backdrop and glass panels for all of Obsidian.
-// Folders are solar systems, notes are planets, links are light trails, root notes circle the black hole.
+// Folders are solar systems, notes are planets, linked notes glow together, root notes circle the black hole.
 // Raw WebGL2, no libraries, no network. Never writes to notes. Layout: data -> shaders -> Engine -> View -> Backdrop -> Plugin.
 const { Plugin, ItemView, PluginSettingTab, Setting, FuzzySuggestModal, setIcon } = require('obsidian');
 
@@ -10,7 +10,7 @@ const MODE = { galaxy: 0, hud: 1, real: 2 };
 const QUALITY = { low: { stars: 14000, gas: 260, msaa: 0 }, auto: { stars: 45000, gas: 620, msaa: 4 }, high: { stars: 110000, gas: 900, msaa: 4 } };
 const DEFAULTS = {
   style: 'galaxy', skin: true, backdrop: true, backdropLight: 80, glass: 64, quality: 'auto', spin: 100,
-  glow: 100, links: true, labels: true, intro: true, openIn: 'split', startup: false, opens: {},
+  glow: 100, trails: 'off', labels: true, intro: true, openIn: 'split', startup: false, opens: {},
 };
 
 // ---------------------------------------------------------------- data (pure, tested by tests/test_cosmos_plugin.py)
@@ -181,7 +181,8 @@ void main(){float r=length(uv);float sd=c.a*50.;
   planet: [HEAD + COMMON + CORNER + `layout(location=0) in vec4 aPos;layout(location=1) in vec4 aSun;layout(location=2) in vec4 aCol;layout(location=3) in vec4 aFx;
 uniform float uK;out vec2 uv;flat out vec4 c,fx;flat out vec3 L;flat out float kind,lod;
 void main(){uv=corner()*uK;c=aCol;fx=aFx;kind=aSun.w;L=normalize(aSun.xyz-aPos.xyz);float d=length(aPos.xyz-uEye),px=aPos.w*uPx/d;lod=smoothstep(1.5,5.,px);
- float s=max(aPos.w,1.35*d/uPx);if(uK>1.5&&fx.x+fx.y+fx.z<.01){gl_Position=vec4(2,2,2,1);return;}gl_Position=uVP*vec4(aPos.xyz+(uRight*uv.x+uUp*uv.y)*s,1.);}`,
+ float s=max(aPos.w,1.35*d/uPx);if(uK>1.5&&fx.x+fx.y+fx.z<.01){gl_Position=vec4(2,2,2,1);return;}gl_Position=uVP*vec4(aPos.xyz+(uRight*uv.x+uUp*uv.y)*s,1.);
+ if(uK<1.5){vec4 q=uVP*vec4(aPos.xyz+normalize(uEye-aPos.xyz)*aPos.w*.9,1.);gl_Position.z=q.z/q.w*gl_Position.w;}} // the depth of its near side, so orbits never cross its face`,
     HEAD + COMMON + NOISE + `in vec2 uv;flat in vec4 c,fx;flat in vec3 L;flat in float kind,lod;uniform float uK;out vec4 o;
 void main(){float r=length(uv);
  if(uK>1.5){if(r<.97&&lod>.5)discard;float e=max(r-.9,0.);float g=exp(-e*2.1)*smoothstep(uK,1.,r);float pulse=.8+.2*sin(uTime*2.+c.a*40.);
@@ -335,6 +336,8 @@ class Engine {
     let k = 0;
     cosmos.links.forEach(([a, b], i) => { const s = (i * 0.618) % 1; for (let j = 0; j < SEG; j++) for (const e of [j, j + 1]) { L[k++] = a; L[k++] = b; L[k++] = e / SEG; L[k++] = s; } });
     this.m_links = g.mesh(L, 1);
+    this.near = cosmos.planets.map(() => new Set());
+    cosmos.links.forEach(([a, b]) => { this.near[a].add(b); this.near[b].add(a); });
     this.restyle();
   }
   /** Everything that depends on the style: colours, sky, stars, gas, orbits. */
@@ -450,7 +453,7 @@ class Engine {
   ray(x, y) { const a = ((x / this.cssW) * 2 - 1) * this.tan * this.asp, b = (1 - (y / this.cssH) * 2) * this.tan; return V.norm(V.add(V.add(V.sub([0, 0, 0], this.fwd), this.right, a), this.up, b)); }
   planetAt(i) { return [this.pos[i * 3], this.pos[i * 3 + 1], this.pos[i * 3 + 2]]; }
   move(t) {
-    const c = this.c, tmp = [0, 0, 0], now = Date.now();
+    const c = this.c, tmp = [0, 0, 0], now = Date.now(), lit = this.hover >= 0 ? this.hover : this.focus, friends = lit >= 0 ? this.near[lit] : null;
     c.planets.forEach((p, i) => {
       const s = c.systems[p.sys]; planetPos(p, s, t, tmp);
       this.pos.set(tmp, i * 3);
@@ -461,7 +464,7 @@ class Engine {
       D[d] = tmp[0]; D[d + 1] = tmp[1]; D[d + 2] = tmp[2]; D[d + 3] = p.size;
       D[d + 4] = s.x; D[d + 5] = s.y; D[d + 6] = s.z; D[d + 7] = p.kind;
       D[d + 8] = p.col[0]; D[d + 9] = p.col[1]; D[d + 10] = p.col[2]; D[d + 11] = p.seed;
-      D[d + 12] = days < 7 ? 1 - days / 8 : 0; D[d + 13] = i === this.hover || i === this.focus ? 1 : i === this.active ? 0.6 : 0; D[d + 14] = fl; D[d + 15] = p.ring ? 1 : 0;
+      D[d + 12] = days < 7 ? 1 - days / 8 : 0; D[d + 13] = i === this.hover || i === this.focus ? 1 : friends && friends.has(i) ? 0.8 : i === this.active ? 0.6 : 0; D[d + 14] = fl; D[d + 15] = p.ring ? 1 : 0;
     });
   }
   /** t: seconds of real time (twinkle), ot: orbit time. */
@@ -491,7 +494,7 @@ class Engine {
     if (this.m_grid.n) g.use('line').set(U).set({ uFade: 0, uSweep: 1 }).lines(this.m_grid);
     g.use('line').set(U).set({ uFade: Math.max(700, 0), uSweep: 0 }).lines(this.m_orbits);
     const lit = this.hover >= 0 ? this.hover : this.focus >= 0 ? this.focus : this.active;
-    if (this.o.links && this.m_links.n) g.use('link').set(U).set({ uPos: { tex: this.posTex, unit: 1 }, uFocus: lit, uHi: lit >= 0 ? 1 / (1 + c.planets[lit].degree / 14) : 1, uBase: clamp(dist / 1900, 0.10, 0.6) }).lines(this.m_links);
+    if (this.o.trails !== 'off' && this.m_links.n) g.use('link').set(U).set({ uPos: { tex: this.posTex, unit: 1 }, uFocus: lit, uHi: lit >= 0 ? 1 / (1 + c.planets[lit].degree / 14) : 1, uBase: this.o.trails === 'all' ? clamp(dist / 1900, 0.10, 0.6) : 0 }).lines(this.m_links);
     quads('ring', this.m_planets);
     quads('planet', this.m_planets, { uK: 4 });
     quads('sun', this.m_suns, { uK: 7 });
@@ -829,7 +832,7 @@ class CosmosSettings extends PluginSettingTab {
     new Setting(el).setName('Galaxy').setHeading();
     row('Quality', 'Auto lowers the resolution when frames are slow.').addDropdown((c) => c.addOptions({ low: 'Low', auto: 'Auto', high: 'High' }).setValue(s.quality).onChange((v) => { s.quality = v; P.save(); P.views((w) => { if (w.engine && !w.lost) { w.engine.W = 0; w.engine.scale = 1; w.engine.restyle(); } }); }));
     slider('glow', 'Glow', '', 0, 200); slider('spin', 'Motion speed', '', 0, 300);
-    toggle('links', 'Light trails', 'Links between notes.'); toggle('labels', 'Names', 'Folder and note names.'); toggle('intro', 'Fly-in', 'Fly in from deep space when the galaxy opens.');
+    row('Link lines', 'Lines between linked notes. When off, linked planets glow when you point at one.').addDropdown((c) => c.addOptions({ off: 'Off', near: 'Only for the planet I point at', all: 'All' }).setValue(s.trails).onChange((v) => { s.trails = v; P.save(); })); toggle('labels', 'Names', 'Folder and note names.'); toggle('intro', 'Fly-in', 'Fly in from deep space when the galaxy opens.');
     row('Open notes', 'Where a clicked planet opens. Ctrl+click always uses a new tab.').addDropdown((c) => c.addOptions({ split: 'Beside the galaxy', tab: 'In a new tab' }).setValue(s.openIn).onChange((v) => { s.openIn = v; P.save(); }));
     toggle('startup', 'Open at startup', 'Show the galaxy when Obsidian starts.');
   }

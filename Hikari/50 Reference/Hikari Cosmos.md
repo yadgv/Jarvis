@@ -17,6 +17,7 @@ Code: `Hikari/.obsidian/plugins/hikari-cosmos/` (`main.js`, `styles.css`; no bui
 
 ## What things mean
 - Folder = solar system (`Code/` is split by subfolder). Note = planet. Root notes circle the black hole.
+- Point at a planet: the notes linked to it glow. Link lines are off (ziad, Dec 22: no lines across the planets); Settings > Link lines turns them on.
 - Bigger planet = more links and opened more often. Rings = the most linked. Glow = `updated` in the last 7 days.
 
 ## How it works
