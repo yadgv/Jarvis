@@ -8,6 +8,7 @@ updated: 2026-12-21
 
 Fix plan for these and the Dec 3 critiques: [[Issues and fix plan]].
 
+- [ ] Dec 21: after the Ethernet cable was pulled and put back, B stayed half broken: phone answered by A for 30 s, brains "busy" for 1 min, robot voice up to 10 min. Now cleared as soon as the link answers ([[hub-net_watch]]). Logs from the one drop since Dec 19 (3 s, 22:17) show the network itself came back in 6 s. Not yet tested with a real long unplug.
 - [x] Dec 21: split hub never linked (no helper pairing, different phone tokens, B not paired with the PC). Fixed + tested live: phone, music, lights, timers, camera, projector on/off via A -> B ([[hub-nano_hub]]).
 - [x] Dec 21: jarvis-hub on A aborted (`Tcl_AsyncDelete`) whenever the projector turned off; one hidden Tk for the run now ([[projector-core]]). 7 on/off cycles, no restart.
 - [x] Dec 21: Groq large-v3 Whisper 429 for hours (one key on PC + both Nanos): turbo fallback on PC and hub.
