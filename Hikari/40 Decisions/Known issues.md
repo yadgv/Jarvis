@@ -14,7 +14,7 @@ Fix plan for these and the Dec 3 critiques: [[Issues and fix plan]].
 - [ ] Dec 22: 'dim the wall' doesn't dim the wall video (only the drawn scenes).
 
 - [x] Dec 22: hub (B) stopped listening while it checked each short phrase (387 `mic: fell behind` in a week, up to 13 s each). Now checked on their own thread ([[hub-nano_hub]] `SpotEar`).
-- [x] Dec 22: hub ignored real questions as "not for me" (even "What time is it?"): the yes/no judge ran out of words while thinking and gave an empty answer, taken as no. Reproduced on Groq: empty at 64 tokens, right at 400.
+- [x] Dec 22: hub ignored real questions as "not for me" (even "What time is it?"): the yes/no judge ran out of words while thinking and gave an empty answer, taken as no. Reproduced on Groq: empty at 64 tokens, right with more room (200 now).
 - [x] Dec 22: just "Hikari"/"Nour" hardly ever woke the PC: with some noise the small local model reads "Hikari" as "Picard." or "The car ran." and the two readings never agreed. Groq's turbo model now settles it ([[audio-wakeword]]).
 - [x] Dec 22: "Walmart" for wall mode, "Game Moodle on", "Light Officer" ([[mishears]]); "I can't hear anything from your microphone" at most PC starts ([[audio-recorder]]).
 - [ ] Dec 22: hub follow-ups still answer room chatter now and then; without internet the hub takes ~9 s to hear a sentence (base.en 5 s) and ~7 s to speak.
