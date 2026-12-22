@@ -29,6 +29,7 @@ Code that runs on the Jetson Nano room hub. See [[Room hub]].
 - [[hub-email_tasks]]: email Hikari a job ('Hikari: ...' subject or you+hikari@), answer on Telegram
 - [[hub-routines]]: learns his routines and offers to automate them; follows up on "I need to ..."
 - [[hub-hub_stt]]: hearing fallbacks when Groq rests (Cloudflare, Gemini, local base.en); daily Groq budget
+- [[hub-backup_voice]]: natural offline voice when Fish is down
 - [[hub-net_watch]]: cable/Wi-Fi back after a drop -> stop resting what failed, work again at once
 - [[hub-power_guard]]: weak supply / heat -> eco or cool mode (camera, Whisper size), back to full when calm
 - [[hub-offline_math]]: sums and unit conversions, offline
