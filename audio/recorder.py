@@ -70,7 +70,9 @@ def check_mic() -> bool:
     input switched to a device that isn't there), try the other microphones and use the first one that
     hears anything. Dec 1: every reading was 0 and Hikari couldn't hear him. False if none can."""
     try:
-        if _level(config.MIC_DEVICE) > mic_health.NEAR_SILENT:
+        # The laptop's mic array sends zeros for a moment after it opens (Dec 21 log: "I can't hear your
+        # microphone" at nearly every start, then it heard him fine), so a longer listen before giving up on it.
+        if any(_level(config.MIC_DEVICE, secs) > mic_health.NEAR_SILENT for secs in (0.4, 2.0)):
             return True
     except Exception as e:
         print(f"[mic] the chosen microphone didn't open: {e}")
