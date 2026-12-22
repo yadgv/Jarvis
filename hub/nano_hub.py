@@ -109,6 +109,7 @@ import mind  # noqa: E402  (his long-term mind: linked notes, background thinkin
 import hub_upgrade  # noqa: E402  ("upgrade yourself": to the PC, or Claude Code here if the PC stays off)
 import power_guard  # noqa: E402  (weak supply / heat: camera and Whisper step down, back up when calm)
 import offline_math  # noqa: E402  (sums and unit conversions with no internet)
+import net_watch  # noqa: E402  (cable/Wi-Fi back after a drop: stop resting what failed meanwhile)
 from quiet import quiet  # noqa: E402  (ignored errors, printed with HIKARI_DEBUG=1)
 
 RATE = 16000
@@ -2469,6 +2470,41 @@ class Hub:
             log("split hub: other Nano not answering ({}); doing it here".format(type(e).__name__))
             return None
 
+    def _net_ok(self):
+        """Does the far end answer? The camera Nano needs the AI Nano's phone API over the cable; the others need
+        the internet (on the AI Nano that goes through the cable and the camera Nano)."""
+        if self.role != "camera":
+            return online()
+        host = self._peer_host()
+        if not host:
+            return True  # never seen an AI Nano: nothing to wait for
+        try:
+            socket.create_connection((host, phone_api.PORT), timeout=2).close()
+            return True
+        except OSError:
+            return False
+
+    def _net_back(self, gone=0.0):
+        """The network is back: try everything again now instead of sitting out the rests from the drop.
+        Rests that aren't about the network stay: Fish key/credits (30 min) and brains over their quota (429)."""
+        now = time.time()
+        self._peer_down = 0.0
+        phone_api.PROXY["down_until"] = 0.0
+        self.helper.down_until = 0.0
+        self.pc.checked_at = 0  # look for the PC again at the next request
+        if self.voice.fish_failed_at - now <= 600:
+            self.voice.fish_failed_at = self.voice.fish_fails = 0
+        for model, until in list(self.brain.rest.items()):
+            if until - now <= 60:
+                self.brain.rest.pop(model, None)
+        if "No internet" in alerts.texts():
+            alerts.clear("error")
+
+    def _watch_net(self):
+        link = net_watch.carrier if self.role in ("camera", "ai") else lambda: None  # one Nano on Wi-Fi: no cable
+        threading.Thread(target=net_watch.NetWatch(self._net_ok, self._net_back, log, link).loop, daemon=True,
+                         name="net-watch").start()
+
     def _music_to_peer(self):
         """AI Nano: music plays on the camera Nano, out of the projector's speaker (its HDMI audio). Each
         room_music call goes there; while it's down (or HUB_MUSIC_HERE=1) the music plays here as before."""
@@ -3447,6 +3483,7 @@ class Hub:
         if self.camera_dev is not None:
             self.eye.start()
         self._start_phone_api()
+        self._watch_net()
         log("camera Nano ready: the AI Nano at {} does the talking".format(self._peer_host() or "(not found yet)"))
         while True:
             watchdog_ping()
@@ -3520,6 +3557,7 @@ class Hub:
         threading.Thread(target=self.planner.loop, daemon=True, name="proactive").start()
         threading.Thread(target=self.mind.loop, kwargs={"sync": self._mind_sync}, daemon=True, name="mind").start()
         self._start_phone_api()
+        self._watch_net()
         while True:
             chunk = self.mic.read()
             sound = chunk.any()
