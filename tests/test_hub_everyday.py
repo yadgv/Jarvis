@@ -135,6 +135,7 @@ HOME = (43.91, -78.74, "Courtice")
     ("is it going to rain tomorrow", "Yes, rain is likely tomorrow from about 2 PM, 85%, sir. Take an umbrella."),
     ("will it snow on friday", "No, sir. Only a 5% chance Friday."),
     ("do I need a coat tomorrow morning", "Yes, a warm coat, sir. It'll feel like 0 degrees tomorrow morning."),
+    ("will it snow this week", "No snow this week, sir, just rain Wednesday. 2 to 9 degrees."),
     ("how cold is it", "It's minus 4 and cloudy, sir, but feels like minus 10. High of 4 degrees."),
     ("what's the weather this weekend", "Saturday: partly cloudy, 6 to 8 degrees. Sunday: partly cloudy, 7 to 9 degrees, sir."),
 ])

@@ -201,9 +201,11 @@ def _several(got, said, where, t):
     if re.search(r"\b(?:rain|snow|umbrella)", t) or len(got) > 3:
         wet = [(d, _wet(s)) for d, s in got if _wet(s)]
         his, los = max(s["hi"] for _, s in got), min(s["lo"] for _, s in got)
-        temps = " Between {} and {}.".format(_deg(los), _deg(his))
+        temps = " {}.".format(_span({"hi": his, "lo": los}).capitalize())
         if not wet:
             return "It looks dry{} {}, sir.{}".format(where, said, temps)
+        if "snow" in t and not any(w == "snow" for _, w in wet):
+            return "No snow{} {}, sir, just rain {}.{}".format(where, said, " and ".join(d.strftime("%A") for d, _ in wet), temps)
         return "{}{}, sir: {}.{}".format(said[0].upper() + said[1:], where, ", ".join(
             "{} {}".format(w, d.strftime("%A")) for d, w in wet), temps)
     return "{}, sir.".format(". ".join("{}{}: {}, {}".format(
