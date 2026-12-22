@@ -108,7 +108,7 @@ def private_files(monkeypatch, tmp_path):
     return home
 
 
-SAFE_EXES = ("python", "python3", "python3.8", "python3.13", "pythonw", "py", "pytest", "git", "gh", "pip",
+SAFE_EXES = ("python", "python3", "python3.8", "python3.13", "pythonw", "py", "pytest", "git", "node", "gh", "pip",
              "ip", "ping", "where", "which", "whoami", "hostname", "echo", "true", "false", "ls",
              "cat", "uname", "nvidia-smi", "tasklist", "taskkill", "kill", "ffmpeg", "ffprobe")
 

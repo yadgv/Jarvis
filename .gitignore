@@ -11,7 +11,9 @@ testbench/reports/
 
 # Obsidian vault: keep personal UI state and third-party plugins out
 Hikari/.obsidian/workspace*.json
-Hikari/.obsidian/plugins/
+Hikari/.obsidian/plugins/*
+!Hikari/.obsidian/plugins/hikari-cosmos/
+Hikari/.obsidian/plugins/hikari-cosmos/data.json
 Hikari/.obsidian/themes/
 
 # Voice recordings (audio_tests.py etc.): never in the public repo
