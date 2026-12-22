@@ -130,3 +130,4 @@ Dec 21 (later): the wake/follow-up yes-no judge (`JUDGE`) used the retired `llam
 
 Dec 22: `PC POST /camera/do` (`_camera_from_pc`) runs a camera sentence for the PC; the camera page's Recent list only gets desk arrivals/departures when they change (it was filled 4x a second).
 Dec 22: `SpotEar` hears short phrases on its own thread, so the wake loop keeps listening (it used to stop up to 13 s per phrase and drop the audio: 387 `mic: fell behind` in a week). Only the newest phrase waits; answers older than 12 s are dropped. `transcribe()` = `_hear()` + [[mishears]]. An empty answer from the yes/no judge counts as "don't know", not no ("What time is it?" was dropped as not for him).
+Dec 22: `_peer` pings the other Nano (4 s) before any call that may wait over 5 s, unless it answered in the last 5 s: a hung Nano made every sentence wait 90 s.

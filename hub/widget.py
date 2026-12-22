@@ -7,6 +7,8 @@ Python 3.8, stdlib only."""
 import time
 from datetime import datetime
 
+import hub_timers
+
 
 def _span(s):
     s = int(s or 0)
@@ -51,7 +53,7 @@ def summary(live, events=None, waiting=0, now=None):
         out["playing"] = str(live["playing"])[:60]
     if live.get("timers"):
         label, left = live["timers"][0]
-        out["timer"] = "{} in {}".format(label or "timer", _span(left))
+        out["timer"] = "{} in {}".format(hub_timers.short(label), _span(left))
     nxt = next_event(events, now)
     if nxt:
         ahead = (nxt[1].date() - now.date()).days  # Dec 22: Thursday's event looked like today's

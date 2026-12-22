@@ -71,3 +71,28 @@ def test_phone_probe_used(tmp_path):
     pp = nano.phone_presence.PhonePresence(str(tmp_path), keys=lambda: {"PHONE_IP": "192.168.1.5"})
     pp.probe = lambda ip, mac, run: True
     assert pp.check() is True
+
+
+def test_hung_nano_costs_one_quick_ping(tmp_path, monkeypatch):
+    """Dec 22: the camera Nano hung but still took connections: every sentence waited 90 s for it."""
+    hub = _hub(tmp_path, "ai")
+    hub._peer_down, calls = 0.0, []
+    monkeypatch.setattr(hub, "_peer_host", lambda: "x")
+
+    class R:
+        def raise_for_status(self): pass
+        def json(self): return {"reply": "ok"}
+
+    def post(url, json=None, headers=None, timeout=None):
+        calls.append((json, timeout[1]))
+        if hung[0]:
+            raise nano.requests.ReadTimeout()
+        return R()
+    monkeypatch.setattr(nano.requests, "post", post)
+    hung = [False]
+    assert hub._peer({"cam": "a"}) == hub._peer({"cam": "b"}) == {"reply": "ok"}
+    assert [c[0] for c in calls] == [{"ping": 1}, {"cam": "a"}, {"cam": "b"}]  # one ping, then it's known to be up
+    hung[0], hub._peer_ok = True, 0
+    del calls[:]
+    assert hub._peer({"cam": "c"}) is None and hub._peer({"cam": "d"}) is None
+    assert calls == [({"ping": 1}, 4)]

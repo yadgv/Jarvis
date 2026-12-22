@@ -2683,13 +2683,18 @@ class Hub:
         tok = self._peer_token()
         if not tok or time.time() < self._peer_down:
             return None
+        url = "http://{}:{}/peer".format(self._peer_host(), phone_api.PORT)
         try:
-            r = requests.post("http://{}:{}/peer".format(self._peer_host(), phone_api.PORT), json=body,
-                              headers={"X-Hub-Token": tok}, timeout=timeout)
+            # Dec 22: a hung Nano still accepts the connection, so every sentence waited 90 s for it.
+            # Before a long wait, a quick ping (skipped if it answered in the last 5 s).
+            if timeout[1] > 5 and time.time() - getattr(self, "_peer_ok", 0) > 5:
+                requests.post(url, json={"ping": 1}, headers={"X-Hub-Token": tok}, timeout=(2, 4)).raise_for_status()
+            r = requests.post(url, json=body, headers={"X-Hub-Token": tok}, timeout=timeout)
             r.raise_for_status()
+            self._peer_ok = time.time()
             return r.json()
         except (requests.RequestException, ValueError) as e:
-            self._peer_down = time.time() + 30
+            self._peer_down, self._peer_ok = time.time() + 30, 0
             log("split hub: other Nano not answering ({}); doing it here".format(type(e).__name__))
             return None
 

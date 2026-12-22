@@ -256,3 +256,10 @@ def test_pc_sends_wall_scenes_to_the_hub(monkeypatch):
 def test_stop_ends_a_ringing_alarm(nano):
     nano._rang[0] = (NOW, "wake me at 7")
     assert say(nano, "i'm up") == "Okay sir, alarm off."
+
+
+def test_widget_timer_names_are_short():
+    import hub_timers
+    assert [hub_timers.short(x) for x in ("set a pasta timer for 9 minutes", "set a timer for 30 minutes",
+                                          "remind me on friday at 5 to call mom", "", None)] == \
+        ["pasta timer", "timer", "call mom", "timer", "timer"]

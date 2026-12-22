@@ -48,6 +48,16 @@ def name(label):
     return got
 
 
+def short(label):
+    """A few words for the widget: 'pasta timer', 'call mom', 'alarm', 'timer'."""
+    k = kind(label)
+    if k == "reminder":
+        return later.remind_what(label) or "reminder"
+    if k == "timer":
+        return (name(label) + " timer").strip()
+    return label if k == "light" else k
+
+
 def left(secs):
     secs = max(0, int(secs))
     if secs >= 86400:
