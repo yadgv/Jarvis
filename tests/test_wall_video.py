@@ -185,8 +185,8 @@ def test_gesture_shortcut_fires_once_per_hold():
     g = camera_kit.GestureHold(hold=0.5, gap=1.0)
     fired = [g.feed("thumbs_up", t / 10) for t in range(0, 100)]  # held 10 s
     assert fired.count("thumbs_up") == 1
-    g.feed(None, 11.0)
-    assert g.feed("thumbs_up", 11.5) is None and g.feed("thumbs_up", 12.1) == "thumbs_up"
+    g.feed(None, 12.0)  # hand down for 2 s (a shorter loss is the GPU blinking, Dec 22)
+    assert g.feed("thumbs_up", 12.5) is None and g.feed("thumbs_up", 13.1) == "thumbs_up"
 
 
 def test_gesture_shortcuts_rest_in_desk_mode():
