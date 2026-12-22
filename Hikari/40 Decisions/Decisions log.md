@@ -167,5 +167,6 @@ updated: 2026-12-22
 | 2026-12-21 | Local PC model is a free brain after the big free cloud ones by default (8B is weaker than gpt-oss-120b); LOCAL_FIRST to flip |
 | 2026-12-21 | Local model: a `hikari-qwen3.5` copy with an 8k context, thinking off; still a fallback after the cloud brains (slower, and it made up a weather answer without the tool) |
 | 2026-12-21 | Hand points are renamed to knuckle-first order in one place (`camera.GpuVision.look`), so every reader uses MediaPipe's order ([[camera]]) |
+| 2026-12-22 | Hub answers plain weather and calendar questions itself, no model ([[hub-hub_weather]], [[hub-hub_calendar]]); timers are saved over restarts (hub and PC), 'cancel all timers' leaves alarms alone, alarms repeat until he answers ([[hub-hub_timers]]) |
 | 2026-12-22 | Name checks: a short word the local model thinks is his name (only those) may go to Groq's free turbo Whisper to settle it, max 40 an hour; Nour is checked as Arabic (as English it always reads "No.") ([[audio-wakeword]]) |
 | 2026-12-22 | Misheard commands are fixed after hearing ([[mishears]]), not by adding commands to Whisper's hint: a hint can be "heard" in noise and would then run a command |

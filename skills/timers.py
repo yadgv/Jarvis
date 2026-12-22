@@ -1,12 +1,19 @@
 """Timers and alarms. When one goes off, Hikari says so out loud.
 
 main.py sets `announce` to a function that speaks a message; until then
-finished timers are just printed.
+finished timers are just printed. Running ones are kept in memory/timers.json, so a
+restart (updates restart Hikari by themselves) doesn't lose an alarm: main.py calls restore().
 """
 import itertools
+import json
+import os
 import threading
 import time
 from datetime import datetime, timedelta
+
+import config
+
+LATE_OK = 1800  # came due while he was restarting: still said, up to this many seconds late
 
 announce = print  # replaced by main.py with a function that speaks
 
@@ -15,10 +22,43 @@ _timers = {}  # id -> {"label", "due", "timer"}
 _ids = itertools.count(1)
 
 
+def _path():
+    return os.path.join(config.MEMORY_DIR, "timers.json")
+
+
+def _save():
+    with _lock:
+        rows = [[t["label"], t["due"], t["kind"]] for t in _timers.values()]
+    try:
+        with open(_path() + ".tmp", "w", encoding="utf-8") as f:
+            json.dump(rows, f)
+        os.replace(_path() + ".tmp", _path())
+    except OSError as e:
+        print(f"[timers] can't save: {e}")
+
+
+def restore(now=None):
+    """After a restart: start the saved timers again (just-missed ones go off now). How many."""
+    now = now or time.time()
+    try:
+        with open(_path(), encoding="utf-8") as f:
+            rows = [(str(label), float(due), str(kind)) for label, due, kind in json.load(f)]
+    except (OSError, ValueError, TypeError):
+        return 0
+    n = 0
+    for label, due, kind in rows:
+        if due > now - LATE_OK:
+            _start(label, max(3.0, due - now), kind)
+            n += 1
+    _save()
+    return n
+
+
 def _fire(tid):
     with _lock:
         t = _timers.pop(tid, None)
     if t:
+        _save()
         announce(f"Sir, your {t['label']} is done." if t["kind"] == "timer"
                  else f"Sir, it's time: {t['label']}.")
 
@@ -30,6 +70,7 @@ def _start(label, delay, kind):
     with _lock:
         _timers[tid] = {"label": label, "due": time.time() + delay, "timer": timer, "kind": kind}
     timer.start()
+    _save()
     return tid
 
 
@@ -93,6 +134,8 @@ def cancel_timer(a):
             hits = [k for k, t in _timers.items() if label in t["label"].lower()]
         for k in hits:
             _timers.pop(k)["timer"].cancel()
+    if hits:
+        _save()
     return f"Cancelled {len(hits)}." if hits else "No matching timer or alarm."
 
 

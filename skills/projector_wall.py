@@ -7,12 +7,26 @@ Minecraft scene on the wall. "wall mode, Minecraft", "change the scene",
 The scenes themselves live in projector/wall/; the window is the projector core's.
 """
 import os
+import re
 
 import config
 
 MC_QUERY = "Minecraft Volume Alpha C418"
 MC_TRACK = ("Minecraft – Volume Alpha", "C418")
 AUDIO = (".mp3", ".m4a", ".flac", ".wav", ".ogg", ".aac")
+
+
+def on_hub():
+    if os.environ.get("HIKARI_HUB_SIDE"):  # this is the hub (it can't import the whole skills package)
+        return False
+    from skills import projector
+    return projector.on_hub()
+
+
+def _on_hub(args):
+    import room_hub
+    return room_hub.projector("wall_scene", args) or \
+        "I couldn't reach the room hub, sir; the projector is plugged in there."
 
 
 def _wall(start=True):
@@ -31,6 +45,43 @@ def _wall(start=True):
     if getattr(cur, "name", "") != "wall" or not hasattr(cur, "set_scene"):
         return None, "The projector isn't in wall mode."
     return cur, ""
+
+
+_SCENE_NAMES = (r"minecraft(?: world)?|lo-?fi|aurora|northern lights|fire ?place|rain|starfield|stars|galaxy|clock|weather|"
+                r"calendar|lyrics|photos|pomodoro")
+
+
+def parse(t, showing=False):
+    """(tool, args) for a wall-scene sentence, else None. showing: wall mode is on now, so "change the scene"
+    or "make it night" mean the wall. Used by the room hub (hub/hub_projector.py), no model."""
+    t = re.sub(r"[^\w\s%'-]", " ", (t or "").lower())
+    t = re.sub(r"\s+", " ", re.sub(r"^\s*(?:please|can you|could you) |\bplease\s*$", " ", t)).strip()
+    m = re.fullmatch(r"(?:put|show|play|set)(?: up)? (?:me )?(?:the |a |an |my )?(" + _SCENE_NAMES + r")(?: scene)?"
+                     r" on the (?:wall|projector)|wall mode (?:with )?(?:the )?(" + _SCENE_NAMES + r")", t)
+    if m:
+        return "wall_scene", {"action": "show", "scene": m.group(1) or m.group(2)}
+    m = re.fullmatch(r"(?:(dim)|(brighten)) the wall|(?:make )?the wall (dimmer|brighter)|"
+                     r"(?:set |put )?(?:the )?wall (?:brightness )?(?:to |at )?(\d{1,3})(?: ?%| percent)?", t)
+    if m:
+        if m.group(4):
+            return "wall_scene", {"action": "brightness", "value": max(10, min(100, int(m.group(4))))}
+        return "wall_scene", {"action": "dim" if m.group(1) or m.group(3) == "dimmer" else "brighter"}
+    if re.fullmatch(r"play the wall video|wall video", t):
+        return "wall_scene", {"action": "video"}
+    if not showing:
+        return None
+    if re.fullmatch(r"(?:change|switch) (?:the )?(?:scene|wall|wall scene)|next (?:wall )?scene", t):
+        return "wall_scene", {"action": "next"}
+    if re.fullmatch(r"(?:previous|last) (?:wall )?scene", t):
+        return "wall_scene", {"action": "previous"}
+    if re.fullmatch(r"what(?:'s| is) (?:on the wall|the scene|this scene)|(?:what|which) scene is (?:this|on|it)", t):
+        return "wall_scene", {"action": "status"}
+    m = re.fullmatch(r"(?:show|switch to|change to|put on) (?:me )?(?:the )?(" + _SCENE_NAMES + r")(?: scene)?", t)
+    if m:
+        return "wall_scene", {"action": "show", "scene": m.group(1)}
+    if re.fullmatch(r"make it (?:snow|rain|night|day|sunset|sunrise|morning)|next picture", t):
+        return "wall_scene", {"action": "command", "say": t}
+    return None
 
 
 def _local_minecraft():
@@ -59,6 +110,9 @@ def minecraft_music(a=None):
         from skills import music
         query = getattr(config, "WALL_MINECRAFT_QUERY", "") or MC_QUERY
         played = music.play_music({"query": query, "kind": "album" if query == MC_QUERY else "playlist"})
+    if on_hub():
+        said = _on_hub({"action": "show", "scene": a.get("look") or "minecraft"})
+        return f"{played} {said}"
     wall, why = _wall()
     if not wall:
         return f"{played} ({why})"
@@ -74,6 +128,8 @@ def wall_scene(a):
         from skills import pc_control
         return pc_control.media({"action": {"next_track": "next", "previous_track": "previous",
                                             "pause_music": "pause"}[action]})
+    if on_hub():  # Dec 22: the projector is on the hub, but these still changed the PC's own (unseen) wall
+        return _on_hub(a)
     wall, why = _wall(start=action != "status")
     if not wall:
         return why
