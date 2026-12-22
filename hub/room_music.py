@@ -49,6 +49,8 @@ RESUME = re.compile(r"^" + _FILLER + r"(?:resume|unpause|continue|keep playing|p
                     r"(?:\s+(?:it|the music|the song|music|playing))?$")
 LOUDER = re.compile(r"\b(?:louder|volume up|turn (?:it|the music|that) up|raise the volume)\b")
 QUIETER = re.compile(r"\b(?:quieter|softer|volume down|turn (?:it|the music|that) down|lower (?:it|the volume|the music))\b")
+VOLUME_TO = re.compile(r"^" + _FILLER + r"(?:(?:set|turn|put|change) )?(?:the )?(?:music )?volume (?:up |down )?(?:to |at )?(\d{1,3})(?: percent)?$|"
+                       r"^" + _FILLER + r"(?:set|turn|put) (?:the )?music (?:up |down )?(?:to |at )(\d{1,3})(?: percent)?$")
 WHAT = re.compile(r"\bwhat(?:'s| is)(?: this| that)?(?: song| playing)\b|\bwhat song\b|\bwho(?:'s| is) (?:this|singing)\b")
 SHUFFLE = re.compile(r"^" + _FILLER + r"shuffle\s+(?:me\s+)?(.+?)(?:\s+please)?$")
 LISTWORD = re.compile(r"\bplay ?list\b|[?&]list=")
@@ -336,15 +338,23 @@ def handle(text):
             return handle("resume")
         if GENERIC.match(query):
             return play_playlist("top hits")
+        by = re.match(r"(?:something|songs?|music|anything) (?:by|from) (.+)$", query)
+        if by:  # "play something by Drake" played a song called "Something" (Dec 22)
+            return play_playlist(by.group(1) + " songs")
         if LISTWORD.search(query) or LISTWORD.search(text or ""):
             return play_playlist(re.search(r"https?://\S+", text).group(0) if "list=" in (text or "") else query)
         return play(query)
+    m = VOLUME_TO.match(t)
+    if m:  # also before the music starts
+        return set_volume(int(m.group(1) or m.group(2)))
     if _queue and NEXT.match(t):
         return skip(1)
     if _queue and PREV.match(t):
         return skip(-1)
     if not playing():
         return None
+    if re.match(r"^" + _FILLER + r"(?:skip|next)\b", t) and NEXT.match(t):
+        return "There's no playlist on, sir, just this song."
     if PAUSE.match(t):
         _ipc("set_property", "pause", True)
         return "Paused, sir."

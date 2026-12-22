@@ -97,7 +97,7 @@ hub | what's the date | It's \w+day
 hub | set a timer for five minutes | Timer set for 5 minutes
 hub | timer for 1 hour and 30 seconds | Timer set for 1 hour
 hub | remind me in 10 minutes | Timer set for 10 minutes
-hub | cancel the timer | (Timer cancelled|no timer)
+hub | cancel the timer | (imer cancelled|no timer|Which one)
 hub | turn on the lights | (?i)light
 hub | lights off | (?i)light
 hub | are you there | At your service

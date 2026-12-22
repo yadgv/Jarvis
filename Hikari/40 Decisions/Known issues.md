@@ -10,6 +10,9 @@ Fix plan for these and the Dec 3 critiques: [[Issues and fix plan]].
 
 - [x] Dec 22: camera "stuck starting up": the PC's own camera, paused because Discord was open. Now it says so and the room camera answers. Same night: camera busy after each hub update (leaked across `execv`), hub crash on "camera off", 46 s looks ([[camera]], [[updater]]).
 - [ ] Dec 22: in a dark room the webcam sees almost nothing (5-10/255), so gestures and item memory need a light on ([[camera]]).
+- [x] Dec 22 (live test on the hubs): asking about or cancelling a timer got made-up answers; 'cancel the pasta timer' cancelled everything; timers and alarms were lost on every update/restart (hub and PC); 'this weekend' weather was guessed (only 2 days loaded); calendar and weather took 8-14 s; no exact music volume; 'dim the lights a bit', 'dim the wall', 'change the scene' went to the chat brain; PC wall scenes changed the PC's own screen instead of the hub's projector. Fixed ([[hub-hub_timers]], [[hub-hub_weather]], [[hub-hub_calendar]], [[skills-projector_wall]]).
+- [ ] Dec 22: 'dim the wall' doesn't dim the wall video (only the drawn scenes).
+
 - [x] Dec 22: hub (B) stopped listening while it checked each short phrase (387 `mic: fell behind` in a week, up to 13 s each). Now checked on their own thread ([[hub-nano_hub]] `SpotEar`).
 - [x] Dec 22: hub ignored real questions as "not for me" (even "What time is it?"): the yes/no judge ran out of words while thinking and gave an empty answer, taken as no. Reproduced on Groq: empty at 64 tokens, right at 400.
 - [x] Dec 22: just "Hikari"/"Nour" hardly ever woke the PC: with some noise the small local model reads "Hikari" as "Picard." or "The car ran." and the two readings never agreed. Groq's turbo model now settles it ([[audio-wakeword]]).

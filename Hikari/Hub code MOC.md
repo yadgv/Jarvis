@@ -2,7 +2,7 @@
 type: moc
 tags: [moc, hub]
 summary: "Code that runs on the Jetson Nano room hub. See [[Room hub]]."
-updated: 2026-12-16
+updated: 2026-12-22
 ---
 # Hub code MOC
 
@@ -37,6 +37,7 @@ Code that runs on the Jetson Nano room hub. See [[Room hub]].
 - [[hub-hub_projector]]: projector + desk hand tracking on the hub's HDMI screen and camera; PC forwards with PROJECTOR_ON_HUB (Dec 16)
 - [[hub-later]]: lights at a set time, alarms, 'remind me at 7' (Dec 16)
 - [[hub-web_push]]: real push notifications to the iPhone app (Hub.ping pushes too)
+- [[hub-hub_timers]], [[hub-hub_weather]], [[hub-hub_calendar]]: timers by voice, weather and calendar questions with no model (Dec 22)
 - [[hub-widget]]: GET /widget for the Scriptable Home Screen widget / Siri
 - [[hub-mute]]: mute button / 'stop listening'; phone or Telegram 'unmute'
 - [[camera]]: webcam on the hub (HUB_CAMERA): desk presence when there's no LD2410C, wave = pause music / mute, room watch photos to Telegram, 'what's this?' via free vision, GET /camera/snap for the PC; wave 2 [[camera_kit]] (GET /camera/health, GET/POST /camera/kit, GET /camera/hand)

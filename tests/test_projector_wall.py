@@ -27,6 +27,13 @@ class FakeCanvas:
 
 
 @pytest.fixture(autouse=True)
+def _projector_here(monkeypatch):
+    """These test the wall on this machine, not the tools sent to the room hub."""
+    import config
+    monkeypatch.setattr(config, "PROJECTOR_ON_HUB", False, raising=False)
+
+
+@pytest.fixture(autouse=True)
 def offline(monkeypatch, tmp_path):
     monkeypatch.setattr(art, "warm_all", lambda: None)
     monkeypatch.setattr(art, "ensure", lambda *a, **k: False)
