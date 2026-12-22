@@ -484,6 +484,7 @@ def main():
     from brain import settings as saved_settings
     saved_settings.apply()  # choices from the orb's Settings window (mic, wake sensitivity, ...)
     timers.announce = modes.gated(say)  # held back in focus/game mode
+    timers.restore()  # an update restarted Hikari: his alarms still ring
     modes.start()
     reminders.start()  # also reads out any that came due while he was off
     habits.start()  # evening habit check-in and weekly recap

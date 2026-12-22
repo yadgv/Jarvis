@@ -20,7 +20,7 @@ import re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _NAME = re.compile(r"^(?:(?:hey|ok|okay)\s+)?(?:hikari|nour)\b[\s,.!]*", re.I)
-TOOLS = ("projector_mode", "projector_brightness", "projector_test", "projector_screens", "desk_control")
+TOOLS = ("projector_mode", "projector_brightness", "projector_test", "projector_screens", "desk_control", "wall_scene")
 
 
 def _load(name):
@@ -111,6 +111,7 @@ class HubProjector:
         self.eye, self.folder, self.log, self.say = eye, folder, log, say
         self.pc_token = pc_token or (lambda: "")
         self.tracker, self.skills, self.error = None, None, ""
+        self.wall_parse = lambda t, on: None
 
     # ---- setup (first use) ----
     def _ready(self):
@@ -130,8 +131,9 @@ class HubProjector:
                                        log=self.log)
             want_hands(self.eye, lambda: bool(self.tracker and self.tracker.running))
             modes.register("desk", lambda: DeskMode(tracker=self.tracker, say=self.say))
-            proj, desk = _load("projector"), _load("desk")
-            runs = {s["name"]: s["run"] for s in proj.SKILLS + desk.SKILLS}
+            proj, desk, wall = _load("projector"), _load("desk"), _load("projector_wall")
+            runs = {s["name"]: s["run"] for s in proj.SKILLS + desk.SKILLS + wall.SKILLS}
+            self.wall_parse = wall.parse
             self.skills = (proj.parse, desk.parse, runs)
             return True
         except Exception as e:
@@ -154,19 +156,29 @@ class HubProjector:
         self.log("projector: {} {} -> {}".format(tool, args, reply))
         return reply
 
+    def _on_wall(self):
+        """Wall mode is showing now ("change the scene" is about it, not the light scenes)."""
+        if self.skills is None:
+            return False
+        try:
+            from projector import display, modes
+            return bool(display.get().running and getattr(modes.current(), "name", "") == "wall")
+        except Exception:
+            return False
+
     # ---- voice ----
     def handle(self, text):
         """A projector/desk sentence said to the hub -> the reply, else None."""
         t = _NAME.sub("", (text or "").strip())
         if not t or not re.search(r"projector|desk|wall|table|test pattern|calibrat|cursor|pointer|nudge|"
-                                  r"hand tracking|see my hands", t, re.I):
+                                  r"hand tracking|see my hands", t, re.I) and not self._on_wall():
             return None
         if not self._ready():
             if re.search(r"projector|desk mode|wall mode", t, re.I):
                 return "The projector can't start on the hub ({}).".format(self.error)
             return None
         proj_parse, desk_parse, _ = self.skills
-        hit = proj_parse(t) or desk_parse(t)
+        hit = proj_parse(t) or desk_parse(t) or self.wall_parse(t, self._on_wall())
         return self.run(hit[0], hit[1]) if hit else None
 
     # ---- PC Hikari (POST /projector, its pairing token) ----

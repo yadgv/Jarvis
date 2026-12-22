@@ -177,9 +177,30 @@ def cloud_did_it(key, instance, value, tries=2):
 
 # ---------- what Hikari calls ----------
 
+def _now(key):
+    """What the light is at, as far as we know: {"on": bool or None, "level": percent or None}."""
+    try:
+        got = cloud_state(key) if key else {}
+    except Exception as e:
+        _log("state check failed:", e)
+        got = {}
+    power, level = got.get("powerSwitch"), got.get("brightness")
+    return {"on": bool(power) if power is not None else _set["on"],
+            "level": int(level) if isinstance(level, (int, float)) and level else _set["level"]}
+
+
 def control(action, value=None, key=None):
-    """action: on, off, brightness (1-100), colour (name), or kelvin. The spoken reply."""
+    """action: on, off, brightness (1-100), step (+/- percent), state, colour (name), or kelvin. The spoken reply."""
     key = key if key is not None else os.getenv("GOVEE_API_KEY", "")
+    if action == "state":
+        now = _now(key)
+        if now["on"] is None:
+            return "I can't tell from here, sir."
+        return "The light is {}, sir{}.".format("on" if now["on"] else "off", ", at {} percent".format(
+            now["level"]) if now["on"] and now["level"] else "")
+    if action == "step":  # from the level we last set; else the one the cloud reports
+        level = _set["level"] or _now(key)["level"] or 50
+        return control("brightness", max(5, min(100, level + int(value))), key)
     if action in ("on", "off"):
         lan = ("turn", {"value": 1 if action == "on" else 0})
         cloud = ("on_off", "powerSwitch", 1 if action == "on" else 0)
@@ -203,6 +224,9 @@ def control(action, value=None, key=None):
         done = "Light set to {}, sir.".format("warm white" if k < 3500 else "white")
     else:
         return "I don't know that light setting, sir."
+    _set["on"] = action != "off"
+    if action == "brightness":
+        _set["level"] = level
     if lan_send(*lan):
         if action in ("brightness", "colour", "kelvin"):
             lan_send("turn", {"value": 1})
@@ -237,6 +261,10 @@ def parse(text):
     t = re.sub(r" (?:down|up) to ", " to ", t)                      # "turn them down to 50%"
     if not re.search(r"\b(?:lights?|bulb|govee)\b", t):
         # "Turn it back on" / "turn them down to 50%" straight after a light command means the light.
+        alone = _ALONE.fullmatch(t) if time.time() - _last["at"] <= FOLLOW_SECONDS else None
+        if alone:  # "brighter" right after a light command
+            _last["at"] = time.time()
+            return "step", 20 if alone.group(2) else -20
         if time.time() - _last["at"] > FOLLOW_SECONDS or not re.fullmatch(
                 r"(?:turn|switch|shut|put|set|dim) (?:it|them)(?: (?:on|off)| to \d{1,3} ?(?:%|percent)?)?", t):
             return None
@@ -249,9 +277,26 @@ def parse(text):
 
 FOLLOW_SECONDS = 180     # "turn it back on" counts as the light for this long after a light command
 _last = {"at": 0.0}
+_set = {"on": None, "level": None}  # what we last told the light
+_BIT = r"(?: (?:a (?:little|bit|little bit)|a tad|some|slightly|more))*"
+_DIMMER = re.compile(r"(?:dim|lower) " + _LIGHT + r" (?:a (?:little|bit|little bit)|a tad|slightly|more|some more)(?: more)?|"
+                     r"(?:make |turn )?" + _LIGHT + _BIT + r" dimmer|(?:turn|bring) " + _LIGHT + r" down" + _BIT + r"|"
+                     r"(?:turn|bring) down " + _LIGHT + _BIT)
+_BRIGHTER = re.compile(r"(?:brighten|raise) " + _LIGHT + r" (?:up )?(?:a (?:little|bit|little bit)|a tad|slightly|more|some more)(?: more)?|"
+                       r"(?:make |turn )?" + _LIGHT + r" (?:a (?:little|bit|little bit)|a tad|slightly) brighter|"
+                       r"(?:turn|bring) " + _LIGHT + r" up" + _BIT + r"|(?:turn|bring) up " + _LIGHT + _BIT)
+_STATE = re.compile(r"(?:is|are) " + _LIGHT + r" (?:still )?(?:on|off)|(?:what(?:'?s| is)|how bright (?:is|are)) " + _LIGHT
+                    + r"(?: at| on| set to)*")
+_ALONE = re.compile(r"(?:a (?:little|bit) )?(?:(dimmer)|(brighter))|dim (?:it|them) (?:a (?:little|bit)|more)")
 
 
 def _parse(t):
+    if _STATE.fullmatch(t):
+        return "state", None
+    if _BRIGHTER.fullmatch(t):
+        return "step", 20
+    if _DIMMER.fullmatch(t) and not re.fullmatch(_LIGHT + r" dimmer", t):
+        return "step", -20
     m = re.fullmatch(r"(?:turn|switch|shut|put) (on|off) " + _LIGHT + "|(?:turn|switch|shut|put) " + _LIGHT
                      + r" (on|off)|" + _LIGHT + r" (on|off)", t)
     if m:

@@ -157,6 +157,10 @@ def _command(t: str, macros: bool = True):
     proj = projector.parse(t)
     if proj:
         return proj
+    from skills import projector_wall   # "dim the wall", "put a clock on the wall"
+    wall = projector_wall.parse(t)
+    if wall:
+        return wall
     from skills import desk   # "calibrate the desk", "move the cursor left a bit"
     dk = desk.parse(t)
     if dk:

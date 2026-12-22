@@ -54,7 +54,9 @@ def summary(live, events=None, waiting=0, now=None):
         out["timer"] = "{} in {}".format(label or "timer", _span(left))
     nxt = next_event(events, now)
     if nxt:
-        out["next"] = "{} at {}".format(nxt[0][:40], _clock(nxt[1]))
+        ahead = (nxt[1].date() - now.date()).days  # Dec 22: Thursday's event looked like today's
+        day = "" if ahead <= 0 else "tomorrow " if ahead == 1 else nxt[1].strftime("%a ")
+        out["next"] = "{} {}at {}".format(nxt[0][:40], day, _clock(nxt[1]))
     alerts = live.get("alerts") or []
     if alerts:
         out["alert"] = str(alerts[0])[:80]

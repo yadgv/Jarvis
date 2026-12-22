@@ -48,6 +48,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import govee  # noqa: E402  (the Govee light; shared with PC Hikari)
 import deals  # noqa: E402  (deal finder; shared with PC Hikari)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import hub_calendar  # noqa: E402  (plain calendar questions, no model)
+import hub_timers  # noqa: E402  (list / cancel / extend timers, alarms and reminders)
+import hub_weather  # noqa: E402  (plain weather questions, no model)
 import room_music as music  # noqa: E402  (YouTube audio through the speaker)
 MUSIC_CALLS = ("handle", "play", "stop", "stop_music", "duck", "skip")  # split hub: run on the camera Nano
 MUSIC_WORDS = re.compile(r"\b(?:play|put on|queue|music|songs?|tunes|pause|hold|resume|unpause|continue|skip|next|"
@@ -445,6 +448,10 @@ _NUMS = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, 
          "forty five": 45, "fifty": 50, "sixty": 60, "ninety": 90}
 _UNITS = {"second": 1, "seconds": 1, "minute": 60, "minutes": 60, "hour": 3600, "hours": 3600}
 _timers = []  # (when, label)
+TIMERS_FILE = None  # set by restore_timers(): until then nothing is written (tests, the first start)
+_rang = [None]      # (when, label) of the last timer/alarm that went off, for "snooze"
+_heard_at = [0.0]   # when he last said something: a ringing alarm stops repeating
+ALARM_REPEATS, ALARM_GAP = 5, 30.0
 
 
 def _clean(text):
@@ -496,39 +503,150 @@ def fixed_command(text, speak=None, now=None, keys=None, remind=None):
     sums = offline_math.answer(text)
     if sums:
         return sums
-    if re.search(r"\b(cancel|stop|clear)\b.*\btimers?\b", t):
-        n = len(_timers)
-        del _timers[:]
-        return "Timer cancelled, sir." if n else "There's no timer running, sir."
+    managed = hub_timers.answer(t, _timers, now, duration, move=lambda e, at: _move(e, at, speak, remind, keys),
+                                drop=_drop, rang=_rang[0], again=lambda label, at: _snooze(label, at, speak, remind))
+    if managed:
+        return managed
     if re.search(r"\btimer\b", t) or re.match(r"(remind me|wake me) in\b", t):
         secs = duration(t)
         if not secs:
             return None
         when = now + timedelta(seconds=secs)
-        _timers.append((when, t))
-        what = reminder_text(t)
-        if speak:
-            say = "Sir, a reminder: {}.".format(what) if what else "Sir, your timer is done."
-            out = (remind or speak) if t.startswith("remind me") else speak
-            threading.Thread(target=_ring, args=(when, out, say), daemon=True).start()
+        _arm(when, t, speak, remind, keys)
+        if t.startswith("remind me") and reminder_text(t):
+            return "I'll remind you {} to {}, sir.".format(_at_words(when, now), reminder_text(t))
         return "Timer set for {}, sir. It ends at {}.".format(_say_duration(secs),
                                                               when.strftime("%I:%M %p").lstrip("0"))
     if later.is_alarm(t) or later.is_remind_at(t):  # "wake me at 7" / "remind me at 7:30 pm to call mom"
         when = later.when(t, now, duration)
         if not when:
             return None
-        _timers.append((when, t))
+        _arm(when, t, speak, remind, keys)
         what = reminder_text(t)
-        alarm = later.is_alarm(t)
-        if speak:
-            say = ("Good morning, sir. It's {}.".format(when.strftime("%I:%M %p").lstrip("0")) if alarm
-                   else "Sir, a reminder: {}.".format(what) if what else "Sir, it's time.")
-            threading.Thread(target=_ring, args=(when, speak if alarm else (remind or speak), say), daemon=True).start()
-        if alarm:
+        days = later.repeat(t)
+        if days:  # "wake me at 7 on weekdays"
+            first = "" if when.date() == now.date() else ", starting " + later.say_at(when, now).split(" at ")[0]
+            clock = when.strftime("%I:%M %p").lstrip("0")
+            return ("Alarm set for {}{}{}, sir.".format(clock, later.say_repeat(days), first) if later.is_alarm(t) else
+                    "I'll remind you at {}{}{}{}, sir.".format(clock, later.say_repeat(days),
+                                                               " to " + what if what else "", first))
+        if later.is_alarm(t):
             return "Alarm set for {}, sir.".format(later.say_at(when, now))
         return ("I'll remind you {} to {}, sir.".format(_at_words(when, now), what) if what
                 else "Reminder set for {}, sir.".format(later.say_at(when, now)))
     return None
+
+
+def _light_action(label):
+    """(action, value) of a scheduled light's label ("lights off", "lights to 30%", "lights blue"), else None."""
+    return govee.parse(label) if label.startswith("lights ") else None
+
+
+def _arm(when, label, speak=None, remind=None, keys=None):
+    """Start one timer / alarm / reminder / scheduled light: listed, saved to disk, rings by itself."""
+    entry = (when, label)
+    _timers.append(entry)
+    save_timers()
+    light = _light_action(label)
+    if light:
+        key = (keys or {}).get("GOVEE_API_KEY")
+        args = (when, lambda _t: govee.control(light[0], light[1], key), "", entry)
+    elif speak:
+        what, kind = reminder_text(label), hub_timers.kind(label)
+        if kind == "alarm":
+            args = (when, lambda text: _alarm(text, speak), "Sir, it's {}.".format(
+                when.strftime("%I:%M %p").lstrip("0")), entry)
+        elif kind == "reminder":
+            args = (when, remind or speak, "Sir, a reminder: {}.".format(what) if what else "Sir, it's time.", entry)
+        else:
+            args = (when, speak, "Sir, your {} is done.".format((hub_timers.name(label) + " timer").strip()), entry)
+        days = later.repeat(label)
+        if days and kind in ("alarm", "reminder"):
+            args += (lambda: _arm(later.on_days(when + timedelta(days=1), days), label, speak, remind, keys),)
+    else:
+        return entry
+    threading.Thread(target=_ring, args=args, daemon=True).start()
+    return entry
+
+
+def _alarm(text, speak):
+    """An alarm says it again every 30 s (5 times) until he says anything to Hikari."""
+    start = time.time()
+    if 4 <= datetime.now().hour < 12:
+        text = "Good morning, sir. " + text.replace("Sir, it's", "It's")
+    for i in range(ALARM_REPEATS):
+        speak(text if i == 0 else text + " Say snooze for a bit longer.")
+        end = time.time() + ALARM_GAP
+        while time.time() < end:
+            if _heard_at[0] > start:
+                return
+            time.sleep(0.5)
+
+
+def _drop(entry):
+    if entry in _timers:
+        _timers.remove(entry)
+        save_timers()
+
+
+def _move(entry, at, speak, remind, keys):
+    if entry in _timers:
+        _timers.remove(entry)
+    _arm(at, entry[1], speak, remind, keys)
+
+
+def _snooze(label, at, speak, remind):
+    _rang[0] = None
+    if hub_timers.kind(label) == "alarm":
+        label = "alarm snoozed"  # once: a repeating alarm already has its next day
+    elif hub_timers.kind(label) == "reminder":
+        label = "remind me to " + (reminder_text(label) or "check something")
+    _arm(at, label, speak, remind)
+
+
+def save_timers():
+    """Keep the running timers on disk, so an update or restart doesn't lose his alarm."""
+    if not TIMERS_FILE:
+        return
+    try:
+        with open(TIMERS_FILE + ".tmp", "w", encoding="utf-8") as f:
+            json.dump([[w.strftime("%Y-%m-%dT%H:%M:%S"), label] for w, label in list(_timers)], f)
+        os.replace(TIMERS_FILE + ".tmp", TIMERS_FILE)
+    except OSError as e:
+        log("timers: can't save ({})".format(e))
+
+
+def restore_timers(path, speak, remind=None, keys=None, now=None):
+    """After a restart: the saved timers run again. One that came due while the hub was down is said late
+    (timers and alarms up to 30 min, reminders up to 12 h; a light only within 10 min). How many are running."""
+    global TIMERS_FILE
+    now = now or datetime.now()
+    try:
+        with open(path, encoding="utf-8") as f:
+            saved = [(datetime.strptime(w, "%Y-%m-%dT%H:%M:%S"), str(label)) for w, label in json.load(f)]
+    except (OSError, ValueError, TypeError):
+        saved = []
+    TIMERS_FILE = path
+    for when, label in saved:
+        if when > now:
+            _arm(when, label, speak, remind, keys)
+            continue
+        late, kind = (now - when).total_seconds(), hub_timers.kind(label)
+        days = later.repeat(label)
+        if days and kind in ("alarm", "reminder"):
+            at = now.replace(hour=when.hour, minute=when.minute, second=0, microsecond=0)
+            _arm(later.on_days(at if at > now else at + timedelta(days=1), days), label, speak, remind, keys)
+        if late <= {"light": 600, "reminder": 43200}.get(kind, 1800):
+            if kind == "light":
+                _arm(now, label, speak, remind, keys)
+            else:
+                clock = when.strftime("%I:%M %p").lstrip("0")
+                what = reminder_text(label) or ("your alarm" if kind == "alarm" else
+                                                "your {} is done".format((hub_timers.name(label) + " timer").strip()))
+                threading.Thread(target=remind if kind == "reminder" and remind else speak, args=(
+                    "Sir, I was restarting at {}: {}.".format(clock, what),), daemon=True).start()
+    save_timers()
+    return len(_timers)
 
 
 def _at_words(when, now):
@@ -558,9 +676,9 @@ def light_later(text, keys=None, now=None):
     action, value = found
     label = {"on": "lights on", "off": "lights off", "brightness": "lights to {}%".format(value),
              "colour": "lights {}".format(value)}.get(action, "lights")
-    _timers.append((when, label))
-    key = (keys or {}).get("GOVEE_API_KEY")
-    threading.Thread(target=_ring, args=(when, lambda _t: govee.control(action, value, key), ""), daemon=True).start()
+    if label == "lights":  # "a bit brighter in an hour": not something to schedule
+        return None
+    _arm(when, label, keys=keys)
     doing = {"on": "turn the lights on", "off": "turn the lights off",
              "brightness": "set the lights to {}%".format(value)}.get(action, "make the lights {}".format(value))
     return "Okay sir, I'll {} {}.".format(doing, _at_words(when, now))
@@ -570,6 +688,7 @@ def cancel_timer(label):
     """Cancels the timers with this exact label (the app's x button). How many went."""
     n = len(_timers)
     _timers[:] = [x for x in _timers if x[1] != label]
+    save_timers()
     return n - len(_timers)
 
 
@@ -635,30 +754,21 @@ def _say_duration(secs):
 
 def reminder_text(t):
     """"remind me in 10 minutes to call mom" -> "call mom" ("" for a plain timer)."""
-    m = re.match(r"remind me (?:in|at|by|tonight|tomorrow|this evening|in the morning)\b.*?\b(?:to|that|about)\s+(.+)", t)
-    return m.group(1).strip(" .") if m else ""
+    return later.remind_what(t) if t.startswith("remind me") else ""
 
 
-def _ring(when, speak, text="Sir, your timer is done."):
+def _ring(when, speak, text="Sir, your timer is done.", entry=None, again=None):
+    """Waits for when, then says it, unless it was cancelled meanwhile. again(): sets the next day's."""
     while datetime.now() < when:  # sleep up to the ring time (max 30 s a nap) instead of waking twice a second
         time.sleep(max(0.05, min(30.0, (when - datetime.now()).total_seconds())))
-    if any(w == when for w, _ in _timers):
-        _timers[:] = [x for x in _timers if x[0] != when]
+    if entry in _timers if entry else any(w == when for w, _ in _timers):
+        _timers[:] = [x for x in _timers if (x != entry if entry else x[0] != when)]
+        save_timers()
+        if entry and not _light_action(entry[1]):
+            _rang[0] = (datetime.now(), entry[1])
+        if again:
+            again()
         speak(text)
-
-
-def _weather_note(text):
-    if not re.search(r"\b(weather|temperature|rain|snow|cold|warm|hot|forecast|umbrella|jacket)\b", text.lower()):
-        return ""
-    try:
-        r = requests.get("https://api.open-meteo.com/v1/forecast", timeout=5, params={
-            "latitude": HOME[0], "longitude": HOME[1], "timezone": "auto",
-            "current": "temperature_2m,apparent_temperature,weather_code,wind_speed_10m",
-            "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max", "forecast_days": 2})
-        return " Weather in {} (Celsius, from Open-Meteo): {}".format(HOME[2], json.dumps(r.json().get("current"))
-                                                                     + json.dumps(r.json().get("daily")))
-    except (requests.RequestException, ValueError):
-        return ""
 
 
 CAL_WORDS = re.compile(r"\b(calendar|schedule|agenda|events?|plans?|busy|free|meetings?|appointments?|"
@@ -742,6 +852,7 @@ def icloud_add(keys, start, minutes, title, uid=None):
                      auth=(keys["ICLOUD_USERNAME"], keys["ICLOUD_APP_PASSWORD"]),
                      headers={"Content-Type": "text/calendar; charset=utf-8", "If-None-Match": "*"})
     r.raise_for_status()
+    forget_week()
     return name
 
 
@@ -752,6 +863,7 @@ def icloud_delete(keys, uid):
     for url, _ in cals:
         r = requests.delete(url.rstrip("/") + "/" + uid + ".ics", auth=auth, timeout=15)
         if r.status_code < 300:
+            forget_week()
             return True
     raise LookupError("I couldn't find it on your calendar anymore")
 
@@ -813,11 +925,39 @@ def week_events(keys, now=None, days=8):
     return sorted(events, key=lambda e: e["start"])
 
 
+_WEEK = {"at": 0.0, "events": None}
+_WEEK_LOCK = threading.Lock()
+WEEK_KEEP = 900.0  # the planner refreshes it every 10 min
+
+
+def fresh_week(keys, now=None, days=8):
+    """week_events() for the week, kept for quick answers; only the first `days` days are returned."""
+    now = now or datetime.now()
+    with _WEEK_LOCK:
+        events = week_events(keys, now)
+        _WEEK.update(at=time.time() if events is not None else 0.0, events=events)
+    end = now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=days)
+    return None if events is None else [e for e in events if e["start"] < end]
+
+
+def kept_week(keys, now=None):
+    """His week from the kept copy (iCloud takes ~8 s), read fresh when it's old. None: no calendar."""
+    if _WEEK["events"] is not None and time.time() - _WEEK["at"] < WEEK_KEEP:
+        today = (now or datetime.now()).replace(hour=0, minute=0, second=0, microsecond=0)
+        return [e for e in _WEEK["events"] if e["end"] >= today]
+    return fresh_week(keys, now)
+
+
+def forget_week():
+    """After Hikari adds or removes an event: the next question reads the calendar again."""
+    _WEEK["at"] = 0.0
+
+
 def calendar_note(text, keys, now=None):
     """His events for the next week, read from his calendar links (only when he asks about them)."""
     if not CAL_WORDS.search(text.lower()):
         return ""
-    events = week_events(keys, now)
+    events = kept_week(keys, now) if now is None else week_events(keys, now)
     if events is None:
         return ""
     if not events:
@@ -964,7 +1104,7 @@ class FreeBrain:
     def think(self, text):
         keys = self.keys()
         now = datetime.now().strftime("%A %d %B %Y, %I:%M %p")
-        extra = _weather_note(text) + calendar_note(text, keys) + email_note(text, keys)
+        extra = hub_weather.note(text, HOME) + calendar_note(text, keys) + email_note(text, keys)
         try:
             extra += hub_search.note(text, log=log)  # live facts: search first, answer from results
         except Exception as e:
@@ -2067,7 +2207,7 @@ class Hub:
         if self.role == "ai":
             self.phone.probe = self._phone_probe
         self.nudger = proactive.Nudger(HUB_DIR, self._remind, self.ping, self.why, out=self.phone.away)
-        self.planner = proactive.Planner(HUB_DIR, self.brain.keys, week_events, self.nudger, HOME[:2])
+        self.planner = proactive.Planner(HUB_DIR, self.brain.keys, fresh_week, self.nudger, HOME[:2])
         self.mute = mute.Mute(os.path.join(HUB_DIR, "muted.json"), on_change=self._mute_changed, log=log)
         self._mute_changed(self.mute.active())
         dev = "off" if self.role == "ai" else (env_keys().get("HUB_CAMERA") or os.getenv("HUB_CAMERA") or "0").strip().lower()
@@ -2830,6 +2970,7 @@ class Hub:
         marks, self.turn_marks = getattr(self, "turn_marks", None), None
         t0, self.brain.used, self.via_pc, self.tools = time.time(), {}, False, []
         self.src, self.detail = src, None
+        _heard_at[0] = t0
         self._learn(text)
         m = getattr(self, "mute", None)
         if getattr(self, "role", "all") == "ai":  # the webcam and projector are on the camera Nano
@@ -3114,10 +3255,32 @@ class Hub:
         if guard is not None and POWER_ASK.search(_clean(part)):
             tools.append("fixed")
             return guard.status(), False
+        t = _clean(part)
+        if not _timers and self._pc_up() and hub_timers.THINGS.search(t) and not hub_timers.SETS.match(t):
+            return None, False  # none here: the PC may have some
         reply = fixed_command(part, speak=self.voice.say, keys=self.brain.keys(), remind=self._remind)
         if reply:
             tools.append("fixed")
+            return reply, False
+        try:
+            reply = self._quick_look(t)
+        except Exception as e:  # offline, odd data: the brain gets it instead
+            quiet("hub", e)
         return reply, False
+
+    def _quick_look(self, t):
+        """Plain weather and calendar questions, no model (Dec 22: 8-14 s through the chat brain)."""
+        tools = getattr(self, "tools", [])
+        reply = hub_weather.answer(t, HOME)
+        if reply:
+            tools.append("weather")
+            return reply
+        if hub_calendar.wants(t):
+            events = kept_week(self.brain.keys())
+            reply = hub_calendar.answer(t, events) if events is not None else None
+            if reply:
+                tools.append("calendar")
+        return reply
 
     def council(self, text):
         """The council of AIs: the PC holds it when it's on (same code); else the free brains here,
@@ -3556,6 +3719,9 @@ class Hub:
         threading.Thread(target=pihole.loop, daemon=True, name="pihole-watch").start()
         threading.Thread(target=self.phone.loop, daemon=True, name="phone-presence").start()
         threading.Thread(target=self.guard_loop, daemon=True, name="power-guard").start()
+        n = restore_timers(os.path.join(HUB_DIR, "timers.json"), self.voice.say, self._remind, self.brain.keys())
+        if n:
+            log("timers: {} running again after the restart".format(n))
         threading.Thread(target=self.planner.loop, daemon=True, name="proactive").start()
         threading.Thread(target=self.mind.loop, kwargs={"sync": self._mind_sync}, daemon=True, name="mind").start()
         self._start_phone_api()

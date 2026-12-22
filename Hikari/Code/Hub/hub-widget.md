@@ -2,7 +2,7 @@
 type: code
 tags: [code, hub, phone]
 summary: "GET /widget: tiny status (headline, next event, timer, alert, actions waiting, you/pc/hub) for a Scriptable Home Screen widget or a Siri Shortcut"
-updated: 2026-12-15
+updated: 2026-12-22
 path: hub/widget.py
 area: hub
 aliases: [widget.py]
