@@ -321,6 +321,15 @@ def duck(on):
         _ipc("set_property", "volume", DUCKED if on else _volume)
 
 
+def idle(text):
+    """"Next song" / "pause the music" / "what's playing" with nothing on (and the PC off): say so, else None.
+    Dec 22: the chat brain answered these with "the PC's off"."""
+    t = _words(text)
+    about = WHAT.search(t) or ((NEXT.match(t) or PREV.match(t) or PAUSE.match(t) or RESUME.match(t)) and
+                               re.search(r"\b(?:songs?|track|music|playing|skip)\b", t))
+    return "Nothing's playing, sir." if about and not playing() else None
+
+
 def handle(text):
     """A reply if this was about music, else None (so the rest of Hikari answers it)."""
     t = _words(text)

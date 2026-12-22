@@ -13,6 +13,7 @@ Fix plan for these and the Dec 3 critiques: [[Issues and fix plan]].
 - [ ] Dec 22: in a dark room the webcam sees almost nothing (5-10/255), so gestures and item memory need a light on ([[camera]]).
 - [x] Dec 22 (live test on the hubs): asking about or cancelling a timer got made-up answers; 'cancel the pasta timer' cancelled everything; timers and alarms were lost on every update/restart (hub and PC); 'this weekend' weather was guessed (only 2 days loaded); calendar and weather took 8-14 s; no exact music volume; 'dim the lights a bit', 'dim the wall', 'change the scene' went to the chat brain; PC wall scenes changed the PC's own screen instead of the hub's projector. Fixed ([[hub-hub_timers]], [[hub-hub_weather]], [[hub-hub_calendar]], [[skills-projector_wall]]).
 - [x] Dec 22: with the camera Nano hung, every sentence to the AI Nano waited 90 s for it (it still accepts connections). `_peer` now sends a 4 s ping first ([[hub-nano_hub]]).
+- [x] Dec 22: a pointing hand ("next song") made him say "the PC's off" about 25 times in 8 minutes with nothing playing. Music gestures are now silent when nothing plays and the PC is off; asked aloud he says "Nothing's playing" (`room_music.idle`).
 - [ ] Dec 22: 'dim the wall' doesn't dim the wall video (only the drawn scenes).
 
 - [x] Dec 22: hub (B) stopped listening while it checked each short phrase (387 `mic: fell behind` in a week, up to 13 s each). Now checked on their own thread ([[hub-nano_hub]] `SpotEar`).
