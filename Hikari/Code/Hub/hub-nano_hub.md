@@ -5,7 +5,7 @@ path: hub/nano_hub.py
 summary: "Hikari room hub: runs on the Jetson Nano (or a Pi) with a USB speakerphone"
 aliases: [nano_hub.py]
 tags: [code, hub]
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 # hub/nano_hub.py
 
@@ -127,3 +127,5 @@ Dec 15: `_camera_photo`, `_camera_ask` (free vision via [[hub-hub_vision]]), `_c
 - Dec 17: `_early_role()` reads HUB_ROLE before `import camera` (AI Nano: no OpenCV); `env_keys()` cached by file mtime/size; `_ring` naps until due (max 30 s).
 
 Dec 21 (later): the wake/follow-up yes-no judge (`JUDGE`) used the retired `llama-3.1-8b-instant` (404 'choices'), so `woke_for_me` always fell back to yes and TV talk woke him. Now `openai/gpt-oss-20b`, `reasoning_effort: low`, 64 tokens; tested live on B: a TV line -> no, a request -> yes.
+
+Dec 22: `SpotEar` hears short phrases on its own thread, so the wake loop keeps listening (it used to stop up to 13 s per phrase and drop the audio: 387 `mic: fell behind` in a week). Only the newest phrase waits; answers older than 12 s are dropped. `transcribe()` = `_hear()` + [[mishears]]. An empty answer from the yes/no judge counts as "don't know", not no ("What time is it?" was dropped as not for him).
