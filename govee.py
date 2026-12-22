@@ -32,7 +32,8 @@ COLOURS = {
 }
 WHITES = {"warm white": 2700, "warm": 2700, "white": 4000, "cool white": 6500, "cool": 6500,
           "daylight": 6500, "natural": 4000}
-_found = {"ip": None, "at": 0.0}
+_found = {"ip": None, "at": 0.0, "rest": 0.0}  # rest: no LAN search until then (the cloud works, the search found nothing)
+LAN_REST = 600
 _cloud_device = {}
 
 
@@ -97,6 +98,8 @@ def lan_ip():
         return os.getenv("GOVEE_IP")
     if _found["ip"] and time.time() - _found["at"] < 3600:
         return _found["ip"]
+    if time.time() < _found["rest"]:  # Dec 22: every light command searched 4 s for a light without LAN Control
+        return None
     ip = scan()
     if ip:
         _found.update(ip=ip, at=time.time())
@@ -179,6 +182,8 @@ def cloud_did_it(key, instance, value, tries=2):
 
 def _now(key):
     """What the light is at, as far as we know: {"on": bool or None, "level": percent or None}."""
+    if time.time() - _set["at"] < 20 and _set["on"] is not None:  # the cloud's answer lags a change by seconds
+        return {"on": _set["on"], "level": _set["level"]}
     try:
         got = cloud_state(key) if key else {}
     except Exception as e:
@@ -224,7 +229,7 @@ def control(action, value=None, key=None):
         done = "Light set to {}, sir.".format("warm white" if k < 3500 else "white")
     else:
         return "I don't know that light setting, sir."
-    _set["on"] = action != "off"
+    _set.update(on=action != "off", at=time.time())
     if action == "brightness":
         _set["level"] = level
     if lan_send(*lan):
@@ -234,12 +239,15 @@ def control(action, value=None, key=None):
     if key:
         try:
             if cloud_send(key, *cloud):
+                _found["rest"] = time.time() + LAN_REST
                 return done
         except Exception as e:
             _log("cloud failed:", e)
+        _found["rest"] = 0.0
         # No answer (or an error) doesn't mean it didn't happen: look before saying so.
         if cloud_did_it(key, cloud[1], cloud[2]):
             return done
+        _set["at"] = 0.0
         return "The light didn't answer, sir."
     return ("I can't find the light, sir. Turn on LAN Control for it in the Govee Home app, "
             "or add a Govee API key.")
@@ -277,7 +285,7 @@ def parse(text):
 
 FOLLOW_SECONDS = 180     # "turn it back on" counts as the light for this long after a light command
 _last = {"at": 0.0}
-_set = {"on": None, "level": None}  # what we last told the light
+_set = {"on": None, "level": None, "at": 0.0}  # what we last told the light
 _BIT = r"(?: (?:a (?:little|bit|little bit)|a tad|some|slightly|more))*"
 _DIMMER = re.compile(r"(?:dim|lower) " + _LIGHT + r" (?:a (?:little|bit|little bit)|a tad|slightly|more|some more)(?: more)?|"
                      r"(?:make |turn )?" + _LIGHT + _BIT + r" dimmer|(?:turn|bring) " + _LIGHT + r" down" + _BIT + r"|"

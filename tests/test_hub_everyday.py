@@ -286,3 +286,22 @@ def test_music_gesture_is_silent_when_nothing_plays(monkeypatch):
     assert not any(hub._kit_action(a) for a in ("next", "previous", "volume_up", "play_pause")) and not asked
     monkeypatch.setattr(nano.music, "playing", lambda: True)
     assert hub._kit_action("next") and asked == ["next song"]
+
+
+def test_lights_skip_the_lan_search_once_the_cloud_works(monkeypatch):
+    import govee
+    scans, ok = [], [True]
+    monkeypatch.delenv("GOVEE_IP", raising=False)
+    monkeypatch.setattr(govee, "_found", {"ip": None, "at": 0.0, "rest": 0.0})
+    monkeypatch.setattr(govee, "_set", {"on": None, "level": None, "at": 0.0})
+    monkeypatch.setattr(govee, "scan", lambda wait=2.0: scans.append(1))
+    monkeypatch.setattr(govee, "cloud_send", lambda *a: ok[0])
+    monkeypatch.setattr(govee, "cloud_did_it", lambda *a: False)
+    monkeypatch.setattr(govee, "cloud_state", lambda k: {"powerSwitch": 0, "brightness": 90})  # stale
+    assert govee.control("brightness", 50, "k") == "Light at 50 percent, sir."
+    assert govee.control("step", -20, "k") == "Light at 30 percent, sir."
+    assert govee.control("state", key="k") == "The light is on, sir, at 30 percent." and len(scans) == 1
+    ok[0] = False  # the cloud stopped working: search the network again
+    govee.control("off", key="k")
+    govee.control("off", key="k")
+    assert len(scans) == 2
