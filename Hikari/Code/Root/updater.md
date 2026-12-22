@@ -5,7 +5,7 @@ path: updater.py
 summary: "Hikari keeps himself up to date from GitHub releases, and rolls back a bad one"
 aliases: [updater.py]
 tags: [code, root]
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 # updater.py
 
@@ -55,3 +55,5 @@ Dec 3: `latest_release(min_age=)` (newest release old enough, by version order),
 `start_watch()` (from [[main]]) checks every 30 min; `check_while_running()` takes a new release only when idle: no Hikari request and no key/mouse input for 10 min, and no background job running. Then it restarts and says "I've updated myself to ...". `brain/llm.py` sets `last_turn`.
 
 Dec 21: `git stash` runs with `-c user.name=Hikari -c user.email=hikari@localhost` (the Nanos have no git identity; an edited copy never updated) and logs when it fails.
+
+Dec 22: `restart()` marks every open file close-on-exec first (`_close_on_exec`). OpenCV's webcam stayed open across `execv`, so after each update the hub's own camera was "busy" until a USB reset.

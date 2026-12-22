@@ -8,6 +8,7 @@ updated: 2026-12-22
 
 Overwrite this when you stop working. Keep it short.
 
+- **Task:** Dec 22 camera fixes (Claude): lock-up after updates, crash on "camera off", sharper pictures, faster looks ([[camera]]). **Next:** ziad: with a light on, "what's this?" and "scan this page"; `journalctl -u jarvis-hub | grep camera` on A.
 - **Task:** Dec 22 vault look (Claude): [[Hikari Cosmos]] plugin. **Next:** ziad tries it and says what to tune (Settings > Hikari Cosmos). Idea for later: the black hole pulses when Hikari talks.
 - **Task:** Dec 21 natural backup voice on both Nanos (Claude): [[hub-backup_voice]]. **Next:** none; Arabic backup voice if ziad wants it.
 - **Task:** Dec 21 deaf to his name after 60 short phrases an hour (Claude): fixed in `SpotBudget` ([[hub-nano_hub]]). **Next:** watch `short word heard` lines keep coming past 60 an hour on B.

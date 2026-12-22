@@ -2,12 +2,14 @@
 type: issue
 tags: [issue]
 summary: "Open problems as of Dec 2 2026; update when fixed"
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 # Known issues
 
 Fix plan for these and the Dec 3 critiques: [[Issues and fix plan]].
 
+- [x] Dec 22: camera "stuck starting up": the PC's own camera, paused because Discord was open. Now it says so and the room camera answers. Same night: camera busy after each hub update (leaked across `execv`), hub crash on "camera off", 46 s looks ([[camera]], [[updater]]).
+- [ ] Dec 22: in a dark room the webcam sees almost nothing (5-10/255), so gestures and item memory need a light on ([[camera]]).
 - [x] Dec 21: robot voice whenever Fish failed: Piper never ran on JetPack 4. Now [[hub-backup_voice]] (English only; Arabic is still espeak-ng).
 - [x] Dec 21: Hikari deaf to his name for ~30 min at a time (22:01-22:29, 23:16 on): `SpotBudget` dropped every short phrase after 60 in an hour, which TV/call chatter uses up. This was probably what "B breaks after the cable" really was. Past 60 they now go to the local Whisper ([[hub-nano_hub]]). Still open: 6 a minute cap, and local hearing makes the mic fall behind a few seconds.
 - Note: the EMEET gates silence to RMS ~1 (peak 5) in a quiet room; that is not a muted mic. Test with real sound (Dec 21).

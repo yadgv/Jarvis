@@ -5,7 +5,7 @@ path: hub/nano_hub.py
 summary: "Hikari room hub: runs on the Jetson Nano (or a Pi) with a USB speakerphone"
 aliases: [nano_hub.py]
 tags: [code, hub]
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 # hub/nano_hub.py
 
@@ -127,3 +127,5 @@ Dec 15: `_camera_photo`, `_camera_ask` (free vision via [[hub-hub_vision]]), `_c
 - Dec 17: `_early_role()` reads HUB_ROLE before `import camera` (AI Nano: no OpenCV); `env_keys()` cached by file mtime/size; `_ring` naps until due (max 30 s).
 
 Dec 21 (later): the wake/follow-up yes-no judge (`JUDGE`) used the retired `llama-3.1-8b-instant` (404 'choices'), so `woke_for_me` always fell back to yes and TV talk woke him. Now `openai/gpt-oss-20b`, `reasoning_effort: low`, 64 tokens; tested live on B: a TV line -> no, a request -> yes.
+
+Dec 22: `PC POST /camera/do` (`_camera_from_pc`) runs a camera sentence for the PC; the camera page's Recent list only gets desk arrivals/departures when they change (it was filled 4x a second).

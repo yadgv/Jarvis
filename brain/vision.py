@@ -17,7 +17,7 @@ def look(image_b64: str, question: str, system: str, media_type: str = "image/jp
                     {"type": "image_url", "image_url": {"url": f"data:{media_type};base64,{image_b64}"}}]}]}
             body.update(target.get("extra") or {})
             try:
-                r = requests.post(target["url"], headers=target["headers"], json=body, timeout=(4, 45))
+                r = requests.post(target["url"], headers=target["headers"], json=body, timeout=(4, 15))  # an overloaded Gemini held a look for 45 s (Dec 22)
                 if r.status_code != 200:
                     raise providers.backup.ProviderError(f"{target['who']} error {r.status_code}: {r.text[:200]}",
                                                          r.status_code)
