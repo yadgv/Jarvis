@@ -48,8 +48,8 @@ def voice_text(token, file_id, groq_key, stt_url):
     return (r.json().get("text") or "").strip() if r.ok else ""
 
 
-def handle(update, keys, answer, log, stt_url=""):
-    """Answer one message. The reply sent, or None."""
+def handle(update, keys, answer, log, stt_url="", private=None):
+    """Answer one message. The reply sent, or None. private(text): keep this one out of the log."""
     token = keys.get("TELEGRAM_BOT_TOKEN")
     msg = update.get("message") or {}
     chat, sender = (msg.get("chat") or {}).get("id"), (msg.get("from") or {}).get("id")
@@ -71,7 +71,7 @@ def handle(update, keys, answer, log, stt_url=""):
             call(token, "sendChatAction", chat_id=chat, action="typing")
         except Exception:
             pass
-        log("You (phone):", text)
+        log("You (phone):", "(Lock-in)" if private and private(text) else text)
         try:
             reply = answer(text) or "Done, sir."
         except Exception as e:
@@ -81,7 +81,7 @@ def handle(update, keys, answer, log, stt_url=""):
     return reply
 
 
-def loop(get_keys, pc_up, answer, log, stt_url="", sleep=time.sleep):
+def loop(get_keys, pc_up, answer, log, stt_url="", sleep=time.sleep, private=None):
     """Poll Telegram while the PC is off. Never returns."""
     offset, said, conflicts = None, False, 0
     while True:
@@ -102,7 +102,7 @@ def loop(get_keys, pc_up, answer, log, stt_url="", sleep=time.sleep):
             for u in updates:
                 offset = u["update_id"] + 1
                 try:
-                    handle(u, keys, answer, log, stt_url)
+                    handle(u, keys, answer, log, stt_url, private)
                 except Exception as e:
                     log("telegram: couldn't answer: {}".format(e))
         except Exception as e:

@@ -31,6 +31,7 @@ else to the free brains: the same path as talking to it in the room.
   GET /widget             tiny status for a Home Screen widget (Scriptable) or a Shortcut (phone token)
   (routes=)               more phone-token routes, {"GET /x": fn(query) -> dict, "POST /x": fn(body) -> dict}
                           "PC POST /x": fn(pairing_token, body) -> dict (None = not paired), for PC Hikari
+  GET /lockin/            the Lock-in app (phone_web/lockin/); POST /lockin/sync = its small copy of today (hub/lockin.py)
   POST /projector         PC Hikari forwarding a projector/desk tool when PROJECTOR_ON_HUB (pairing token)
   POST /presence {"state": "home"|"away"}  from the iPhone's arrive/leave-home Shortcut automations
                           (same header); {"ok": true, "state": ..}
@@ -80,6 +81,24 @@ _STATIC = {
     "/tabs.js": ("tabs.js", "text/javascript; charset=utf-8"),
     "/hikari-widget.js": ("hikari-widget.js", "text/plain; charset=utf-8"),
 }
+_KINDS = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
+          ".png": "image/png", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json; charset=utf-8"}
+
+
+def _add_lockin():
+    """The Lock-in app (phone_web/lockin/, copied from its own project) at /lockin/: only the files that are there."""
+    top = os.path.join(WEB_DIR, "lockin")
+    for folder, _, names in os.walk(top):
+        for name in names:
+            kind = _KINDS.get(os.path.splitext(name)[1])
+            if kind:
+                rel = os.path.relpath(os.path.join(folder, name), WEB_DIR).replace(os.sep, "/")
+                _STATIC["/" + rel] = (rel, kind)
+    if "/lockin/index.html" in _STATIC:
+        _STATIC["/lockin/"] = _STATIC["/lockin/index.html"]
+
+
+_add_lockin()
 
 
 def allowed_address(ip):
@@ -114,7 +133,7 @@ def load_token(keys, path):
 
 def make_handler(token, answer, log, stats=None, live=None, pc_alive=None, presence=None, history=None,
                  camera=None, camera_live=None, camera_preview=None, camera_stats=None, health=None,
-                 agency=None, camera_photo=None, camera_ask=None, routes=None):
+                 agency=None, camera_photo=None, camera_ask=None, routes=None, private=None):
     routes = dict(routes or {})
 
     class Handler(http.server.BaseHTTPRequestHandler):
@@ -210,6 +229,11 @@ def make_handler(token, answer, log, stats=None, live=None, pc_alive=None, prese
             if not self._ok():
                 return
             path = self.path.partition("?")[0]
+            if path == "/lockin":  # before the hand-over: that would follow the redirect and lose the "/"
+                self.send_response(301)
+                self.send_header("Location", "/lockin/")
+                self.send_header("Content-Length", "0")
+                return self.end_headers()
             if self._proxied(path):
                 return
             if path == "/ping":
@@ -449,13 +473,14 @@ def make_handler(token, answer, log, stats=None, live=None, pc_alive=None, prese
             text = str(data.get("text", "")).strip()[:2000]
             if not text:
                 return self._send({"reply": ""})
-            log("You (iPhone):", text)
+            hide = bool(private) and private(text)  # Lock-in app phrases stay out of the log
+            log("You (iPhone):", "(Lock-in)" if hide else text)
             try:
                 reply = answer(text) or "Done, sir."
             except Exception as e:
                 log("phone answer failed: {}: {}".format(type(e).__name__, e))
                 reply = "Sorry sir, something went wrong on the hub."
-            log("Hikari (iPhone):", reply)
+            log("Hikari (iPhone):", "(Lock-in)" if hide else reply)
             return self._send({"reply": reply})
 
         def log_message(self, *a):
@@ -471,14 +496,14 @@ class _Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
 
 def start(keys, token_path, answer, log, port=None, stats=None, live=None, pc_alive=None, presence=None, history=None,
           camera=None, camera_live=None, camera_preview=None, camera_stats=None, health=None, agency=None,
-          camera_photo=None, camera_ask=None, routes=None):
+          camera_photo=None, camera_ask=None, routes=None, private=None):
     """Serve in the background. The server, or None if the port is taken."""
     token = load_token(keys, token_path)
     port = int(port if port is not None else keys.get("PHONE_PORT") or PORT)
     try:
         srv = _Server(("0.0.0.0", port), make_handler(token, answer, log, stats, live, pc_alive, presence, history,
                                                              camera, camera_live, camera_preview, camera_stats, health,
-                                                             agency, camera_photo, camera_ask, routes))
+                                                             agency, camera_photo, camera_ask, routes, private))
     except OSError as e:
         log("phone API: couldn't open port {}: {}".format(port, e))
         return None

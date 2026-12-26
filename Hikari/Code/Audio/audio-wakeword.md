@@ -5,7 +5,7 @@ path: audio/wakeword.py
 summary: "Listens for 'Hey Hikari' using openWakeWord (free, runs on the Pi), and for just 'Hikari' (WAKE_ON_NAME) with a two-step check: a short word said on i"
 aliases: [wakeword.py]
 tags: [code, audio]
-updated: 2026-12-22
+updated: 2026-12-26
 ---
 # audio/wakeword.py
 
@@ -35,3 +35,4 @@ Part of [[Audio MOC]]
 Dec 3: feeds every chunk to [[mic_health]]; a minute of pure zeros returns `("mic_dead", None)` so [[main]] can switch mics.
 
 Dec 22: when the hinted reading says it's his name and the plain one doesn't, Groq's big Whisper (no hint; as Arabic for Nour) decides. The small model had read nearly every "Hikari" as something else, so only "Hey Jarvis" got through. Words that don't look like his name still never leave the PC.
+Dec 26: Lock-in app phrases are hidden in the wake log ([[lockin_link]]).

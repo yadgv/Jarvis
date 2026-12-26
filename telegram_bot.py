@@ -262,15 +262,17 @@ def handle(update):
     if reply:
         send(chat, reply)
         return reply
-    print(f"You (phone): {text}")
+    import lockin_link
     import ui_events
-    ui_events.emit("you", f"(phone) {text}")
+    hide = lockin_link.matches(text)  # Lock-in app phrases stay out of the log
+    print(f"You (phone): {lockin_link.HIDDEN if hide else text}")
+    ui_events.emit("you", f"(phone) {lockin_link.HIDDEN if hide else text}")
     try:
         reply = _think(text) or "Done."
     except Exception as e:
         print(f"[telegram] brain error: {e}")
         reply = "I'm having trouble reaching my servers, sir."
-    print(f"HIKARI (phone): {reply}")
+    print(f"HIKARI (phone): {lockin_link.HIDDEN if hide else reply}")
     send(chat, reply)
     return reply
 

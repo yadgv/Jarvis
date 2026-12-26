@@ -50,6 +50,7 @@ from skills import briefing, habits, jobs, mcp_tools, modes, prayer, reminders, 
 import skills  # noqa: E402
 import telegram_bot  # noqa: E402
 import room_hub  # noqa: E402
+import lockin_link  # noqa: E402  (the Lock-in app on the room hub)
 import dictation  # noqa: E402
 import room_context  # noqa: E402
 
@@ -374,10 +375,10 @@ def heard_part(sentence: str, seconds: float) -> str:
     return " ".join(words[: round(share * len(words))])
 
 
-def say(text: str):
-    """Speak a fixed line (and show it in the window)."""
-    print(f"{language.name().upper()}: {text}")
-    ui_events.emit("jarvis", text)
+def say(text: str, private: bool = False):
+    """Speak a fixed line (and show it in the window). private: a Lock-in app reply, kept out of the log."""
+    print(f"{language.name().upper()}: {lockin_link.HIDDEN if private else text}")
+    ui_events.emit("jarvis", text)  # the window only shows it
     ui_events.emit("status", "speaking")
     speak(text)
 
@@ -634,6 +635,13 @@ def main():
                     need_wake = conv_until <= time.time() or config.FOLLOWUP_SECONDS <= 0
                 else:
                     need_wake = True
+                stream.start()
+                continue
+            private = lockin_link.answer(text)
+            if private:  # the Lock-in app: said here, but never logged, remembered or sent to a model
+                say(private, private=True)
+                conv_until = time.time() + conversation_seconds()
+                need_wake = typed is not None or config.FOLLOWUP_SECONDS <= 0
                 stream.start()
                 continue
             print(f"You: {text}  [{'typed' if typed is not None else f'stt {time.perf_counter() - t_heard:.1f}s'}]")

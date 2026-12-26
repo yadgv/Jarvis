@@ -44,6 +44,9 @@ def result(holder, timeout=8.0) -> str:
     text = holder["text"].strip()
     if len(text.split()) < MIN_WORDS:
         return ""
+    import lockin_link
+    if lockin_link.matches(text):  # it would go along to the model
+        return ""
     print(f"[room] heard before the wake word: {text[:200]}")
     return text
 

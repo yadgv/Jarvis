@@ -1011,7 +1011,7 @@ class Kit:
             act = self.settings.get("gestures").get(fired, "nothing")
             self.counts["gestures"] += 1
             self.last_gesture = "{} -> {}".format(fired, act)
-            self.log("camera: gesture {} -> {}".format(fired, act))
+            self.log("camera: gesture {} -> {}".format(fired, "say" if act.startswith("say:") else act))
             if act != "nothing":
                 threading.Thread(target=self._do_action, args=(fired, act), daemon=True).start()
 

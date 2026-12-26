@@ -5,7 +5,7 @@ path: hub/nano_hub.py
 summary: "Hikari room hub: runs on the Jetson Nano (or a Pi) with a USB speakerphone"
 aliases: [nano_hub.py]
 tags: [code, hub]
-updated: 2026-12-22
+updated: 2026-12-26
 ---
 # hub/nano_hub.py
 
@@ -133,3 +133,4 @@ Dec 22: `SpotEar` hears short phrases on its own thread, so the wake loop keeps 
 Dec 22: `_peer` pings the other Nano (4 s) before any call that may wait over 5 s, unless it answered in the last 5 s: a hung Nano made every sentence wait 90 s.
 
 Dec 22: `JUDGE_PROMPT` reworded: the old one said no to "Can you see my hand?" as a follow-up; the new one got all 6 test requests right and 1 of 8 bits of chatter wrong (3 of those weren't answered, Groq was busy). Its `max_tokens` is 200: Groq counts the whole reserve against its per-minute limit.
+Dec 26: `Hub.private` / `answer` handle Lock-in app phrases before anything else and record nothing; `Voice.say(private=True)` ([[hub-lockin]]).

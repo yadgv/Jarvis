@@ -922,6 +922,11 @@ def clip_last_reply(spoken: str):
 def think_stream(user_text: str, followup: bool = False, note: str = "", exclude_tools=(), device: str = "pc"):
     """See _think_stream. Waits if another turn (say, from his phone) is running.
     device: who asked ("pc", "hub", "telegram"), for the Stats page."""
+    import lockin_link
+    private = lockin_link.answer(user_text)  # the Lock-in app: no model, history or stats
+    if private:
+        yield private
+        return
     with _turn_lock:
         try:
             import updater
