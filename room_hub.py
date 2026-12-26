@@ -213,13 +213,20 @@ def claim_wake():
     threading.Thread(target=heartbeat_once, kwargs={"woke": True}, daemon=True, name="hub-claim").start()
 
 
+LOCKIN_EVERY = 600  # seconds: the Lock-in app's goal names and prayer times (lockin_link.py)
+
+
 def _heartbeat():
-    was, last_health = None, 0.0
+    import lockin_link
+    was, last_health, last_lockin = None, 0.0, 0.0
     while True:
         want = time.time() - last_health >= HEALTH_EVERY
         ok = heartbeat_once(health=want)
         if ok and want:
             last_health = time.time()
+        if ok and time.time() - last_lockin >= LOCKIN_EVERY:
+            lockin_link.refresh()
+            last_lockin = time.time()
         if ok != was and hub_address():
             print(f"[hub] heartbeat to the room hub at {hub_address()}: " + ("ok" if ok else "no answer"))
             was = ok

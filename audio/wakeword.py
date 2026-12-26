@@ -245,7 +245,9 @@ def _heard_name(audio, quiet: bool = False) -> bool:
         _switch_for(name_language(text))
     if config.WAKE_DEBUG or (text and (named or not quiet)):
         second = f" (without the hint: {plain!r}{'' if named else ', not his name'})" if is_name(text) else ""
-        print(f"[wake] short word heard: {text!r}{second}")
+        import lockin_link
+        hide = lockin_link.matches(text)
+        print(f"[wake] short word heard: {lockin_link.HIDDEN if hide else repr(text) + second}")
     return named
 
 

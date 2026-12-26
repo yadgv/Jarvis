@@ -241,3 +241,50 @@ def test_the_camera_nano_keeps_no_second_copy(nano, tmp_path):
     assert h.answer("I prayed Asr") == "I can't reach the hub's other half, sir. Tap it in the app."
     assert "error" in h.lockin_sync(copy())
     assert not (tmp_path / "lockin.json").exists()
+
+
+# --- PC Hikari ---------------------------------------------------------------------------------------------
+@pytest.fixture
+def link(hub, monkeypatch):
+    import lockin_link
+    asked = []
+
+    def post(body, timeout=0):
+        asked.append(body)
+        return hub.for_pc(body)
+    monkeypatch.setattr(lockin_link, "_post", post)
+    lockin_link.refresh()
+    del asked[:]
+    lockin_link.asked = asked
+    return lockin_link
+
+
+def test_the_pc_passes_only_lockin_phrases_on(link, monkeypatch):
+    assert link.answer("play some music") is None and link.asked == []
+    assert link.answer("what's left today").startswith("As of 3:10 PM")
+    assert link.goal_names() == ["20 min workout", "Quran, 2 pages"] and "2027-01-03" in link.times()
+    monkeypatch.setattr(link, "_post", lambda body, timeout=0: None)
+    link.refresh()  # the hub is off: what it said before is kept
+    assert link.answer("I did my workout") == "I can't reach the hub, sir. Tap it in the app."
+
+
+def test_not_connected_on_the_pc():
+    import lockin_link
+    assert lockin_link.answer("what's left today") is None
+
+
+def test_no_model_history_or_usage_on_the_pc(link, monkeypatch, capsys):
+    import telegram_bot
+    from brain import llm, usage
+
+    def never(*a, **k):
+        raise AssertionError("something else saw a Lock-in phrase")
+    monkeypatch.setattr(usage, "begin", never)
+    monkeypatch.setattr(llm, "_think_stream", never)
+    assert "".join(llm.think_stream("what's left today")).startswith("As of 3:10 PM")
+    sent = []
+    monkeypatch.setattr(telegram_bot, "send", lambda chat, text: sent.append(text))
+    monkeypatch.setattr(telegram_bot, "_allowed", lambda: [7])
+    telegram_bot.handle({"message": {"chat": {"id": 7}, "from": {"id": 7}, "text": "what's left today"}})
+    out = capsys.readouterr().out
+    assert sent and sent[0].startswith("As of 3:10 PM") and "Asr" not in out and "left today" not in out

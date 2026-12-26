@@ -3726,7 +3726,7 @@ class Hub:
                 continue
             self.last_reply = "" if hush else reply  # goes along in the "was that for me?" check
             self.voice.on_start = self.spoke  # writes the stats line when the first audio plays
-            self.voice.say(reply, private=hush)
+            self.voice.say(reply, **({"private": True} if hush else {}))
             self.spoke()  # (no-op if it already ran)
             stale = self.mic.flush()  # what was heard while thinking/speaking (incl. our own voice) is old
             if stale >= 1.0:
