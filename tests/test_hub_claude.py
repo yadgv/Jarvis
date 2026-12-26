@@ -56,3 +56,26 @@ def test_failure_falls_back_quietly(tmp_path, monkeypatch):
     reply, why = hub_claude.ask("x", {"ANTHROPIC_API_KEY": "k"}, runner=str(tmp_path / "none"),
                                 usage_path=str(tmp_path / "u.json"), log=lambda *a: None)
     assert reply is None and "didn't answer" in why
+
+
+def test_api_leaves_room_to_think_and_counts_todays_price(monkeypatch):
+    """Sonnet always thinks first and that counts as output: a 600 limit could leave no words at all."""
+    sent = {}
+
+    class Reply:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self):
+            return json.dumps({"content": [{"type": "thinking", "thinking": ""}, {"type": "text", "text": "Yes, sir."}],
+                               "usage": {"input_tokens": 1000000, "output_tokens": 100000}}).encode()
+
+    def urlopen(req, timeout):
+        sent.update(json.loads(req.data.decode()))
+        return Reply()
+    monkeypatch.setattr(hub_claude.urllib.request, "urlopen", urlopen)
+    assert hub_claude._api("hi", {"ANTHROPIC_API_KEY": "k"}, 5) == ("Yes, sir.", 3.0)
+    assert sent["max_tokens"] >= 2000 and sent["output_config"] == {"effort": "low"}

@@ -21,9 +21,9 @@ HUB_DIR = os.path.expanduser("~/.jarvis-hub")
 RUNNER = os.path.join(HUB_DIR, "claude")
 USAGE_FILE = os.path.join(HUB_DIR, "claude_usage.json")
 API_URL = "https://api.anthropic.com/v1/messages"
-API_MODEL = "claude-sonnet-5-5"
-# Rough $ per million tokens (in, out) for the budget guard; override with HUB_CLAUDE_PRICE="3,15".
-API_PRICE = (3.0, 15.0)
+API_MODEL = "claude-sonnet-5-6"
+# Rough $ per million tokens (in, out) for the budget guard; override with HUB_CLAUDE_PRICE="2,10".
+API_PRICE = (2.0, 10.0)
 SYSTEM = ("You are Hikari, Ziad's home assistant, answering out loud through his room speaker. "
           "He reached you by saying 'think hard' or 'ask Claude': just answer the question. Call him sir. Reply in at most four short spoken sentences: no markdown, lists or code.")
 
@@ -91,7 +91,8 @@ def _cli(prompt, runner, timeout):
 
 
 def _api(prompt, keys, timeout):
-    body = json.dumps({"model": keys.get("HUB_CLAUDE_MODEL") or API_MODEL, "max_tokens": 600, "system": SYSTEM,
+    body = json.dumps({"model": keys.get("HUB_CLAUDE_MODEL") or API_MODEL, "max_tokens": 4000, "system": SYSTEM,
+                       "output_config": {"effort": "low"},   # it always thinks first, and that counts as output
                        "messages": [{"role": "user", "content": prompt}]}).encode("utf-8")
     req = urllib.request.Request(API_URL, data=body, headers={
         "x-api-key": keys["ANTHROPIC_API_KEY"], "anthropic-version": "2023-06-01", "content-type": "application/json"})
