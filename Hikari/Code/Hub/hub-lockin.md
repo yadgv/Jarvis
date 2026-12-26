@@ -15,5 +15,7 @@ aliases: [lockin.py]
 - `POST /lockin/pc` (pairing token): `{}` = goal names and times, `{"text"}` = the reply. Used by [[lockin_link]].
 - Phrases: [[lockin_words]]. Asking works; logging by voice is not built yet ("Tap it in the app").
 - **Privacy:** `Hub.answer` checks `Hub.private` first, before models, chat history, stats and memory. Logs show "(Lock-in)", replies aren't kept as sound files. (Speech-to-text still hears the sentence, like any other.)
-- Split hub: the copy is on the AI Nano; the camera Nano says it can't reach it instead of guessing.
+- Split hub: the copy is on the AI Nano. The camera Nano gets only the goal names (`Names`, `~/.jarvis-hub/lockin_names.json`, sent over `/peer`) so it can pass these phrases on without recording them; AI Nano down = "I can't reach the hub's other half".
+- "Disconnect" in the app sends `{"forget": true}`: the hub deletes its copy, the camera Nano and PC drop the names.
+- Not answered by email (`hub/email_tasks.py`): he is told to open the app.
 - Tests: `tests/test_lockin.py`.

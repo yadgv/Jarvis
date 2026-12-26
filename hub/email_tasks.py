@@ -45,8 +45,9 @@ def request_of(msg, me):
 
 
 class EmailTasks:
-    def __init__(self, mailer, answer, ping, log=print):
+    def __init__(self, mailer, answer, ping, log=print, private=None):
         self.mailer, self.answer, self.ping, self.log = mailer, answer, ping, log
+        self.private = private or (lambda text: False)
 
     def on_mails(self, mails):
         """mails: [(uid, sender, subject, snippet)] new from the EmailWatcher. Returns the requests answered."""
@@ -76,6 +77,11 @@ class EmailTasks:
             msg = heads.get(uid)
             text = request_of(msg, me) if msg is not None else None
             if not text:
+                continue
+            if self.private(text):  # the Lock-in app: not in the log, and no answer spread over Telegram
+                self.log("[email-task] (Lock-in)")
+                self.ping("I don't answer that one by email, sir. Open the Lock-in app.")
+                done.append(text)
                 continue
             self.log("[email-task] {}".format(text[:80]))
             try:

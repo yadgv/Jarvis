@@ -114,7 +114,6 @@ import hub_upgrade  # noqa: E402  ("upgrade yourself": to the PC, or Claude Code
 import power_guard  # noqa: E402  (weak supply / heat: camera and Whisper step down, back up when calm)
 import offline_math  # noqa: E402  (sums and unit conversions with no internet)
 import lockin  # noqa: E402  (the Lock-in app: his day, answered here and nowhere else)
-import lockin_words  # noqa: E402
 import backup_voice  # noqa: E402  (natural offline voice when Fish is down)
 import net_watch  # noqa: E402  (cable/Wi-Fi back after a drop: stop resting what failed meanwhile)
 from quiet import quiet  # noqa: E402  (ignored errors, printed with HIKARI_DEBUG=1)
@@ -2267,7 +2266,11 @@ class Hub:
         self.voice = Voice(spk_dev)
         if self.role == "camera":  # the AI Nano has the speakerphone: speak there while it's up
             say = self.voice.say
-            self.voice.say = lambda text: None if self._peer({"say": text}) else say(text)
+
+            def say_there(text, private=False):
+                if not self._peer({"say": text, "private": private}):
+                    say(text, private=private)
+            self.voice.say = say_there
         self.mic = Mic(mic_dev) if self.role != "camera" else None
         self.noise = 300.0
         self.activity = hub_tasks.ActivityLog(HUB_DIR)
@@ -2283,7 +2286,8 @@ class Hub:
                                     self.ping, self._run_quiet, decide=autonomy.council_decider(self.brain.keys,
                                                                                                 self.activity),
                                     on_level=self._agency_level, other_last=self._auto_last)
-        self.email_tasks = email_tasks.EmailTasks(self.agency.mailer, lambda t: self.answer(t, "email"), self.ping, log)
+        self.email_tasks = email_tasks.EmailTasks(self.agency.mailer, lambda t: self.answer(t, "email"), self.ping, log,
+                                                   private=self.private)
         self.why = proactive.WhyLog(HUB_DIR)
         self.desk = presence.Desk(HUB_DIR, light=lambda action: govee.control(action, None, self.brain.keys().get(
             "GOVEE_API_KEY")), speak=self.voice.say, ping=self.ping, screen=oled.presence, log=self._desk_log,
@@ -2315,6 +2319,10 @@ class Hub:
         self.planner.extra.append(self.mail.tick)
         self.routines = routines.RoutineLearner(HUB_DIR)
         self.lockin = None if self.role == "camera" else lockin.LockIn(HUB_DIR, log=log)
+        self.lockin_names = lockin.Names(HUB_DIR) if self.role == "camera" else None
+        self.names_wake, self.names_lock = threading.Event(), threading.Lock()
+        if self.role == "ai":
+            threading.Thread(target=self._names_loop, daemon=True, name="lockin-names").start()
         self.push = web_push.Push(HUB_DIR, self.brain.keys, log=log)
         self.scenes = scenes.Scenes(HUB_DIR, light=lambda steps: self._lights(steps, "scene"), play=music.play,
                                     stop=music.stop_music, builtin_run=self.macro, log=log)
@@ -2618,7 +2626,7 @@ class Hub:
             return False
         reply = self.answer(words, "gesture")
         if reply:
-            self.voice.say(reply)
+            self.voice.say(reply, **({"private": True} if self.private(words) else {}))
         return True
 
     def _kit_deals(self, item):
@@ -2827,12 +2835,17 @@ class Hub:
             return {"ok": True}
         if "screen" in body:  # camera Nano: the OLED dims/wakes with the desk sensor (judged on the AI Nano)
             oled.presence(str(body["screen"]))
+        if "lockin" in body:  # camera Nano: the Lock-in app's goal names
+            if self.lockin_names:
+                self.lockin_names.set(body["lockin"])
+            return {"ok": True}
         if "ask" in body:  # AI Nano: a gesture shortcut's words
             return {"reply": self.answer(str(body["ask"])[:2000], str(body.get("src") or "gesture"))}
         if "oled" in body and isinstance(body["oled"], list) and body["oled"]:
             oled.show(str(body["oled"][0]), str(body["oled"][1] if len(body["oled"]) > 1 else ""))
         if "say" in body:
-            threading.Thread(target=self.voice.say, args=(str(body["say"])[:2000],), daemon=True).start()
+            threading.Thread(target=self.voice.say, args=(str(body["say"])[:2000],),
+                             kwargs={"private": True} if body.get("private") else {}, daemon=True).start()
         if "wave" in body:
             threading.Thread(target=self._camera_wave, args=(str(body["wave"])[:100],), daemon=True).start()
         return {"ok": True, "role": self.role}
@@ -3073,14 +3086,34 @@ class Hub:
 
     def private(self, text):
         """A Lock-in app phrase? Then no model, log, history, stats or memory gets it."""
-        if getattr(self, "role", "all") == "camera":  # the copy is on the AI Nano; this one only knows the fixed phrases
-            return lockin_words.read(text) is not None
-        mine = getattr(self, "lockin", None)
+        # split hub: the copy is on the AI Nano; the camera Nano only has the goal names
+        mine = getattr(self, "lockin", None) or getattr(self, "lockin_names", None)
         return bool(mine) and mine.matches(text)
+
+    def _send_names(self):
+        """AI Nano: give the camera Nano the goal names (None = not connected) when they changed."""
+        with self.names_lock:
+            names = self.lockin.goals() if self.lockin.copy else None
+            if names != getattr(self, "_names_sent", "never") and (self._peer({"lockin": names}, (2, 8)) or {}).get("ok"):
+                self._names_sent = names
+
+    def _names_loop(self):
+        while True:
+            try:
+                self._send_names()
+            except Exception as e:
+                quiet("lockin names", e)
+            self.names_wake.wait(300)
+            self.names_wake.clear()
 
     def lockin_sync(self, body):
         """POST /lockin/sync from the Lock-in app. Only one Nano keeps the copy."""
-        return self.lockin.sync(body) if self.lockin else {"error": lockin.UNREACHABLE}
+        if not self.lockin:
+            return {"error": lockin.UNREACHABLE}
+        out = self.lockin.sync(body)
+        if self.role == "ai":
+            self.names_wake.set()
+        return out
 
     def lockin_pc(self, token, body):
         """POST /lockin/pc from PC Hikari. None = not paired."""
@@ -3098,7 +3131,9 @@ class Hub:
         if self.private(text):
             self.turn_marks = self._pending = None
             _heard_at[0] = time.time()
-            return self.lockin.answer(text) if getattr(self, "lockin", None) else lockin.UNREACHABLE
+            if getattr(self, "lockin", None):
+                return self.lockin.answer(text)
+            return (self._peer({"ask": text, "src": src}) or {}).get("reply") or lockin.UNREACHABLE
         marks, self.turn_marks = getattr(self, "turn_marks", None), None
         t0, self.brain.used, self.via_pc, self.tools = time.time(), {}, False, []
         self.src, self.detail = src, None
@@ -3628,7 +3663,8 @@ class Hub:
         if self.phone.on_wifi_lately():  # Dec 10: marked out, but his phone is on the home Wi-Fi: he's here
             self.phone.report("home", "room")
             return rest
-        log("woken, but his phone says he's out: staying quiet ({!r})".format(rest or ""))
+        log("woken, but his phone says he's out: staying quiet ({!r})".format(
+            "(Lock-in)" if self.private(rest or "") else rest or ""))
         if rest and time.time() - getattr(self, "_gate_told", 0.0) > 3600:
             self._gate_told = time.time()  # once an hour, so he isn't left wondering why it went deaf
             self.voice.say("Sir, your phone says you're out, so I'm keeping quiet. Say I'm home and I'll answer.")

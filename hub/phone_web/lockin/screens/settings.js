@@ -50,7 +50,11 @@ function hikari() {
   const line = h('p', {}, hubStatus());
   const each = () => (line.isConnected ? line.textContent !== hubStatus() && (line.textContent = hubStatus()) : document.removeEventListener('second', each));
   setTimeout(() => document.addEventListener('second', each));
-  return [about, line, h('div', { class: 'buttons' }, button('Update now', async () => { await sync(); line.textContent = hubStatus(); }), button('Disconnect', () => { disconnect(); draw(); toast('Disconnected. Nothing on this phone was changed.'); }))];
+  return [about, line, h('div', { class: 'buttons' }, button('Update now', async () => { await sync(); line.textContent = hubStatus(); }), button('Disconnect', async () => {
+    const gone = disconnect();
+    draw();
+    toast(await gone ? 'Disconnected. Hikari deleted its copy.' : "Disconnected. The hub didn't answer, so it still has its last copy.");
+  }))];
 }
 
 export function settings(open) {

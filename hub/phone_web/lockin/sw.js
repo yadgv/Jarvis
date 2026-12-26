@@ -1,5 +1,5 @@
 // Keeps a copy of the app on the phone so it opens without internet. scripts/stamp.mjs fills in the next two lines.
-const VERSION = 'lock-in-fd3de5c7d968';
+const VERSION = 'lock-in-120d7f192684';
 const FILES = ["app.js","focus.js","fonts/figtree.woff2","hub.js","icons/180.png","icons/192.png","icons/512.png","./","manifest.webmanifest","records.js","screens/checkin.js","screens/forms.js","screens/missed.js","screens/month.js","screens/settings.js","screens/setup.js","screens/today.js","style.css","times.js","ui.js","vendor/adhan.js"];
 
 self.addEventListener('install', e => e.waitUntil(

@@ -46,7 +46,7 @@ export function applyWaiting(data, items, now) {
   return { data: { ...next, heard: [...heard].slice(-50) }, got };
 }
 
-let app = null, running = null, again = false, timer, trouble = false;
+let app = null, running = null, leaving = null, again = false, timer, trouble = false;
 export const hubState = () => ({ token: '', last: 0, refused: false, ...JSON.parse(localStorage.getItem(KEY)), trouble });
 const save = change => localStorage.setItem(KEY, JSON.stringify({ ...JSON.parse(localStorage.getItem(KEY)), ...change }));
 
@@ -98,9 +98,24 @@ export async function connect(typed) {
   // A header can only hold plain characters, and a token never has spaces.
   if (!/^[\x21-\x7e]+$/.test(token)) throw new Error("That doesn't look like a token. Copy it again, without spaces.");
   await running;
+  await leaving;
   save({ token, refused: false, last: 0 });
   await sync();
 }
-export const disconnect = () => { localStorage.removeItem(KEY); trouble = false; };
+// Forgets the token here and asks the hub to delete its copy. False = the hub couldn't be reached, so it still has it.
+export function disconnect() {
+  const { token } = hubState(), before = running;
+  localStorage.removeItem(KEY);
+  trouble = false;
+  leaving = (async () => {
+    await before; // a copy still on its way must not arrive after this
+    const r = await fetch(new URL('sync', document.baseURI), {
+      method: 'POST', signal: AbortSignal.timeout(5000), keepalive: true,
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: '{"forget":true}',
+    });
+    return r.ok && (await r.json()).ok === true;
+  })().catch(() => false);
+  return leaving;
+}
 // Whether the page comes from Hikari's hub at all.
 export const onHub = () => fetch('/ping', { signal: AbortSignal.timeout(5000) }).then(r => r.json()).then(r => r.hikari === true).catch(() => false);

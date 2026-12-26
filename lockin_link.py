@@ -33,8 +33,9 @@ def _post(body, timeout=4):
 def refresh():
     """Fetch the goal names and prayer times (room_hub's heartbeat calls this now and then)."""
     got = _post({})
-    if got and got.get("goals") is not None and got != _saved():
-        if got["times"] or _saved():
+    if got and got.get("goals") is not None:
+        got = got if got.get("times") else {}  # {} = he disconnected the app: forget it here too
+        if got != _saved():
             memory._write(FILE, got)
 
 
@@ -60,4 +61,9 @@ def answer(text):
     if not matches(text):
         return None
     got = _post({"text": text})
-    return UNREACHABLE if got is None else got.get("reply")
+    if got is None:
+        return UNREACHABLE
+    if not got.get("reply"):  # the hub's copy changed or is gone: look again
+        refresh()
+        return "I don't have that one, sir. Tap it in the app." if matches(text) else None
+    return got["reply"]

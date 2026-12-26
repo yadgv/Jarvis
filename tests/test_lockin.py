@@ -82,9 +82,38 @@ def test_python_38():
     ("I slept 7 hours", {"sleep": None}),
     ("when is Asr", None), ("I did my homework", None), ("what's left in the fridge", None),
     ("I prayed for good weather", None), ("I read an article about workout plans for beginners", None),
-    ("I slept badly", None), ("", None)])
+    ("I slept badly", None), ("", None),
+    ("okay what's left today", {"ask": "left"}), ("What do I still have to do today?", {"ask": "left"}),
+    ("anything left today", {"ask": "left"}), ("have I prayed Asr yet", {"ask": "left"}),
+    ("which prayers do I have left", {"ask": "left"}), ("what do I have to do today", None),
+    ("I'm done with my workout", {"goal": "g1", "how": "full"}), ("finished my workout", {"goal": "g1", "how": "full"}),
+    ("I'm done with Asr", {"prayers": ["asr"]}), ("I haven't prayed Asr yet", {"in_app": True}),
+    ("I missed the bus before Asr", None), ("I missed my call with Isha", None), ("I skipped lunch before Dhuhr", None),
+    ("I slept for two hours in class", None), ("I slept 7.5 hours last night", {"sleep": None}),
+    ("I read about workouts", None)])
 def test_phrases(said, want):
     assert words.read(said, GOALS) == want
+
+
+EVERYDAY = [{"id": "read", "name": "Read 10 pages", "tiny": "Open the book"},
+            {"id": "bed", "name": "No phone in bed", "tiny": "Phone on the desk"},
+            {"id": "focus", "name": "One focus block", "tiny": "10 minutes of work"},
+            {"id": "walk", "name": "Walk", "tiny": "Stand up"}]
+
+
+@pytest.mark.parametrize("said", [
+    "I read the news", "I read an email", "I read it", "I read the room", "I did my bed", "I did the phone",
+    "I did the focus group", "I did walk the dog", "I finished work", "I finished the book"])
+def test_ordinary_sentences_are_left_alone(said):
+    assert words.read(said, EVERYDAY) is None
+
+
+@pytest.mark.parametrize("said, goal, how", [
+    ("I read 10 pages", "read", "full"), ("I read ten pages today", "read", "full"), ("I did my walk", "walk", "full"),
+    ("I did a focus block", "focus", "full"), ("I did no phone in bed", "bed", "full"),
+    ("I did 10 minutes of work", "focus", "tiny"), ("I did the tiny version of my walk", "walk", "tiny")])
+def test_everyday_goals(said, goal, how):
+    assert words.read(said, EVERYDAY) == {"goal": goal, "how": how}
 
 
 def test_two_goals_fit():
@@ -204,7 +233,7 @@ def nano(tmp_path, monkeypatch):
 
     def hub_with(lockin, role="all"):
         h = mod.Hub.__new__(mod.Hub)
-        h.role, h.lockin = role, lockin
+        h.role, h.lockin, h.names_lock = role, lockin, mod.threading.Lock()
 
         def never(*a, **k):
             raise AssertionError("something else saw a Lock-in phrase")
@@ -236,11 +265,49 @@ def test_a_private_reply_is_not_logged_or_kept(nano, monkeypatch):
     assert kept and any("Done, sir." in x for x in nano.lines)
 
 
-def test_the_camera_nano_keeps_no_second_copy(nano, tmp_path):
+def test_the_camera_nano_asks_the_other_one(nano, tmp_path):
+    names = nano.lockin.Names(str(tmp_path))
     h = nano.hub_with(None, role="camera")
+    h.lockin_names = names
+    assert not h.private("I prayed Asr")  # the app isn't connected: nothing changes
+    names.set(GOALS)
+    assert nano.lockin.Names(str(tmp_path)).matches("I did my workout")  # after a restart
+    asked = []
+    h._peer = lambda body, timeout=0: asked.append(body) or {"reply": "Asr is left."}
+    assert h.answer("I did my workout", "phone") == "Asr is left." and asked[0]["ask"] == "I did my workout"
+    h._peer = lambda body, timeout=0: None
     assert h.answer("I prayed Asr") == "I can't reach the hub's other half, sir. Tap it in the app."
     assert "error" in h.lockin_sync(copy())
-    assert not (tmp_path / "lockin.json").exists()
+    assert not (tmp_path / "CHAT_FILE").exists() and not (tmp_path / "STATS_FILE").exists()
+    names.set(None)
+    assert not h.private("I prayed Asr")
+
+
+def test_the_ai_nano_sends_only_the_names(nano, hub):
+    h, sent = nano.hub_with(hub, role="ai"), []
+    h._peer = lambda body, timeout=0: sent.append(body) or {"ok": True}
+    h._send_names()
+    h._send_names()
+    assert sent == [{"lockin": GOALS}]
+    hub.sync({"forget": True})
+    h._send_names()
+    assert sent[1:] == [{"lockin": None}]
+
+
+def test_side_paths_stay_private(nano, hub):
+    h, said = nano.hub_with(hub), []
+    h.voice = type("V", (), {"say": lambda self, text, private=False: said.append((text, private))})()
+    h._kit_action("say:what's left today")
+    assert said[0][1] is True
+    h.phone = type("P", (), {"on_wifi_lately": lambda self: False})()
+    h._gate_told = nano.time.time()
+    assert h._gated("what's left today") is None
+    assert not any("left" in x for x in nano.lines)
+
+
+def test_forget_on_disconnect(hub, tmp_path):
+    assert hub.sync({"forget": True}) == {"ok": True}
+    assert not (tmp_path / "lockin.json").exists() and hub.answer("what's left today") is None
 
 
 # --- PC Hikari ---------------------------------------------------------------------------------------------
@@ -288,3 +355,16 @@ def test_no_model_history_or_usage_on_the_pc(link, monkeypatch, capsys):
     telegram_bot.handle({"message": {"chat": {"id": 7}, "from": {"id": 7}, "text": "what's left today"}})
     out = capsys.readouterr().out
     assert sent and sent[0].startswith("As of 3:10 PM") and "Asr" not in out and "left today" not in out
+
+
+def test_the_pc_forgets_too(link, hub):
+    hub.sync({"forget": True})
+    link.refresh()
+    assert not link.matches("what's left today") and link.answer("what's left today") is None
+
+
+def test_what_the_hub_sends_on_is_hidden(link, capsys):
+    import room_hub
+    assert room_hub.ask("what's left today").startswith("As of 3:10 PM")
+    out = capsys.readouterr().out
+    assert "Asr" not in out and "left today" not in out

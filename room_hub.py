@@ -287,14 +287,16 @@ def token_ok(token: str) -> bool:
 
 def ask(text: str) -> str:
     from brain import llm
-    print(f"You (room hub): {text}")
+    import lockin_link
+    hide = lockin_link.matches(text)  # Lock-in app phrases stay out of the log
+    print(f"You (room hub): {lockin_link.HIDDEN if hide else text}")
     try:
         import ui_events
-        ui_events.emit("you", f"(room) {text}")
+        ui_events.emit("you", f"(room) {lockin_link.HIDDEN if hide else text}")
     except Exception as exc:
         print("[room] couldn't show the room message ({}: {})".format(type(exc).__name__, exc))
     reply = " ".join(llm.think_stream(text, note=HUB_NOTE, exclude_tools=HUB_EXCLUDE, device="hub")).strip()
-    print(f"Hikari (room hub): {reply}")
+    print(f"Hikari (room hub): {lockin_link.HIDDEN if hide else reply}")
     return reply
 
 

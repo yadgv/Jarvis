@@ -65,6 +65,45 @@ def checked(body):
             "sleep": _number(body.get("sleep") or 0, 0, 2880), "times": times}
 
 
+class Names:
+    """Camera Nano (split hub): only the goal names, so it knows which sentences to pass on without recording them.
+    The AI Nano sends them when they change. None = the app isn't connected."""
+    def __init__(self, folder):
+        self.path, self.goals = os.path.join(folder, "lockin_names.json"), None
+        try:
+            with open(self.path, encoding="utf-8") as f:
+                self.set(json.load(f), save=False)
+        except (OSError, ValueError):
+            pass
+
+    def set(self, goals, save=True):
+        if goals is None:
+            self.goals = None
+            _forget(self.path)
+        elif isinstance(goals, list) and all(isinstance(g, dict) for g in goals):
+            self.goals = [{k: str(g.get(k) or "")[:80] for k in ("id", "name", "tiny")} for g in goals[:20]]
+            if save:
+                _write(self.path, self.goals)
+
+    def matches(self, text):
+        return self.goals is not None and words.read(text, self.goals) is not None
+
+
+def _write(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    fd = os.open(path + ".tmp", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(data, f)
+    os.replace(path + ".tmp", path)
+
+
+def _forget(path):
+    try:
+        os.remove(path)
+    except FileNotFoundError:
+        pass
+
+
 class LockIn:
     def __init__(self, folder, log=print, now=time.time):
         self.path, self.log, self.now = os.path.join(folder, "lockin.json"), log, now
@@ -77,15 +116,15 @@ class LockIn:
             pass
 
     def _save(self):
-        os.makedirs(os.path.dirname(self.path), exist_ok=True)
-        tmp = self.path + ".tmp"
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump({"copy": self.copy}, f)
-        os.replace(tmp, self.path)
+        _write(self.path, {"copy": self.copy})
 
     # --- the app and the PC ---------------------------------------------------------------------------------
     def sync(self, body):
+        if isinstance(body, dict) and body.get("forget") is True:  # "Disconnect" in the app
+            with self.lock:
+                self.copy = None
+                _forget(self.path)
+            return {"ok": True}
         try:
             copy = checked(body)
         except (KeyError, ValueError, TypeError, AttributeError):
