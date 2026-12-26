@@ -1,4 +1,5 @@
 // Hikari phone app: opens instantly and still shows the app shell when the hub can't be reached.
+// The Lock-in app shares this address and keeps its own copy (lock-in-*): leave that one alone.
 // Network first (so updates show at once), cached copy only as a fallback. API calls are never cached.
 var CACHE = "hikari-shell-v5";
 var SHELL = ["/", "/history.html", "/stats.html", "/camera.html", "/app.css", "/orb.js", "/tabs.js", "/manifest.json",
@@ -9,7 +10,7 @@ self.addEventListener("install", function (e) {
 });
 self.addEventListener("activate", function (e) {
   e.waitUntil(caches.keys().then(function (ks) {
-    return Promise.all(ks.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); }));
+    return Promise.all(ks.filter(function (k) { return k.indexOf("hikari-") === 0 && k !== CACHE; }).map(function (k) { return caches.delete(k); }));
   }).then(function () { return self.clients.claim(); }));
 });
 self.addEventListener("fetch", function (e) {

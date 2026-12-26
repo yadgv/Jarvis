@@ -113,6 +113,8 @@ import mind  # noqa: E402  (his long-term mind: linked notes, background thinkin
 import hub_upgrade  # noqa: E402  ("upgrade yourself": to the PC, or Claude Code here if the PC stays off)
 import power_guard  # noqa: E402  (weak supply / heat: camera and Whisper step down, back up when calm)
 import offline_math  # noqa: E402  (sums and unit conversions with no internet)
+import lockin  # noqa: E402  (the Lock-in app: his day, answered here and nowhere else)
+import lockin_words  # noqa: E402
 import backup_voice  # noqa: E402  (natural offline voice when Fish is down)
 import net_watch  # noqa: E402  (cable/Wi-Fi back after a drop: stop resting what failed meanwhile)
 from quiet import quiet  # noqa: E402  (ignored errors, printed with HIKARI_DEBUG=1)
@@ -2020,15 +2022,17 @@ class Voice:
             except Exception as e:
                 log("stats:", e)
 
-    def say(self, text):
-        """Speak. self.on_start(), if set, runs once when the first audio starts playing.
+    def say(self, text, private=False):
+        """Speak. private: a Lock-in app reply, never logged or kept as a sound file. self.on_start(), if set, runs once when the first audio starts playing.
         One reply at a time: the desk welcome/debrief (its own thread) waits for a reply in progress,
         and while it plays the main loop doesn't listen for the wake word (it would hear itself)."""
         with self.lock:
             self.speakers += 1
+            self.hush = private
             try:
                 self._say(text)
             finally:
+                self.hush = False
                 self.speakers -= 1
                 self.quiet_until = time.time() + 1.0  # the tail of it from the speaker
                 if getattr(self, "on_start", None):  # nothing played (no voice at all): still write the stats line
@@ -2039,8 +2043,9 @@ class Voice:
         return self.speakers > 0 or (now or time.time()) < self.quiet_until
 
     def _say(self, text):
-        log("Hikari:", text)
-        oled.show("speaking", text)
+        hush = getattr(self, "hush", False)
+        log("Hikari:", "(Lock-in)" if hush else text)
+        oled.show("speaking", "" if hush else text)
         cached = self._cached(text)
         if cached:
             self._play(cached, 44100)  # said before in the Hikari voice: no Fish call, works offline too
@@ -2075,7 +2080,7 @@ class Voice:
 
     def _keep(self, text, pcm):
         """Keep short replies ("Done, sir.", "Lights off, sir.") in the Hikari voice, so they never sound robotic."""
-        if len(text) > PHRASE_MAX or not pcm:
+        if len(text) > PHRASE_MAX or not pcm or getattr(self, "hush", False):
             return
         try:
             os.makedirs(PHRASE_DIR, exist_ok=True)
@@ -2309,6 +2314,7 @@ class Hub:
         self.mail = mail_watch.MailWatch(HUB_DIR, self.activity)
         self.planner.extra.append(self.mail.tick)
         self.routines = routines.RoutineLearner(HUB_DIR)
+        self.lockin = None if self.role == "camera" else lockin.LockIn(HUB_DIR, log=log)
         self.push = web_push.Push(HUB_DIR, self.brain.keys, log=log)
         self.scenes = scenes.Scenes(HUB_DIR, light=lambda steps: self._lights(steps, "scene"), play=music.play,
                                     stop=music.stop_music, builtin_run=self.macro, log=log)
@@ -3065,11 +3071,34 @@ class Hub:
                 except Exception as e:
                     log("update failed: {}".format(e))
 
+    def private(self, text):
+        """A Lock-in app phrase? Then no model, log, history, stats or memory gets it."""
+        if getattr(self, "role", "all") == "camera":  # the copy is on the AI Nano; this one only knows the fixed phrases
+            return lockin_words.read(text) is not None
+        mine = getattr(self, "lockin", None)
+        return bool(mine) and mine.matches(text)
+
+    def lockin_sync(self, body):
+        """POST /lockin/sync from the Lock-in app. Only one Nano keeps the copy."""
+        return self.lockin.sync(body) if self.lockin else {"error": lockin.UNREACHABLE}
+
+    def lockin_pc(self, token, body):
+        """POST /lockin/pc from PC Hikari. None = not paired."""
+        mine = self.pc.state.get("token") or ""
+        if not (mine and token and hmac.compare_digest(str(token), str(mine))):
+            return None
+        return self.lockin.for_pc(body) if self.lockin else {"error": lockin.UNREACHABLE}
+
     def answer(self, text, src="voice"):
         """Answer one request and log it for the Stats page (PC-answered ones are logged on the PC)
         and the chat history (all of them; src = voice / phone / telegram).
         A spoken turn (self.turn_marks = {"speech_end", "stt"} times) is written by spoke() once
-        the first audio has played, so its line has the per-stage timings."""
+        the first audio has played, so its line has the per-stage timings.
+        Lock-in app phrases come first and leave no trace (hub/lockin.py)."""
+        if self.private(text):
+            self.turn_marks = self._pending = None
+            _heard_at[0] = time.time()
+            return self.lockin.answer(text) if getattr(self, "lockin", None) else lockin.UNREACHABLE
         marks, self.turn_marks = getattr(self, "turn_marks", None), None
         t0, self.brain.used, self.via_pc, self.tools = time.time(), {}, False, []
         self.src, self.detail = src, None
@@ -3658,10 +3687,12 @@ class Hub:
                     if problem:
                         self.mic_problem(problem)
                         return
-                oled.show("thinking", text)
-                log("You:", text, "({:.1f}s to hear)".format(time.time() - t0))
+                hush = self.private(text)
+                oled.show("thinking", "" if hush else text)
+                log("You:", "(Lock-in)" if hush else text, "({:.1f}s to hear)".format(time.time() - t0))
             last = getattr(self, "last_reply", "")
-            if following and not talking_to_me(text, last, self.brain.keys()):
+            hush = self.private(text)  # fixed phrases: surely for him, and the checks below can ask a model
+            if following and not hush and not talking_to_me(text, last, self.brain.keys()):
                 log("(not for me, still listening)")
                 continue
             if not following and not addressed(text, last):
@@ -3669,7 +3700,7 @@ class Hub:
                 return
             if not following and getattr(self, "name_wake", False):
                 self.name_wake = False
-                if not woke_for_me(text, self.brain.keys()):
+                if not hush and not woke_for_me(text, self.brain.keys()):
                     log("(woken by my name, but that wasn't for me: back to waiting)")
                     return
             rest = name_then_request(text)
@@ -3693,9 +3724,9 @@ class Hub:
                 log("(heard PC Hikari's own voice, still listening)")
                 following = True
                 continue
-            self.last_reply = reply
+            self.last_reply = "" if hush else reply  # goes along in the "was that for me?" check
             self.voice.on_start = self.spoke  # writes the stats line when the first audio plays
-            self.voice.say(reply)
+            self.voice.say(reply, private=hush)
             self.spoke()  # (no-op if it already ran)
             stale = self.mic.flush()  # what was heard while thinking/speaking (incl. our own voice) is old
             if stale >= 1.0:
@@ -3713,7 +3744,7 @@ class Hub:
 
     def _start_phone_api(self):
         phone_api.start(self.brain.keys(), os.path.join(HUB_DIR, "phone_token"),
-                    lambda t: self.answer(t, "phone"), log, history=self.history_for,
+                    lambda t: self.answer(t, "phone"), log, history=self.history_for, private=self.private,
                     stats=self.stats, live=self.live, pc_alive=self.pc.heard_from, presence=self.phone,
                     camera=self.camera_snap, camera_live=self._camera_live,
                     camera_preview=self._camera_switch if self.camera_dev is not None else None,
@@ -3724,6 +3755,7 @@ class Hub:
                     routes={"GET /scenes": lambda q: {"scenes": self.scenes.listing()},
                             "POST /scenes": self.scenes.phone, "GET /widget": self.widget,
                             "POST /timers": lambda b: {"cancelled": cancel_timer(str((b or {}).get("cancel") or ""))},
+                            "POST /lockin/sync": self.lockin_sync, "PC POST /lockin/pc": self.lockin_pc,
                             "PC POST /projector": self.projector.from_pc, "PC POST /peer": self._from_peer,
                             **self.push.routes(), **self._kit_routes()})
 
@@ -3739,7 +3771,8 @@ class Hub:
         threading.Thread(target=self.guard_loop, daemon=True, name="power-guard").start()
         threading.Thread(target=hub_telegram.loop, daemon=True,  # only while the PC and the AI Nano are both off
                          args=(self.brain.keys, lambda: self.pc.up() or self._peer({"ping": 1}, (2, 3)) is not None,
-                               lambda t: self.answer(t, "telegram"), log, GROQ_STT)).start()
+                               lambda t: self.answer(t, "telegram"), log, GROQ_STT),
+                         kwargs={"private": self.private}).start()
         for k, v in env_keys().items():  # same HUB_OLED/HUB_PRESENCE settings as run()
             if k.startswith(("HUB_OLED", "HUB_PRESENCE", "HUB_CAMERA", "HUB_LIGHTS_AWAY", "HUB_SCREEN_", "HUB_EMPTY",
                              "WALL_")):  # WALL_VIDEO_SOUND=1 etc. for the projector's wall video
@@ -3810,7 +3843,8 @@ class Hub:
         budget = SpotBudget()  # TV chatter: don't send every short phrase to Groq Whisper
         was_busy = False
         threading.Thread(target=hub_telegram.loop, daemon=True,
-                         args=(self.brain.keys, self.pc.up, lambda t: self.answer(t, "telegram"), log, GROQ_STT)).start()
+                         args=(self.brain.keys, self.pc.up, lambda t: self.answer(t, "telegram"), log, GROQ_STT),
+                         kwargs={"private": self.private}).start()
         watcher = hub_tasks.EmailWatcher(HUB_DIR, self.activity, self.brain.keys, self.ping, log,
                                          on_important=self.auto.on_important,
                                          on_mails=lambda m: (self.agency.on_mails(m), self.mail.on_mails(m),
@@ -3868,7 +3902,7 @@ class Hub:
             if spot:
                 heard, word = spot
                 log("short word heard: {!r} ({:.1f}s, level {:.0f})".format(
-                    heard, len(word) / RATE, float(np.abs(word.astype(np.int32)).max())))
+                    "(Lock-in)" if self.private(heard) else heard, len(word) / RATE, float(np.abs(word.astype(np.int32)).max())))
                 rest = name_then_request(heard)
                 if rest is None:
                     rest = request_then_name(heard)  # "Good morning, Hikari"

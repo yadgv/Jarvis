@@ -139,3 +139,105 @@ def test_the_pc_gets_goals_times_and_answers(hub, tmp_path):
     assert hub.for_pc({"text": "what's left today"})["reply"].startswith("As of 3:10 PM")
     assert hub.for_pc({"text": "play music"}) == {"reply": None}
     assert _load("lockin").LockIn(str(tmp_path)).for_pc({}) == got  # after a restart
+
+
+# --- served by the hub ------------------------------------------------------------------------------------
+import http.client  # noqa: E402
+
+
+def _ask(port, method, path, body=None, token="tok"):
+    c = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+    c.request(method, path, json.dumps(body) if body is not None else None, {"Authorization": "Bearer " + token})
+    r = c.getresponse()
+    out = r.status, r.getheader("Content-Type"), r.getheader("Location"), r.read()
+    c.close()
+    return out
+
+
+@pytest.fixture
+def served(hub, tmp_path):
+    lines = []
+    srv = _load("phone_api").start({"PHONE_TOKEN": "tok"}, str(tmp_path / "t"), hub.answer,
+                                   lambda *a: lines.append(" ".join(map(str, a))), port=0,
+                                   private=hub.matches, routes={"POST /lockin/sync": hub.sync})
+    yield srv.server_address[1], lines
+    srv.shutdown()
+
+
+def test_the_app_is_served_whole(served):
+    port, _ = served
+    assert _ask(port, "GET", "/lockin")[::2] == (301, "/lockin/")
+    with open(os.path.join(ROOT, "hub", "phone_web", "lockin", "sw.js"), encoding="utf-8") as f:
+        files = json.loads(f.read().split("const FILES = ", 1)[1].split(";\n", 1)[0])
+    assert len(files) > 15
+    kinds = {".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".woff2": "font/woff2",
+             ".webmanifest": "application/manifest+json"}
+    for name in files + ["sw.js"]:
+        status, kind, _, body = _ask(port, "GET", "/lockin/" + name.replace("./", ""))
+        assert status == 200 and body and kind.startswith(kinds.get(os.path.splitext(name)[1], "text/html")), name
+    assert _ask(port, "GET", "/lockin/../phone_api.py")[0] == 404
+    assert _ask(port, "GET", "/lockin/nothing.js")[0] == 404
+
+
+def test_sync_needs_the_token(served, hub):
+    port, _ = served
+    assert _ask(port, "POST", "/lockin/sync", copy(paused=True), token="guess")[0] == 401
+    assert not hub.copy["paused"]
+    status, _, _, body = _ask(port, "POST", "/lockin/sync", copy(paused=True))
+    assert status == 200 and json.loads(body) == {"ok": True, "waiting": []} and hub.copy["paused"]
+
+
+def test_the_phone_app_keeps_it_out_of_the_log(served):
+    port, lines = served
+    body = _ask(port, "POST", "/ask", {"text": "what's left today"})[3]
+    assert b"you have Asr" in body
+    assert not any("left" in x or "Asr" in x for x in lines) and any("(Lock-in)" in x for x in lines)
+
+
+@pytest.fixture
+def nano(tmp_path, monkeypatch):
+    mod = _load("nano_hub")
+    for name in ("CHAT_FILE", "STATS_FILE"):
+        monkeypatch.setattr(mod, name, str(tmp_path / name))
+    mod.lines = []
+    monkeypatch.setattr(mod, "log", lambda *a: mod.lines.append(" ".join(map(str, a))))
+
+    def hub_with(lockin, role="all"):
+        h = mod.Hub.__new__(mod.Hub)
+        h.role, h.lockin = role, lockin
+
+        def never(*a, **k):
+            raise AssertionError("something else saw a Lock-in phrase")
+        for name in ("_learn", "_deals_cmd", "_camera_cmd", "_projector_cmd", "_peer", "_answer"):
+            setattr(h, name, never)
+        return h
+    mod.hub_with = hub_with
+    return mod
+
+
+def test_no_records_on_the_hub(nano, hub, tmp_path):
+    h = nano.hub_with(hub)
+    assert "you have Asr" in h.answer("what's left today", "phone")
+    h.spoke()  # what the voice calls when it starts: must not write a stats line either
+    assert not (tmp_path / "CHAT_FILE").exists() and not (tmp_path / "STATS_FILE").exists()
+    assert h.private("what's left today") and not h.private("play some music")
+
+
+def test_a_private_reply_is_not_logged_or_kept(nano, monkeypatch):
+    v = nano.Voice.__new__(nano.Voice)
+    kept = []
+    v.lock, v.speakers, v.key, v.voice = nano.threading.RLock(), 0, None, "x"
+    monkeypatch.setattr(nano.os, "makedirs", lambda *a, **k: kept.append(a))
+    v._local = lambda text: v._keep(text, b"sound")
+    v._cached = lambda text: None
+    v.say("Asr is left", private=True)
+    assert not kept and not any("Asr" in x for x in nano.lines)
+    v.say("Done, sir.")
+    assert kept and any("Done, sir." in x for x in nano.lines)
+
+
+def test_the_camera_nano_keeps_no_second_copy(nano, tmp_path):
+    h = nano.hub_with(None, role="camera")
+    assert h.answer("I prayed Asr") == "I can't reach the hub's other half, sir. Tap it in the app."
+    assert "error" in h.lockin_sync(copy())
+    assert not (tmp_path / "lockin.json").exists()
