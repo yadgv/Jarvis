@@ -2,7 +2,7 @@
 type: decision
 tags: [decision, log]
 summary: "Dated list of product decisions ziad made; check before changing behaviour"
-updated: 2026-12-22
+updated: 2026-12-26
 ---
 # Decisions log
 
@@ -171,3 +171,4 @@ updated: 2026-12-22
 | 2026-12-22 | Hub answers plain weather and calendar questions itself, no model ([[hub-hub_weather]], [[hub-hub_calendar]]); timers are saved over restarts (hub and PC), 'cancel all timers' leaves alarms alone, alarms repeat until he answers ([[hub-hub_timers]]) |
 | 2026-12-22 | Name checks: a short word the local model thinks is his name (only those) may go to Groq's free turbo Whisper to settle it, max 40 an hour; Nour is checked as Arabic (as English it always reads "No.") ([[audio-wakeword]]) |
 | 2026-12-22 | Misheard commands are fixed after hearing ([[mishears]]), not by adding commands to Whisper's hint: a hint can be "heard" in noise and would then run a command |
+| 2026-12-26 | Models: screen/computer use = Opus 5.6, hub Claude API = Sonnet 5.6 (same prices as 5.5); chat Claude stays Haiku 5.5 (newest Haiku, 20x cheaper than Sonnet). Gemini chat asks Flash-Lite first: on his free key Flash, 3.8 Flash, 4 Hydrogen and Helium mostly timed out or gave 503, Lite took 1-2 s. Camera and council still ask the full Flash first |

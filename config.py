@@ -46,7 +46,8 @@ BRAIN_ORDER = ["groq", "cerebras", "sambanova", "gemini", "local", "mistral", "g
 CEREBRAS_API_KEY = os.getenv("CEREBRAS_API_KEY")        # cloud.cerebras.ai: very fast, about 1M free tokens a day
 CEREBRAS_MODELS = ["gpt-oss-120b", "qwen-3-235b-a22b-instruct-2507"]
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")            # aistudio.google.com/apikey: good, and it can see pictures
-GEMINI_MODELS = ["gemini-flash-latest", "gemini-flash-lite-latest"]
+# Lite first (tested Dec 26 with his free key): it answers in 1-2 s; the full Flash models mostly timed out or said 503.
+GEMINI_MODELS = ["gemini-flash-lite-latest", "gemini-flash-latest"]
 MISTRAL_API_KEY = os.getenv("MISTRAL_API_KEY")          # console.mistral.ai (free "Experiment" plan)
 MISTRAL_MODELS = ["mistral-medium-latest", "mistral-small-latest"]
 GITHUB_MODELS_TOKEN = os.getenv("GITHUB_MODELS_TOKEN")  # github.com/settings/tokens: fine-grained, "Models: read"
@@ -213,7 +214,7 @@ ARDUINO_DEVICES = {                      # things to switch: name -> pin
 ARDUINO_SENSORS = {}                     # things to read: name -> pin, e.g. {"light sensor": "A0"}
 
 # Looking at the screen uses a bigger model than the chat (better at reading screens).
-SCREEN_MODEL = "claude-opus-5-5"
+SCREEN_MODEL = "claude-opus-5-6"
 SCREEN_EFFORT = "low"                    # low = quickest answer; raise to medium for harder screens
 # Clicking and typing for you (emergency stop: move the mouse into a screen corner).
 COMPUTER_EFFORT = "medium"

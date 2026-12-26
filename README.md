@@ -287,7 +287,7 @@ Hikari can use tools (all free, no extra API keys):
   (3) screen control from screenshots (below) only when 1 and 2 can't. `jarvis.log` shows which tier ran
   (`[pc] tier ...`), and screen-control tasks log how many tokens they used.
 - **Look at the screen**: "what's on my screen?", "read me that error", "what does this email say?".
-  Takes a screenshot only when you ask, scales it down and sends it to `SCREEN_MODEL` (Claude Opus 5.5,
+  Takes a screenshot only when you ask, scales it down and sends it to `SCREEN_MODEL` (Claude Opus 5.6,
   a bigger model than the chat one, so this costs a bit more per question). Nothing is saved.
   Needs `pip install pillow`.
 - **Use the computer**: "open YouTube and search for lo-fi music", "turn on dark mode",

@@ -2,12 +2,13 @@
 type: log
 tags: [handoff, ai]
 summary: "Current task baton between Claude and Gemini; read first, update when you stop"
-updated: 2026-12-22
+updated: 2026-12-26
 ---
 # Handoff
 
 Overwrite this when you stop working. Keep it short.
 
+- **Task:** Dec 26 newer models (Claude): Opus 5.6 for the screen, Sonnet 5.6 on the hub, Gemini Flash-Lite first, room to think on paid calls ([[Decisions log]]). **Next:** ziad picks the next updates.
 - **Task:** Dec 22 camera fixes (Claude): lock-up after updates, crash on "camera off", sharper pictures, faster looks ([[camera]]). **Next:** ziad: with a light on, "what's this?" and "scan this page"; `journalctl -u jarvis-hub | grep camera` on A.
 - **Task:** Dec 22 everyday features (Claude): timers/alarms by voice and kept over restarts ([[hub-hub_timers]]), fast weather + calendar ([[hub-hub_weather]], [[hub-hub_calendar]]), volume to a number, lights a bit dimmer/brighter, wall scenes on the hub. **Next:** PC side is only covered by tests (PC Hikari was off).
 

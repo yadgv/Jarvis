@@ -48,7 +48,7 @@ def capture() -> str:
 def _ask(image_b64: str, question: str):
     request = dict(
         model=config.SCREEN_MODEL,
-        max_tokens=1024,
+        max_tokens=4096,
         system=SYSTEM,
         output_config={"effort": config.SCREEN_EFFORT},
         messages=[{"role": "user", "content": [
@@ -169,7 +169,7 @@ def explain_screen(a):
         print(f"[screen] explained the picture for free in {time.perf_counter() - t0:.1f}s")
         return free
     try:
-        response = create(model=config.SCREEN_MODEL, max_tokens=1024, system=TUTOR,
+        response = create(model=config.SCREEN_MODEL, max_tokens=4096, system=TUTOR,
                           output_config={"effort": config.SCREEN_EFFORT},
                           messages=[{"role": "user", "content": [
                               {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
