@@ -5,7 +5,7 @@ path: hub/hub_telegram.py
 summary: "Text Hikari on Telegram while the PC is off: the room hub answers instead"
 aliases: [hub_telegram.py]
 tags: [code, hub]
-updated: 2026-12-01
+updated: 2026-12-26
 ---
 # hub/hub_telegram.py
 
@@ -31,3 +31,4 @@ Text and voice notes (heard with Groq Whisper). Runs on Python 3.8 (the Nano).
 Part of [[Room hub]]
 
 On 409 Conflict the hub backs off 2, 4, 8 ... up to 60 minutes (each try knocks the PC's reader off once), resetting after a clean poll.
+Dec 26: `private=` keeps Lock-in app phrases out of the log ([[hub-lockin]]).

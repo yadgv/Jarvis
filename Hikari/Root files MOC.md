@@ -2,7 +2,7 @@
 type: moc
 tags: [moc, root]
 summary: "Top-level scripts in the repo root."
-updated: 2026-12-22
+updated: 2026-12-26
 ---
 # Root files MOC
 
@@ -43,4 +43,4 @@ Top-level scripts in the repo root.
 - [[council]]: Council of AIs engine, shared by PC and hub
 - [[upgrade_core]]: Self-upgrade signals, council pick, Claude Code task, diff gate (PC + hub)
 - [[updater]]: Hikari keeps himself up to date from GitHub releases, and rolls back a bad one
-
+- [[lockin_link]], [[lockin_words]]: the Lock-in app on the PC and its fixed phrases; the hub answers ([[hub-lockin]])

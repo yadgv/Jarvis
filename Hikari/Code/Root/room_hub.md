@@ -5,7 +5,7 @@ path: room_hub.py
 summary: "The PC side of the room hub (the Jetson Nano speaker, hub/nano_hub.py)"
 aliases: [room_hub.py]
 tags: [code, root]
-updated: 2026-12-15
+updated: 2026-12-26
 ---
 # room_hub.py
 
@@ -56,3 +56,4 @@ Dec 3: `/ask` answers `{"ignored": true}` when the text is the PC's own recent s
 
 Dec 8: `FREE_KEYS` gains `ICLOUD_CALENDAR`; a test keeps every `*_API_KEY`/`*_TOKEN` in .env.example (except Claude/Fish) in `FREE_KEYS`.
 Dec 8: `push_news(text)`: lines sent with the next heartbeat (`news`) for the hub's activity log (self-upgrade results). `HUB_GITHUB_TOKEN` added to FREE_KEYS.
+Dec 26: Lock-in app phrases go through [[lockin_link]].

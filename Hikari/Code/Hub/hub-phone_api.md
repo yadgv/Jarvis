@@ -5,7 +5,7 @@ path: hub/phone_api.py
 summary: "Talk to Hikari from the iPhone: Siri Shortcut + home-screen web app, served by the hub on port 47332"
 aliases: [phone_api.py]
 tags: [code, hub, phone]
-updated: 2026-12-15
+updated: 2026-12-26
 ---
 # hub/phone_api.py
 
@@ -48,3 +48,4 @@ Dec 15: `GET /agency` + `POST /agency` (phone token) for the app's Actions sheet
 Dec 15 (camera): `GET /camera/photo` (full picture now, preview not needed, not kept on the hub) and `POST /camera/ask {"q"}` (picture read by [[hub-hub_vision]]). `start(..., camera_photo=, camera_ask=)`.
 - Dec 15: serves `/tabs.js` (shared bottom tab bar for the app pages).
 - `"PC POST /x"` routes: fn(pairing_token, body) for PC Hikari; `POST /projector` = projector/desk tools from the PC ([[hub-hub_projector]], Dec 16).
+Dec 26: serves the Lock-in app at `/lockin/` (only files that exist) and `POST /lockin/sync`; `private=` hides its phrases from the log ([[hub-lockin]]).

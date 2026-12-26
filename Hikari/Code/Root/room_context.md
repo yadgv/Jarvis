@@ -5,7 +5,7 @@ path: room_context.py
 summary: "'Third person in the room' (off by default: ROOM_CONTEXT in config.py)"
 aliases: [room_context.py]
 tags: [code, root]
-updated: 2026-12-01
+updated: 2026-12-26
 ---
 # room_context.py
 
@@ -34,3 +34,4 @@ Idea from isair/jarvis ("A third person in the room").
 52
 
 Part of [[PC Hikari]]
+Dec 26: Lock-in app phrases go through [[lockin_link]].

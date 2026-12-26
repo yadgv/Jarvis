@@ -5,7 +5,7 @@ path: brain/llm.py
 summary: "The brain: Claude, conversation memory, and tools (see skills/)"
 aliases: [llm.py]
 tags: [code, brain]
-updated: 2026-12-15
+updated: 2026-12-26
 ---
 # brain/llm.py
 
@@ -34,3 +34,4 @@ When every tool in a round only started a background job, the free-model turn st
 
 Dec 3: `_chain` passes a rate-limited (429) model's turn to the next one even after part of the reply was spoken (`_resume` tells it what was said); if all fail after speaking, it keeps what was said instead of raising. System prompt: never make up progress on a job.
 Dec 8: a direct tool result starting with `self_upgrade.DONE` is spoken as is (no model).
+Dec 26: `think_stream` hands Lock-in app phrases to [[lockin_link]] before any model, history or stats.
