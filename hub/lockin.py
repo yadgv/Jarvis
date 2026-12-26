@@ -144,7 +144,8 @@ class LockIn:
                 join([p.title() for p in come]), "has" if len(come) == 1 else "have")
         if copy["paused"]:
             return "Today is paused, sir."
-        left = [p.title() for p in come if p not in copy["logged"]] + [g["name"] for g in copy["goals"] if not g["done"]]
+        left = [p.title() for p in come if p not in copy["logged"]] + [
+            g["name"].replace(", ", " ") for g in copy["goals"] if not g["done"]]
         said = "As of {}, ".format(clock(copy["at"]))
         said += "you have {} left.".format(join(left)) if left else "nothing is left right now."
         after = [(at, p) for d in times for p, at in times[d].items() if at > now]

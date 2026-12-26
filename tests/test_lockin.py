@@ -94,7 +94,7 @@ def test_two_goals_fit():
 
 def test_whats_left(hub, clock):
     assert hub.answer("what's left today") == \
-        "As of 3:10 PM, you have Asr and Quran, 2 pages left. Next is Maghrib at 4:46 PM."
+        "As of 3:10 PM, you have Asr and Quran 2 pages left. Next is Maghrib at 4:46 PM."
     hub.sync(copy(logged=["fajr", "dhuhr", "asr"], goals=[dict(GOALS[0], area="body", done=True)]))
     assert hub.answer("what's left today") == "As of 3:10 PM, nothing is left right now. Next is Maghrib at 4:46 PM."
     hub.sync(copy(paused=True))
