@@ -10,6 +10,7 @@ Overwrite this when you stop working. Keep it short.
 
 - **Task:** Dec 26 Lock-in app on the hub, step 1 (Claude): [[hub-lockin]], [[lockin_link]]; branch `claude/lockin-app`, not on the Nanos yet. **Next:** ziad: after the update, open `/lockin/` on the phone, paste the phone token in its Settings > Hikari, ask "what's left today?". Then step 2: logging by voice and reminders.
 
+- **Task:** Dec 26 newer models (Claude): Opus 5.6 for the screen, Sonnet 5.6 on the hub, Gemini Flash-Lite first, room to think on paid calls ([[Decisions log]]). **Next:** ziad picks the next updates.
 - **Task:** Dec 22 camera fixes (Claude): lock-up after updates, crash on "camera off", sharper pictures, faster looks ([[camera]]). **Next:** ziad: with a light on, "what's this?" and "scan this page"; `journalctl -u jarvis-hub | grep camera` on A.
 - **Task:** Dec 22 everyday features (Claude): timers/alarms by voice and kept over restarts ([[hub-hub_timers]]), fast weather + calendar ([[hub-hub_weather]], [[hub-hub_calendar]]), volume to a number, lights a bit dimmer/brighter, wall scenes on the hub. **Next:** PC side is only covered by tests (PC Hikari was off).
 

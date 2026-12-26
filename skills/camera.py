@@ -227,7 +227,7 @@ def look_with_camera(a=None):
         return free
     from skills import screen
     try:  # Claude: raises PaidNeeded until he says yes
-        r = screen.create(model=config.SCREEN_MODEL, max_tokens=1024, system=cam.LOOK_SYSTEM, messages=[
+        r = screen.create(model=config.SCREEN_MODEL, max_tokens=4096, system=cam.LOOK_SYSTEM, messages=[
             {"role": "user", "content": [
                 {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": image}},
                 {"type": "text", "text": q}]}])

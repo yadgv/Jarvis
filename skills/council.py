@@ -44,7 +44,7 @@ def _claude_chair():
 
         def ask(messages):
             msg = llm._client.messages.create(model=getattr(config, "COUNCIL_CLAUDE_MODEL", config.LLM_MODEL),
-                                              max_tokens=600, system=messages[0]["content"],
+                                              max_tokens=2000, system=messages[0]["content"],
                                               messages=[{"role": "user", "content": messages[1]["content"]}])
             llm._count_claude(msg)
             return "".join(b.text for b in msg.content if getattr(b, "type", "") == "text")

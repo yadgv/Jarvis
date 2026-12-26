@@ -17,7 +17,7 @@ FREE = [
     ("CEREBRAS_API_KEY", "https://api.cerebras.ai/v1/chat/completions", ["gpt-oss-120b"]),
     ("SAMBANOVA_API_KEY", "https://api.sambanova.ai/v1/chat/completions", ["gpt-oss-120b"]),
     ("GEMINI_API_KEY", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-     ["gemini-flash-latest", "gemini-flash-lite-latest"]),
+     ["gemini-flash-lite-latest", "gemini-flash-latest"]),
     ("MISTRAL_API_KEY", "https://api.mistral.ai/v1/chat/completions", ["mistral-small-latest"]),
     ("GITHUB_MODELS_TOKEN", "https://models.github.ai/inference/chat/completions", ["openai/gpt-4.1-mini"]),
     ("NVIDIA_API_KEY", "https://integrate.api.nvidia.com/v1/chat/completions", ["meta/llama-3.3-70b-instruct"]),

@@ -2,11 +2,14 @@
 type: issue
 tags: [issue]
 summary: "Open problems as of Dec 2 2026; update when fixed"
-updated: 2026-12-22
+updated: 2026-12-26
 ---
 # Known issues
 
 Fix plan for these and the Dec 3 critiques: [[Issues and fix plan]].
+
+- [ ] Dec 26: free Gemini full Flash models (3.8 Flash, 4 Hydrogen, Helium) are overloaded: 2 of 12 test calls answered (8 s and 17 s). Flash-Lite goes first for chat; retest before switching back.
+- [x] Dec 26: hub "ask Claude" over the API could come back empty: Sonnet always thinks first and the limit was 600 tokens. Now 4,000 at low effort; same kind of fix for the paid screen, camera and council calls ([[hub-hub_claude]]). Not tried with a paid call.
 
 - [x] Dec 22: camera "stuck starting up": the PC's own camera, paused because Discord was open. Now it says so and the room camera answers. Same night: camera busy after each hub update (leaked across `execv`), hub crash on "camera off", 46 s looks ([[camera]], [[updater]]).
 - [ ] Dec 22: Nano A hung for good on a webcam USB reset after an update (needed a power cycle). Cause removed ([[camera]] `drop_leftover`, [[updater]]); confirm on the next two updates of A.
