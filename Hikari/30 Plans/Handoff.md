@@ -8,6 +8,8 @@ updated: 2026-12-27
 
 Overwrite this when you stop working. Keep it short.
 
+- **Task:** Dec 27 hub hearing (Claude): fewer replies to room chatter, faster without internet ([[hub-nano_hub]]). **Next:** ziad talks to the hub with people or a video in the room; watch `talking to me?` lines on B.
+
 - **Task:** Dec 27 run more locally (Claude): English hearing on the PC's GPU for PC + hub ([[audio-gpu_stt]]). Brain, Fish voices and Arabic hearing stay in the cloud (8 GB card). **Next:** ziad restarts PC Hikari, hubs update; check `[stt] GPU hearing ready` in jarvis.log and fewer Groq 429s on B.
 - **Task:** Dec 26 Lock-in app on the hub, step 1 (Claude): [[hub-lockin]], [[lockin_link]]; branch `claude/lockin-app`, not on the Nanos yet. **Next:** ziad: after the update, open `/lockin/` on the phone, paste the phone token in its Settings > Hikari, ask "what's left today?". Then step 2: logging by voice and reminders.
 

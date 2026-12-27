@@ -56,7 +56,7 @@ def test_no_port_probes_rarely():
     w = nw.NetWatch(lambda: calls.append(1) or True, None, lambda *a: None, link=lambda: None)
     for t in range(100, 160, 2):
         w.step(t)
-    assert len(calls) == 2
+    assert len(calls) == 6  # every PROBE_EVERY (10 s), not at each 2 s look
 
 
 def _hub(role="ai"):

@@ -8,6 +8,7 @@ import hashlib
 import importlib.util
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -41,6 +42,22 @@ def _load():
     vits = so.OfflineTtsVitsModelConfig(model=_model("en_GB-alan-medium.onnx"), tokens=_model("tokens.txt"),
                                         data_dir=_model("espeak-ng-data"))
     return so.OfflineTts(so.OfflineTtsConfig(model=so.OfflineTtsModelConfig(vits=vits, num_threads=3)))
+
+
+def sentences(text):
+    """Pieces to speak one after another; very short ones ("Yes, sir.") stay with the next."""
+    out = []
+    for part in re.split(r"(?<=[.!?])\s+", (text or "").strip()):
+        if out and len(out[-1]) < 25:
+            out[-1] += " " + part
+        else:
+            out.append(part)
+    return out
+
+
+def warm(log=print):
+    """Load the voice now (~6 s), so the first reply without internet doesn't wait for it."""
+    pcm("Yes, sir.", log)
 
 
 def pcm(text, log=print):
