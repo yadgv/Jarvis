@@ -6,7 +6,9 @@ import sys
 import types
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-os.environ.setdefault("ANTHROPIC_API_KEY", "test-key")
+for _key in [k for k in os.environ if k.endswith("_API_KEY") or k == "GITHUB_MODELS_TOKEN"]:
+    os.environ.pop(_key)  # his PC has a real GEMINI_API_KEY set: tests picked that brain, failed and then hung
+os.environ["ANTHROPIC_API_KEY"] = "test-key"
 os.environ["WALL_VIDEO_URL"] = ""  # no YouTube downloads in tests (tests/test_wall_video.py sets its own)
 
 
@@ -191,6 +193,15 @@ def no_windows(monkeypatch):
     _no_input(monkeypatch)
     monkeypatch.setattr(whiteboard, "_board", {"version": 0, "title": "", "svg": "", "steps": [], "step": 0,
                                                "topic": "", "spec": None, "closed": False})
+
+
+@pytest.fixture(autouse=True)
+def no_real_camera_or_speakers(monkeypatch):
+    """Desk mode opened his real webcam and wall mode recorded his real speakers, which crashed the whole run
+    on his PC (Dec 27), so the self-upgrade gate could never pass there. CI has neither library."""
+    from projector.desk import tracker
+    monkeypatch.setattr(tracker.CameraSource, "open", lambda self: False)
+    monkeypatch.setitem(sys.modules, "soundcard", None)  # "import soundcard" fails, as if not installed
 
 
 @pytest.fixture(autouse=True)

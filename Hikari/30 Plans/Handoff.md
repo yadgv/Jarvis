@@ -2,11 +2,13 @@
 type: log
 tags: [handoff, ai]
 summary: "Current task baton between Claude and Gemini; read first, update when you stop"
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 # Handoff
 
 Overwrite this when you stop working. Keep it short.
+
+- **Task:** Dec 27 live tests (Claude): PC hearing, gestures, hub network drop ([[Known issues]]). **Next:** unmute B, then say "Hikari" and "wall mode" to it; a short cable pull is still only covered by the 14 h drop.
 
 - **Task:** Dec 26 Lock-in app on the hub, step 1 (Claude): [[hub-lockin]], [[lockin_link]]; branch `claude/lockin-app`, not on the Nanos yet. **Next:** ziad: after the update, open `/lockin/` on the phone, paste the phone token in its Settings > Hikari, ask "what's left today?". Then step 2: logging by voice and reminders.
 

@@ -2,11 +2,15 @@
 type: issue
 tags: [issue]
 summary: "Open problems as of Dec 2 2026; update when fixed"
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 # Known issues
 
 Fix plan for these and the Dec 3 critiques: [[Issues and fix plan]].
+
+- [x] Dec 27 (tested on the Nanos): B came back by itself after 14.7 h without network (A was off): "network: back after 52982s", calendar loaded 10 s later, time and sums right. A real open palm picture on A's GPU triggered hand control twice in two holds. Fixed on the way: "are you muted" answered wrong, an old Gmail warning said after the network was back, the bot token in the log every 15 s, the test suite crashing on his PC.
+- [ ] Dec 27: B is muted since Dec 26 23:31 (from the phone), so "Hikari" and "wall mode" out loud in the room are untested; the same sentences as recordings are heard right.
+- [ ] Dec 27: why A dropped off for 14 h is unknown (its log keeps only the current boot; last line Dec 26 23:31).
 
 - [ ] Dec 26: free Gemini full Flash models (3.8 Flash, 4 Hydrogen, Helium) are overloaded: 2 of 12 test calls answered (8 s and 17 s). Flash-Lite goes first for chat; retest before switching back.
 - [x] Dec 26: hub "ask Claude" over the API could come back empty: Sonnet always thinks first and the limit was 600 tokens. Now 4,000 at low effort; same kind of fix for the paid screen, camera and council calls ([[hub-hub_claude]]). Not tried with a paid call.

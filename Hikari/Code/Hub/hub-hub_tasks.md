@@ -5,7 +5,7 @@ path: hub/hub_tasks.py
 summary: "What the room hub does on its own: activity log, 'update me' / 'I'm home' report, 15-min email watcher, calendar organizer"
 aliases: [hub_tasks.py]
 tags: [code, hub]
-updated: 2026-12-21
+updated: 2026-12-27
 ---
 # hub/hub_tasks.py
 
@@ -28,3 +28,5 @@ Dec 8: `EmailWatcher(on_mails=...)` also hands new mails to [[hub-mail_watch]].
 Dec 15: `CalendarHelper` adds study time straight away (no "add them"), records it in `calendar_auto.json` so the hub's "undo that" removes it; `free_slot` now uses [[scheduling]] (`PRAYERS` hook = nano_hub.prayer_times).
 
 Dec 21: `groq()` uses `openai/gpt-oss-20b` (llama-3.1-8b-instant was retired, so every call returned nothing), `reasoning_effort: low`, +200 tokens for its reasoning.
+
+Dec 27: when the network comes back [[hub-net_watch]] makes `EmailWatcher` check at once (`retry()`), and a `fixed` log entry cancels the earlier "can't reach your Gmail" note in `report()`.

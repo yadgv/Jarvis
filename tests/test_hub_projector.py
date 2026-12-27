@@ -85,7 +85,8 @@ def test_eye_source_returns_only_new_frames_and_keeps_eye_fast():
     assert src.read() == (True, "f2")
 
 
-def test_eye_hands_uses_fresh_gpu_points_else_fallback():
+def test_eye_hands_uses_fresh_gpu_points_else_fallback(monkeypatch):
+    monkeypatch.setattr(de, "_cv2", lambda: None)  # his PC has OpenCV, CI does not
     eye = FakeEye()
     finder = de.EyeHands(eye, cv2=None)
     eye.skel, eye.skel_at = {"hands": [{"kp": _hand()}, {"kp": _hand(pinch=True)}]}, eye.t

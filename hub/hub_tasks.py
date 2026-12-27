@@ -17,6 +17,7 @@ import os
 import re
 import socket
 import struct
+import threading
 import time
 
 import requests
@@ -50,12 +51,14 @@ class ActivityLog:
         self.path = os.path.join(folder, "activity.jsonl")
         self.mark = os.path.join(folder, "activity_seen.json")
 
-    def add(self, kind, text, important=False, now=None, failed=False):
+    def add(self, kind, text, important=False, now=None, failed=False, fixed=False):
         entry = {"t": now or time.time(), "kind": kind, "text": text[:300]}
         if important:
             entry["important"] = True
         if failed:
             entry["failed"] = True
+        if fixed:  # cancels earlier "failed" notes of this kind in report()
+            entry["fixed"] = True
         try:
             os.makedirs(os.path.dirname(self.path), exist_ok=True)
             with open(self.path, "a", encoding="utf-8") as f:
@@ -114,6 +117,9 @@ def report(log, keys, now=None):
     now = now or time.time()
     entries = log.since(log.last_report())
     log.reported(now)
+    works = {e.get("kind"): e.get("t", 0) for e in entries if e.get("fixed")}  # file order: the latest one wins
+    entries = [e for e in entries if not e.get("fixed") and
+               not (e.get("failed") and e.get("t", 0) <= works.get(e.get("kind"), -1))]
     if not entries:
         return "Nothing new since you last asked, sir."
     seen, unique = set(), []
@@ -217,6 +223,15 @@ class EmailWatcher:
         self.seen_path = os.path.join(folder, "mail_seen.json")
         self.told_path = os.path.join(folder, "mail_failed_told")  # told him once; cleared when it works again
         self.log, self.get_keys, self.ping, self.say_log = log, get_keys, ping, say_log
+        self.wake = threading.Event()
+
+    def retry(self):
+        """Check now instead of at the next quarter hour (the network just came back)."""
+        self.wake.set()
+
+    def _nap(self, seconds):
+        self.wake.wait(seconds)
+        self.wake.clear()
 
     def _seen(self):
         try:
@@ -269,14 +284,15 @@ class EmailWatcher:
                 ", {} of them junk".format(junk) if junk else ""))
         return len(mails)
 
-    def loop(self, sleep=time.sleep):
-        failed = 0
+    def loop(self, sleep=None):
+        sleep, failed = sleep or self._nap, 0
         while True:
             try:
                 self.check()
                 failed = 0
                 if os.path.exists(self.told_path):
                     os.remove(self.told_path)
+                    self.log.add("email", "Gmail works again.", fixed=True)
             except Exception as e:
                 failed += 1
                 self.say_log("email check failed: {}: {}".format(type(e).__name__, e))

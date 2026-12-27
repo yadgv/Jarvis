@@ -5,7 +5,7 @@ path: mishears.py
 summary: "Commands Whisper gets wrong, put right (Walmart -> wall mode); shared by PC and hub"
 aliases: [mishears.py]
 tags: [code, root, audio]
-updated: 2026-12-22
+updated: 2026-12-27
 ---
 # mishears.py
 
@@ -15,3 +15,5 @@ updated: 2026-12-22
 Used by [[audio-stt]] and [[hub-nano_hub]]. Python 3.8, stdlib.
 
 Part of [[Audio MOC]]
+
+Dec 27: "World mode" -> wall mode (heard from a British test voice).

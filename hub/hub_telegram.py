@@ -48,6 +48,12 @@ def voice_text(token, file_id, groq_key, stt_url):
     return (r.json().get("text") or "").strip() if r.ok else ""
 
 
+def why(e, token=""):
+    """An error for the log: one short line without the bot token (requests puts the whole address in its errors)."""
+    text = "{}: {}".format(type(e).__name__, e)
+    return (text.replace(token, "<token>") if token else text)[:160]
+
+
 def handle(update, keys, answer, log, stt_url="", private=None):
     """Answer one message. The reply sent, or None. private(text): keep this one out of the log."""
     token = keys.get("TELEGRAM_BOT_TOKEN")
@@ -61,7 +67,7 @@ def handle(update, keys, answer, log, stt_url="", private=None):
         try:
             text = voice_text(token, voice["file_id"], keys["GROQ_API_KEY"], stt_url)
         except Exception as e:
-            log("telegram voice note failed: {}".format(e))
+            log("telegram voice note failed: {}".format(why(e, token)))
     if not text:
         return None
     if text.startswith("/start"):
@@ -75,7 +81,7 @@ def handle(update, keys, answer, log, stt_url="", private=None):
         try:
             reply = answer(text) or "Done, sir."
         except Exception as e:
-            log("telegram answer failed: {}".format(e))
+            log("telegram answer failed: {}".format(why(e, token)))
             reply = "Sorry sir, something went wrong on the hub."
     send(token, chat, reply)
     return reply
@@ -83,7 +89,7 @@ def handle(update, keys, answer, log, stt_url="", private=None):
 
 def loop(get_keys, pc_up, answer, log, stt_url="", sleep=time.sleep, private=None):
     """Poll Telegram while the PC is off. Never returns."""
-    offset, said, conflicts = None, False, 0
+    offset, said, conflicts, failing = None, False, 0, False
     while True:
         keys = get_keys()
         token = keys.get("TELEGRAM_BOT_TOKEN")
@@ -99,12 +105,15 @@ def loop(get_keys, pc_up, answer, log, stt_url="", sleep=time.sleep, private=Non
                 params["offset"] = offset
             updates = call(token, "getUpdates", http_timeout=30, **params)
             conflicts = 0
+            if failing:
+                log("telegram: working again")
+                failing = False
             for u in updates:
                 offset = u["update_id"] + 1
                 try:
                     handle(u, keys, answer, log, stt_url, private)
                 except Exception as e:
-                    log("telegram: couldn't answer: {}".format(e))
+                    log("telegram: couldn't answer: {}".format(why(e, token)))
         except Exception as e:
             if "409" in str(e):
                 # The PC's bot is reading, even if pairing doesn't show the PC as up. Each try knocks the PC's
@@ -114,5 +123,7 @@ def loop(get_keys, pc_up, answer, log, stt_url="", sleep=time.sleep, private=Non
                     log("telegram: the PC is answering the bot; backing off")
                 sleep(min(3600, 120 * 2 ** (conflicts - 1)))
             else:
-                log("telegram: {}".format(e))
+                if not failing:  # once per outage: 14 hours without internet wrote this line every 15 s (Dec 27)
+                    log("telegram: {} (trying again quietly)".format(why(e, token)))
+                    failing = True
                 sleep(15)
