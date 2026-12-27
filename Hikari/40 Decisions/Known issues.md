@@ -164,3 +164,4 @@ Daily log review runs at 9 PM in its own thread.
 - [ ] 2026-12-21 Open palm (and all GPU hand signs) misread: hand joints were numbered backwards. Fixed in code, untested on hardware; if desk mode's cursor is off after it, recalibrate. Check on A: `journalctl -u jarvis-hub | grep -E "hand seen|hand control"`. [[camera]]
 - [x] 2026-12-17: "send them to my phone" after a deal search sent made-up example links + another window's title; deal search words included "and send them to my phone"; "let's off" was not lights off. Fixed (log-check PR).
 - [x] 2026-12-21: "what is the weather tomorrow" got days=1 and today's forecast was said as tomorrow's. Fixed (skills/weather.py).
+- [x] 2026-12-26: "show me how to wire an LED to an Arduino": gpt-oss show_diagram call refused by Groq schema check (null source), so the first ask got talk and no drawing; second took 54 s via fallbacks. Fixed: nullable fields.
