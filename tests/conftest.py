@@ -40,6 +40,7 @@ import tempfile  # noqa: E402
 # Set before other modules import, so paths they build at import time are safe too;
 # each test then gets its own empty folder (private_memory below).
 config.MEMORY_DIR = tempfile.mkdtemp(prefix="hikari-test-memory-")
+config.GPU_STT = False  # never load Whisper onto his real GPU (main._start_extras would)
 config.WAKE_VERIFIER = os.path.join(config.MEMORY_DIR, "my_voice_verifier.pkl")
 
 config.MODE = "enter"  # main.py then skips loading the wake-word model

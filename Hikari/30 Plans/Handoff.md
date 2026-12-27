@@ -10,6 +10,7 @@ Overwrite this when you stop working. Keep it short.
 
 - **Task:** Dec 27 live tests (Claude): PC hearing, gestures, hub network drop ([[Known issues]]). **Next:** unmute B, then say "Hikari" and "wall mode" to it; a short cable pull is still only covered by the 14 h drop.
 
+- **Task:** Dec 27 run more locally (Claude): English hearing on the PC's GPU for PC + hub ([[audio-gpu_stt]]). Brain, Fish voices and Arabic hearing stay in the cloud (8 GB card). **Next:** ziad restarts PC Hikari, hubs update; check `[stt] GPU hearing ready` in jarvis.log and fewer Groq 429s on B.
 - **Task:** Dec 26 Lock-in app on the hub, step 1 (Claude): [[hub-lockin]], [[lockin_link]]; branch `claude/lockin-app`, not on the Nanos yet. **Next:** ziad: after the update, open `/lockin/` on the phone, paste the phone token in its Settings > Hikari, ask "what's left today?". Then step 2: logging by voice and reminders.
 
 - **Task:** Dec 26 newer models (Claude): Opus 5.6 for the screen, Sonnet 5.6 on the hub, Gemini Flash-Lite first, room to think on paid calls ([[Decisions log]]). **Next:** ziad picks the next updates.
