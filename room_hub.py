@@ -44,7 +44,7 @@ FREE_KEYS = ("GROQ_API_KEY", "CEREBRAS_API_KEY", "GEMINI_API_KEY", "MISTRAL_API_
              "CLOUDFLARE_ACCOUNT_ID", "HOME_ADDRESS", "SCHOOL_ADDRESS", "WORK_ADDRESS", "PLACES", "TRAVEL_MODE",
              "TRAVEL_BLOCKS", "SCHEDULE_HOURS", "SCHEDULE_WEEKEND_HOURS", "SCHEDULE_BUFFER_MIN", "SCHEDULE_PRAYERS")
 MAX_BODY = 20_000
-MIND_BODY = 4_000_000  # /mind/sync carries a batch of notes
+MIND_BODY = 4_000_000  # /mind/sync carries a batch of notes, /stt a clip of speech
 HEARTBEAT_EVERY = 15
 HEALTH_EVERY = 600  # s: ask the hub for its self-check (hub/health.py), logged as [hub health]
 HUB_PHONE_PORT = 47332
@@ -300,6 +300,28 @@ def ask(text: str) -> str:
     return reply
 
 
+def hear(data: dict) -> dict:
+    """A clip from the room hub read by this PC's GPU (audio/gpu_stt.py). {"text": None} when it can't, or when
+    it's Arabic, so the hub asks the cloud; "ready" says whether to try again for the next clip."""
+    import base64
+    import io
+    import wave
+
+    import numpy as np
+    from audio import gpu_stt
+    if not gpu_stt.ready():
+        return {"text": None, "ready": False}
+    with wave.open(io.BytesIO(base64.b64decode(data.get("wav") or "")), "rb") as w:
+        if (w.getframerate(), w.getnchannels(), w.getsampwidth()) != (16000, 1, 2):
+            raise ValueError("need 16 kHz mono 16-bit")
+        audio = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(np.float32) / 32768.0
+    spot = bool(data.get("spot"))   # a short word that may be his name: any language will do
+    got = gpu_stt.hear(audio, "" if spot else str(data.get("hint") or "")[:600], wait=3.0)
+    if got is None:
+        return {"text": None, "ready": False}
+    return {"text": got.text if got.sure or spot else None, "ready": True}
+
+
 class _Handler(http.server.BaseHTTPRequestHandler):
     def _send(self, obj, code=200):
         data = json.dumps(obj).encode()
@@ -317,7 +339,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 
     def _body(self):
         n = int(self.headers.get("Content-Length") or 0)
-        big = self.path.startswith("/mind/") and token_ok(self.headers.get("X-Hub-Token", ""))
+        big = self.path.startswith(("/mind/", "/stt")) and token_ok(self.headers.get("X-Hub-Token", ""))
         if n > (MIND_BODY if big else MAX_BODY):
             return None
         try:
@@ -349,6 +371,12 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         remember_hub(self.client_address[0])
         if path == "/keys":
             return self._send({"keys": free_keys(), "facts": facts(), "lessons": lessons()})
+        if path == "/stt":  # the hub heard something: this PC's GPU reads it
+            try:
+                return self._send(hear(data))
+            except Exception as e:
+                print(f"[hub] couldn't read the hub's clip: {type(e).__name__}: {e}")
+                return self._send({"text": None, "ready": False}, 400)
         if path == "/mind/sync":  # the hub's mind and the PC's swap changed notes (newer wins)
             from skills import mind_tools
             return self._send(mind_tools.get().serve_sync(data))

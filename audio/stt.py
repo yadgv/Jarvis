@@ -1,4 +1,5 @@
-"""Speech-to-text: Groq's free whisper-large-v3 first (STT_ENGINE "cloud"),
+"""Speech-to-text: English on this PC's NVIDIA GPU first (audio/gpu_stt.py), else Groq's free whisper-large-v3
+(STT_ENGINE "cloud"),
 Cohere's Arabic model for Arabic, faster-whisper locally when offline or out of quota."""
 import re
 import threading
@@ -10,6 +11,7 @@ from faster_whisper import WhisperModel
 import config
 import mishears
 import startup
+from audio import gpu_stt
 
 
 def _load_one(name):
@@ -187,12 +189,21 @@ def _hear(audio, hints, name_check, name_hint) -> str:
         except TypeError:
             segments, _ = _model.transcribe(audio, language="en", beam_size=1, vad_filter=True)
             return " ".join(s.text.strip() for s in segments).strip()
+    gpu = _gpu_first(audio, prompt) if hints else None
+    if gpu is not None and gpu.sure:
+        last_language = "en"
+        if gpu.text:
+            print("[stt] heard English (GPU)")
+        return gpu.text
     cloud = _cloud_first(audio, prompt) if hints else None
     if cloud is not None:
         text, last_language = cloud
         if text:
             print(f"[stt] heard {'Arabic' if last_language == 'ar' else 'English'} (cloud)")
         return text
+    if gpu is not None:   # Arabic (or maybe) with no cloud: the GPU's large model still beats the small one
+        last_language = "ar" if _has_arabic(gpu.text) else "en"
+        return gpu.text
     if _english_only() or not getattr(config, "AUTO_LANGUAGE", True):
         from brain import language
         opts["language"] = "en" if _english_only() else language.current()
@@ -349,6 +360,10 @@ _name_asks = []
 def name_second_opinion(audio, lang="en") -> str:
     """A short word the small local model reads as his name only when hinted, read by Groq's big Whisper with no
     hint. '' when it can't be asked. lang "ar" for Nour: read as English, that word comes out as "No."."""
+    if gpu_stt.ready():   # the same turbo model as Groq's, here
+        got = gpu_stt.hear(np.asarray(audio, dtype=np.float32), "", lang, wait=2.0)
+        if got is not None:
+            return got.text
     key = getattr(config, "GROQ_API_KEY", None)
     now = time.time()
     _name_asks[:] = [t for t in _name_asks if now - t < 3600]
@@ -372,6 +387,17 @@ def name_second_opinion(audio, lang="en") -> str:
     except Exception as e:
         print(f"[stt] name check by Groq failed ({type(e).__name__})")
         return ""
+
+
+def _gpu_first(audio, prompt):
+    """gpu_stt.hear() for one request, or None (no GPU, or it's busy)."""
+    if not gpu_stt.ready():
+        return None
+    forced = None
+    if not getattr(config, "AUTO_LANGUAGE", True):
+        from brain import language
+        forced = language.current()
+    return gpu_stt.hear(np.asarray(audio, dtype=np.float32), prompt, forced)
 
 
 def _cloud_first(audio, prompt):

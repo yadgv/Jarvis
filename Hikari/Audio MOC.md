@@ -2,7 +2,7 @@
 type: moc
 tags: [moc, audio]
 summary: "Hearing and speaking: wake word, recording, STT, TTS."
-updated: 2026-12-22
+updated: 2026-12-27
 ---
 # Audio MOC
 
@@ -11,6 +11,7 @@ Hearing and speaking: wake word, recording, STT, TTS.
 - [[audio-ducking]]: Turns music down while Hikari listens and talks, then back up
 - [[audio-recorder]]: Records from the mic until you stop talking
 - [[audio-smart_turn]]: Smart Turn: has he finished talking, or is he just pausing to think?
+- [[audio-gpu_stt]]: English heard on the PC's GPU first, for the hub too
 - [[audio-stt]]: Speech-to-text: Groq large Whisper first, Cohere for Arabic, local Whisper fallback
 - [[audio-tts]]: Text-to-speech
 - [[audio-echo]]: what the PC just said, so the room hub ignores it
