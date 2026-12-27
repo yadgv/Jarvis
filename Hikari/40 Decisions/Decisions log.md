@@ -2,7 +2,7 @@
 type: decision
 tags: [decision, log]
 summary: "Dated list of product decisions ziad made; check before changing behaviour"
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 # Decisions log
 
@@ -173,3 +173,4 @@ updated: 2026-12-26
 | 2026-12-22 | Misheard commands are fixed after hearing ([[mishears]]), not by adding commands to Whisper's hint: a hint can be "heard" in noise and would then run a command |
 | 2026-12-26 | The Lock-in app is hosted by the hub (not Cloudflare); the phone keeps the main copy. Its phrases never reach a model, history, stats, memory or logs ([[hub-lockin]]) |
 | 2026-12-26 | Models: screen/computer use = Opus 5.6, hub Claude API = Sonnet 5.6 (same prices as 5.5); chat Claude stays Haiku 5.5 (newest Haiku, 20x cheaper than Sonnet). Gemini chat asks Flash-Lite first: on his free key Flash, 3.8 Flash, 4 Hydrogen and Helium mostly timed out or gave 503, Lite took 1-2 s. Camera and council still ask the full Flash first |
+| 2026-12-27 | Run locally what's worth it (ziad): English hearing on the PC's GPU first, for the hub too, cloud as backup ([[audio-gpu_stt]]). Main brain, Fish voices and Arabic hearing stay in the cloud: one 8 GB laptop card can't hold them together, and they'd get worse |

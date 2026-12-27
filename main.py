@@ -41,7 +41,7 @@ from audio import tts
 from audio.recorder import calibrate, chime, open_stream, record_until_silence
 from audio.stt import transcribe
 from audio.tts import speak
-from audio import ducking, smart_turn, wake_reply
+from audio import ducking, gpu_stt, smart_turn, wake_reply
 from brain import language
 from brain.llm import clip_last_reply, reset, think_stream
 from brain import usage  # noqa: E402  (per-stage timings for the Stats page)
@@ -464,7 +464,7 @@ def _token_summary():
 def _start_extras():
     """The parts that don't need to be ready for the first "Hey Hikari": started
     in the background once he's online, each timed in the log."""
-    for name, start in (("wake replies", wake_reply.start), ("phone bot (Telegram)", telegram_bot.start), ("dictation key", dictation.start),
+    for name, start in (("GPU hearing", gpu_stt.start), ("wake replies", wake_reply.start), ("phone bot (Telegram)", telegram_bot.start), ("dictation key", dictation.start),
                         ("room hub link", room_hub.start),
                         ("MCP tools", mcp_tools.start), ("end-of-sentence model", smart_turn.load),
                         ("notes for when you're back", skills.sticky.start),

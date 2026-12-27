@@ -194,6 +194,9 @@ ARABIC_CLOUD_STT = True                  # Arabic speech goes to Groq's free lar
 # "cloud": Groq's free whisper-large-v3 first (much more accurate than local "small"), local Whisper
 # when offline or the free quota runs out. "local": always local (nothing sent out).
 STT_ENGINE = os.getenv("STT_ENGINE", "cloud")
+# English is heard on this PC's NVIDIA GPU first (audio/gpu_stt.py), for the room hub too; the cloud is the backup.
+GPU_STT = True
+GPU_STT_MODEL = "large-v3-turbo"
 CLOUD_STT_MODEL = "whisper-large-v3"     # Groq; "whisper-large-v3-turbo" is a bit faster, ~15% more errors
 # Free Cohere trial key (dashboard.cohere.com): Arabic goes to its Arabic model (dialects, Arabic-English mix)
 COHERE_API_KEY = os.getenv("COHERE_API_KEY")
