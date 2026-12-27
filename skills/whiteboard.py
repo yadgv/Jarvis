@@ -830,12 +830,14 @@ SKILLS = [
             "this. To change the current drawing ('use pin 6 instead', 'add an LED'), pass change. To clear, "
             "close or reopen the board use whiteboard_step (or action here)."
         ),
+        # Dec 26 log: Groq's gpt-oss sent null for unused fields (source) and its schema check refused the
+        # call twice, so the first "show me how to wire an LED" got no drawing. Same fix as open_website (#244).
         "parameters": {
             "type": "object",
             "properties": {
-                "topic": {"type": "string", "description": "what to draw, with any parts and pins he mentioned"},
-                "change": {"type": "string", "description": "a change to the drawing already on the whiteboard"},
-                "source": {"type": "string", "description": "one of his files to draw from, e.g. 'bio notes'"},
+                "topic": {"type": ["string", "null"], "description": "what to draw, with any parts and pins he mentioned"},
+                "change": {"type": ["string", "null"], "description": "a change to the drawing already on the whiteboard"},
+                "source": {"type": ["string", "null"], "description": "one of his files to draw from, e.g. 'bio notes'"},
                 "action": {"type": "string", "enum": ["draw", "clear", "close", "open"],
                            "description": "clear/close/open the whiteboard instead of drawing"},
             },

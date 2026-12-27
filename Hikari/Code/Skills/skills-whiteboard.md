@@ -5,7 +5,7 @@ path: skills/whiteboard.py
 summary: "The whiteboard: Hikari draws a diagram and talks you through it step by step"
 aliases: [whiteboard.py]
 tags: [code, skills]
-updated: 2026-12-02
+updated: 2026-12-26
 ---
 # skills/whiteboard.py
 
@@ -52,3 +52,5 @@ this PC only (127.0.0.1) and shown in an app window (Edge/Chrome) or the browser
 Part of [[Skills]]
 
 Dec 2: violet/gold Ultron look from [[theme]] (was cyan, then amber).
+
+- Dec 26: show_diagram topic/change/source accept null (Groq gpt-oss sent source: null and the call was refused twice).
