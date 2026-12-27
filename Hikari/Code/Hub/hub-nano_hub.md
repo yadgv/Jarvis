@@ -5,7 +5,7 @@ path: hub/nano_hub.py
 summary: "Hikari room hub: runs on the Jetson Nano (or a Pi) with a USB speakerphone"
 aliases: [nano_hub.py]
 tags: [code, hub]
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 # hub/nano_hub.py
 
@@ -134,3 +134,7 @@ Dec 22: `_peer` pings the other Nano (4 s) before any call that may wait over 5 
 
 Dec 22: `JUDGE_PROMPT` reworded: the old one said no to "Can you see my hand?" as a follow-up; the new one got all 6 test requests right and 1 of 8 bits of chatter wrong (3 of those weren't answered, Groq was busy). Its `max_tokens` is 200: Groq counts the whole reserve against its per-minute limit.
 Dec 26: `Hub.private` / `answer` handle Lock-in app phrases before anything else and record nothing; `Voice.say(private=True)` ([[hub-lockin]]).
+
+Dec 27, follow-ups: after a question of his, only a clear short answer (`ANSWER`: yes/no, a time, "the second one") or a request (`REQUEST`) passes without a check; the rest goes to the yes/no model with the stricter `ANSWER_PROMPT`. "and/wait/actually..." passes only with something request-like behind it. "That's all" always ends the chat. When the check can't answer (429, offline), only request-like phrases count (after a question: up to 8 words).
+
+Dec 27, no internet: `offline()` is set by [[hub-net_watch]] (`_net_down`) or `note_drop()` after a failed connection; then STT, Fish and the check skip the cloud. After 5 s offline `_warm_up` loads [[hub-backup_voice]] and the local Whisper (if 350 MB is free). `Voice._piper` speaks sentence by sentence. Measured on B: base.en 5.3 s with 3 cores, 4.1 s with 4; tiny.en 2.1 s but it mishears more (kept for spots/eco). Don't cut Whisper's 30 s window to save time: it repeats words.

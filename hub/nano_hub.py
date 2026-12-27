@@ -1665,7 +1665,9 @@ def _load_local(keys, spot=False):
             import gc
             gc.collect()
         t0 = time.time()
-        _local_whisper[name] = WhisperModel(name, device="cpu", compute_type="int8", cpu_threads=3)
+        _local_whisper[name] = WhisperModel(name, device="cpu", compute_type="int8",
+                                             # all 4 cores: base.en 4.1 s instead of 5.3 on the AI Nano (Dec 27)
+                                             cpu_threads=3 if hub_stt.ECO[0] else 4)
         log("local Whisper {} loaded in {:.1f}s ({} MB free)".format(name, time.time() - t0, hub_stt.free_mb()))
     return name
 
@@ -1865,8 +1867,6 @@ CLOSING = re.compile(r"(that's all|thanks?( you)?|never mind|stop|cancel|goodbye
 
 
 def _request_like(t):
-    if CLOSING.fullmatch(t):
-        return True
     return bool(REQUEST.match(t)) and len(t.split()) <= 8 and not _PEOPLE.search(t) \
         and not re.match(r"^\w+(?:'s)? (?:are|were|did|do|have) you\b", t)
 
@@ -1881,6 +1881,8 @@ def talking_to_me(text, last_reply="", keys=None, ask=None):
     t = _clean(text)
     if name_then_request(text) is not None or request_then_name(text) is not None:
         return True  # used his name
+    if CLOSING.fullmatch(t):
+        return True  # "that's all" ends the chat (the check said no to it on Dec 21-26)
     words, asked = len(t.split()), invites_answer(last_reply)
     if asked and words <= 6 and not _PEOPLE.search(t) and (ANSWER.match(t) or _request_like(t)):
         return True  # answering his question or suggestion

@@ -22,7 +22,7 @@ def nano():
 @pytest.mark.parametrize("text,last", [
     ("yes please", ASKED), ("nah leave it", ASKED), ("the second one", ASKED), ("probably around six", ASKED),
     ("at 7:30", ASKED), ("after my lab", ASKED), ("tomorrow", ASKED), ("set it for 7", ASKED), ("\u0646\u0639\u0645", ASKED),
-    ("and tomorrow?", TOLD), ("what about the weekend", TOLD), ("actually make it blue", TOLD),
+    ("and tomorrow?", TOLD), ("what about the weekend", TOLD), ("actually make it blue", TOLD), ("That's all.", TOLD),
 ])
 def test_clear_answers_and_follow_ups_need_no_model(nano, text, last):
     assert nano.talking_to_me(text, last, ask=lambda *a: False)
