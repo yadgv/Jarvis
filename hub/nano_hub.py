@@ -182,6 +182,14 @@ JUDGE_PROMPT = ("Ziad is talking with Hikari, the voice assistant in his room, w
                 "what it said? A new question on any subject counts, and \"you\" can mean Hikari. Say no when it is "
                 "clearly chat with another person, a remark to nobody, or a line from a video. "
                 "Answer with one word: yes or no.")
+# After a question of his, JUDGE_PROMPT lets most room chatter through as "an answer" (10 of 11 real lines on Dec 27;
+# this one 5 of 11). For other follow-ups JUDGE_PROMPT is the better one.
+ANSWER_PROMPT = ("Hikari, the voice assistant in Ziad's room, just said: \"{last}\"\n"
+                 "Its microphone then heard the sentence below. The room is noisy: friends on calls, games and videos "
+                 "are heard as often as Ziad. Say yes only if the sentence makes sense said TO the assistant right "
+                 "now: a request it could do, a question it could answer, an answer to what it just said, or a "
+                 "reaction to it. Say no for a remark to a friend, talk about a game or other people, a cut-off "
+                 "scrap, or anything that doesn't fit. Answer with one word: yes or no.")
 THINK_HARD = re.compile(r"\b(think (?:really |very )?hard|ask claude|use claude)\b", re.I)
 OFFLINE = "I'm offline at the moment, sir. I can still tell you the time, set timers and switch the light."
 
@@ -1234,6 +1242,21 @@ def online() -> bool:
         return False
 
 
+_offline_until = [0.0]  # known to have no internet until then: hearing, voice and the yes/no check skip the cloud
+
+
+def offline():
+    return time.time() < _offline_until[0]
+
+
+def note_drop(error):
+    """A cloud call failed. If it couldn't connect and the internet is really gone, don't try the next ones:
+    each takes seconds to fail. NetWatch usually knows first; this rests 30 s for when it doesn't."""
+    if isinstance(error, requests.ConnectionError) and not offline() and not online():
+        _offline_until[0] = time.time() + 30
+        log("no internet: hearing and speaking on this board")
+
+
 # ---------- sound ----------
 
 def find_card():
@@ -1641,6 +1664,7 @@ def _groq_stt(samples, keys, spot):
                 _groq_limited(r)
         except (requests.RequestException, ValueError) as e:
             log("Groq Whisper failed:", e)
+            note_drop(e)
             return None, False
     return None, stt_limited()
 
@@ -1654,6 +1678,25 @@ def transcribe(samples, keys, spot=False, cloud=True):
     if right != text:
         log("heard {!r}, taken as {!r}".format(text, right))
     return right
+
+
+def _load_local(keys, spot=False):
+    """The local Whisper to use, loaded (call with _local_lock held): its name in _local_whisper."""
+    name = hub_stt.local_model(keys, spot)
+    if spot and _local_whisper:  # a name spot uses whichever model is already in RAM
+        name = next(iter(_local_whisper))
+    if name not in _local_whisper:
+        from faster_whisper import WhisperModel
+        if _local_whisper:  # one model at a time: tiny.en + base.en both stayed in RAM (Dec 17)
+            _local_whisper.clear()
+            import gc
+            gc.collect()
+        t0 = time.time()
+        _local_whisper[name] = WhisperModel(name, device="cpu", compute_type="int8",
+                                             # all 4 cores: base.en 4.1 s instead of 5.3 on the AI Nano (Dec 27)
+                                             cpu_threads=3 if hub_stt.ECO[0] else 4)
+        log("local Whisper {} loaded in {:.1f}s ({} MB free)".format(name, time.time() - t0, hub_stt.free_mb()))
+    return name
 
 
 def _hear(samples, keys, spot=False, cloud=True):
@@ -1672,6 +1715,8 @@ def _hear(samples, keys, spot=False, cloud=True):
         text = pc.stt(to_wav(samples), spot)
         if text is not None:
             return text
+    if offline() and _local_stt_ok():
+        cloud = False
     helper = _HELPER[0]
     helper_ok = helper is not None and helper.can("stt")
     cloud_ok = bool(keys.get("CLOUDFLARE_API_TOKEN") and keys.get("CLOUDFLARE_ACCOUNT_ID")) or \
@@ -1695,6 +1740,8 @@ def _hear(samples, keys, spot=False, cloud=True):
         limited = limited or hit
         if text is not None:
             return text
+        if offline() and _local_stt_ok():  # that call found the internet gone
+            cloud = False
     wav = None
     if cloud and keys.get("CLOUDFLARE_API_TOKEN") and keys.get("CLOUDFLARE_ACCOUNT_ID"):
         wav = to_wav(samples)
@@ -1705,29 +1752,19 @@ def _hear(samples, keys, spot=False, cloud=True):
         text = helper.stt(wav or to_wav(samples))
         if text is not None:
             return text
-    if not spot and keys.get("GEMINI_API_KEY"):
+    if cloud and not spot and keys.get("GEMINI_API_KEY"):
         text = hub_stt.gemini(wav or to_wav(samples), keys, log=log)
         if text is not None:
             return text
     if _local_stt_ok():
         with _local_lock:
             try:
-                name = hub_stt.local_model(keys, spot)
-                if spot and _local_whisper:  # a name spot uses whichever model is already in RAM
-                    name = next(iter(_local_whisper))
-                if name not in _local_whisper:
-                    from faster_whisper import WhisperModel
-                    if _local_whisper:  # one model at a time: tiny.en + base.en both stayed in RAM (Dec 17)
-                        _local_whisper.clear()
-                        import gc
-                        gc.collect()
-                    t0 = time.time()
-                    _local_whisper[name] = WhisperModel(name, device="cpu", compute_type="int8", cpu_threads=3)
-                    log("local Whisper {} loaded in {:.1f}s ({} MB free)".format(name, time.time() - t0, hub_stt.free_mb()))
+                name = _load_local(keys, spot)
                 t0 = time.time()
                 segs, _ = _local_whisper[name].transcribe(samples.astype(np.float32) / 32768.0, language="en",
                                                           beam_size=1, initial_prompt=None if spot else hub_stt.VOCAB,
-                                                          vad_filter=False)
+                                                          # one pass: on noise it re-heard the clip up to 5 more times
+                                                          temperature=0.0, without_timestamps=True, vad_filter=False)
                 text = " ".join(s.text for s in segs).strip()
                 if not spot:
                     log("local Whisper {}: {:.1f}s for {:.1f}s of speech".format(name, time.time() - t0, len(samples) / RATE))
@@ -1840,24 +1877,54 @@ def invites_answer(reply):
     return r.endswith("?") or bool(SUGGESTS.search(r))
 
 
-CARRY_ON = re.compile(r"^(?:and|also|then|what about|how about|ok(?:ay)? and|actually|wait|oh and|one more)\b")
+CARRY_ON = re.compile(r"^(?:(?:and|also|then|what about|how about|ok(?:ay)?|actually|wait|oh|one more)\b\s*)+")
+_PEOPLE = re.compile(r"\b(?:he|she|they|we|him|her|them|his|their|bro|dude|guys|man)(?:'\w+)?\b")
+# A short, clear answer to his question. Anything else after a question goes to the yes/no check.
+_NUMBER = (r"(?:\d[\d:]*|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|"
+           r"fifty|half|noon|midnight|first|second|third|last|other|both|all|none|neither|either|today|tonight|"
+           r"tomorrow|(?:mon|tues|wednes|thurs|fri|satur|sun)day)")
+ANSWER = re.compile(r"^(?:(?:yes|yeah|yep|yup|sure|no|nope|nah|okay|ok|please|go ahead|go for it|do it|sounds good|"
+                    r"never ?mind|not now|leave it|don't|maybe|later|\u0646\u0639\u0645|\u0644\u0627|\u0627\u064a\u0648\u0647|"
+                    r"\u0637\u064a\u0628)\b|(?:(?:maybe|probably|let's say|say|make it|at|around|about|for|by|in|after|"
+                    r"before|on|the)\s+)*" + _NUMBER + r"\b|"
+                    r"(?:after|before|during|in)\s+(?:my|the|class|school|work|breakfast|lunch|dinner|prayer)\b)")
+# Something he can be asked to do or look up, whoever's voice it is.
+REQUEST = re.compile(r"^(?:(?:can|could|will|would) you |please )?(?:turn|switch|set|play|pause|resume|skip|dim|brighten|"
+                     r"remind|cancel|add|open|close|start|stop|mute|unmute|show|tell me|read|check|search|look up|find|"
+                     r"change|raise|lower|volume|lights?|wake me|call|text|send|repeat|say that again|"
+                     r"what|when|where|who|why|how|which|is it|is there|will it|do i|did i|am i|should i|can i)\b")
+
+
+CLOSING = re.compile(r"(that's all|thanks?( you)?|never mind|stop|cancel|goodbye)\W*")
+
+
+def _request_like(t):
+    return bool(REQUEST.match(t)) and len(t.split()) <= 8 and not _PEOPLE.search(t) \
+        and not re.match(r"^\w+(?:'s)? (?:are|were|did|do|have) you\b", t)
 
 
 def talking_to_me(text, last_reply="", keys=None, ask=None):
     """During the follow-up window: was this said to Hikari, or to someone else in the room?
-    Free rules first; only when they can't tell, a one-word yes/no from Groq's small free model."""
+    Free rules first; only when they can't tell, a one-word yes/no from Groq's small free model.
+    Until Dec 27 anything heard in the 16 s after a question of his, and anything starting with "and"/"wait",
+    counted as Ziad: calls and games in the room got answers."""
     if not addressed(text, last_reply):
         return False
     t = _clean(text)
     if name_then_request(text) is not None or request_then_name(text) is not None:
         return True  # used his name
-    if invites_answer(last_reply):
+    if CLOSING.fullmatch(t):
+        return True  # "that's all" ends the chat (the check said no to it on Dec 21-26)
+    words, asked = len(t.split()), invites_answer(last_reply)
+    if asked and words <= 6 and not _PEOPLE.search(t) and (ANSWER.match(t) or _request_like(t)):
         return True  # answering his question or suggestion
-    if CARRY_ON.match(t):
-        return True  # "and the weather?"
+    more = CARRY_ON.sub("", t)
+    if more and more != t and len(more.split()) <= 6 and not _PEOPLE.search(more) \
+            and not re.match(r"(?:i|you|it|that|this|there|so|like|yeah|no)\b", more):
+        return True  # "and tomorrow?", not "and then he's like"
     verdict = (ask or _judge)(text, last_reply, keys or {})
-    if verdict is None:  # no key or no internet: short follow-ups are usually for him
-        return len(t.split()) <= 8
+    if verdict is None:  # no key, no internet or Groq is busy: only what sounds like a request or an answer
+        return words <= 8 and not _PEOPLE.search(t) if asked else _request_like(t)
     return verdict
 
 
@@ -1884,9 +1951,10 @@ def _wake_judge(text, keys):
 
 def _judge(text, last_reply, keys, prompt=None):
     key = keys.get("GROQ_API_KEY")
-    if not key:
+    if not key or offline():
         return None
-    system = prompt or JUDGE_PROMPT.format(last=(last_reply or "")[:200])
+    system = prompt or (ANSWER_PROMPT if invites_answer(last_reply) else JUDGE_PROMPT).format(
+        last=(last_reply or "")[-200:])  # the end of it: that's where the question is
     body = {"model": JUDGE[1], "max_tokens": 200, "temperature": 0, "reasoning_effort": "low",
             "messages": [{"role": "system", "content": system},
                          {"role": "user", "content": text[:300]}]}
@@ -1895,6 +1963,7 @@ def _judge(text, last_reply, keys, prompt=None):
         word = r.json()["choices"][0]["message"]["content"].strip().lower()
     except Exception as e:
         log("talking-to-me check failed:", e)
+        note_drop(e)
         return None
     log("talking to me? {} ({!r})".format(word or "no answer", text))
     if not word:  # it spent its words thinking (Dec 22: "What time is it?" was dropped as a no)
@@ -2081,7 +2150,7 @@ class Voice:
         if cached:
             self._play(cached, 44100)  # said before in the Hikari voice: no Fish call, works offline too
             return
-        if self.key and time.time() >= getattr(self, "fish_failed_at", 0):
+        if self.key and not offline() and time.time() >= getattr(self, "fish_failed_at", 0):
             for attempt in (1, 2):  # one quick retry: a slow or dropped Fish reply shouldn't mean the robot voice
                 self._fish_played = False
                 try:
@@ -2090,7 +2159,8 @@ class Voice:
                         return
                 except (requests.RequestException, OSError, subprocess.SubprocessError) as e:
                     log("Fish Audio failed (try {}):".format(attempt), e)
-                if self._fish_played or getattr(self, "fish_backoff", 0) >= 1800:
+                    note_drop(e)
+                if self._fish_played or offline() or getattr(self, "fish_backoff", 0) >= 1800:
                     break  # half-said already, or key/credits: don't try again now
             self.fish_fails = getattr(self, "fish_fails", 0) + 1
             # key/credits: 30 min; a blip: wait longer each time it keeps failing (1, 2, 4... up to 10 min)
@@ -2130,9 +2200,7 @@ class Voice:
         """No Fish: Piper (natural, offline) if it's installed, else espeak-ng."""
         arabic = bool(re.search("[\u0600-\u06ff]", text))
         try:
-            pcm = None if arabic else piper_pcm(text)
-            if pcm:
-                self._play(pcm, PIPER_RATE)
+            if not arabic and self._piper(text):
                 return
             out = subprocess.run(["espeak-ng", "-v", "ar" if arabic else "en-gb", "-s", "165", "--stdout", text],
                                  stdout=subprocess.PIPE, timeout=60).stdout
@@ -2141,6 +2209,34 @@ class Voice:
         except (OSError, subprocess.SubprocessError) as e:
             log("couldn't speak:", e)
             alerts.set("error", "Couldn't speak", ttl=ERROR_TTL)
+
+    def _piper(self, text):
+        """The natural backup voice, a sentence at a time: the first plays while the next is made. False: it can't."""
+        parts = backup_voice.sentences(text)
+        for i, part in enumerate(parts):
+            pcm = piper_pcm(part)
+            if not pcm:
+                if i == 0:
+                    return False
+                continue  # only symbols
+            if len(parts) == 1:
+                self._play(pcm, PIPER_RATE)
+                return True
+            if i == 0:
+                self._started()
+                player = subprocess.Popen(["aplay", "-q", "-D", self.device, "-f", "S16_LE", "-r", str(PIPER_RATE),
+                                           "-c", "1", "-t", "raw"], stdin=subprocess.PIPE)
+            try:
+                player.stdin.write(pcm)
+            except OSError as e:  # the speaker went away: don't start over in another voice
+                log("couldn't speak:", e)
+                break
+        try:
+            player.stdin.close()
+        except OSError as e:
+            quiet("hub", e)
+        player.wait(timeout=120)
+        return True
 
     def _fish_stream(self, text):
         """Speak while Fish is still making the audio (starts ~1 s sooner than waiting for all of it)."""
@@ -2604,7 +2700,7 @@ class Hub:
             if reply is not None:
                 self.via_pc = True
                 return reply
-        if not online():
+        if offline() or not online():
             return OFFLINE
         item, use_camera = ask
         if use_camera:
@@ -2770,6 +2866,7 @@ class Hub:
         """The network is back: try everything again now instead of sitting out the rests from the drop.
         Rests that aren't about the network stay: Fish key/credits (30 min) and brains over their quota (429)."""
         now = time.time()
+        _offline_until[0] = 0.0
         self._peer_down = 0.0
         phone_api.PROXY["down_until"] = 0.0
         self.helper.down_until = 0.0
@@ -2784,9 +2881,29 @@ class Hub:
         if "No internet" in alerts.texts():
             alerts.clear("error")
 
+    def _net_down(self):
+        """The network just dropped: hearing and voice go straight to this board, and are loaded before he speaks."""
+        if self.role == "camera" or online():  # the camera Nano's far end is the other Nano, not the internet
+            return
+        _offline_until[0] = float("inf")  # _net_back clears it
+        t = threading.Timer(5.0, self._warm_up)  # a blip isn't worth ~350 MB
+        t.daemon = True
+        t.start()
+
+    def _warm_up(self):
+        if not offline():
+            return
+        backup_voice.warm(log)
+        if _local_stt_ok() and hub_stt.free_mb() >= hub_stt.MIN_FREE_MB:
+            with _local_lock:
+                try:
+                    _load_local(self.brain.keys())
+                except Exception as e:
+                    log("local Whisper failed ({}: {})".format(type(e).__name__, e))
+
     def _watch_net(self):
         link = net_watch.carrier if self.role in ("camera", "ai") else lambda: None  # one Nano on Wi-Fi: no cable
-        threading.Thread(target=net_watch.NetWatch(self._net_ok, self._net_back, log, link).loop, daemon=True,
+        threading.Thread(target=net_watch.NetWatch(self._net_ok, self._net_back, log, link, self._net_down).loop, daemon=True,
                          name="net-watch").start()
 
     def _music_to_peer(self):
@@ -2994,7 +3111,7 @@ class Hub:
             if pc_up:
                 return None  # maybe it's plugged into the PC
             return "I can't get a picture on the hub, sir. " + self._camera_why()
-        if kind != "show" and not online():
+        if kind != "show" and (offline() or not online()):
             return OFFLINE
         if kind == "show":  # "show me the camera": the picture to his Telegram, kept nowhere
             keys = self.brain.keys()
@@ -3492,7 +3609,7 @@ class Hub:
             if reply is not None:
                 self.via_pc = True
                 return reply
-        if not online():
+        if offline() or not online():
             return OFFLINE
         q = council.question_of(text)
         if not q:
@@ -3784,7 +3901,7 @@ class Hub:
             if music.playing() and music.BARE_STOP.match(music._words(text)):
                 self.voice.say(music.stop())
                 return
-            if re.fullmatch(r"(that's all|thanks?( you)?|never mind|stop|cancel|goodbye)\W*", text.lower().strip()):
+            if CLOSING.fullmatch(text.lower().strip()):
                 self.voice.say("Very good, sir.")
                 return
             t0 = time.time()

@@ -608,6 +608,7 @@ def test_hub_retries_fish_and_keeps_short_replies(tmp_path, monkeypatch):
     nano = _nano()
     monkeypatch.setattr(nano, "PHRASE_DIR", str(tmp_path))
     monkeypatch.setattr(nano, "piper_pcm", lambda text: None)
+    monkeypatch.setattr(nano, "online", lambda: True)  # a blip, not a lost connection
     calls = []
 
     class R:

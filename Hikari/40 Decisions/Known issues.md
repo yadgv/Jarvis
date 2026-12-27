@@ -29,7 +29,7 @@ Fix plan for these and the Dec 3 critiques: [[Issues and fix plan]].
 - [x] Dec 22: hub ignored real questions as "not for me" (even "What time is it?"): the yes/no judge ran out of words while thinking and gave an empty answer, taken as no. Reproduced on Groq: empty at 64 tokens, right with more room (200 now).
 - [x] Dec 22: just "Hikari"/"Nour" hardly ever woke the PC: with some noise the small local model reads "Hikari" as "Picard." or "The car ran." and the two readings never agreed. Groq's turbo model now settles it ([[audio-wakeword]]).
 - [x] Dec 22: "Walmart" for wall mode, "Game Moodle on", "Light Officer" ([[mishears]]); "I can't hear anything from your microphone" at most PC starts ([[audio-recorder]]).
-- [ ] Dec 22: hub follow-ups still answer room chatter now and then; without internet the hub takes ~9 s to hear a sentence (base.en 5 s) and ~7 s to speak.
+- [ ] Dec 27: hub follow-ups: some room chatter still passes the yes/no check ("What's wrong?", "Do it for me!" look the same as a request in text). Without internet: ~4 s to hear a sentence, ~1 s to start speaking (was ~9 and ~7).
 - [x] Dec 21: robot voice whenever Fish failed: Piper never ran on JetPack 4. Now [[hub-backup_voice]] (English only; Arabic is still espeak-ng).
 - [x] Dec 21: Hikari deaf to his name for ~30 min at a time (22:01-22:29, 23:16 on): `SpotBudget` dropped every short phrase after 60 in an hour, which TV/call chatter uses up. This was probably what "B breaks after the cable" really was. Past 60 they now go to the local Whisper ([[hub-nano_hub]]). Still open: 6 a minute cap, and local hearing makes the mic fall behind a few seconds.
 - Note: the EMEET gates silence to RMS ~1 (peak 5) in a quiet room; that is not a muted mic. Test with real sound (Dec 21).
