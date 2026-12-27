@@ -8,6 +8,7 @@ updated: 2026-12-27
 
 Fix plan for these and the Dec 3 critiques: [[Issues and fix plan]].
 
+- [ ] Dec 27: GPU hearing ([[audio-gpu_stt]]) tested with synthetic voices only: check his real voice, and how it does while a game or Roblox Studio is open.
 - [ ] Dec 26: free Gemini full Flash models (3.8 Flash, 4 Hydrogen, Helium) are overloaded: 2 of 12 test calls answered (8 s and 17 s). Flash-Lite goes first for chat; retest before switching back.
 - [x] Dec 26: hub "ask Claude" over the API could come back empty: Sonnet always thinks first and the limit was 600 tokens. Now 4,000 at low effort; same kind of fix for the paid screen, camera and council calls ([[hub-hub_claude]]). Not tried with a paid call.
 

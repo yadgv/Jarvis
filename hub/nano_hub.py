@@ -23,6 +23,7 @@ and these environment variables (all optional):
                          hub/HELPER.md "Split hub". camera = webcam, projector, phone/PC front door (passes the
                          rest to the AI Nano, and does it all itself while that Nano is down); ai = voice, brains.
 """
+import base64
 import collections
 import difflib
 import hashlib
@@ -402,6 +403,31 @@ class PC:
                 return data.get("reply") or "Done."
         except (requests.RequestException, ValueError) as e:
             log("PC didn't answer:", e)
+        return None
+
+    STT_REST = 60  # seconds the PC isn't asked to hear after it couldn't (GPU busy, still loading, gone)
+
+    def can_hear(self):
+        """Only from what's already known (no ping): hearing must not wait to find out the PC is off."""
+        return (time.time() >= getattr(self, "stt_rest", 0) and bool(self.addr and self.state.get("token"))
+                and (self._heartbeat_recent() or getattr(self, "is_up", False)))
+
+    def stt(self, wav, spot=False):
+        """The clip heard by the PC's GPU (Whisper large-v3-turbo): the text, '' for silence, None when it
+        can't or it's Arabic (the cloud hears that better)."""
+        body = {"wav": base64.b64encode(wav).decode("ascii"), "spot": spot, "hint": "" if spot else hub_stt.VOCAB}
+        try:
+            r = requests.post(self._url("/stt"), json=body, timeout=(1, 4),
+                              headers={"X-Hub-Token": self.state.get("token", "")})
+            data = r.json() if r.ok else {}
+            if data.get("ready"):
+                text = data.get("text")
+                return None if text is None else ("" if hub_stt.echoes_hint(text) else text.strip())
+            # 404: a PC from before /stt (it updates by itself)
+            self.stt_rest = time.time() + (600 if r.status_code == 404 else self.STT_REST)
+        except (requests.RequestException, ValueError, AttributeError) as e:
+            self.stt_rest = time.time() + self.STT_REST
+            log("PC hearing failed:", type(e).__name__)
         return None
 
     def mind_sync(self, payload):
@@ -1527,6 +1553,7 @@ def to_wav(samples, rate=RATE):
 _local_whisper = {}  # model name -> faster_whisper.WhisperModel, loaded on first use; at most one at a time
 
 
+_PC = [None]  # PC Hikari (PC), set by Hub: its GPU hears English first
 _HELPER = [None]  # the helper Nano (helper_link.Helper), set by Hub
 _stt_rest = [0.0]  # Groq Whisper said 429 (quota): no Groq round trips until then when something else can hear
 _stt_strikes = [0]  # 429s in a row: each rests twice as long (capped), reset by the next good answer
@@ -1673,7 +1700,7 @@ def _load_local(keys, spot=False):
 
 
 def _hear(samples, keys, spot=False, cloud=True):
-    """Groq's free Whisper, else Cloudflare's free Whisper, the helper Nano, Gemini audio (not for spots),
+    """PC Hikari's GPU while the PC is on, else Groq's free Whisper, else Cloudflare's free Whisper, the helper Nano, Gemini audio (not for spots),
     else a local Whisper (base.en; tiny.en for spots). See hub_stt.py.
     spot=True (a short phrase that may be his name): goes to the helper Nano first when it's there, never
     spends a Groq call while turbo is rate-limited or past half the day's spot budget (hub_stt.Budget), and gets
@@ -1683,6 +1710,11 @@ def _hear(samples, keys, spot=False, cloud=True):
     Sets _stt_down when nothing could hear it, so an empty result isn't read as a muted mic."""
     if not spot:  # spots run on their own thread: they must not touch what a request reports
         _stt_down[0] = False
+    pc = _PC[0]
+    if pc is not None and pc.can_hear():
+        text = pc.stt(to_wav(samples), spot)
+        if text is not None:
+            return text
     if offline() and _local_stt_ok():
         cloud = False
     helper = _HELPER[0]
@@ -2326,6 +2358,7 @@ class Hub:
             self.state["id"] = uuid.uuid4().hex
             save_state(self.state)
         self.pc = PC(self.state)
+        _PC[0] = self.pc
         self.brain = FreeBrain(self.state)
         self.helper = helper_link.Helper(os.path.join(HUB_DIR, "helper.json"), log, self.brain.keys, self.pc.up)
         _HELPER[0] = self.helper

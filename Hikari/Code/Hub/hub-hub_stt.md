@@ -5,9 +5,11 @@ path: hub/hub_stt.py
 summary: "Hub hearing fallbacks when Groq Whisper rests: Cloudflare Whisper, Gemini audio, local base.en; vocab hint"
 aliases: [hub_stt.py]
 tags: [code, hub, audio]
-updated: 2026-12-22
+updated: 2026-12-27
 ---
 # hub/hub_stt.py
+
+Dec 27: PC Hikari's GPU hears first while the PC is on ([[audio-gpu_stt]]); this order is for when it can't or it's Arabic.
 
 Used by `transcribe()` in [[hub-nano_hub]]. Order: Groq `whisper-large-v3` → Cloudflare `whisper-large-v3-turbo` (CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID, synced from the PC) → helper Nano ([[hub-helper_link]]) → Gemini audio (GEMINI_API_KEY, `HUB_GEMINI_STT_MODEL`, never for name spots) → local faster-whisper `base.en` (`HUB_LOCAL_STT_MODEL`), `tiny.en` for spots or under 350 MB free RAM.
 
