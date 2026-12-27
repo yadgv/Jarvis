@@ -5,7 +5,7 @@ path: hub/hub_telegram.py
 summary: "Text Hikari on Telegram while the PC is off: the room hub answers instead"
 aliases: [hub_telegram.py]
 tags: [code, hub]
-updated: 2026-12-26
+updated: 2026-12-27
 ---
 # hub/hub_telegram.py
 
@@ -32,3 +32,5 @@ Part of [[Room hub]]
 
 On 409 Conflict the hub backs off 2, 4, 8 ... up to 60 minutes (each try knocks the PC's reader off once), resetting after a clean poll.
 Dec 26: `private=` keeps Lock-in app phrases out of the log ([[hub-lockin]]).
+
+Dec 27: an outage is logged once (and once when it works again), and the bot token never reaches the log (`why()`). It wrote the token every 15 s during a 14 h drop. Tests: `tests/test_live_dec27.py`.

@@ -2871,6 +2871,8 @@ class Hub:
         phone_api.PROXY["down_until"] = 0.0
         self.helper.down_until = 0.0
         self.pc.checked_at = 0  # look for the PC again at the next request
+        if getattr(self, "mail_watcher", None) is not None:
+            self.mail_watcher.retry()  # else "I can't reach your Gmail" was still said minutes later (Dec 27)
         if self.voice.fish_failed_at - now <= 600:
             self.voice.fish_failed_at = self.voice.fish_fails = 0
         for model, until in list(self.brain.rest.items()):
@@ -4035,6 +4037,7 @@ class Hub:
                                          on_important=self.auto.on_important,
                                          on_mails=lambda m: (self.agency.on_mails(m), self.mail.on_mails(m),
                                                                    self.email_tasks.on_mails(m)))
+        self.mail_watcher = watcher
         threading.Thread(target=self.auto.loop, daemon=True, name="autonomy").start()
         threading.Thread(target=self.agency.loop, daemon=True, name="agency").start()
         threading.Thread(target=watcher.loop, daemon=True, name="email-watch").start()

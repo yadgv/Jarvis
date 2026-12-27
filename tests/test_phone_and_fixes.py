@@ -323,6 +323,7 @@ def test_named_browser(monkeypatch):
 
 def test_free_providers_only_with_keys(monkeypatch):
     from brain import providers
+    providers._resting.clear()  # whatever an earlier test left resting
     for k in ("CEREBRAS_API_KEY", "GEMINI_API_KEY", "MISTRAL_API_KEY", "GITHUB_MODELS_TOKEN"):
         monkeypatch.setattr(config, k, None, raising=False)
     monkeypatch.setattr(config, "GROQ_API_KEY", "g")

@@ -5,7 +5,7 @@ path: hub/mute.py
 summary: "Mute: hub stops listening (button, 'mute'/'stop listening', phone/Telegram 'unmute', timer)"
 aliases: [mute.py]
 tags: [code, hub]
-updated: 2026-12-11
+updated: 2026-12-27
 ---
 # hub/mute.py
 
@@ -16,3 +16,5 @@ Muted = [[hub-nano_hub]]'s wake loop skips the wake model and name spotter (noth
 Button: pin 7 (gpio216) and pin 17 (3.3 V), 10k pull-down from pin 7 to GND; `HUB_MUTE_GPIO=216` in keys.env. Tests: `tests/test_addressed.py`.
 
 Dec 11 (random mutes): `watch_button` needs 3 reads in a row (0.15 s) for a press, after a held release; a pin that starts high is ignored; 4 presses in 30 s = loose/floating wire, so the button turns itself off and undoes the mute. Every change is logged as `mute: on/off (why)` (button, voice, telegram, phone, hand control, loose button). Tests: `tests/test_hub_hearing.py`.
+
+Dec 27: "are you muted?" gets the real state (`status()`); the chat brain said "I'm not muted" while he was. Tests: `tests/test_live_dec27.py`.

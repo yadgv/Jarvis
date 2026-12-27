@@ -8,7 +8,7 @@ import re
 
 _MODE = r"(?:mode|modes|mod|mood|moat|mold|mowed|moon|moodle|model|modem|motor)"
 _COMMANDS = [(re.compile(p), r) for p, r in (
-    (r"(?:wall? ?marts?|wal ?mode|(?:wall|walls|wal|war|warm|whole|while) " + _MODE + r")", "wall mode"),
+    (r"(?:wall? ?marts?|wal ?mode|(?:wall|walls|wal|war|warm|whole|while|world) " + _MODE + r")", "wall mode"),
     (r"(?:desk|desks|disk|disc|dusk|desc|death) " + _MODE + r"|desk ?mode", "desk mode"),
     (r"(?:game|games|gain|gaming) " + _MODE + r"( on| off)?", r"game mode\1"),
     (r"(?:focus|focused|folks) " + _MODE + r"( on| off)?", r"focus mode\1"),

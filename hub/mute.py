@@ -23,6 +23,10 @@ MUTE = re.compile(r"^(?:please )?(?:mute(?: yourself)?|go on mute|stop listening
 UNMUTE = re.compile(r"^(?:please )?(?:unmute(?: yourself)?|start listening|listen again|you can listen(?: again)?|"
                     r"mic on|turn (?:your|the) mic(?:rophone)? (?:back )?on)(?: please)?$")
 
+ASKED = re.compile(r"^(?:hey |hi )?(?:hikari |nour )?(?:are you|is (?:the|your) mic(?:rophone)?|"
+                   r"are you (?:still|currently)|is (?:the|your) mic(?:rophone)? still) "
+                   r"(?:muted|on mute|listening|on|off)(?: (?:right )?now)?(?: hikari)?$")
+
 
 def _clean(text):
     t = re.sub(r"[^a-z0-9' ]", " ", (text or "").lower())
@@ -97,7 +101,7 @@ class Mute:
         """The spoken reply if text was a mute/unmute request, else None."""
         got = command(text)
         if not got:
-            return None
+            return self.status() if ASKED.match(_clean(text)) else None
         what, secs = got
         if what == "unmute":
             was = self.active()
@@ -110,6 +114,16 @@ class Mute:
                 "an hour" if mins == 60 else "{} hours".format(mins // 60)
             return "Muted for {}, sir.".format(span)
         return "Muted, sir. Press my button, or tell me unmute from your phone."
+
+    def status(self):
+        """The true answer to "are you muted?" (the chat brain made one up while he was muted, Dec 27)."""
+        if not self.active():
+            return "I'm not muted, sir. I'm listening."
+        if self.until:
+            left = max(1, int(round((self.until - self.clock()) / 60.0)))
+            return "I'm muted for another {} minute{}, sir. Say unmute from your phone to end it.".format(
+                left, "" if left == 1 else "s")
+        return "I'm muted, sir. Press my button, or tell me unmute from your phone."
 
     HOLD = 3          # reads in a row (0.15 s) that must agree before a press or release counts
     LOOSE_PRESSES, LOOSE_WINDOW = 4, 30.0  # this many "presses" this fast = a floating / loose wire

@@ -29,6 +29,7 @@ def _nano():
     ("Walmart. Walmart.", "Wall mode."), ("Hikari, Walmart.", "Hikari, Wall mode."),
     ("Game Moodle on.", "Game mode on."), ("Light Officer.", "Lights off."), ("Let's off.", "Lights off."),
     ("Projectile on.", "Projector on."), ("Desk mood, please.", "Desk mode."),
+    ("World Mode.", "Wall mode."),
 ])
 def test_misheard_commands(heard, right):
     assert mishears.fix(heard) == right
