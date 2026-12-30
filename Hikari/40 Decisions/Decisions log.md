@@ -2,12 +2,13 @@
 type: decision
 tags: [decision, log]
 summary: "Dated list of product decisions ziad made; check before changing behaviour"
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 # Decisions log
 
 | Date | Decision |
 |---|---|
+| 2026-12-30 | "Hey Jarvis" wakes on the hub get a second opinion; a doubtful one is silent (no "Sir?") but still does what is clearly asked |
 | 2026-12-29 | Local model answers with thinking off on every path (easy, offline, backup): speed matters for voice |
 | 2026-11-25 | Keep the hard-coded Fish Audio key in config.py; don't flag it |
 | 2026-11-25 | Claude is the LAST resort; free models first ([[Cost first]]) |
