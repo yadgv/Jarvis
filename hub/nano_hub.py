@@ -1934,15 +1934,57 @@ WAKE_JUDGE_PROMPT = ("A voice assistant called Hikari (also Nour) thought it hea
                      "Answer with one word: yes or no.")
 
 
-def woke_for_me(text, keys=None, ask=None):
-    """Woken by just his name (the likeliest false wake): is what followed really for Hikari?
-    Free rules first, then the same free yes/no check. No key or no internet: yes."""
+def sounds_like_call(text):
+    """Do the last 2 seconds before a "Hey Jarvis" wake hold anything like it (or his names)? Loose on purpose:
+    Whisper wrote ziad's real calls as "Hey Travis" and "Hey, Doris" (Dec 30). "" = no speech at all: no."""
+    t = re.sub(r"\s+", " ", re.sub(r"[^\w ]", " ", (text or "").lower())).strip()
+    if not t:
+        return False
+    if not re.search(r"[a-z]", t):
+        return True  # another alphabet (Arabic, Russian): can't compare the letters
+    words, before = t.split(), ""
+    for w in words:
+        near = difflib.SequenceMatcher(None, w, "jarvis").ratio() if len(w) >= 4 else 0
+        if near >= (0.5 if before in ("hey", "hi", "hay", "a") else 0.6) or sounds_like_name([w]) or NAME.match(w):
+            return True
+        before = w
+    return any(sounds_like_name(words[i:i + 2]) for i in range(len(words) - 1))
+
+
+def heard_call(samples, keys, wait=1.2):
+    """Second opinion on a "Hey Jarvis" wake: False when the audio holds something else (a game, a call).
+    True when nothing quick can tell (offline, Groq resting, slow answer): never harder to call."""
+    box = []
+
+    def work():
+        pc, text = _PC[0], None
+        if pc is not None and pc.can_hear():
+            text = pc.stt(to_wav(samples), True)
+        if text is None and keys.get("GROQ_API_KEY") and not offline():
+            text = _groq_stt(samples, keys, True)[0]
+        box.append(text)
+
+    t = threading.Thread(target=work, daemon=True, name="wake-check")
+    t.start()
+    t.join(wait)
+    text = box[0] if box else None
+    ok = True if text is None else sounds_like_call(text)
+    log("wake check: {} ({!r})".format("called" if ok else "doesn't sound like a call", text))
+    return ok
+
+
+def woke_for_me(text, keys=None, ask=None, sure=True):
+    """Just woken (by his name or "Hey Jarvis"), nothing asked yet: is what followed really for Hikari?
+    Free rules first, then the same free yes/no check. No key or no internet: yes, unless the wake itself
+    was doubtful (sure=False): then only what sounds like a request."""
     if not addressed(text):
         return False
     if name_then_request(text) is not None or request_then_name(text) is not None:
         return True
+    if _request_like(_clean(text)):
+        return True  # "lights on": no need to ask, and the check can't get it wrong
     verdict = (ask or _wake_judge)(text, keys or {})
-    return True if verdict is None else verdict
+    return sure if verdict is None else verdict
 
 
 def _wake_judge(text, keys):
@@ -3822,12 +3864,14 @@ class Hub:
             self.voice.say("Sir, your phone says you're out, so I'm keeping quiet. Say I'm home and I'll answer.")
         return None
 
-    def converse(self, first=None):
+    def converse(self, first=None, sure=True):
         """After his name: a real conversation. He keeps listening FOLLOW_UP seconds after each reply,
         and answers whatever in that window was said to him (talking_to_me) until it goes quiet.
-        first: something he already said (a short request just after the last answer)."""
+        first: something he already said (a short request just after the last answer).
+        sure=False: the wake was doubtful, so no "Sir?"; he listens quietly and answers only if it's for him."""
+        self.sure_wake = sure
         oled.show("listening")
-        if first is None:
+        if first is None and sure:
             self.voice.reply()
             self.mic.flush()  # its own "Sir?" and anything older: start listening from now
             oled.show("listening")
@@ -3888,8 +3932,8 @@ class Hub:
                 return
             if not following and getattr(self, "name_wake", False):
                 self.name_wake = False
-                if not hush and not woke_for_me(text, self.brain.keys()):
-                    log("(woken by my name, but that wasn't for me: back to waiting)")
+                if not hush and not woke_for_me(text, self.brain.keys(), sure=getattr(self, "sure_wake", True)):
+                    log("(woken, but that wasn't for me: back to waiting)")
                     return
             rest = name_then_request(text)
             if rest == "":  # just his name again: he's still there, greet and listen
@@ -4029,6 +4073,7 @@ class Hub:
         gate = presence.WakeGate(self.desk.room_empty)
         spots = SpotEar(lambda word, cloud: transcribe(word, self.brain.keys(), spot=True, cloud=cloud))
         budget = SpotBudget()  # TV chatter: don't send every short phrase to Groq Whisper
+        recent = collections.deque(maxlen=int(2 * RATE / CHUNK))  # the last 2 s, to check a "Hey Jarvis" wake
         was_busy = False
         threading.Thread(target=hub_telegram.loop, daemon=True,
                          args=(self.brain.keys, self.pc.up, lambda t: self.answer(t, "telegram"), log, GROQ_STT),
@@ -4070,6 +4115,7 @@ class Hub:
                 spotter = NameSpotter()
                 self.mic.flush()
                 spots.clear()
+                recent.clear()
             if self.mute.active():  # muted: hear nothing, send nothing anywhere
                 was_muted = True
                 continue
@@ -4079,11 +4125,14 @@ class Hub:
                 spotter = NameSpotter()
                 self.mic.flush()
                 spots.clear()
+                recent.clear()
+            recent.append(chunk)
             # quiet + nobody at the desk for a while (working sensor only): skip the wake model
             scores = gate.scores(model.predict, chunk, level > max(300.0, self.noise * 2))
-            woken = max(scores.values() or [0]) >= threshold
+            score = max(scores.values() or [0])
+            by_model = woken = score >= threshold
             rest = None
-            self.name_wake = False
+            self.name_wake = by_model  # what he says next is checked too: games and calls set the model off (Dec 30)
             word = spotter.feed(chunk, level > max(400.0, self.noise * 3))
             if word is not None and not woken and budget.ok():
                 spots.submit(word, budget.cloud())
@@ -4119,10 +4168,12 @@ class Hub:
                 spots.clear()
             if woken:
                 spotter = NameSpotter()
-                log("woken")
+                log("woken" + (" by Hey Jarvis ({:.2f})".format(score) if by_model else ""))
+                sure = not by_model or heard_call(np.concatenate(list(recent)), self.brain.keys())
+                recent.clear()
                 music.duck(True)  # music down while he talks to us
                 try:
-                    self.converse(first=rest or None)
+                    self.converse(first=rest or None, sure=sure)
                 except Exception as e:
                     log("error: {}: {}".format(type(e).__name__, e))
                     alerts.set("error", "Error: {}".format(type(e).__name__)[:40], ttl=ERROR_TTL)

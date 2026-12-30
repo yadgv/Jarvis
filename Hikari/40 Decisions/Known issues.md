@@ -2,12 +2,13 @@
 type: issue
 tags: [issue]
 summary: "Open problems as of Dec 2 2026; update when fixed"
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 # Known issues
 
 Fix plan for these and the Dec 3 critiques: [[Issues and fix plan]].
 
+- [ ] Dec 30: hub woke on game/call sound ("Hey Jarvis" model) and answered; fixed ([[hub-nano_hub]]). Watch `woken by Hey Jarvis (score)` and `wake check:` on B; real calls marked "doesn't sound like a call" = loosen `sounds_like_call`; with enough scores, consider a higher HUB_WAKE_THRESHOLD.
 - [x] Dec 29: PC local model gave no answer to easy or offline questions (qwen3.5 was thinking past the time limit). Fixed on branch `claude/local-no-think`, not merged.
 - [x] Dec 27 (tested on the Nanos): B came back by itself after 14.7 h without network (A was off): "network: back after 52982s", calendar loaded 10 s later, time and sums right. A real open palm picture on A's GPU triggered hand control twice in two holds. Fixed on the way: "are you muted" answered wrong, an old Gmail warning said after the network was back, the bot token in the log every 15 s, the test suite crashing on his PC.
 - [ ] Dec 27: B is muted since Dec 26 23:31 (from the phone), so "Hikari" and "wall mode" out loud in the room are untested; the same sentences as recordings are heard right.

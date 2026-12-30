@@ -2,12 +2,13 @@
 type: log
 tags: [handoff, ai]
 summary: "Current task baton between Claude and Gemini; read first, update when you stop"
-updated: 2026-12-29
+updated: 2026-12-30
 ---
 # Handoff
 
 Overwrite this when you stop working. Keep it short.
 
+- **Task:** Dec 30 hub answers when not called (Claude): second opinion on "Hey Jarvis" wakes ([[hub-nano_hub]]). **Next:** after a day, read `wake check:` lines on B (address now 10.42.0.233).
 - **Task:** Dec 29 local model thinking off (Claude): [[brain-local_llm]]; branch `claude/local-no-think`, committed, not pushed. **Next:** ziad: merge, restart PC Hikari.
 - **Task:** Dec 27 live tests (Claude): PC hearing, gestures, hub network drop ([[Known issues]]). **Next:** unmute B, then say "Hikari" and "wall mode" to it; a short cable pull is still only covered by the 14 h drop.
 - **Task:** Dec 27 hub hearing (Claude): fewer replies to room chatter, faster without internet ([[hub-nano_hub]]). **Next:** ziad talks to the hub with people or a video in the room; watch `talking to me?` lines on B.
