@@ -1624,18 +1624,19 @@ _SPOT_BUDGET = hub_stt.Budget(os.path.join(os.path.expanduser("~/.jarvis-hub"), 
 _local_lock = threading.Lock()  # one local Whisper at a time (name spots are heard on their own thread)
 
 
-def _groq_stt(samples, keys, spot):
+def _groq_stt(samples, keys, spot, wake=False):
     """One Groq Whisper call: (text or None, hit_the_limit). large-v3 first; on its 429, turbo (a separate
     free quota, shared with PC Hikari's key too) before Groq counts as rate-limited.
-    Name spots only use turbo: until Dec 22 they ran large-v3 into its limit, and his requests then waited it out."""
+    Name spots only use turbo: until Dec 22 they ran large-v3 into its limit, and his requests then waited it out.
+    wake=True (the check of a "Hey Jarvis" wake, a few a day): large-v3 first, as room noise uses turbo's day up."""
     main = keys.get("HUB_STT_MODEL") or "whisper-large-v3"
-    models = [TURBO] if spot else list(dict.fromkeys([main, TURBO]))
+    models = [TURBO] if spot and not wake else list(dict.fromkeys([main, TURBO]))
     for model in models:
-        turbo = spot or model != main
+        turbo = model != main or (spot and not wake)
         if (turbo and time.time() < _turbo_rest[0]) or (not turbo and stt_limited()):
             continue
         try:
-            (_SPOT_BUDGET if spot else _STT_BUDGET).spend()
+            (_SPOT_BUDGET if spot and turbo else _STT_BUDGET).spend()
             data = {"model": model, "temperature": "0"}
             if not spot:
                 data["prompt"] = hub_stt.VOCAB  # his names and the room's gear, spelled right
@@ -1961,7 +1962,7 @@ def heard_call(samples, keys, wait=1.2):
         if pc is not None and pc.can_hear():
             text = pc.stt(to_wav(samples), True)
         if text is None and keys.get("GROQ_API_KEY") and not offline():
-            text = _groq_stt(samples, keys, True)[0]
+            text = _groq_stt(samples, keys, True, wake=True)[0]
         box.append(text)
 
     t = threading.Thread(target=work, daemon=True, name="wake-check")

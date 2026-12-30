@@ -35,12 +35,12 @@ def test_room_talk_does_not(nano, text):
 
 @pytest.mark.parametrize("answer,ok", [(None, True), ("", False), ("Hey Travis.", True), ("So good.", False)])
 def test_heard_call(nano, monkeypatch, answer, ok):
-    monkeypatch.setattr(nano, "_groq_stt", lambda s, k, spot: (answer, False))
+    monkeypatch.setattr(nano, "_groq_stt", lambda s, k, spot, wake=False: (answer, False))
     assert nano.heard_call(CLIP, {"GROQ_API_KEY": "k"}) is ok
 
 
 def test_slow_check_counts_as_called(nano, monkeypatch):
-    monkeypatch.setattr(nano, "_groq_stt", lambda s, k, spot: (time.sleep(0.5), False))
+    monkeypatch.setattr(nano, "_groq_stt", lambda s, k, spot, wake=False: (time.sleep(0.5), False))
     assert nano.heard_call(CLIP, {"GROQ_API_KEY": "k"}, wait=0.05)
 
 
@@ -65,3 +65,25 @@ def test_doubtful_wake_still_does_what_he_asks(nano, monkeypatch):
 
 def test_sure_wake_greets(nano, monkeypatch):
     assert _woken(nano, monkeypatch, ["lights on"], None, True) == ([1], ["Done, sir."])
+
+
+def test_wake_check_works_when_turbos_day_is_used_up(nano, monkeypatch):
+    """Dec 30: room noise had used turbo's daily quota by 13:26, so every check would have said "called"."""
+    asked = []
+
+    class R:
+        ok, status_code, text, headers = True, 200, "", {}
+
+        def json(self):
+            return {"text": "split it both ways"}
+
+    def post(url, data=None, **k):
+        asked.append(data)
+        return R()
+
+    monkeypatch.setattr(nano.requests, "post", post)
+    monkeypatch.setattr(nano._STT_BUDGET, "spend", lambda *a: None)
+    nano._turbo_rest[0] = time.time() + 600
+    nano._stt_rest[0] = 0.0
+    assert not nano.heard_call(CLIP, {"GROQ_API_KEY": "k"})
+    assert [d["model"] for d in asked] == ["whisper-large-v3"] and "prompt" not in asked[0]
