@@ -304,7 +304,7 @@ def target() -> dict:
     from brain import local_llm
     found = local_llm.detect() or {}
     return {"url": found.get("url") or local_llm.URL, "model": model_name(), "who": f"local model {model_name()} (offline)",
-            "tools": True, "short_tools": True, "max_tokens": 400,
+            "tools": True, "short_tools": True, "max_tokens": 400, "extra": {"reasoning_effort": "none"},
             # It's on this PC: connecting is instant or not at all. Don't sit
             # waiting on it for a minute if it stalls.
             "timeout": (2, 30)}

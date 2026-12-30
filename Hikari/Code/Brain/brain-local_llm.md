@@ -5,7 +5,7 @@ path: brain/local_llm.py
 summary: "Optional: answer easy questions with a free model running on this PC (Ollama)"
 aliases: [local_llm.py]
 tags: [code, brain]
-updated: 2026-12-08
+updated: 2026-12-29
 ---
 # brain/local_llm.py
 
@@ -39,3 +39,4 @@ Setup (Windows):
 
 Part of [[Brain MOC]]
 - Dec 7 log: gives up after `FIRST_WORD_SECONDS` (12 s) with no reply, so a cold Ollama falls through to the free cloud models (it once took 47 s).
+- Dec 29: `target()` and the offline target send `reasoning_effort: none`. With thinking on, qwen3.5 hit the 12 s limit and said nothing on easy questions; off, the first word came in about 2.3 s.

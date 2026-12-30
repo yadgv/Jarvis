@@ -144,7 +144,8 @@ FIRST_WORD_SECONDS = 12
 
 def target() -> dict:
     t = detect() or {"url": URL, "model": getattr(config, "LOCAL_MODEL", "")}
-    return {"url": t["url"], "model": t["model"], "timeout": (4, FIRST_WORD_SECONDS)}
+    return {"url": t["url"], "model": t["model"], "timeout": (4, FIRST_WORD_SECONDS),
+            "extra": {"reasoning_effort": "none"}}   # thinking makes a spoken answer ~13x slower
 
 
 def model_name() -> str:

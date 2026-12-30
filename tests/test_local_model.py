@@ -70,3 +70,13 @@ def test_hard_question_skips_local(llm, local, monkeypatch):
     use_plan(llm, monkeypatch, lambda m: end(["It's sunny."]))
     assert list(llm.think_stream("what's the weather")) == ["It's sunny."]
     assert calls == []
+
+
+def test_easy_path_turns_thinking_off(local):
+    # qwen3.5 thinks by default: 20.8 s instead of 1.6 s for "how many ounces in a pound"
+    assert local_llm.target()["extra"] == {"reasoning_effort": "none"}
+
+
+def test_offline_path_turns_thinking_off(local):
+    from brain import offline
+    assert offline.target()["extra"] == {"reasoning_effort": "none"}
